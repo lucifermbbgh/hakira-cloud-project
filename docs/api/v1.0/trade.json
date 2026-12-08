@@ -1,0 +1,502 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "OpenAPI definition",
+        "version": "v0"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9040",
+            "description": "Generated server url"
+        }
+    ],
+    "paths": {
+        "/trade/fills": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "fills",
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "side",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "fromDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "2000-01-01"
+                        }
+                    },
+                    {
+                        "name": "toDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "2100-01-01"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultPageResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "book",
+                "parameters": [
+                    {
+                        "name": "X-User-Name",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FillEventRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/reconcile": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "reconcile",
+                "parameters": [
+                    {
+                        "name": "accountId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "SIM-001"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/reconcile/detail": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "reconcileDetail",
+                "parameters": [
+                    {
+                        "name": "accountId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "SIM-001"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/positions": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "positions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/pnl/daily": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "pnlDaily",
+                "parameters": [
+                    {
+                        "name": "fromDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "2000-01-01"
+                        }
+                    },
+                    {
+                        "name": "toDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "2100-01-01"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/orders": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "orders",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultPageResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/instruments": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "instruments",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/accounts": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "accounts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade/account": {
+            "get": {
+                "tags": [
+                    "trade-controller"
+                ],
+                "operationId": "account",
+                "parameters": [
+                    {
+                        "name": "accountId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "SIM-001"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "FillEventRequest": {
+                "type": "object",
+                "properties": {
+                    "eventId": {
+                        "type": "string"
+                    },
+                    "fillId": {
+                        "type": "string"
+                    },
+                    "orderId": {
+                        "type": "string"
+                    },
+                    "accountId": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "side": {
+                        "type": "string"
+                    },
+                    "price": {
+                        "type": "number"
+                    },
+                    "qty": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "amount": {
+                        "type": "number"
+                    },
+                    "commission": {
+                        "type": "number"
+                    },
+                    "stampDuty": {
+                        "type": "number"
+                    },
+                    "transferFee": {
+                        "type": "number"
+                    },
+                    "tradeDate": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultMapStringObject": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object"
+                        }
+                    }
+                }
+            },
+            "ResultListMapStringObject": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                }
+            },
+            "PageResultMapStringObject": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            }
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ResultPageResultMapStringObject": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/PageResultMapStringObject"
+                    }
+                }
+            }
+        }
+    }
+}

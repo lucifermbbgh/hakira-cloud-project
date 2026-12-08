@@ -31,19 +31,21 @@ public class EntryController {
     }
 
     @PostMapping("/search")
-    public Result<List<JournalEntryResponse>> searchEntries(@RequestBody EntrySearchRequest request) {
+    public Result<com.hakira.common.pojo.common.PageResult<JournalEntryResponse>> searchEntries(@RequestBody EntrySearchRequest request) {
         return Result.returnSuccess(entryService.searchEntries(request));
     }
 
     @PostMapping("/reverse/{entryId}")
-    public Result<JournalEntryResponse> reverseEntry(@PathVariable("entryId") String entryId) {
-        log.info("收到冲销请求: entryId={}", entryId);
-        return Result.returnSuccess(entryService.reverseEntry(entryId));
+    public Result<JournalEntryResponse> reverseEntry(@PathVariable("entryId") String entryId,
+                                                     @RequestParam(value = "reason", required = false) String reason) {
+        log.info("收到冲销请求: entryId={}, reason={}", entryId, reason);
+        return Result.returnSuccess(entryService.reverseEntry(entryId, reason));
     }
 
     @PostMapping("/void/{entryId}")
-    public Result<JournalEntryResponse> voidEntry(@PathVariable("entryId") String entryId) {
-        return Result.returnSuccess(entryService.voidEntry(entryId));
+    public Result<JournalEntryResponse> voidEntry(@PathVariable("entryId") String entryId,
+                                                   @RequestParam(value = "reason", required = false) String reason) {
+        return Result.returnSuccess(entryService.voidEntry(entryId, reason));
     }
 
     @PostMapping("/submit/{entryId}")

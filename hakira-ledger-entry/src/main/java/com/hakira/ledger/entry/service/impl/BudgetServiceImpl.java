@@ -1,6 +1,7 @@
 package com.hakira.ledger.entry.service.impl;
 
 import com.hakira.ledger.api.budget.IBudgetService;
+import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.budget.BudgetItem;
 import com.hakira.ledger.api.dto.budget.BudgetResponse;
 import com.hakira.ledger.api.dto.budget.BudgetSetRequest;
@@ -35,6 +36,7 @@ public class BudgetServiceImpl implements IBudgetService {
     private static final String DIRECTION_DEBIT = "D";
 
     private final BudgetMapper budgetMapper;
+    private final IAuditService auditService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -46,6 +48,8 @@ public class BudgetServiceImpl implements IBudgetService {
         budgetMapper.upsert(budget);
         log.info("编制预算: 期间={}, 科目={}, 金额={}",
                 request.getPeriod(), request.getSubjectCode(), request.getBudgetAmount());
+        auditService.record("BUDGET_SET", "BUDGET", request.getPeriod(),
+                "科目=" + request.getSubjectCode() + "，金额=" + request.getBudgetAmount());
     }
 
     @Override

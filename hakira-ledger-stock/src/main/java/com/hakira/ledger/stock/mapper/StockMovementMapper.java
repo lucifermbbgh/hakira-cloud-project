@@ -30,4 +30,27 @@ public interface StockMovementMapper {
     List<StockMovement> search(@Param("itemCode") String itemCode,
                                @Param("fromDate") String fromDate,
                                @Param("toDate") String toDate);
+
+    @Select("<script>" +
+            "SELECT COUNT(*) FROM stock_movement m WHERE 1=1" +
+            "<if test='itemCode != null and itemCode != \"\"'> AND m.item_code = #{itemCode}</if>" +
+            "<if test='fromDate != null and fromDate != \"\"'> AND m.movement_date &gt;= #{fromDate}</if>" +
+            "<if test='toDate != null and toDate != \"\"'> AND m.movement_date &lt;= #{toDate}</if>" +
+            "</script>")
+    long countSearch(@Param("itemCode") String itemCode,
+                     @Param("fromDate") String fromDate,
+                     @Param("toDate") String toDate);
+
+    @Select("<script>" +
+            "SELECT * FROM stock_movement m WHERE 1=1" +
+            "<if test='itemCode != null and itemCode != \"\"'> AND m.item_code = #{itemCode}</if>" +
+            "<if test='fromDate != null and fromDate != \"\"'> AND m.movement_date &gt;= #{fromDate}</if>" +
+            "<if test='toDate != null and toDate != \"\"'> AND m.movement_date &lt;= #{toDate}</if>" +
+            " ORDER BY m.movement_date DESC, m.movement_id DESC LIMIT #{offset}, #{size}" +
+            "</script>")
+    List<StockMovement> searchPage(@Param("itemCode") String itemCode,
+                                   @Param("fromDate") String fromDate,
+                                   @Param("toDate") String toDate,
+                                   @Param("offset") int offset,
+                                   @Param("size") int size);
 }

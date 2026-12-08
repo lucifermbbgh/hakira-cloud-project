@@ -48,13 +48,24 @@ public class ReportServiceImpl implements IReportService {
 
     @Override
     public BalanceSheetResponse getBalanceSheet(String period) {
+        LocalDate endDate = YearMonth.parse(period, PERIOD_FORMATTER).plusMonths(1).atDay(1);
         List<ReportItem> items = reportMapper.selectBalanceByPeriod(period);
+        if (items.isEmpty()) {
+            items = reportMapper.selectCumulativeBalance(endDate);
+            for (ReportItem item : items) {
+                BigDecimal net = nz(item.getPeriodDebit()).subtract(nz(item.getPeriodCredit()));
+                item.setClosingDebit(net.signum() > 0 ? net : BigDecimal.ZERO);
+                item.setClosingCredit(net.signum() < 0 ? net.negate() : BigDecimal.ZERO);
+            }
+            log.info("资产负债表回退: 期间={} 无物化余额，改由流水累计", period);
+        }
         List<BalanceSheetResponse.Item> assets = new ArrayList<>();
         List<BalanceSheetResponse.Item> liabilities = new ArrayList<>();
         List<BalanceSheetResponse.Item> equity = new ArrayList<>();
         BigDecimal totalAssets = BigDecimal.ZERO;
         BigDecimal totalLiabilities = BigDecimal.ZERO;
         BigDecimal totalEquity = BigDecimal.ZERO;
+        BigDecimal undistributedPnl = BigDecimal.ZERO;
 
         for (ReportItem item : items) {
             String category = item.getCategory();
@@ -74,7 +85,19 @@ public class ReportServiceImpl implements IReportService {
                 amount = nz(item.getClosingCredit()).subtract(nz(item.getClosingDebit()));
                 equity.add(buildItem(item, amount));
                 totalEquity = totalEquity.add(amount);
+            } else if ("损益".equals(category)) {
+                // 未结转损益：贷正借负（贷方=利润，借方=亏损）
+                undistributedPnl = undistributedPnl.add(
+                        nz(item.getClosingCredit()).subtract(nz(item.getClosingDebit())));
             }
+        }
+        if (undistributedPnl.signum() != 0) {
+            BalanceSheetResponse.Item pnlItem = new BalanceSheetResponse.Item();
+            pnlItem.setSubjectCode("__PNL__");
+            pnlItem.setSubjectName("本期损益（未结转）");
+            pnlItem.setAmount(undistributedPnl);
+            equity.add(pnlItem);
+            totalEquity = totalEquity.add(undistributedPnl);
         }
 
         BalanceSheetResponse response = new BalanceSheetResponse();
@@ -187,18 +210,39 @@ public class ReportServiceImpl implements IReportService {
                 .collect(Collectors.groupingBy(LedgerRow::getSubjectCode,
                         Collectors.mapping(this::toEntryItem, Collectors.toList())));
         List<LedgerAccountItem> result = new ArrayList<>();
-        for (AccountBalance b : balances) {
-            LedgerAccountItem item = new LedgerAccountItem();
-            item.setSubjectCode(b.getSubjectCode());
-            item.setSubjectName(b.getSubjectName());
-            item.setOpeningDebit(nz(b.getOpeningDebit()));
-            item.setOpeningCredit(nz(b.getOpeningCredit()));
-            item.setPeriodDebit(nz(b.getPeriodDebit()));
-            item.setPeriodCredit(nz(b.getPeriodCredit()));
-            item.setClosingDebit(nz(b.getClosingDebit()));
-            item.setClosingCredit(nz(b.getClosingCredit()));
-            item.setEntries(detailsBySubject.get(b.getSubjectCode()));
-            result.add(item);
+        if (!balances.isEmpty()) {
+            for (AccountBalance b : balances) {
+                LedgerAccountItem item = new LedgerAccountItem();
+                item.setSubjectCode(b.getSubjectCode());
+                item.setSubjectName(b.getSubjectName());
+                item.setOpeningDebit(nz(b.getOpeningDebit()));
+                item.setOpeningCredit(nz(b.getOpeningCredit()));
+                item.setPeriodDebit(nz(b.getPeriodDebit()));
+                item.setPeriodCredit(nz(b.getPeriodCredit()));
+                item.setClosingDebit(nz(b.getClosingDebit()));
+                item.setClosingCredit(nz(b.getClosingCredit()));
+                item.setEntries(detailsBySubject.get(b.getSubjectCode()));
+                result.add(item);
+            }
+        } else {
+            for (ReportItem r : reportMapper.selectLedgerBalances(start, end)) {
+                LedgerAccountItem item = new LedgerAccountItem();
+                item.setSubjectCode(r.getSubjectCode());
+                item.setSubjectName(r.getSubjectName());
+                BigDecimal openingDebit = nz(r.getOpeningDebit());
+                BigDecimal openingCredit = nz(r.getOpeningCredit());
+                BigDecimal netClose = openingDebit.subtract(openingCredit)
+                        .add(nz(r.getPeriodDebit())).subtract(nz(r.getPeriodCredit()));
+                item.setOpeningDebit(openingDebit);
+                item.setOpeningCredit(openingCredit);
+                item.setPeriodDebit(nz(r.getPeriodDebit()));
+                item.setPeriodCredit(nz(r.getPeriodCredit()));
+                item.setClosingDebit(netClose.signum() > 0 ? netClose : BigDecimal.ZERO);
+                item.setClosingCredit(netClose.signum() < 0 ? netClose.negate() : BigDecimal.ZERO);
+                item.setEntries(detailsBySubject.get(r.getSubjectCode()));
+                result.add(item);
+            }
+            log.info("总账回退: 期间={} 无物化余额，改由流水计算", period);
         }
         log.info("总账: 期间={}, 科目数={}", period, result.size());
         return result;

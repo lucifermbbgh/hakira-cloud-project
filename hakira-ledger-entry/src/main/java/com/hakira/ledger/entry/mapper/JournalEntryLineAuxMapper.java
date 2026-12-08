@@ -1,6 +1,7 @@
 package com.hakira.ledger.entry.mapper;
 
 import com.hakira.ledger.entry.pojo.JournalEntryLineAux;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -22,6 +23,10 @@ public interface JournalEntryLineAuxMapper {
     int insert(@Param("lineId") Long lineId,
                @Param("dimensionCode") String dimensionCode,
                @Param("valueCode") String valueCode);
+
+    @Delete("DELETE a FROM journal_entry_line_aux a JOIN journal_entry_line l ON a.line_id = l.line_id " +
+            "WHERE l.entry_id = #{entryId}")
+    int deleteByEntryId(@Param("entryId") String entryId);
 
     @Select("SELECT la.line_id AS lineId, la.dimension_code AS dimensionCode, la.value_code AS valueCode " +
             "FROM journal_entry_line_aux la " +

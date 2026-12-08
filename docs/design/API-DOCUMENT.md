@@ -1,0 +1,372 @@
+# 账簿系统 — API 文档（v3.0）
+
+> **版本：** v3.10 · 2026-12-08
+> **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
+> **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
+> **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
+> **Swagger UI（聚合）：** `http://localhost:9000/swagger-ui.html`
+> **OpenAPI JSON：** `http://localhost:9000/v3/api-docs`（网关自身）、`/docs/{entry|stock|trade}/v3/api-docs`（各服务）
+> **关联：** [可视化需求](../requirements/VISUALIZATION-REQUIREMENTS.md) · [命名约定](../conventions/NAMING-CONVENTIONS.md)
+
+---
+
+## 0. v3.0 变更
+
+| 变更 | 说明 |
+|------|------|
+| 合并接口盘点 | 原 `API-INVENTORY.md` 的端点清单、网关路由、缺口并入本文档 |
+| 新增交易域 | `/trade/fills`、`/trade/positions`、`/trade/reconcile` |
+| 新增审计规则 | `/audit/run`、`/audit/findings`、`/audit/findings/{id}/ack`、`/audit/rules` |
+| 新增通用约定 | 鉴权、分页、时间/金额、幂等、版本、CORS |
+| 新增规划接口 | 可视化前置接口清单（阻断/高/中/低） |
+
+---
+
+## 1. 通用约定
+
+### 1.1 返回体 Result<T>
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| resultCode | int | 0=成功，1=业务失败，-1=系统异常 |
+| errorCode | String | 业务错误码 |
+| errorInfo | String | 错误信息 |
+| data | T | 返回数据 |
+
+### 1.2 业务错误码
+
+| 错误码 | 含义 |
+|--------|------|
+| 1000 | 业务处理失败 |
+| 1001 | 借贷不平衡 |
+| 1002 | 库存不足 |
+| 1003 | 分录不存在 |
+| 1004 | 会计科目不存在 |
+| 1005 | 数据已被修改（乐观锁冲突） |
+| 1006 | 辅助核算维度不存在 |
+| 1007 | 辅助核算维度值不存在 |
+| 1008 | 凭证状态不允许当前操作 |
+| 1009 | 会计期间已结账，拒绝写入 |
+| 1010 | 会计期间状态不允许当前操作 |
+| 88888 | 系统异常 |
+| 99999 | 系统繁忙（限流/降级） |
+
+### 1.3 鉴权
+
+```
+POST /login (form)  →  DBUserManager + BCrypt  →  JWT
+后续请求：Authorization: Bearer <token>
+网关校验 JWT → 注入 X-User-Name / X-User-Roles / X-User-Id → 下游服务
+```
+
+- 免鉴权路径：`/login`、`/oauth2/**`、`/logout`；
+- 下游服务通过过滤器读取 `X-User-Name` 作为审计操作人；
+- 网关已关闭 `discovery.locator`，避免绕过 JWT。
+
+### 1.4 分页约定（✅ 已实现 2026-12-08）
+
+| 项 | 约定 |
+|----|------|
+| 请求 | `page`（1 起）、`size`（默认 20，最大 200） |
+| 响应 | `{ items: [], total: 0, page: 1, size: 20 }` |
+| 适用范围 | 所有列表接口（凭证、成交、审计命中、库存流水等） |
+| 现状 | `/entry/search` 已支持 page/size/total；其余列表接口逐步改造 |
+
+### 1.5 时间 / 金额 / ID
+
+| 类型 | 约定 |
+|------|------|
+| 日期 | `yyyy-MM-dd` |
+| 时间 | `yyyy-MM-dd HH:mm:ss`（服务端时区 Asia/Shanghai） |
+| 金额 | 字符串两位小数（如 `\"1000.00\"`），禁止 float |
+| ID | 字符串（雪花 ID 20 位） |
+
+### 1.6 幂等
+
+| 场景 | 幂等键 |
+|------|--------|
+| 成交记账 | `fill_id`（trade_fill 主键 + trade_voucher_link 唯一） |
+| 凭证号 | `voucher_sequence` + `LAST_INSERT_ID` |
+| 未来 HTTP 写接口 | `Idempotency-Key` 请求头（规划） |
+
+### 1.7 版本与兼容
+
+- 当前不加路径版本；
+- **v1.0** 是 2026-12-08 的会计域契约快照（见 [docs/api/v1.0/](../api/v1.0/README.md)），不是 URL 版本；
+- **冻结** = 已有字段/语义不改，只允许新增；破坏性变更升 v1.1 并等下一个闸门，不删除/修改旧契约，避免前端返工；
+- 未来若加路径版本，统一 `/api/v1` 前缀（网关处理），旧路径保留一个版本周期。
+
+### 1.8 CORS（✅ 已实现 2026-12-08）
+
+- 网关统一 CORS：`allowedOriginPatterns: "*"`、`allowedMethods: "*"`、`allowCredentials: true`；
+- 前端本地（`http://localhost:5173`）已可直接跨域调用；
+- 生产环境需收紧为具体域名（上线前处理）。
+
+---
+
+## 2. 网关路由（16 组）
+
+| 路由 ID | 路径 | 目标 |
+|---------|------|------|
+| auth-pages | `/login,/oauth2/**,/logout` | auth |
+| auth-api | `/user/**` | auth |
+| entry-api | `/entry/**` | entry |
+| stock-api | `/stock/**` | stock |
+| config-api | `/config/**` | config |
+| workflow-api | `/workflow/**` | workflow |
+| task-api-route | `/task/**` | task |
+| closing-api | `/closing/**` | entry |
+| report-api | `/report/**` | entry |
+| cost-api | `/cost/**` | entry |
+| asset-api | `/asset/**` | entry |
+| aging-api | `/aging/**` | entry |
+| baddebt-api | `/baddebt/**` | entry |
+| budget-api | `/budget/**` | entry |
+| audit-api | `/audit/**` | entry |
+| trade-api | `/trade/**` | trade:9040 |
+
+> 除 auth-pages 外，全部挂 `JwtAuth`。
+
+---
+
+## 3. 服务接口
+
+### 3.1 auth（认证）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /login | 登录页（HTML） |
+| POST | /login | 表单登录，返回 token/roles |
+| GET | /oauthGithub | GitHub OAuth 回调页 |
+| GET | /user/getList | 用户列表 |
+| POST | /user/register | 注册 |
+| POST | /user/registerByForm | 表单注册 |
+
+#### RBAC（/rbac/**，需 JWT）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /rbac/roles | 角色列表（含 permissionIds、userCount） |
+| POST | /rbac/roles | 新建角色 |
+| PUT | /rbac/roles/{id} | 修改角色 |
+| DELETE | /rbac/roles/{id} | 删除角色（有用户时拒绝） |
+| PUT | /rbac/roles/{id}/permissions | 设置角色权限 |
+| GET | /rbac/permissions | 权限清单（菜单/按钮） |
+| GET | /rbac/users/{userId}/roles | 用户角色 |
+| PUT | /rbac/users/{userId}/roles | 设置用户角色 |
+| GET | /rbac/me | 当前用户角色与权限（前端菜单用） |
+
+### 3.2 entry（会计域）
+
+#### 凭证
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /entry/post | 录入凭证（借贷平衡/科目/期间校验） |
+| GET | /entry/{entryId} | 凭证详情（含分录行/辅助核算） |
+| POST | /entry/search | 条件查询（**无分页**） |
+| POST | /entry/submit/{entryId} | 提交审核 DRAFT→PENDING |
+| POST | /entry/approve/{entryId} | 审核通过 PENDING→POSTED |
+| POST | /entry/reject/{entryId} | 驳回 PENDING→DRAFT |
+| POST | /entry/reverse/{entryId}?reason= | 冲销（反向凭证，原凭证 REVERSED；reason 记审计） |
+| POST | /entry/void/{entryId}?reason= | 作废（DRAFT→VOID；POSTED 默认禁止，可用配置放开；reason 记审计） |
+
+#### 结账
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /closing/balance | 科目余额 |
+| POST | /closing/reopen?period=&reason= | 反结账（CLOSED→OPEN，清理结转凭证与物化余额） |
+| GET | /closing/trial-balance | 试算平衡 |
+| POST | /closing/profit-transfer | 损益结转 |
+| POST | /closing/close | 月结 |
+
+#### 报表
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /report/balance-sheet | 资产负债表 |
+| GET | /report/income-statement | 利润表 |
+| GET | /report/cash-flow | 现金流量表 |
+| GET | /report/ledger | 总账 |
+| GET | /report/detail-ledger | 明细账 |
+| GET | /report/journal | 日记账 |
+
+> **报表取数说明（2026-12-08）**：资产负债表/总账在 `account_balance` 为空（未结账）时自动回退为“流水累计”；损益类未结转金额计入权益“本期损益（未结转）”。现金流量表依赖 `CASH_FLOW` 辅助核算，交易凭证已自动打标（投资活动 CF002），期初资金为筹资活动 CF003。
+
+#### 成本 / 资产 / 往来 / 预算 / 坏账
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /cost/allocate-overhead | 制造费用分配 |
+| GET | /cost/cost-sheet | 成本计算单 |
+| POST | /asset/create | 资产卡片 |
+| GET | /asset/{assetCode} | 资产详情 |
+| GET | /asset/list | 资产列表（全量） |
+| GET | /asset/page?page=&size= | 资产分页 |
+| POST | /asset/depreciate | 折旧计提 |
+| POST | /asset/dispose/{assetCode} | 资产处置 |
+| GET | /partner/list | 往来单位 |
+| GET | /aging/receivable | 应收账龄 |
+| GET | /aging/payable | 应付账龄 |
+| POST | /budget/set | 预算编制 |
+| GET | /budget/query | 预算执行 |
+| GET | /budget/variance | 预算差异 |
+| POST | /baddebt/provision | 坏账计提 |
+| POST | /baddebt/writeoff | 坏账核销 |
+| POST | /baddebt/recover | 坏账收回 |
+| GET | /baddebt/policy | 坏账计提政策（账龄段比例） |
+| PUT | /baddebt/policy | 更新坏账计提政策 |
+
+#### 审计（操作留痕 + 规则引擎）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /audit/logs?limit= | 操作审计日志（最近 N 条） |
+| GET | /audit/logs/page?page=&size= | 审计日志分页 |
+
+> 审计事件已覆盖：凭证录入/提交/审核/驳回/冲销/作废、结账、固定资产登记/折旧/处置、成本分配、预算编制、坏账计提/核销/收回、库存入库/出库/盘点。
+| GET | /audit/trace/{entryId} | 全链路追溯 |
+| POST | /audit/run | 手动执行全部审计规则 |
+| GET | /audit/findings?status=&limit= | 规则命中列表 |
+| POST | /audit/findings/{findingId}/ack?status=&note= | 处置命中 |
+| GET | /audit/rules | 规则目录 |
+| GET | /audit/stats | 审计统计（状态/严重度/规则/趋势/最近跑批） |
+| GET | /audit/runs?limit= | 跑批历史 |
+
+#### 字典（前端下拉）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /subject/list | 科目字典（82 条） |
+| GET | /aux/dimensions | 辅助核算维度 + 维度值（6 维度） |
+
+### 3.3 stock（库存）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /stock/inbound | 入库 |
+| POST | /stock/outbound | 出库（FIFO/加权平均 + 成本结转） |
+| POST | /stock/stocktake | 盘点 |
+| GET | /stock/snapshot/{itemCode} | 库存快照 |
+| GET | /stock/movements/{itemCode} | 库存流水（按物料，无分页） |
+| GET | /stock/movements?page=&size=&itemCode=&fromDate=&toDate= | 库存流水（分页） |
+
+### 3.4 trade（交易域）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /trade/fills | 成交事件记账（幂等） |
+| GET | /trade/positions | 持仓列表（含名称/市值/浮动盈亏；无行情时按成本价估值） |
+| GET | /trade/account?accountId= | 账户总览（现金+市值=总权益） |
+| GET | /trade/instruments | 标的字典（前端下拉） |
+| GET | /trade/accounts | 模拟账户字典 |
+| GET | /trade/fills?page=&size=&code=&side=&fromDate=&toDate= | 成交流水（分页） |
+| GET | /trade/orders?page=&size= | 委托流水（分页） |
+| GET | /trade/pnl/daily?fromDate=&toDate= | 已实现盈亏日序列 |
+| GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
+| GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
+
+**成交事件请求体：**
+
+```json
+{
+  "fillId": "FILL-20260106-000001",
+  "orderId": "ORD-20260105-000001",
+  "accountId": "SIM-001",
+  "code": "600000",
+  "side": "BUY",
+  "price": "9.90",
+  "qty": 1000,
+  "amount": "9900.00",
+  "commission": "5.00",
+  "stampDuty": "0.00",
+  "transferFee": "0.10",
+  "tradeDate": "2026-01-06"
+}
+```
+
+### 3.5 workflow / task
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /workflow/approval/start | 发起审批（Flowable demo） |
+| GET | /workflow/approval/tasks | 待办任务 |
+| POST | /workflow/approval/complete/{taskId} | 完成任务 |
+| POST | /task/reconciliation/run | 触发对账（当前为空壳） |
+
+### 3.6 建议下线的 Demo 接口
+
+`/sentinel/**`、`/config/info`、`/test/**` 共 17 个端点，不对前端暴露，建议后续删除。
+
+---
+
+## 4. 规划中接口（可视化前置）
+
+| 优先级 | 接口 | 用途 |
+|--------|------|------|
+| ✅ | GET /subject/list | 科目字典（82 条） |
+| ✅ | GET /aux/dimensions | 辅助核算维度（6 维度含值） |
+| ✅ | GET /trade/instruments | 标的字典（2 条） |
+| ✅ | GET /trade/accounts | 模拟账户（1 条） |
+| ✅ | POST /entry/search 支持 page/size/total | 凭证分页 |
+| ✅ | GET /trade/fills | 成交查询（分页） |
+| ✅ | GET /trade/orders | 委托查询（分页） |
+| ✅ | GET /trade/pnl/daily | 盈亏日序列 |
+| ✅ | GET /trade/reconcile/detail | 对账差异明细 |
+| ✅ | GET /trade/account | 账户总览 |
+| ✅ | /trade/positions 扩展 | 名称/市值/浮盈字段 |
+| 中 | GET /audit/stats | 审计统计/趋势 |
+| 中 | GET /audit/runs | 跑批历史 |
+| 中 | GET /stock/movements?page= | 库存流水列表 |
+| 低 | /user/roles 等 | RBAC 权限（未实现） |
+
+---
+
+## 5. OpenAPI / Swagger 方案
+
+**状态：✅ 已落地（2026-12-08）**——springdoc 2.3.0 已接入 entry / stock / trade / gateway。
+
+### 5.1 访问入口
+
+| 入口 | 地址 | 说明 |
+|------|------|------|
+| **聚合 UI（推荐）** | `http://localhost:9000/swagger-ui.html` | 右上角切换 entry / stock / trade |
+| 网关 OpenAPI | `http://localhost:9000/v3/api-docs` | 网关自身 |
+| entry 文档 | `http://localhost:9000/docs/entry/v3/api-docs` | 代理到 9020 |
+| stock 文档 | `http://localhost:9000/docs/stock/v3/api-docs` | 代理到 9030 |
+| trade 文档 | `http://localhost:9000/docs/trade/v3/api-docs` | 代理到 9040 |
+| auth 文档 | `http://localhost:9000/docs/auth/v3/api-docs` | 代理到 9010（4 个路径） |
+| 直连 UI | `http://localhost:9010/9020/9030/9040/swagger-ui/index.html` | 各服务自带 |
+| **Knife4j（增强）** | `http://localhost:9020/doc.html` 等 | 已升级 4.5.0，中文界面/调试 |
+
+### 5.2 约定
+
+| 层 | 方案 |
+|----|------|
+| 服务端 | 各服务引入 `springdoc-openapi`（2.x），暴露 `/v3/api-docs` 与 Swagger UI |
+| 网关 | 网关用 Swagger UI 配置多个 `urls`，统一入口查看各服务文档 |
+| 前端 | `openapi-typescript` 从 `/v3/api-docs` 生成类型与请求客户端 |
+| CI | 构建时对比 OpenAPI 快照，接口变更必须显式提交 |
+| 文档分工 | 本文档 = 约定 + 路由 + 缺口；接口字段细节由 OpenAPI 自动生成，不再手写两份 |
+
+> 迁移路径：先加 springdoc → 再生成前端类型 → 最后把本文档中手工接口表逐步收敛为“链接 + 约定”。
+
+---
+
+## 6. 变更记录
+
+| 版本 | 日期 | 变更 |
+|------|------|------|
+| v2.0 | 2026-08-15 | 16 阶段接口初版 |
+| v3.0 | 2026-12-08 | 合并盘点文档；补交易/审计规则接口；补通用约定与规划接口 |
+| v3.1 | 2026-12-08 | 接入 springdoc（聚合 Swagger UI）；网关 CORS 生效 |
+| v3.2 | 2026-12-08 | 凭证分页落地；新增科目/辅助核算/标的/账户字典；接入 auth 文档 |
+| v3.3 | 2026-12-08 | 报表未结账回退；现金流量辅助核算；新增成交/委托/盈亏日序列接口 |
+| v3.4 | 2026-12-08 | 新增账户总览、对账明细；持仓补充名称/市值/浮盈 |
+| v3.5 | 2026-12-08 | 新增审计统计/跑批历史；库存流水分页 |
+| v3.6 | 2026-12-08 | 新增 RBAC：角色/权限/用户角色/me |
+| v3.7 | 2026-12-08 | 冲销/作废支持 reason；POSTED 作废默认禁止；审计覆盖扩展 |
+| v3.8 | 2026-12-08 | 坏账计提政策表 + 查询/更新接口 |
+| v3.9 | 2026-12-08 | 账龄按 FIFO 核销/收款抵扣；坏账收回贷方补 CUSTOMER 维度 |
+| v3.10 | 2026-12-08 | 新增期间反结账；资产/审计日志分页 |

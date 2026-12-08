@@ -21,4 +21,7 @@ public interface IClosingService {
 
     /** 月结（损益结转 + 余额物化 + 期间锁定） */
     ClosingResponse close(String period);
+
+    /** 反结账（CLOSED → OPEN，清理物化余额与结转凭证） */
+    ClosingResponse reopen(String period, String reason);
 }

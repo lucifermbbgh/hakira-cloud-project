@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""会计域只读冒烟回归：登录 + 核心查询/报表/审计/RBAC。"""
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+BASE = "http://localhost:9000"
+AUTH = "http://localhost:9010"
+PERIOD = "202603"
+
+
+def request(url, token=None, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def main():
+    form = urllib.parse.urlencode({"username": "admin", "password": "admin123"}).encode()
+    login = request(AUTH + "/login", data=form,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"})
+    token = login["data"]["token"]
+    failures = []
+
+    def check(name, fn):
+        try:
+            fn()
+            print("PASS", name)
+        except Exception as e:
+            failures.append(name)
+            print("FAIL", name, "->", e)
+
+    def data(path):
+        body = request(BASE + path, token)
+        assert body.get("resultCode") == 0, body
+        return body.get("data")
+
+    def post(path, payload):
+        body = request(BASE + path, token, data=json.dumps(payload).encode(),
+                       headers={"Content-Type": "application/json"})
+        assert body.get("resultCode") == 0, body
+        return body.get("data")
+
+    check("subject list", lambda: (_ for _ in ()).throw(AssertionError("empty"))
+          if not data("/subject/list") else None)
+    check("aux dimensions", lambda: (_ for _ in ()).throw(AssertionError("empty"))
+          if not data("/aux/dimensions") else None)
+    check("entry search page", lambda: (_ for _ in ()).throw(AssertionError("no page"))
+          if "total" not in post("/entry/search", {"page": 1, "size": 2}) else None)
+    check("trial balance", lambda: (_ for _ in ()).throw(AssertionError("not balanced"))
+          if not data("/closing/trial-balance?period=" + PERIOD)["balanced"] else None)
+    check("balance sheet", lambda: (_ for _ in ()).throw(AssertionError("not balanced"))
+          if not data("/report/balance-sheet?period=" + PERIOD)["balanced"] else None)
+    for report in ("income-statement", "cash-flow"):
+        check(report, lambda r=report: data("/report/" + r + "?period=" + PERIOD))
+    check("audit stats", lambda: data("/audit/stats"))
+    check("rbac me", lambda: (_ for _ in ()).throw(AssertionError("no roles"))
+          if not data("/rbac/me")["roles"] else None)
+    check("bad debt policy", lambda: (_ for _ in ()).throw(AssertionError("not 4"))
+          if len(data("/baddebt/policy")) != 4 else None)
+    check("asset page", lambda: data("/asset/page?page=1&size=5"))
+    check("audit page", lambda: data("/audit/logs/page?page=1&size=5"))
+
+    if failures:
+        print("SMOKE FAILED:", ", ".join(failures))
+        return 1
+    print("SMOKE PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -27,6 +27,30 @@ public interface ReportMapper {
             "WHERE ab.period = #{period} ORDER BY ab.subject_code")
     List<ReportItem> selectBalanceByPeriod(@Param("period") String period);
 
+    /** 资产负债表回退：未结账时从流水累计到期末（含损益类） */
+    @Select("SELECT l.subject_code AS subjectCode, s.subject_name AS subjectName, " +
+            "s.category AS category, s.balance_direction AS balanceDirection, " +
+            "SUM(l.debit_amount) AS periodDebit, SUM(l.credit_amount) AS periodCredit " +
+            "FROM journal_entry_line l " +
+            "JOIN account_subject s ON l.subject_code = s.subject_code " +
+            "JOIN journal_entry e ON l.entry_id = e.entry_id AND l.entry_date = e.entry_date " +
+            "WHERE l.entry_date < #{endDate} " +
+            "GROUP BY l.subject_code, s.subject_name, s.category, s.balance_direction")
+    List<ReportItem> selectCumulativeBalance(@Param("endDate") LocalDate endDate);
+
+    /** 总账回退：期初（期初至期初前）+ 本期发生 */
+    @Select("SELECT l.subject_code AS subjectCode, s.subject_name AS subjectName, " +
+            "SUM(CASE WHEN l.entry_date < #{startDate} THEN l.debit_amount ELSE 0 END) AS openingDebit, " +
+            "SUM(CASE WHEN l.entry_date < #{startDate} THEN l.credit_amount ELSE 0 END) AS openingCredit, " +
+            "SUM(CASE WHEN l.entry_date >= #{startDate} THEN l.debit_amount ELSE 0 END) AS periodDebit, " +
+            "SUM(CASE WHEN l.entry_date >= #{startDate} THEN l.credit_amount ELSE 0 END) AS periodCredit " +
+            "FROM journal_entry_line l " +
+            "JOIN account_subject s ON l.subject_code = s.subject_code " +
+            "WHERE l.entry_date < #{endDate} " +
+            "GROUP BY l.subject_code, s.subject_name ORDER BY l.subject_code")
+    List<ReportItem> selectLedgerBalances(@Param("startDate") LocalDate startDate,
+                                          @Param("endDate") LocalDate endDate);
+
     /** 利润表：损益类科目本期发生额（从流水聚合，排除结转凭证——结转会把损益归零） */
     @Select("SELECT l.subject_code AS subjectCode, s.subject_name AS subjectName, s.balance_direction AS balanceDirection, " +
             "SUM(l.debit_amount) AS periodDebit, SUM(l.credit_amount) AS periodCredit " +

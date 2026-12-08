@@ -23,6 +23,7 @@
         <module>hakira-ledger-flink</module>
         <module>hakira-ledger-spark</module>
         <module>hakira-ledger-task</module>
+        <module>hakira-ledger-trade</module>
     </modules>
 
     <properties>
@@ -35,6 +36,7 @@
         <spring.boot.test.version>3.1.5</spring.boot.test.version>
         <spring-cloud.version>2023.0.0</spring-cloud.version>
         <spring-cloud-alibaba.version>2022.0.0.0-RC2</spring-cloud-alibaba.version>
+        <springdoc.version>2.3.0</springdoc.version>
         <mybatis.springboot.version>3.0.2</mybatis.springboot.version>
         <mysql.version>8.0.11</mysql.version>
         <mapper.version>4.2.3</mapper.version>
@@ -121,6 +123,32 @@
                 <groupId>com.hakira</groupId>
                 <artifactId>hakira-ledger-api</artifactId>
                 <version>${hakira-ledger-api.version}</version>
+            </dependency>
+            <!-- springdoc OpenAPI（统一版本，避免被 knife4j 的 2.0.4 顶掉） -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-common</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webflux-api</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

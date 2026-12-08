@@ -19,6 +19,14 @@ public interface CostTransferMapper {
     @Select("SELECT MAX(voucher_no) FROM journal_entry WHERE voucher_no LIKE CONCAT('PZ-', #{dateStr}, '-%')")
     String selectMaxVoucherNo(@Param("dateStr") String dateStr);
 
+    /** 并发安全发号（与 entry 服务共用 voucher_sequence 表） */
+    @Insert("INSERT INTO voucher_sequence(seq_date, seq) VALUES(#{dateStr}, LAST_INSERT_ID(1)) " +
+            "ON DUPLICATE KEY UPDATE seq = LAST_INSERT_ID(seq + 1)")
+    int nextVoucherSeq(@Param("dateStr") String dateStr);
+
+    @Select("SELECT LAST_INSERT_ID()")
+    int lastInsertId();
+
     @Insert("INSERT INTO journal_entry(entry_id, entry_date, voucher_no, description, total_debit, total_credit, status, version) " +
             "VALUES(#{entryId}, #{entryDate}, #{voucherNo}, #{description}, #{total}, #{total}, 'POSTED', 0)")
     int insertEntry(@Param("entryId") String entryId,

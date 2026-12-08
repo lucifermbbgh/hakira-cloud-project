@@ -60,6 +60,9 @@ public class EntryServiceImpl implements IEntryService {
     private final AccountingPeriodMapper accountingPeriodMapper;
     private final IAuditService auditService;
 
+    @org.springframework.beans.factory.annotation.Value("${hakira.entry.allow-posted-void:false}")
+    private boolean allowPostedVoid;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public JournalEntryResponse postEntry(JournalEntryRequest request) {
@@ -141,13 +144,24 @@ public class EntryServiceImpl implements IEntryService {
     }
 
     @Override
-    public List<JournalEntryResponse> searchEntries(EntrySearchRequest request) {
-        List<JournalEntry> entries = journalEntryMapper.search(
+    public com.hakira.common.pojo.common.PageResult<JournalEntryResponse> searchEntries(EntrySearchRequest request) {
+        int page = request.getPage() == null || request.getPage() < 1 ? 1 : request.getPage();
+        int size = request.getSize() == null || request.getSize() < 1 ? 20 : Math.min(request.getSize(), 200);
+        int offset = (page - 1) * size;
+
+        long total = journalEntryMapper.countSearch(
                 request.getFromDate(), request.getToDate(),
                 request.getAccountCode(), request.getStatus());
-        return entries.stream()
+        if (total == 0) {
+            return com.hakira.common.pojo.common.PageResult.of(List.of(), 0, page, size);
+        }
+        List<JournalEntry> entries = journalEntryMapper.searchPage(
+                request.getFromDate(), request.getToDate(),
+                request.getAccountCode(), request.getStatus(), offset, size);
+        List<JournalEntryResponse> items = entries.stream()
                 .map(e -> buildResponse(e, journalEntryLineMapper.selectByEntryId(e.getEntryId(), e.getEntryDate())))
                 .collect(Collectors.toList());
+        return com.hakira.common.pojo.common.PageResult.of(items, total, page, size);
     }
 
     /** 头 + 行 -> 响应对象 */
@@ -210,7 +224,7 @@ public class EntryServiceImpl implements IEntryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public JournalEntryResponse reverseEntry(String entryId) {
+    public JournalEntryResponse reverseEntry(String entryId, String reason) {
         // 1. 查询原分录
         JournalEntry entry = journalEntryMapper.selectByEntryId(entryId);
         if (entry == null) {
@@ -229,9 +243,10 @@ public class EntryServiceImpl implements IEntryService {
                 .stream()
                 .collect(Collectors.groupingBy(JournalEntryLineAux::getLineId));
 
-        // 5. 生成反向分录头
+        // 5. 生成反向分录头（冲销凭证记在当前期间，须校验当前期间未结账）
         String reverseId = IdGeneratorUtil.getId();
         LocalDate reverseDate = LocalDate.now();
+        checkPeriodWritable(reverseDate);
         JournalEntry reverse = new JournalEntry();
         reverse.setEntryId(reverseId);
         reverse.setEntryDate(reverseDate);
@@ -273,14 +288,25 @@ public class EntryServiceImpl implements IEntryService {
 
         log.info("冲销成功: 原凭证={}, 冲销凭证={}", entryId, reverseId);
         auditService.record("REVERSE_ENTRY", "JOURNAL_ENTRY", entryId,
-                "冲销凭证=" + reverse.getVoucherNo());
+                "冲销凭证=" + reverse.getVoucherNo()
+                        + (reason == null || reason.isBlank() ? "" : "，原因：" + reason));
         return buildResponse(reverse, reverseLines);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public JournalEntryResponse voidEntry(String entryId) {
+    public JournalEntryResponse voidEntry(String entryId, String reason) {
+        JournalEntry entry = journalEntryMapper.selectByEntryId(entryId);
+        if (entry == null) {
+            throw new BizException(BizErrorCode.ENTRY_NOT_FOUND, entryId);
+        }
+        if (STATUS_POSTED.equals(entry.getStatus()) && !allowPostedVoid) {
+            throw new BizException(BizErrorCode.ENTRY_STATUS_INVALID,
+                    "POSTED 凭证不允许作废，请使用冲销");
+        }
         changeStatus(entryId, Set.of(STATUS_POSTED, STATUS_DRAFT), STATUS_VOID);
+        auditService.record("VOID_ENTRY", "JOURNAL_ENTRY", entryId,
+                "作废" + (reason == null || reason.isBlank() ? "" : "，原因：" + reason));
         return getEntry(entryId);
     }
 
@@ -288,6 +314,7 @@ public class EntryServiceImpl implements IEntryService {
     @Transactional(rollbackFor = Exception.class)
     public JournalEntryResponse submitForApproval(String entryId) {
         changeStatus(entryId, Set.of(STATUS_DRAFT), STATUS_PENDING);
+        auditService.record("SUBMIT_ENTRY", "JOURNAL_ENTRY", entryId, "提交审核");
         return getEntry(entryId);
     }
 
@@ -295,6 +322,7 @@ public class EntryServiceImpl implements IEntryService {
     @Transactional(rollbackFor = Exception.class)
     public JournalEntryResponse approveEntry(String entryId) {
         changeStatus(entryId, Set.of(STATUS_PENDING), STATUS_POSTED);
+        auditService.record("APPROVE_ENTRY", "JOURNAL_ENTRY", entryId, "审核通过");
         return getEntry(entryId);
     }
 
@@ -302,6 +330,7 @@ public class EntryServiceImpl implements IEntryService {
     @Transactional(rollbackFor = Exception.class)
     public JournalEntryResponse rejectEntry(String entryId) {
         changeStatus(entryId, Set.of(STATUS_PENDING), STATUS_DRAFT);
+        auditService.record("REJECT_ENTRY", "JOURNAL_ENTRY", entryId, "审核驳回");
         return getEntry(entryId);
     }
 
@@ -327,18 +356,9 @@ public class EntryServiceImpl implements IEntryService {
             return voucherNo;
         }
         String dateStr = entryDate.format(VOUCHER_DATE_FORMATTER);
-        String maxVoucherNo = journalEntryMapper.selectMaxVoucherNo(dateStr);
-        int seq = 1;
-        if (maxVoucherNo != null && !maxVoucherNo.isEmpty()) {
-            int idx = maxVoucherNo.lastIndexOf('-');
-            if (idx >= 0) {
-                try {
-                    seq = Integer.parseInt(maxVoucherNo.substring(idx + 1)) + 1;
-                } catch (NumberFormatException ignored) {
-                    // 非数字后缀，从 1 开始
-                }
-            }
-        }
+        // 并发安全发号：序列表 + LAST_INSERT_ID，替代 MAX(voucher_no)+1 的竞态写法
+        journalEntryMapper.nextVoucherSeq(dateStr);
+        int seq = journalEntryMapper.lastInsertId();
         return String.format("PZ-%s-%03d", dateStr, seq);
     }
 

@@ -11,10 +11,23 @@ spring:
       config:
         server-addr: 127.0.0.1:8848
         file-extension: yaml
+    sentinel:
+      transport:
+        dashboard: localhost:8858
+      web-context-unify: false
     gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
       discovery:
         locator:
-          enabled: true
+          # 关闭服务名自动路由：否则 /<service-id>/** 会绕过 JwtAuth 过滤器（S1 安全修复）
+          enabled: false
           lower-case-service-id: true
       routes:
         # Auth routes — pass through to auth service (login pages, OAuth2)
@@ -31,11 +44,30 @@ spring:
             - Path=/user/**
           filters:
             - JwtAuth
+        - id: rbac-api
+          uri: lb://hakira-ledger-auth
+          predicates:
+            - Path=/rbac/**
+          filters:
+            - JwtAuth
         # Entry API
         - id: entry-api
           uri: lb://hakira-ledger-entry
           predicates:
             - Path=/entry/**
+          filters:
+            - JwtAuth
+        # 字典接口（科目/辅助核算）
+        - id: subject-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/subject/**
+          filters:
+            - JwtAuth
+        - id: aux-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/aux/**
           filters:
             - JwtAuth
         # Stock API
@@ -66,8 +98,103 @@ spring:
             - Path=/task/**
           filters:
             - JwtAuth
+        # ---- Phase 9-16 业务路由（实现均在 entry 服务，统一 JWT 校验）----
+        - id: closing-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/closing/**
+          filters:
+            - JwtAuth
+        - id: report-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/report/**
+          filters:
+            - JwtAuth
+        - id: cost-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/cost/**
+          filters:
+            - JwtAuth
+        - id: asset-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/asset/**
+          filters:
+            - JwtAuth
+        - id: aging-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/aging/**
+          filters:
+            - JwtAuth
+        - id: baddebt-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/baddebt/**
+          filters:
+            - JwtAuth
+        - id: budget-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/budget/**
+          filters:
+            - JwtAuth
+        - id: audit-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/audit/**
+          filters:
+            - JwtAuth
+        # 交易域（PHASE-18）：直接指向 trade 服务（本地固定端口）
+        - id: trade-api
+          uri: http://localhost:9040
+          predicates:
+            - Path=/trade/**
+          filters:
+            - JwtAuth
+        # ---- OpenAPI 文档聚合（公开，不鉴权）----
+        - id: docs-auth
+          uri: http://localhost:9010
+          predicates:
+            - Path=/docs/auth/v3/api-docs
+          filters:
+            - RewritePath=/docs/auth/v3/api-docs, /v3/api-docs
+        - id: docs-entry
+          uri: http://localhost:9020
+          predicates:
+            - Path=/docs/entry/v3/api-docs
+          filters:
+            - RewritePath=/docs/entry/v3/api-docs, /v3/api-docs
+        - id: docs-stock
+          uri: http://localhost:9030
+          predicates:
+            - Path=/docs/stock/v3/api-docs
+          filters:
+            - RewritePath=/docs/stock/v3/api-docs, /v3/api-docs
+        - id: docs-trade
+          uri: http://localhost:9040
+          predicates:
+            - Path=/docs/trade/v3/api-docs
+          filters:
+            - RewritePath=/docs/trade/v3/api-docs, /v3/api-docs
 
 # JWT configuration (for gateway validation)
 jwt:
-  secret: hakira-ledger-jwt-secret-key-2024-must-be-at-least-256-bits-long
+  secret: ${JWT_SECRET:hakira-ledger-jwt-secret-key-2024-must-be-at-least-256-bits-long}
   expiration: 86400000  # 24 hours in milliseconds
+
+# OpenAPI 文档聚合（网关统一入口）
+springdoc:
+  swagger-ui:
+    disable-swagger-default-url: true
+    urls:
+      - name: auth（认证）
+        url: /docs/auth/v3/api-docs
+      - name: entry（会计域）
+        url: /docs/entry/v3/api-docs
+      - name: stock（库存）
+        url: /docs/stock/v3/api-docs
+      - name: trade（交易域）
+        url: /docs/trade/v3/api-docs

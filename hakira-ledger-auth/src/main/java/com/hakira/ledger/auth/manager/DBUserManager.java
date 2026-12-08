@@ -3,9 +3,12 @@ package com.hakira.ledger.auth.manager;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.hakira.common.constants.ActStatusEnum;
 import com.hakira.ledger.auth.mapper.HakiraUserMapper;
+import com.hakira.ledger.auth.mapper.RbacMapper;
 import com.hakira.ledger.auth.pojo.dao.HakiraUser;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsPasswordService;
@@ -14,6 +17,8 @@ import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @BelongsProject: hakira-ledger-auth
@@ -28,6 +33,9 @@ import javax.annotation.Resource;
 public class DBUserManager implements UserDetailsManager, UserDetailsPasswordService {
     @Resource
     private HakiraUserMapper HakiraUserMapper;
+
+    @Resource
+    private RbacMapper rbacMapper;
 
     @Override
     public UserDetails updatePassword(UserDetails user, String newPassword) {
@@ -108,15 +116,26 @@ public class DBUserManager implements UserDetailsManager, UserDetailsPasswordSer
 //                    HakiraUserAuthorities
 //            );
 
-            UserDetails user = User.withUsername(HakiraUser.getUsername())
+            List<GrantedAuthority> authorities = new ArrayList<>();
+            List<String> roleCodes = rbacMapper.selectRoleCodesByUserId(HakiraUser.getId());
+            List<String> permCodes = rbacMapper.selectPermCodesByUserId(HakiraUser.getId());
+            for (String role : roleCodes) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
+            }
+            for (String perm : permCodes) {
+                authorities.add(new SimpleGrantedAuthority(perm));
+            }
+            if (authorities.isEmpty()) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+                authorities.add(new SimpleGrantedAuthority("USER_SELECT"));
+            }
+            return User.withUsername(HakiraUser.getUsername())
                     .password(HakiraUser.getPassword())
-                    .disabled(HakiraUser.getStatus() != 1 ? true : false)// 用户是否可用
-                    .credentialsExpired(false)// 用户凭证是否过期
-                    .accountLocked(false)// 用户是否锁定
-                    .roles("USER")// 用户角色
-                    .authorities("USER_SELECT","USER_ADD")// 用户权限
+                    .disabled(!Integer.valueOf(1).equals(HakiraUser.getStatus()))
+                    .credentialsExpired(false)
+                    .accountLocked(false)
+                    .authorities(authorities)
                     .build();
-            return user;
         }
     }
 }

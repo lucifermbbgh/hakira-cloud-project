@@ -6,7 +6,7 @@ spring:
   profiles:
     default: local
   datasource:
-    url: jdbc:mysql://${hakira.db.host}/hakira_ledger?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${hakira.db.host}/${hakira.db.name:hakira_ledger_dev}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${hakira.db.username}
     password: ${hakira.db.password}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -18,6 +18,10 @@ spring:
         password: ${hakira.nacos.password}
         namespace: public
         ephemeral: true #nacos注册服务提供方设置为非临时实例
+    sentinel:
+      transport:
+        dashboard: localhost:8858 #Sentinel Dashboard（预置容器）
+      web-context-unify: false
 #日志监控的指定接口输出级别设置
 logging:
   level:

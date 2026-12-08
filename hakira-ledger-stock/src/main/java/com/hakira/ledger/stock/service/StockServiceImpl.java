@@ -1,5 +1,6 @@
 package com.hakira.ledger.stock.service;
 
+import com.hakira.common.context.UserContext;
 import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.common.util.IdGeneratorUtil;
@@ -10,6 +11,7 @@ import com.hakira.ledger.api.dto.stock.StocktakeRequest;
 import com.hakira.ledger.api.stock.IStockService;
 import com.hakira.ledger.stock.mapper.CostTransferMapper;
 import com.hakira.ledger.stock.mapper.InventoryLotMapper;
+import com.hakira.ledger.stock.mapper.StockAuditLogMapper;
 import com.hakira.ledger.stock.mapper.StockMovementMapper;
 import com.hakira.ledger.stock.mapper.StockSnapshotMapper;
 import com.hakira.ledger.stock.pojo.InventoryLot;
@@ -47,6 +49,7 @@ public class StockServiceImpl implements IStockService {
     private final StockSnapshotMapper stockSnapshotMapper;
     private final InventoryLotMapper inventoryLotMapper;
     private final CostTransferService costTransferService;
+    private final StockAuditLogMapper stockAuditLogMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -99,6 +102,8 @@ public class StockServiceImpl implements IStockService {
 
         log.info("入库成功: movementId={}, itemCode={}, quantity={}, 单价={}, 成本={}, 加权平均={}",
                 movementId, request.getItemCode(), quantity, unitCost, inboundCost, snapshot.getWeightedAvgCost());
+        stockAuditLogMapper.insert("STOCK_INBOUND", UserContext.getOrDefault("system"), "STOCK_MOVEMENT", movementId,
+                "入库 itemCode=" + request.getItemCode() + ", quantity=" + quantity + ", cost=" + inboundCost);
         return buildMovementResponse(movement, now);
     }
 
@@ -139,6 +144,8 @@ public class StockServiceImpl implements IStockService {
 
         log.info("出库成功: movementId={}, itemCode={}, quantity={}, 出库成本={}, 当前库存={}",
                 movementId, request.getItemCode(), quantity, outboundCost, snapshot.getCurrentQuantity());
+        stockAuditLogMapper.insert("STOCK_OUTBOUND", UserContext.getOrDefault("system"), "STOCK_MOVEMENT", movementId,
+                "出库 itemCode=" + request.getItemCode() + ", quantity=" + quantity + ", cost=" + outboundCost);
         return buildMovementResponse(movement, now);
     }
 
@@ -191,6 +198,8 @@ public class StockServiceImpl implements IStockService {
 
         log.info("盘点: itemCode={}, 差异={}, 方向={}, 成本差异={}",
                 request.getItemCode(), diff, direction, diffCost.abs());
+        stockAuditLogMapper.insert("STOCK_STOCKTAKE", UserContext.getOrDefault("system"), "STOCK_MOVEMENT", movementId,
+                "盘点 itemCode=" + request.getItemCode() + ", 差异=" + diff + ", 方向=" + direction);
         return buildMovementResponse(movement, now);
     }
 

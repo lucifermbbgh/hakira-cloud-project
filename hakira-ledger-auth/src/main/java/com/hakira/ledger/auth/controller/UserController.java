@@ -43,8 +43,9 @@ public class UserController {
 
     @GetMapping("/getList")
 //    @PreAuthorize("hasRole('USER')")
-    @PreAuthorize("hasAnyAuthority('USER_SELECT')")
-    public Result<List<HakiraUser>> getList(String queryParams) {
+    @PreAuthorize("hasAnyAuthority('USER_VIEW','USER_SELECT')")
+    public Result<List<HakiraUser>> getList(
+            @RequestParam(value = "queryParams", required = false) String queryParams) {
         try {
             Map<String, Object> inputParams = new HashMap<>();
             if (StringUtils.isNotBlank(queryParams)) {

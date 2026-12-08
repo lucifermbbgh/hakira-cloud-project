@@ -46,6 +46,13 @@ public class FixedAssetController {
         return Result.returnSuccess(fixedAssetService.list());
     }
 
+    @GetMapping("/page")
+    public Result<com.hakira.common.pojo.common.PageResult<FixedAssetResponse>> page(
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return Result.returnSuccess(fixedAssetService.page(page, size));
+    }
+
     @PostMapping("/depreciate")
     public Result<DepreciationResponse> depreciate(@RequestParam("period") String period) {
         return Result.returnSuccess(fixedAssetService.depreciate(period));
