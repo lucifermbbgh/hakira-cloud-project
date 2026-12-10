@@ -9,8 +9,9 @@
 | `docs/INDEX.md` | 文档总索引 |
 | `docs/design/ARCHITECTURE.md` | 总体架构与模块划分 |
 | `docs/design/API-DOCUMENT.md` | **唯一权威**接口文档 |
-| `docs/FRONTEND-KICKOFF.md` | 前端开工清单、分期（FE-0–FE-4）、接口缺口（3.2 节） |
-| `docs/KIMI-HANDOFF-2026-12-08.md` | 前端交接包：FE-0–FE-2 已完成范围、代码地图、实现约定、踩坑、FE-3/FE-4 计划 |
+| `docs/FRONTEND-KICKOFF.md` | 当前前端分期与接口/契约缺口登记 |
+| `docs/frontend/README.md` | **前端工程文档唯一入口**：交付进度、阶段三件套与联合开发约定 |
+| `docs/conventions/COLLABORATION-AGREEMENT.md` | **前后端协作双方必读**：目录边界、接口协调、异步信箱、共享文件锁与握手协议 |
 | `docs/conventions/NAMING-CONVENTIONS.md` / `docs/requirements/VISUALIZATION-REQUIREMENTS.md` | 命名约定 / 页面与数据需求 |
 | `docs/conventions/DOCUMENTATION-STANDARDS.md` / `docs/conventions/目录约定.md` | 文档规范 / 目录与文件放置规则 |
 | `docs/sessions/dsh-session-f7113131-transcript.md` | 前端 FE-0–FE-2 的完整历史对话（含决策与排错过程） |
@@ -18,7 +19,7 @@
 
 ## 运行环境
 
-- 后端服务：gateway 9000 / auth 9010 / entry 9020 / stock 9030 / trade 9040；前端**只能**调用网关 `http://localhost:9000`。
+- 后端服务：gateway 9000 / auth 9010 / entry 9020 / stock 9030 / trade 9040 / task 8086；前端**只能**调用网关 `http://localhost:9000`。
 - 前端：`frontend/`，Node 22 LTS，`npm run dev` → `http://localhost:5173`（`strictPort`，端口占用会失败）。
 - 登录：`POST /login`，`username=admin&password=admin123`，表单格式。
 
@@ -29,7 +30,7 @@
 - `src/api/types/*.ts` 是 `openapi-typescript` 生成物，禁止手改；后端改接口后跑 `npm run typegen`。
 - 交易与字典接口在 OpenAPI 中是 `Map<String,Object>`，由 `src/api/runtime.ts` 运行时适配，字段以真实响应为准。
 - 金额统一 `formatAmount` + `decimal.js`；日期用 `formatDate`/`formatDateTime`；状态用 `StatusTag`；每页需 loading/空态/错误提示。
-- 分页只有 `POST /entry/search` 支持，不得伪造服务端分页；缺口接口登记到 `docs/FRONTEND-KICKOFF.md` 3.2 节，用空态占位，**禁止造假数据**。
+- 分页只能用于文档和真实契约明确支持的接口（当前已验证 `POST /entry/search`、`GET /audit/logs/page`），不得伪造服务端分页；缺口接口登记到 `docs/FRONTEND-KICKOFF.md` 第 2 节，用空态占位，**禁止造假数据**。
 - 校验：`npm run typecheck` → `npm run test:unit` → `npm run build` → `npm run test:e2e`（E2E 复用已启动的 5173）。
 - 自动化测试**不执行**凭证保存/提交/审核/冲销/作废等后端写操作。
 
@@ -40,7 +41,7 @@
 
 ## 文档规范（强制）
 
-- 阶段只写 `PHASE-{NN}`，禁止路线代号与英文 Phase 写法；
+- 阶段只写 `PHASE1-{NN}`（一期）或 `PHASE2-{NN}`（二期），禁止路线代号与英文 Phase 写法；
 - 优先级只写 阻断/高/中/低，禁止 P 编号；
 - 前端阶段只写 `FE-0`–`FE-4`；
 - 新增/改名文档必须登记 `docs/INDEX.md`，并遵循 `docs/conventions/DOCUMENTATION-STANDARDS.md`；
