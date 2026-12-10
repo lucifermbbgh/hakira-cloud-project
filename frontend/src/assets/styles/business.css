@@ -1,0 +1,84 @@
+.dashboard-notice, .page-notice { margin-bottom: 18px; }
+.reconcile-panel { margin-top: 18px; }
+.panel-link { color: var(--app-primary); font-size: 12px; font-weight: 400; }
+.chart-note { margin: 6px 0 0; color: var(--app-muted); text-align: center; font-size: 11px; }
+.quantity-text { display: block; text-align: right; font-variant-numeric: tabular-nums; }
+.metric-card__hint .money-text { display: inline; color: inherit; }
+.reconcile-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.reconcile-item { padding: 18px; border: 1px solid var(--app-border); border-radius: 10px; background: #fafbfe; }
+.reconcile-item__heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.reconcile-item dl { margin: 0; }
+.reconcile-item dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.reconcile-item dt { color: var(--app-muted); font-size: 12px; }
+.reconcile-item dd { min-width: 120px; margin: 0; font-weight: 550; }
+.reconcile-toolbar { display: flex; align-items: center; gap: 12px; }
+.reconcile-toolbar > span:first-child { color: #52617d; font-size: 13px; }
+.reconcile-positions { margin-bottom: 18px; }
+.form-alert { margin-bottom: 16px; }
+.voucher-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.voucher-form-description { grid-column: 1 / -1; }
+.voucher-lines-form-item .el-form-item__content { display: block; }
+.voucher-lines-editor { width: 100%; overflow-x: auto; }
+.voucher-lines-table { min-width: 850px; }
+.voucher-lines-table .el-select { width: 100%; }
+.amount-input .el-input__inner { text-align: right; font-variant-numeric: tabular-nums; }
+.aux-editor { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)); gap: 14px; padding: 16px 24px; background: #f8faff; }
+.aux-editor__item { display: flex; flex-direction: column; gap: 6px; }
+.aux-editor__item label { color: var(--app-muted); font-size: 12px; }
+.voucher-lines-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-top: 14px; }
+.aux-hint { color: var(--app-muted); font-size: 11px; }
+.voucher-totals { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+.voucher-totals > span { display: flex; align-items: center; gap: 8px; color: var(--app-muted); font-size: 12px; }
+.voucher-totals .money-text { min-width: 90px; color: #17233c; font-size: 14px; font-weight: 600; }
+.voucher-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 18px; border-top: 1px solid var(--app-border); }
+.balance-success { color: #199d78; font-size: 12px; }
+.balance-error { color: #d74b54; font-size: 12px; }
+.voucher-link { font-weight: 600; }
+.voucher-detail-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.voucher-detail-heading__label { color: var(--app-muted); font-size: 11px; }
+.voucher-detail-heading h2 { margin: 5px 0 0; font-size: 22px; }
+.voucher-detail-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.detail-lines-card { margin-top: 18px; }
+.subject-cell { display: flex; flex-direction: column; gap: 3px; }
+.subject-cell span { color: var(--app-muted); font-size: 12px; }
+.entry-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.aux-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.report-filter { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.report-filter .el-form-item { margin-bottom: 0; }
+.report-filter > span { font-size: 11px; }
+.ledger-expand { padding: 12px 18px; background: #f8faff; }
+.statement-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 4px 0 18px; }
+.statement-heading > div { display: flex; align-items: baseline; gap: 14px; }
+.statement-heading strong { font-size: 17px; }
+.statement-heading span { color: var(--app-muted); font-size: 12px; }
+.balance-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+.balance-totals > div { padding: 14px 18px; border-radius: 8px; background: #f6f8fd; }
+.balance-totals span { color: var(--app-muted); font-size: 12px; }
+.balance-totals .money-text { margin-top: 7px; text-align: left; font-size: 18px; font-weight: 650; }
+.balance-sections { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+.balance-sections h3 { margin: 0 0 10px; font-size: 14px; }
+.el-table .statement-emphasize { --el-table-tr-bg-color: #f0f4ff; font-weight: 650; }
+.audit-distribution-grid { margin-top: 18px; }
+.audit-recent-runs { margin-top: 18px; }
+.audit-open-count { color: #d74b54; }
+.audit-limit-note { align-self: center; margin-bottom: 12px; font-size: 12px; }
+.ack-finding-summary { margin-bottom: 20px; padding: 14px 16px; border-radius: 8px; background: #f6f8fd; }
+.ack-finding-summary > span { display: block; margin-top: 5px; color: var(--app-muted); font-size: 12px; word-break: break-all; }
+.ack-finding-summary p { margin: 10px 0 0; color: #52617d; font-size: 13px; line-height: 1.6; }
+.trace-steps { margin-bottom: 22px; padding: 18px 20px; border: 1px solid var(--app-border); border-radius: 12px; background: #fff; }
+.template-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; }
+.reconciliation-results { margin-top: 18px; }
+.el-table .is-selected-run { --el-table-tr-bg-color: #edf1ff; }
+
+@media (max-width: 1200px) {
+  .balance-sections { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .reconcile-list { grid-template-columns: 1fr; }
+  .voucher-form-grid { grid-template-columns: 1fr; }
+  .voucher-form-description { grid-column: auto; }
+  .aux-editor { grid-template-columns: 1fr 1fr; }
+  .voucher-form-footer, .report-filter { align-items: flex-start; flex-direction: column; }
+  .voucher-totals { width: 100%; margin-left: 0; flex-wrap: wrap; }
+  .balance-totals { grid-template-columns: 1fr; }
+}

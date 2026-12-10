@@ -1,0 +1,50 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AUTH_UNAUTHORIZED_EVENT } from '@/api/http'
+import router from '@/router'
+import { useAuthStore } from '@/stores/auth'
+import { clearAuth, saveAuth } from '@/utils/authStorage'
+
+describe('认证路由', () => {
+  beforeEach(() => {
+    const values = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    })
+    window.scrollTo = vi.fn()
+    clearAuth()
+    setActivePinia(createPinia())
+  })
+
+  it('未登录跳登录，登录后访问受保护路由，401 自动退出', async () => {
+    await router.replace('/login')
+    await router.push('/trade/positions')
+    expect(router.currentRoute.value.name).toBe('Login')
+    expect(router.currentRoute.value.query.redirect).toBe('/trade/positions')
+
+    saveAuth('test-token', 'admin')
+    const auth = useAuthStore()
+    auth.token = 'test-token'
+    auth.username = 'admin'
+    await router.push('/trade/positions')
+    expect(router.currentRoute.value.name).toBe('TradePositions')
+
+    await router.push('/audit/dashboard')
+    expect(router.currentRoute.value.name).toBe('AuditDashboard')
+
+    await router.push('/accounting/report-templates')
+    expect(router.currentRoute.value.name).toBe('ReportTemplates')
+
+    await router.push('/accounting/reconciliation-runs')
+    expect(router.currentRoute.value.name).toBe('BatchReconciliation')
+
+    window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT))
+    await flushPromises()
+    expect(auth.isAuthenticated).toBe(false)
+    expect(router.currentRoute.value.name).toBe('Login')
+  })
+})
