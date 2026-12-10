@@ -108,4 +108,4 @@
 - [x] 坏账核销接口（`/baddebt/writeoff`，挂 CUSTOMER 维度）
 - [x] 坏账收回接口（`/baddebt/recover`，两步分录）
 - [x] 坏账准备余额查询（复用科目余额表 /closing/balance 可查 1231）
-- [ ] 计提比例配置化（当前硬编码，后续可改配置表）
+- [x] 计提比例配置化（已落地 bad_debt_policy 表；2026-12-10 审计修正）

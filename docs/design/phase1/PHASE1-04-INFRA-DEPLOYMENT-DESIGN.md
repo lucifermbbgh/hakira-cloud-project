@@ -8,6 +8,9 @@
 
 ## 一、阶段目标
 
+> **2026-12-10 设计审计补记**：应用服务已增加根目录 docker-compose.yml（gateway/auth/entry/stock/trade/task），基础设施仍用 file/docker-compose-infra.yml，并新增 Kafka（一期审计目标栈）。本阶段原始部署方式未覆盖，详见总体设计 §7。
+
+
 完成基础设施容器化部署（MySQL + Nacos），并跑通核心链路冒烟测试，使「登录 → JWT → 分录 → 借贷校验 → 库存联动」链路真正可用。
 
 ## 二、部署架构设计

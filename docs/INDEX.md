@@ -90,6 +90,7 @@ docs/
 | [ARCHITECTURE.md](design/ARCHITECTURE.md) | 模块划分、端口、部署拓扑 |
 | [API-DOCUMENT.md](design/API-DOCUMENT.md) | 唯一接口契约（约定 + 全部接口） |
 | [api/v1.0/README.md](api/v1.0/README.md) | 2026-12-08 接口快照（冻结基线） |
+| [PHASE1-DESIGN-AUDIT-REPORT.md](design/DESIGN-AUDIT-REPORT-2026-12-10.md) | 一期设计审计（Batch 1：PHASE1-01–08） |
 
 ### 阶段总体设计
 
@@ -97,12 +98,12 @@ docs/
 |------|------|------|------|
 | PHASE1-01 | 模块架构重构 | ✅ | [设计](design/phase1/PHASE1-01-MODULE-REFACTOR-DESIGN.md) |
 | PHASE1-02 | 复式记账核心 | ✅ | [设计](design/phase1/PHASE1-02-LEDGER-CORE-DESIGN.md) |
-| PHASE1-03 | 审批流与批处理 | ⚠️ 框架就绪 | [设计](design/phase1/PHASE1-03-WORKFLOW-BATCH-DESIGN.md) |
+| PHASE1-03 | 审批流与批处理 | ⚠️ 批处理完成；Flowable 接入中 | [设计](design/phase1/PHASE1-03-WORKFLOW-BATCH-DESIGN.md) |
 | PHASE1-04 | 基础设施部署 | ✅ | [设计](design/phase1/PHASE1-04-INFRA-DEPLOYMENT-DESIGN.md) |
 | PHASE1-05 | 持久化与安全 | ✅ | [设计](design/phase1/PHASE1-05-PERSISTENCE-OPTIMIZATION-DESIGN.md) |
-| PHASE1-06 | 大数据分析层 | ⚠️ 基建完成 | [设计](design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) |
+| PHASE1-06 | 大数据分析层 | ❌ 审计作业未完成 | [设计](design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) |
 | PHASE1-07 | 科目与辅助核算 | ✅ | [设计](design/phase1/PHASE1-07-ACCOUNT-SUBJECT-DESIGN.md) |
-| PHASE1-08 | 凭证管理深化 | ✅ | [设计](design/phase1/PHASE1-08-VOUCHER-MANAGEMENT-DESIGN.md) |
+| PHASE1-08 | 凭证管理深化 | ✅ 核心完成；Flowable 归 03 | [设计](design/phase1/PHASE1-08-VOUCHER-MANAGEMENT-DESIGN.md) |
 | PHASE1-09 | 期末结账 | ✅ | [设计](design/phase1/PHASE1-09-PERIOD-END-CLOSING-DESIGN.md) |
 | PHASE1-10 | 财务报表 | ⚠️ 增强待做 | [设计](design/phase1/PHASE1-10-FINANCIAL-STATEMENTS-DESIGN.md) |
 | PHASE1-11 | 成本核算 | ✅ | [设计](design/phase1/PHASE1-11-COST-ACCOUNTING-DESIGN.md) |

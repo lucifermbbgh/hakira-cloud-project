@@ -99,8 +99,10 @@
 
 ## 八、阶段验收标准
 
-- [x] Flink JobManager/TaskManager 正常运行
-- [x] Spark Master/Worker 正常运行
-- [x] Spark 对账作业跑通（能读 MySQL 校验平衡）
-- [x] Flink 流式作业跑通
-- [x] 搭建过程记录到详细设计文档
+- [ ] Flink JobManager/TaskManager 正常运行（本地验证环境，不作为一期交付）
+- [ ] Spark Master/Worker 正常运行（本地验证环境，不作为一期交付）
+- [ ] Spark 对账作业跑通（一期审计作业未实现）
+- [ ] Flink 流式审计作业跑通（一期审计作业未实现）
+- [x] 搭建过程记录到详细设计文档（历史记录）
+
+> 2026-12-10 设计审计：原清单把“集群可启动”误写成“作业跑通”；一期只验收审计作业，上述作业项未完成。
