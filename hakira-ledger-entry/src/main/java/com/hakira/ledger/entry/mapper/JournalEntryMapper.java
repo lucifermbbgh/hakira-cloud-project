@@ -32,6 +32,10 @@ public interface JournalEntryMapper {
                      @Param("status") String status,
                      @Param("version") int version);
 
+    @Update("UPDATE journal_entry SET workflow_instance_id = #{processInstanceId} WHERE entry_id = #{entryId}")
+    int updateWorkflowInstance(@Param("entryId") String entryId,
+                               @Param("processInstanceId") String processInstanceId);
+
     @Select("SELECT MAX(voucher_no) FROM journal_entry WHERE voucher_no LIKE CONCAT('PZ-', #{dateStr}, '-%')")
     String selectMaxVoucherNo(@Param("dateStr") String dateStr);
 

@@ -19,7 +19,7 @@
 
 ## 运行环境
 
-- 后端服务：gateway 9000 / auth 9010 / entry 9020 / stock 9030 / trade 9040 / task 8086；前端**只能**调用网关 `http://localhost:9000`。
+- 后端服务：gateway 9000 / auth 9010 / entry 9020 / stock 9030 / trade 9040 / workflow 8085 / task 8086；前端**只能**调用网关 `http://localhost:9000`。
 - 前端：`frontend/`，Node 22 LTS，`npm run dev` → `http://localhost:5173`（`strictPort`，端口占用会失败）。
 - 登录：`POST /login`，`username=admin&password=admin123`，表单格式。
 

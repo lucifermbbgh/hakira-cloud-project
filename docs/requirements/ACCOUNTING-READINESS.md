@@ -1,7 +1,7 @@
 # 会计域交付就绪度（ACCOUNTING-READINESS）
 
 > **文档 ID：** DOC-ACCOUNTING-READINESS
-> **版本：** v1.9 · 2026-12-09
+> **版本：** v1.10 · 2026-12-10
 > **状态：** 活跃
 > **范围：** 会计域 PHASE1-01–16、审计规则、RBAC
 > **结论：** 核心可用，但**不能判定“设计/开发/测试/上线全部完成”**；前端可开工，但需按闸门冻结接口。
@@ -28,7 +28,7 @@
 |---|--------|------|------|------|------|----------|------|
 | 01 | 模块架构重构 | ✅ | ✅ | 手工 | ❌ | — | 无 |
 | 02 | 复式记账核心 | ✅ | ✅ | 手工 | ❌ | ✅ | 无 |
-| 03 | 审批流与批处理 | ⚠️ | ⚠️ | 手工 | ❌ | ⚠️ | 批处理对账 ✅；Flowable 仍未接 entry |
+| 03 | 审批流与批处理 | ✅ | ✅ | 手工 | ❌ | ✅ | 批处理对账 ✅；Flowable 单级已接 entry；多级二期 |
 | 04 | 基础设施部署 | ✅ | ✅ | 手工 | ❌ | — | 无 |
 | 05 | 持久化与安全 | ✅ | ✅ | 手工 | ❌ | — | 无 |
 | 06 | 大数据分析层 | ✅ | ❌ | 手工 | ❌ | ❌ | Flink/Spark 仅 2 个启动类 |
@@ -91,13 +91,13 @@
 
 | 页面 | 原因 |
 |------|------|
-| 审批流 | Flowable 未接；按本地状态机做，或暂不做 |
+| 审批流 | Flowable 单级已接；entry approve/reject 兼容；多级二期 |
 | 批处理/大数据 | P2/非会计前端范围 |
 
 ### 建议
 
 - 会计域 API 可冻结 v1.0，Kimi 一次性做会计前端；
-- P2（报表导出/多准则、Flowable）作为后续质量项，不阻塞前端。
+- P2（报表导出/多准则）作为后续质量项，不阻塞前端；Flowable 单级已完成。
 
 ---
 
@@ -124,7 +124,7 @@
 |------|-------|------|----------------|------|------|
 | 报表模板化 | PHASE1-10 财务报表体系 | `hakira-ledger-entry` | `ReportServiceImpl`、`ReportTemplateService`、`ReportTemplateMapper`、`ReportController`；`/report/templates` | ✅ 模板表 + 查询/保存 + CSV 导出；多准则待补 | 1 |
 | 批处理对账 | PHASE1-03 审批流与批处理 | `hakira-ledger-task` | `ReconciliationService`、`DailyReconciliationJob`、`ReconciliationController`；`/task/reconciliation/*` | ✅ 已落地：业务库 JdbcTemplate + 4 条规则 + 运行/结果表 | 0（已完成） |
-| Flowable 审批 | PHASE1-03 + PHASE1-08 凭证管理 | `hakira-ledger-workflow` + `hakira-ledger-entry` | `ApprovalController`、`LedgerValidationDelegate`；`EntryServiceImpl`、`EntryController` | workflow 为 H2 demo；entry 用本地状态机，未接 Flowable | 3–5 |
+| Flowable 审批 | PHASE1-03 + PHASE1-08 凭证管理 | `hakira-ledger-workflow` + `hakira-ledger-entry` | `ApprovalController`、`WorkflowCallbackService`；`EntryServiceImpl`、`EntryController` | ✅ 单级已接 entry；MySQL/Nacos；多级二期 | 0（已完成） |
 
 > 以上为 P2 质量/可选能力，不阻塞会计前端；若要做，建议在前端 FE-3/FE-4 之后排。
 
@@ -144,3 +144,4 @@
 | v1.7 | 2026-12-08 | PHASE1-03 批处理对账落地（4 规则 + 结果表） |
 | v1.8 | 2026-12-08 | PHASE1-10 报表模板化：利润表科目映射可配置 |
 | v1.9 | 2026-12-09 | 三大报表 CSV 导出 |
+| v1.10 | 2026-12-10 | PHASE1-03 Flowable 单级接入完成 |

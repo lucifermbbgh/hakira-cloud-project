@@ -72,6 +72,7 @@ run_sql phase21_cashflow_aux.sql
 run_sql phase22_baddebt_policy.sql
 run_sql phase3_reconciliation.sql
 run_sql phase10_report_template.sql
+run_sql phase3_workflow_instance.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "

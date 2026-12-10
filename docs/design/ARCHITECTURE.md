@@ -229,8 +229,8 @@ gateway 校验 JWT → 放行/401
 
 | 状态 | 段数 | PHASE |
 |------|------|-------|
-| ✅ 完成 | 12 | PHASE1-01/02/04/05/07/08/09/11/12/13/14/16 |
-| ⚠️ 部分 | 3 | PHASE1-03（Flowable）、PHASE1-10（报表增强）、PHASE1-15（预算分页） |
+| ✅ 完成 | 13 | PHASE1-01/02/03/04/05/07/08/09/11/12/13/14/16（03 为后端单级） |
+| ⚠️ 部分 | 2 | PHASE1-10（报表增强）、PHASE1-15（预算分页） |
 | ❌ 未完成 | 1 | PHASE1-06（Kafka/Flink/PySpark 审计作业） |
 
 一期关键口径：
@@ -248,7 +248,7 @@ gateway 校验 JWT → 放行/401
 ```
 PHASE1-01  ── 模块架构重构（market→ledger）                  ✅
 PHASE1-02  ── 会计复式记账核心业务（ledger-core）             ✅
-PHASE1-03  ── 审批流与批处理（Flowable + Quartz + Batch）     ⚠️
+PHASE1-03  ── 审批流与批处理（Flowable + Quartz + Batch）     ✅
 PHASE1-04  ── 基础设施部署与冒烟测试（MySQL + Nacos）         ✅
 PHASE1-05  ── 数据持久化与安全优化                            ✅
 PHASE1-06  ── 大数据分析层（Flink + Spark）                  ⚠️
@@ -319,7 +319,7 @@ PHASE1-16 ── 审计合规与系统治理（审计日志/数据追溯）     
 | entry | 9020 |
 | stock | 9030 |
 | trade | 9040 |
-| workflow（Flowable demo） | 8085 |
+| workflow（Flowable，MySQL） | 8085 |
 | task（Quartz + Batch） | 8086 |
 | config（Nacos 配置样例） | 3377 |
 

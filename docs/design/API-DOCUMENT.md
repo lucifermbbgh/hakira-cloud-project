@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.14 · 2026-12-10
+> **版本：** v3.15 · 2026-12-10
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -293,9 +293,10 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | /workflow/approval/start | 发起审批（Flowable demo） |
-| GET | /workflow/approval/tasks | 待办任务 |
-| POST | /workflow/approval/complete/{taskId} | 完成任务 |
+| POST | /workflow/approval/start | 发起审批（body 必填 entryId；返回 processInstanceId） |
+| GET | /workflow/approval/tasks?group=manager | 待办任务 |
+| POST | /workflow/approval/complete/{taskId} | 按 taskId 完成任务（兼容旧入口） |
+| POST | /workflow/approval/complete-by-entry/{entryId}?approved= | 按 entryId 完成审批（entry 内部使用） |
 | POST | /task/reconciliation/run | 手动触发对账（4 条真实 SQL 规则） |
 | GET | /task/reconciliation/runs | 最近对账运行记录 |
 | GET | /task/reconciliation/results?runId= | 对账规则结果；不传 runId 取最近一次 |
@@ -381,3 +382,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.12 | 2026-12-08 | PHASE1-10 报表模板：利润表行次-科目映射可配置 |
 | v3.13 | 2026-12-09 | 三大报表 CSV 导出 |
 | v3.14 | 2026-12-10 | task 接入 springdoc；网关补 task OpenAPI 路由 |
+| v3.15 | 2026-12-10 | PHASE1-03 Flowable 接入 entry：审批/驳回回调、开关回退 |

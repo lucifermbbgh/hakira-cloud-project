@@ -44,8 +44,30 @@ services:
     environment:
       TZ: Asia/Shanghai
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+      WORKFLOW_ENABLED: "true"
+      WORKFLOW_URL: http://workflow:8085
+      WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
     ports:
       - "9020:9020"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  workflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-workflow/target/hakira-ledger-workflow-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_workflow
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+      HAKIRA_ENTRY_URL: http://entry:9020
+      WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
+      HAKIRA_DB_PASSWORD: root
+    ports:
+      - "8085:8085"
     networks:
       - hakira_ledger_net
     restart: unless-stopped

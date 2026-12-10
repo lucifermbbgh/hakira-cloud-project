@@ -33,4 +33,7 @@ public interface IEntryService {
 
     /** 审核驳回（PENDING → DRAFT） */
     JournalEntryResponse rejectEntry(String entryId);
+
+    /** Flowable 审批回调：通过 → POSTED，驳回 → DRAFT（幂等） */
+    JournalEntryResponse handleApprovalCallback(String entryId, boolean approved, String processInstanceId);
 }

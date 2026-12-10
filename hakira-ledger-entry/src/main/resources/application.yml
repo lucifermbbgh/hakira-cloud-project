@@ -51,3 +51,9 @@ mybatis:
   mapper-locations: classpath:mapper/*.xml
   configuration:
     map-underscore-to-camel-case: true
+
+# PHASE1-03 Flowable 审批开关；false 时保持本地状态机
+workflow:
+  enabled: ${WORKFLOW_ENABLED:false}
+  url: ${WORKFLOW_URL:http://localhost:8085}
+  callback-token: ${WORKFLOW_CALLBACK_TOKEN:hakira-workflow-dev}

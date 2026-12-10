@@ -98,7 +98,7 @@ docs/
 |------|------|------|------|
 | PHASE1-01 | 模块架构重构 | ✅ | [设计](design/phase1/PHASE1-01-MODULE-REFACTOR-DESIGN.md) |
 | PHASE1-02 | 复式记账核心 | ✅ | [设计](design/phase1/PHASE1-02-LEDGER-CORE-DESIGN.md) |
-| PHASE1-03 | 审批流与批处理 | ⚠️ 批处理完成；Flowable 接入中 | [设计](design/phase1/PHASE1-03-WORKFLOW-BATCH-DESIGN.md) |
+| PHASE1-03 | 审批流与批处理 | ✅ 后端单级完成；多级二期 | [设计](design/phase1/PHASE1-03-WORKFLOW-BATCH-DESIGN.md) |
 | PHASE1-04 | 基础设施部署 | ✅ | [设计](design/phase1/PHASE1-04-INFRA-DEPLOYMENT-DESIGN.md) |
 | PHASE1-05 | 持久化与安全 | ✅ | [设计](design/phase1/PHASE1-05-PERSISTENCE-OPTIMIZATION-DESIGN.md) |
 | PHASE1-06 | 大数据分析层 | ❌ 审计作业未完成 | [设计](design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) |
