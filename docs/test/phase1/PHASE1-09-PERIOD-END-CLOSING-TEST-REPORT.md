@@ -1,7 +1,7 @@
-# PHASE-09 期末结账与账务结转 — 测试报告
+# PHASE1-09 期末结账与账务结转 — 测试报告
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-09 · 期末结账
+> **阶段：** PHASE1-09 · 期末结账
 > **状态：** ✅ 已完成
 > **验证方式：** ad-hoc 运行时验证（`mktemp /tmp/hermes-verify-XXXXXX.sh` + 重启 entry fresh 验证）
 

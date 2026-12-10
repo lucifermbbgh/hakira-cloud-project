@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-01 模块架构重构方案设计
+# hakira-cloud-project — PHASE1-01 模块架构重构方案设计
 
-> **阶段：** PHASE-01 · 模块架构重构（market → ledger）
+> **阶段：** PHASE1-01 · 模块架构重构（market → ledger）
 > **状态：** ✅ 已完成
 > **关联提交：** ecd23a61 · 33ce32da · bb884f85 · b3347764
 

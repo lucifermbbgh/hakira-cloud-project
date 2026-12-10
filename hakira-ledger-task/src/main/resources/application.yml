@@ -23,3 +23,11 @@ spring:
             instanceName: HakiraScheduler
           threadPool:
             threadCount: 5
+
+# 业务库（ledger）独立 JdbcTemplate，避免 Spring Batch 元数据表写进业务库
+hakira:
+  business:
+    datasource:
+      url: ${HAKIRA_DB_URL:jdbc:mysql://127.0.0.1:3307/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+      username: ${HAKIRA_DB_USER:root}
+      password: ${HAKIRA_DB_PASSWORD:root}

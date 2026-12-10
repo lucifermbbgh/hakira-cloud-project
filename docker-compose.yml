@@ -1,0 +1,107 @@
+# 应用服务 Docker Compose（依赖 file/docker-compose-infra.yml 创建的网络）
+# 使用前先执行：mvn -DskipTests package
+# 启动：docker compose up -d --build
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-gateway/target/hakira-ledger-gateway-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_gateway
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+    ports:
+      - "9000:9000"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  auth:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-auth/target/hakira-ledger-auth-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_auth
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+    ports:
+      - "9010:9010"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  entry:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-entry/target/hakira-ledger-entry-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_entry
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+    ports:
+      - "9020:9020"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  stock:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-stock/target/hakira-ledger-stock-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_stock
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+    ports:
+      - "9030:9030"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  trade:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-trade/target/hakira-ledger-trade-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_trade
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+    ports:
+      - "9040:9040"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  task:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-task/target/hakira-ledger-task-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_task
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"hakira_ledger_nacos:8848"}}}'
+      HAKIRA_DB_URL: jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      HAKIRA_DB_USER: root
+      HAKIRA_DB_PASSWORD: root
+    ports:
+      - "8086:8086"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+networks:
+  hakira_ledger_net:
+    name: hakira_ledger_net
+    external: true

@@ -1,9 +1,9 @@
-# PHASE-09 期末结账与账务结转 — 详细设计
+# PHASE1-09 期末结账与账务结转 — 详细设计
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-09 · 期末结账
+> **阶段：** PHASE1-09 · 期末结账
 > **状态：** ✅ 已完成
-> **前置：** PHASE-09-PERIOD-END-CLOSING-DESIGN.md
+> **前置：** PHASE1-09-PERIOD-END-CLOSING-DESIGN.md
 
 ---
 

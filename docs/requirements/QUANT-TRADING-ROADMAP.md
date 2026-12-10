@@ -192,18 +192,18 @@
 
 | 阶段 | 周次 | 日期 | 交付物 | 验收 |
 |------|------|------|--------|------|
-| **PHASE-17（PHASE-17）模拟器** | W01–W02 | 12-08 ~ 12-21 | 标的配置、撮合、费用、T+1、账户/持仓、blotter.csv + events.jsonl | 100 笔成交：现金/持仓自洽，边界场景（涨跌停、部分成交）正确拒绝或成交<br>📄 [设计](../design/PHASE-17-TRADE-SIMULATOR-DESIGN.md) · [详设](../detailed-design/PHASE-17-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试](../test/PHASE-17-TRADE-SIMULATOR-TEST-REPORT.md) |
+| **PHASE2-01模拟器** | W01–W02 | 12-08 ~ 12-21 | 标的配置、撮合、费用、T+1、账户/持仓、blotter.csv + events.jsonl | 100 笔成交：现金/持仓自洽，边界场景（涨跌停、部分成交）正确拒绝或成交<br>📄 [设计](../design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md) |
 
-> **PHASE-19 进展（2026-12-07）**：8 条规则 + 三张表（audit_rule/finding/run）已落地；干净数据命中 0，注入 4 类异常全部检出，重复跑批幂等，处置接口可用，定时任务 5 分钟自动执行。详见 [测试报告](../test/PHASE-19-AUDIT-RULES-TEST-REPORT.md)。
+> **PHASE2-03 进展（2026-12-07）**：8 条规则 + 三张表（audit_rule/finding/run）已落地；干净数据命中 0，注入 4 类异常全部检出，重复跑批幂等，处置接口可用，定时任务 5 分钟自动执行。详见 [测试报告](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md)。
 
-> **PHASE-18 进展（2026-12-07）**：模块 `hakira-ledger-trade` 完成；dev 9040 / uat 9041 双库回放 118 笔，借贷平衡、三项对账差额 0、重复回放 118 笔全部幂等。详见 [测试报告](../test/PHASE-18-TRADE-BOOKING-TEST-REPORT.md)。
+> **PHASE2-02 进展（2026-12-07）**：模块 `hakira-ledger-trade` 完成；dev 9040 / uat 9041 双库回放 118 笔，借贷平衡、三项对账差额 0、重复回放 118 笔全部幂等。详见 [测试报告](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md)。
 
 > **进展（2026-12-07）**：交易域 7 张表已建（`file/phase18_trade.sql`）；模拟器核心完成（`trade-sim/`），合成行情 **118 笔成交**，现金/权益恒等式差额 **0.00**，4 项规则单测通过。**待办**：接 AkShare 真实行情、限价单与部分成交。 |
-| **PHASE-18（PHASE-18）记账闭环** | W03–W04 | 12-22 ~ 01-04 | `hakira-ledger-trade` 模块、成交→凭证、幂等、对账报告 | 100 笔全记账；借贷平衡；持仓/成本/现金/已实现盈亏差异 = 0<br>📄 [设计](../design/PHASE-18-TRADE-BOOKING-DESIGN.md) · [详设](../detailed-design/PHASE-18-TRADE-BOOKING-DETAILED-DESIGN.md) · [测试](../test/PHASE-18-TRADE-BOOKING-TEST-REPORT.md) |
-| **PHASE-19（PHASE-19）审计规则** | W05 | 01-05 ~ 01-11 | 8 条规则（先 SQL）、异常报告、audit_log 关联 | 人为制造 8 类异常均能检出<br>📄 [设计](../design/PHASE-19-AUDIT-RULES-DESIGN.md) · [详设](../detailed-design/PHASE-19-AUDIT-RULES-DETAILED-DESIGN.md) · [测试](../test/PHASE-19-AUDIT-RULES-TEST-REPORT.md) |
-| **PHASE-20（PHASE-20）事件化** | W06 | 01-12 ~ 01-18 | outbox + 重放 + 幂等消费 | 重放 10 次，账簿结果不变 |
-| **PHASE-21（PHASE-21）数据与信号** | W07–W09 | 01-19 ~ 02-08 | 行情接入（AkShare）、Parquet/DuckDB 数据层、简单策略、信号表 | 一天自动跑通：信号→订单→成交→凭证→对账 |
-| **PHASE-22（PHASE-22）组合与风控** | W11–W12 | 02-16 ~ 03-01 | 多标的组合、仓位管理、限额/止损、停牌处理 | 组合净值曲线 + 风险指标 + 每日对账 |
+| **PHASE2-02记账闭环** | W03–W04 | 12-22 ~ 01-04 | `hakira-ledger-trade` 模块、成交→凭证、幂等、对账报告 | 100 笔全记账；借贷平衡；持仓/成本/现金/已实现盈亏差异 = 0<br>📄 [设计](../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
+| **PHASE2-03审计规则** | W05 | 01-05 ~ 01-11 | 8 条规则（先 SQL）、异常报告、audit_log 关联 | 人为制造 8 类异常均能检出<br>📄 [设计](../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
+| **PHASE2-04事件化** | W06 | 01-12 ~ 01-18 | outbox + 重放 + 幂等消费 | 重放 10 次，账簿结果不变 |
+| **PHASE2-05数据与信号** | W07–W09 | 01-19 ~ 02-08 | 行情接入（AkShare）、Parquet/DuckDB 数据层、简单策略、信号表 | 一天自动跑通：信号→订单→成交→凭证→对账 |
+| **PHASE2-06组合与风控** | W11–W12 | 02-16 ~ 03-01 | 多标的组合、仓位管理、限额/止损、停牌处理 | 组合净值曲线 + 风险指标 + 每日对账 |
 
 **里程碑**：
 - **M-1（01-04）** 记账闭环验证通过 ← **核心决策点**
@@ -222,7 +222,7 @@
 | 复权价 vs 成交价混用 | 记账金额错 | 数据层同时存 `close` 与 `adj_close`；记账只用真实成交价 |
 | 分红送转/除权 | 持仓与成本失真 | 二期实现；一期样本避开除权日 |
 | 停牌/ST/退市 | 模拟成交不合理 | 标的配置加 `tradable` 标记；停牌日拒单 |
-| 会计口径争议 | 后期返工 | 先按 §9 默认口径，PHASE-18 结束前确认 |
+| 会计口径争议 | 后期返工 | 先按 §9 默认口径，PHASE2-02 结束前确认 |
 | 模拟器与真实规则差异 | 验证结论失真 | 规则表化（涨跌停/费用/T+1 全配置）；二期用真实成交样本回归 |
 | 事件丢失/重复 | 账实不符 | outbox + 幂等键 + 重放测试 |
 
@@ -232,4 +232,4 @@
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
-| v1.0 | 2026-12-07 | 首版：确定 A 股范围、自建模拟器、PHASE-17–22 路线与 12 周排期 |
+| v1.0 | 2026-12-07 | 首版：确定 A 股范围、自建模拟器、PHASE2-01–06 路线与 12 周排期 |

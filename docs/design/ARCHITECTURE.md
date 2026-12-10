@@ -1,12 +1,12 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.2 · 2026-12-08
+> **版本：** v1.3 · 2026-12-10
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
 > **技术栈：** Spring Cloud Alibaba 微服务
-> **文档版本：** v2.0 · 2026-08-15（终版，16 阶段全部完成）
+> **文档版本：** v2.1 · 2026-12-10（一期 16 段，12 完成 / 3 部分 / 1 未完成）
 
 ---
 
@@ -64,13 +64,15 @@
 | 网关 | Spring Cloud Gateway | — | 统一路由 + JWT 校验 |
 | 认证 | Spring Security + JWT | — | 登录认证 + 令牌签发 |
 | 限流熔断 | Sentinel | — | 流控降级 |
-| 消息队列 | RocketMQ | 5.0.0 | 会计事务/顺序/延迟消息 |
+| 消息队列 | Kafka（目标）/ RocketMQ（旧选型） | Kafka 3.x | 审计/交易事件流；RocketMQ 待迁移 |
 | 远程调用 | OpenFeign | — | 服务间调用 |
 | ORM | MyBatis / MyBatis-Plus | 3.0.0 / 3.5.5 | 数据访问 |
 | 数据库 | MySQL | 8.0 | 会计数据存储 |
 | 审批流 | Flowable | — | 工作流引擎 |
 | 批处理 | Spring Batch + Quartz | — | 批量对账 + 定时调度 |
 | 大数据 | Flink / Spark | — | 流式/批式分析 |
+
+> **技术栈审查（2026-12-10）**：消息队列目标统一为 **Kafka**（审计/交易事件流）；RocketMQ 为旧选型，代码与文档在 PHASE1-06 审查/迁移。其余旧选型（如 Hadoop 生态、重复组件）在逐 PHASE 设计审计时登记、统一修正，不允许代码与文档各写一套。
 
 ---
 
@@ -130,7 +132,7 @@ task ──> entry / stock（对账时读分录/库存）
 | `hakira-ledger-auth` | ledger | 认证中心：登录、用户管理、JWT 签发 |
 | `hakira-ledger-entry` | ledger | 分录服务：复式记账（借贷平衡 + 科目校验） |
 | `hakira-ledger-stock` | ledger | 库存服务：入出库流水 + 快照 |
-| `hakira-ledger-trade` | ledger | 交易域：成交记账、持仓、对账（PHASE-18） |
+| `hakira-ledger-trade` | ledger | 交易域：成交记账、持仓、对账（PHASE2-02） |
 | `hakira-ledger-config` | ledger | 配置中心 |
 | `hakira-ledger-mq` | ledger | 消息模块（RocketMQ 已弃用，V3 统一 Kafka；代码保留） |
 | `hakira-ledger-workflow` | ledger | Flowable 审批流 |
@@ -213,41 +215,65 @@ gateway 校验 JWT → 放行/401
 
 > 完整路线图（含依赖关系、阶段目标、关键任务拆解）见 [ROADMAP.md](../requirements/ROADMAP.md)。
 
-### 6.1 会计域 16 阶段（2026-08-15，2026-12-08 修正）
+### 6.0 一期/二期范围基线（2026-12-10）
 
-> PHASE-03 为框架就绪（业务规则待实现）；PHASE-06 为基建完成（Flink/Spark 作业未实现）。
+| 期 | 范围 | PHASE |
+|----|------|-------|
+| **一期** | 会计域全部会计 + 审计；含工作流、大数据审计；仅后端 | **PHASE1-01–16** |
+| **二期（V3）** | 区块链上链记账 + 量化交易平台 | PHASE2-01–06，区块链 PHASE2-07 起 |
+| 前端 | 不参与一期/二期，一期完成后另立 | — |
+
+一期 16 段状态：
+
+| 状态 | 段数 | PHASE |
+|------|------|-------|
+| ✅ 完成 | 12 | PHASE1-01/02/04/05/07/08/09/11/12/13/14/16 |
+| ⚠️ 部分 | 3 | PHASE1-03（Flowable）、PHASE1-10（报表增强）、PHASE1-15（预算分页） |
+| ❌ 未完成 | 1 | PHASE1-06（Kafka/Flink/PySpark 审计作业） |
+
+一期关键口径：
+
+- **Flowable 进一期**，归属 PHASE1-03，是工作流接入实现，不是二期；
+- **PHASE1-06 只做审计作业**（Kafka 事件、Flink 实时规则、PySpark 批量对账），不做通用大数据平台；平台化/工程化放二期；
+- **PHASE1-10 报表增强全部进一期**：多准则、同比/环比、Excel、导出审计；必须先补设计再开发；
+- **一期出口**包含本地 Docker 质量门禁（编译、单测、冒烟、doc-lint），不做云部署；
+- 技术栈旧选型（如 RocketMQ → Kafka）在文档审查中统一修正，代码迁移列入对应 PHASE。
+
+### 6.1 会计域 16 阶段（一期，2026-08-15，2026-12-10 修正）
+
+> PHASE1-03 为 Flowable 接入未完成；PHASE1-06 为大数据审计作业未实现；PHASE1-15 为预算分页待补。
 
 ```
-PHASE-01  ── 模块架构重构（market→ledger）                  ✅
-PHASE-02  ── 会计复式记账核心业务（ledger-core）             ✅
-PHASE-03  ── 审批流与批处理（Flowable + Quartz + Batch）     ⚠️
-PHASE-04  ── 基础设施部署与冒烟测试（MySQL + Nacos）         ✅
-PHASE-05  ── 数据持久化与安全优化                            ✅
-PHASE-06  ── 大数据分析层（Flink + Spark）                  ⚠️
-PHASE-07  ── 会计科目与辅助核算体系（82 科目 + 6 维度）       ✅
-PHASE-08  ── 凭证管理深化（状态机/冲销/自动编号）            ✅
-PHASE-09  ── 期末结账与账务结转（顺序约束/幂等）             ✅
-PHASE-10 ── 财务报表体系（三大报表 + 账簿）                 ✅
-PHASE-11 ── 成本核算（料工费归集/制造费用分配）             ✅
-PHASE-12 ── 固定资产管理（直线法/双倍余额递减折旧）         ✅
-PHASE-13 ── 应收应付与往来账龄（账龄分析/坏账处理）         ✅
-PHASE-14 ── 存货核算与计价（加权平均/FIFO/盘点/结转）       ✅
-PHASE-15 ── 预算管理（编制/监控/差异分析）                  ✅
-PHASE-16 ── 审计合规与系统治理（审计日志/数据追溯）         ✅
+PHASE1-01  ── 模块架构重构（market→ledger）                  ✅
+PHASE1-02  ── 会计复式记账核心业务（ledger-core）             ✅
+PHASE1-03  ── 审批流与批处理（Flowable + Quartz + Batch）     ⚠️
+PHASE1-04  ── 基础设施部署与冒烟测试（MySQL + Nacos）         ✅
+PHASE1-05  ── 数据持久化与安全优化                            ✅
+PHASE1-06  ── 大数据分析层（Flink + Spark）                  ⚠️
+PHASE1-07  ── 会计科目与辅助核算体系（82 科目 + 6 维度）       ✅
+PHASE1-08  ── 凭证管理深化（状态机/冲销/自动编号）            ✅
+PHASE1-09  ── 期末结账与账务结转（顺序约束/幂等）             ✅
+PHASE1-10 ── 财务报表体系（三大报表 + 账簿）                 ⚠️
+PHASE1-11 ── 成本核算（料工费归集/制造费用分配）             ✅
+PHASE1-12 ── 固定资产管理（直线法/双倍余额递减折旧）         ✅
+PHASE1-13 ── 应收应付与往来账龄（账龄分析/坏账处理）         ✅
+PHASE1-14 ── 存货核算与计价（加权平均/FIFO/盘点/结转）       ✅
+PHASE1-15 ── 预算管理（编制/监控/差异分析）                  ⚠️
+PHASE1-16 ── 审计合规与系统治理（审计日志/数据追溯）         ✅
 ```
 
-### 6.2 交易域（PHASE-17–22）
+### 6.2 交易域（二期，PHASE2-01–06）
 
 | 阶段 | 主题 | 状态 |
 |------|------|------|
-| PHASE-17 | 交易模拟器 | 🚧 AkShare 待接 |
-| PHASE-18 | 交易记账适配 | ✅ dev/uat 验证 |
-| PHASE-19 | 审计规则 | ✅ 8 条规则 |
-| PHASE-20–22 | 事件化 / 数据信号 / 组合风控 | ⬜ 预留 |
+| PHASE2-01 | 交易模拟器 | 🚧 AkShare 待接 |
+| PHASE2-02 | 交易记账适配 | ✅ dev/uat 验证 |
+| PHASE2-03 | 审计规则 | ✅ 8 条规则 |
+| PHASE2-04–06 | 事件化 / 数据信号 / 组合风控 | ⬜ 预留 |
 
 详见 [QUANT-TRADING-ROADMAP.md](../requirements/QUANT-TRADING-ROADMAP.md)。
 
-### 6.2 业务能力清单
+### 6.3 业务能力清单
 
 | 业务域 | 能力 | 主要接口 |
 |--------|------|---------|
@@ -261,14 +287,14 @@ PHASE-16 ── 审计合规与系统治理（审计日志/数据追溯）      
 | 预算 | 编制 / 执行监控 / 差异分析 | `/budget/*` |
 | 审计 | 审计日志 / 数据全链路追溯 | `/audit/*` |
 
-### 6.3 后续规划（待单独规划）
+### 6.4 后续规划（待单独规划）
 
-- **审核流对接 Flowable**：当前本地状态机替代，跨服务对接待规划（见 PHASE-08 设计文档 §七）
-- **RBAC 权限 + 多租户**：系统级跨服务改造，待规划（见 PHASE-16 设计文档 §七）
+- **审核流对接 Flowable**：一期 PHASE1-03 完成；当前 entry 仍为本地状态机，接入方案见 PHASE1-03 设计文档
+- **RBAC 权限 + 多租户**：系统级跨服务改造，待规划（见 PHASE1-16 设计文档 §七）
 
 > 前端另开 `hakira-ledger-web` 项目实现，不在本路线内。
 
-> 各阶段设计/详细设计/测试文档命名：`PHASE-N-主题-DESIGN.md` / `-DETAILED-DESIGN.md` / `-TEST-REPORT.md`。
+> 各阶段设计/详细设计/测试文档命名：`PHASE1-{NN}-主题-DESIGN.md`、`PHASE2-{NN}-主题-DESIGN.md`，详细设计与测试报告同规则。
 
 ---
 
@@ -280,6 +306,7 @@ PHASE-16 ── 审计合规与系统治理（审计日志/数据追溯）      
 |------|--------|------|------|
 | MySQL | hakira_ledger_mysql | 3307→3306 | 会计账本数据库（8.0） |
 | Nacos | hakira_ledger_nacos | 8848/9848/8088→8080 | 注册/配置中心（内置 derby） |
+| Kafka | hakira_ledger_kafka | 9092 | 一期审计事件（目标栈） |
 
 ### 7.2 应用服务端口
 
@@ -297,7 +324,8 @@ PHASE-16 ── 审计合规与系统治理（审计日志/数据追溯）      
 ### 7.3 部署方式
 
 - 基础设施：`file/docker-compose-infra.yml`（Docker Compose）
-- 应用服务：`mvn package` 产出 fat jar，`java -jar` 启动
+- 应用服务：根目录 `docker-compose.yml` + `docker/Dockerfile.app`，先 `mvn clean package -DskipTests` 再 `docker compose up -d --build`（**必须 clean**，避免增量 fat jar 的 Tomcat 嵌套类残留）
+- 本地开发仍可 `java -jar` 启动；容器与本地共用 `hakira_ledger_net` 网络
 - 服务不设 context-path，由 gateway 统一路由
 
 ---
@@ -313,7 +341,7 @@ hakira-cloud-project/
 ├── hakira-ledger-auth/     # 认证中心
 ├── hakira-ledger-entry/    # 分录服务
 ├── hakira-ledger-stock/    # 库存服务
-├── hakira-ledger-trade/    # 交易域（PHASE-18）
+├── hakira-ledger-trade/    # 交易域（PHASE2-02）
 ├── hakira-ledger-config/   # 配置中心
 ├── hakira-ledger-mq/       # 消息模块（RocketMQ 已弃用）
 ├── hakira-ledger-workflow/ # Flowable 审批流

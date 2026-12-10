@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-06 大数据分析层详细设计
+# hakira-cloud-project — PHASE1-06 大数据分析层详细设计
 
-> **阶段：** PHASE-06 · 大数据分析层（Flink + Spark）
+> **阶段：** PHASE1-06 · 大数据分析层（Flink + Spark）
 > **状态：** ⚠️ 基建完成 / 作业未实现
 
 ---

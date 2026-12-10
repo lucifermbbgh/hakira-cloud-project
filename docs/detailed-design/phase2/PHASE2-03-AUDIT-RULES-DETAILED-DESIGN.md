@@ -1,9 +1,9 @@
-# PHASE-19 审计规则引擎 — 详细设计
+# PHASE2-03 审计规则引擎 — 详细设计
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-19 · 审计规则引擎
+> **阶段：** PHASE2-03 · 审计规则引擎
 > **状态：** ✅ 已完成
-> **前置：** [PHASE-19 设计](../design/PHASE-19-AUDIT-RULES-DESIGN.md)
+> **前置：** [PHASE2-03 设计](../../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md)
 > **代码：** `hakira-ledger-entry/.../audit 相关包`
 
 ---

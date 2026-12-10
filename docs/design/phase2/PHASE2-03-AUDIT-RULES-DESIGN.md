@@ -1,8 +1,8 @@
-# PHASE-19 审计规则引擎 — 设计文档
+# PHASE2-03 审计规则引擎 — 设计文档
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-19· **状态：** ✅ 已完成（批处理 SQL 版）
-> **关联：** [路线图](../requirements/QUANT-TRADING-ROADMAP.md) · [详细设计](../detailed-design/PHASE-19-AUDIT-RULES-DETAILED-DESIGN.md) · [测试报告](../test/PHASE-19-AUDIT-RULES-TEST-REPORT.md)
+> **阶段：** PHASE2-03· **状态：** ✅ 已完成（批处理 SQL 版）
+> **关联：** [路线图](../../requirements/QUANT-TRADING-ROADMAP.md) · [详细设计](../../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试报告](../../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md)
 
 ---
 
@@ -77,7 +77,7 @@
 | 阶段 | 能力 | 触发 |
 |------|------|------|
 | **现在** | 5 分钟批处理 SQL | 定时任务 |
-| 以后 | 秒级窗口/CEP 规则 | Kafka + Flink（PHASE-20 之后） |
+| 以后 | 秒级窗口/CEP 规则 | Kafka + Flink（PHASE2-04 之后） |
 
 迁移方式：规则语义不变，SQL 改写成 Flink SQL/CEP；`audit_finding` / 处置流程复用。
 

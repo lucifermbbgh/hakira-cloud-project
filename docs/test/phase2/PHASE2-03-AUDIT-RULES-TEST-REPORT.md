@@ -1,10 +1,10 @@
-# PHASE-19 审计规则引擎 — 测试报告
+# PHASE2-03 审计规则引擎 — 测试报告
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-19 · 审计规则引擎
+> **阶段：** PHASE2-03 · 审计规则引擎
 > **状态：** ✅ 已完成
 > **验证方式：** dev 库手工 + 定时任务
-> **前置：** [设计](../design/PHASE-19-AUDIT-RULES-DESIGN.md) · [详细设计](../detailed-design/PHASE-19-AUDIT-RULES-DETAILED-DESIGN.md)
+> **前置：** [设计](../../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) · [详细设计](../../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md)
 
 ---
 
@@ -41,7 +41,7 @@
 
 ## 四、结论
 
-批处理 SQL 审计在无 Flink 环境下完全可用：8 条规则可执行、命中幂等、可处置、可定时。满足 PHASE-19 验收标准。
+批处理 SQL 审计在无 Flink 环境下完全可用：8 条规则可执行、命中幂等、可处置、可定时。满足 PHASE2-03 验收标准。
 
 ## 五、已知限制
 

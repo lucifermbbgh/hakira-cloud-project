@@ -63,6 +63,48 @@ def main():
           if len(data("/baddebt/policy")) != 4 else None)
     check("asset page", lambda: data("/asset/page?page=1&size=5"))
     check("audit page", lambda: data("/audit/logs/page?page=1&size=5"))
+    check("report templates", lambda: (_ for _ in ()).throw(AssertionError("empty"))
+          if not data("/report/templates") else None)
+
+    def check_export():
+        req = urllib.request.Request(
+            BASE + "/report/export/income-statement?period=" + PERIOD,
+            headers={"Authorization": "Bearer " + token})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            assert resp.status == 200
+            assert "text/csv" in resp.headers.get("Content-Type", "")
+
+    check("report export", check_export)
+
+    def check_openapi():
+        for name in ("entry", "task"):
+            req = urllib.request.Request(BASE + "/docs/" + name + "/v3/api-docs")
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                assert resp.status == 200
+                doc = json.loads(resp.read().decode("utf-8"))
+                assert doc.get("openapi"), name
+                assert doc.get("paths"), name
+
+    check("openapi docs", check_openapi)
+
+    def check_task_language():
+        req = urllib.request.Request(
+            BASE + "/task/reconciliation/runs",
+            headers={"Authorization": "Bearer " + token,
+                     "Accept-Language": "zh-CN,zh;q=0.9"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            assert resp.status == 200
+            body = json.loads(resp.read().decode("utf-8"))
+            assert body.get("resultCode") == 0, body
+
+    check("task accept-language", check_task_language)
+
+    def check_reconciliation():
+        result = post("/task/reconciliation/run", {})
+        assert result.get("ruleCount") == 4, result
+        assert "hitCount" in result, result
+
+    check("reconciliation run", check_reconciliation)
 
     if failures:
         print("SMOKE FAILED:", ", ".join(failures))

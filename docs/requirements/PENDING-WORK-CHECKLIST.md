@@ -13,11 +13,11 @@
 ## 0. 结论摘要
 
 1. **代码基线是干净的**：master @ 304e1a04（2026-08-19），13 模块中 11 个可构建模块在 Mac（JDK 21）上 `mvn package` 全部成功；flink/spark 只有启动类所以未纳入构建。
-2. **文档口径大于实际能力**：ROADMAP/ARCHITECTURE 宣称「16 阶段全部完成」，实测 PHASE-03（审批流/批处理）与 PHASE-06（Flink/Spark）只有脚手架 + demo。
+2. **文档口径大于实际能力**：ROADMAP/ARCHITECTURE 宣称「16 阶段全部完成」，实测 PHASE1-03（审批流/批处理）与 PHASE1-06（Flink/Spark）只有脚手架 + demo。
 3. **本机环境缺三样东西**：业务数据库/注册中心没起、Docker 缺 8 类项目镜像、Python 数据栈与 pnpm 未装。JDK/Maven/Node/Docker 本体都在。
 4. **阻断级业务缺陷有 5 个**：网关漏路由、网关认证绕过、审计操作人恒为 system、库存结转凭证绕过期间锁、数据库初始化不可复现。
-5. **V3（区块链 + 量化 + 前端）不需要推翻现有代码**：现有会计域逻辑（PHASE-02/05/07~15）是资产，V3 采用「双写 → 对账 → 切换」的绞杀者模式改造，详见 V3 需求与交易路线。
-6. **当前执行主线是交易闭环**（A 股 PHASE-17–22）：PHASE-17 模拟器已跑通 118 笔（合成行情），设计/详设/测试三件套已产出；文档总入口见 [INDEX.md](../INDEX.md)。
+5. **V3（区块链 + 量化 + 前端）不需要推翻现有代码**：现有会计域逻辑（PHASE1-02/05/07~15）是资产，V3 采用「双写 → 对账 → 切换」的绞杀者模式改造，详见 V3 需求与交易路线。
+6. **当前执行主线是交易闭环**（A 股 PHASE2-01–06）：PHASE2-01 模拟器已跑通 118 笔（合成行情），设计/详设/测试三件套已产出；文档总入口见 [INDEX.md](../INDEX.md)。
 
 ---
 
@@ -64,14 +64,14 @@
 
 | ID | 事项 | 现状与证据 | 期望结果 | 优先级 | 预估 |
 |----|------|-----------|---------|---|------|
-| D-01 | 阶段完成度口径失真 | [ROADMAP.md](ROADMAP.md) 16 阶段全标 ✅；实际 PHASE-03 批处理为日志空壳、PHASE-06 模块仅 11 行启动类 | ROADMAP 增加「完成度分级」列（真正落地 / 框架就绪 / demo），PHASE-03/06 降级标注 | 阻断 | 0.5 |
+| D-01 | 阶段完成度口径失真 | [ROADMAP.md](ROADMAP.md) 16 阶段全标 ✅；实际 PHASE1-03 批处理为日志空壳、PHASE1-06 模块仅 11 行启动类 | ROADMAP 增加「完成度分级」列（真正落地 / 框架就绪 / demo），PHASE1-03/06 降级标注 | 阻断 | 0.5 |
 | D-02 | API 文档列了网关不可达的接口 | [API-DOCUMENT.md](../design/API-DOCUMENT.md) §8 写「网关入口 :9000」，但 [gateway/application.yml](../hakira-ledger-gateway/src/main/resources/application.yml#L19-L66) 只路由 /login /user /entry /stock /config /workflow /task | 二选一：补 8 组路由（推荐，见 F-01），或文档改为「直连 :9020」 | 阻断 | 0.5 |
 | D-03 | README 业务流程含未实现环节 | [README.md](../../README.md) 流程图有「双向核对 → 复核审批 → 自动签字」；docs 全库检索「双向核对」0 命中，代码无实现 | README 标注「规划中」，或在 V3 文档接管该流程设计 | 高 | 0.5 |
 | D-04 | 目录约定未覆盖新增文件 | [目录约定](../conventions/目录约定.md) 未列 `docker-compose-bigdata.yml` 与 8 个 `phase*.sql` | 补齐文件表 + SQL 执行顺序（见 F-16） | 高 | 0.5 |
 | D-05 | 架构文档端口表不全 | [ARCHITECTURE.md](../design/ARCHITECTURE.md) §7.2 只列 gateway/auth/entry/stock；实际还有 workflow 8085、task 8086、config 3377 | 补全端口表，并标注 V3 新增端口段规划 | 高 | 0.5 |
-| D-06 | PHASE-06 设计文档自相矛盾 | [PHASE-06-BIG-DATA-DESIGN.md](../design/PHASE-06-BIG-DATA-DESIGN.md) 头部状态「🚧 实施中」，ROADMAP 却标 ✅ | 统一状态，改为「基建完成 / 作业未实现」 | 高 | 0.5 |
+| D-06 | PHASE1-06 设计文档自相矛盾 | [PHASE1-06-BIG-DATA-DESIGN.md](../design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) 头部状态「🚧 实施中」，ROADMAP 却标 ✅ | 统一状态，改为「基建完成 / 作业未实现」 | 高 | 0.5 |
 | D-07 | 测试报告不可回归 | 各阶段 TEST-REPORT 均为 ad-hoc 运行时验证记录（如 P16「mktemp + 重启 entry」），无自动化用例 | 增加「验证方式」字段区分「自动化/手工」，并把可自动化项迁入测试工程 | 中 | 2 |
-| D-08 | 遗留项分散 | PHASE-08 §七（Flowable 对接）、PHASE-13 §七（坏账比例硬编码）、PHASE-16 §七（RBAC/多租户）、PHASE-04 §五（Nacos 外部存储） | 统一收敛到本清单（已收录为 F-06/F-08/F-10/F-11/F-13、I-02） | 中 | 0.5 |
+| D-08 | 遗留项分散 | PHASE1-08 §七（Flowable 对接）、PHASE1-13 §七（坏账比例硬编码）、PHASE1-16 §七（RBAC/多租户）、PHASE1-04 §五（Nacos 外部存储） | 统一收敛到本清单（已收录为 F-06/F-08/F-10/F-11/F-13、I-02） | 中 | 0.5 |
 | D-09 | 缺运行手册 | 从零起服务需要：起 infra → 手工跑 10 个 SQL → 起 4 服务 → 登录；无任何文档串联 | 新增 `docs/RUNBOOK.md`（见 Q-06） | 阻断 | 1 |
 | D-10 | 新规划无入口 | 本文档 + V3 两份文档尚未被 README / ROADMAP 索引 | README 增加「文档索引」，ROADMAP 增加 V3 章节指针 | 中 | 0.5 |
 
@@ -88,10 +88,10 @@
 | F-05 | 库存结转凭证绕过期间锁与审计 | [CostTransferMapper.java](../hakira-ledger-stock/src/main/java/com/hakira/ledger/stock/mapper/CostTransferMapper.java) 直接 INSERT `journal_entry(status=POSTED)`，不校验 `accounting_period`、不写 audit_log | 抽出「记账写入」共享组件；或改为 stock 调 entry 的 Feign 接口 | 阻断 | 2 |
 | F-06 | 批处理对账是空壳 | [DailyReconciliationJob.java#L31](../hakira-ledger-task/src/main/java/com/hakira/ledger/task/batch/DailyReconciliationJob.java#L31-L52) tasklet 只打日志，无 SQL | 落真规则：借贷不平、期末余额勾稽、库存流水与凭证一致性；输出对账结果表 | 高 | 3 |
 | F-07 | MQ 未接入业务 | [MqTopicEnum.java](../hakira-ledger-mq/src/main/java/com/hakira/ledger/mq/enums/MqTopicEnum.java) 7 个 topic 全空转；entry/stock 记账后不投递事件 | 记账成功投递凭证事件（含幂等键），供 Flink/审计消费 | 高 | 2 |
-| F-08 | Flowable 审批流未接 entry | workflow 服务 H2 内存库、delegate 为 demo（[LedgerValidationDelegate.java](../hakira-ledger-workflow/src/main/java/com/hakira/ledger/workflow/delegate/LedgerValidationDelegate.java)）；entry 用本地状态机 | 按 PHASE-08 §七 任务推进：MySQL 持久化 + Nacos + entry 调 workflow + 回调改状态 | 高 | 6 |
+| F-08 | Flowable 审批流未接 entry | workflow 服务 H2 内存库、delegate 为 demo（[LedgerValidationDelegate.java](../hakira-ledger-workflow/src/main/java/com/hakira/ledger/workflow/delegate/LedgerValidationDelegate.java)）；entry 用本地状态机 | 按 PHASE1-08 §七 任务推进：MySQL 持久化 + Nacos + entry 调 workflow + 回调改状态 | 高 | 6 |
 | F-09 | Flink/Spark 作业未实现 | 两模块仅含 `main()`；集群未部署；只有 [analysis/reconciliation.py](../analysis/reconciliation.py) 手工 demo | V3 中改用「Kafka + Flink 实时审计 + PySpark 批量对账」，Java 模块降级为 submission client 或直接退役 | 中 | 见 V3 |
 | F-10 | RBAC 未启用 | [WebSecurityConfig.java](../hakira-ledger-auth/src/main/java/com/hakira/ledger/auth/config/WebSecurityConfig.java) 中 `hasAuthority/hasRole` 全部注释；网关只验签名不校验权限 | 设计 用户-角色-权限 模型并落地到网关/服务注解 | 高 | 5 |
-| F-11 | 多租户未做 | 全部业务表无 `tenant_id`；PHASE-16 §七 已标为待规划 | V3 一并设计（建议租户维度进链上命名空间/通道） | 中 | 8 |
+| F-11 | 多租户未做 | 全部业务表无 `tenant_id`；PHASE1-16 §七 已标为待规划 | V3 一并设计（建议租户维度进链上命名空间/通道） | 中 | 8 |
 | F-12 | Redis 未使用 | README 技术栈列了缓存，代码 0 引用 | 二选一：删除声明，或落地会话/热点缓存（V3 前不投入） | 低 | 0.5 |
 | F-13 | 坏账计提比例硬编码 | [BadDebtServiceImpl.java](../hakira-ledger-entry/src/main/java/com/hakira/ledger/entry/service/impl/BadDebtServiceImpl.java) 账龄比例写死 | 抽象为策略表 `baddebt_policy`，支持按账龄段配置 | 中 | 1.5 |
 | F-14 | 账龄未处理部分核销 | 账龄按原始发生额净额分段，未扣减核销/收回金额 | 增加「已核销/已收回」抵扣，输出余额口径 | 中 | 2 |
@@ -259,8 +259,8 @@
 | X-12 | 数据治理范围（✅ 已决） | 全套治理 / 最小约定 | **只做命名约定**（见 ../conventions/NAMING-CONVENTIONS.md），不引入元数据平台/质量平台 |
 | X-13 | 交易市场范围（✅ 已决） | A股/ETF vs 期货 vs 加密 | **本阶段只做 A 股/ETF**；加密/外汇只记录字段，不开发 |
 | X-14 | 成交来源（✅ 已决） | 现成平台 / 自建模拟器 | **自建薄模拟器**（Python），不接 QMT/同花顺 |
-| X-15 | 交易路线（✅ 已决） | 见 docs/QUANT-TRADING-ROADMAP.md | PHASE-17–22，约 12 周，核心决策点 M-1（2027-01-04） |
-| X-16 | 环境后缀（✅ 已决） | dev / sit / uat / prod | **dev + uat 已建库**；sit 预留（PHASE-18/PHASE-20 联调时启用）；prod 未来 |
+| X-15 | 交易路线（✅ 已决） | 见 docs/QUANT-TRADING-ROADMAP.md | PHASE2-01–06，约 12 周，核心决策点 M-1（2027-01-04） |
+| X-16 | 环境后缀（✅ 已决） | dev / sit / uat / prod | **dev + uat 已建库**；sit 预留（PHASE2-02/PHASE2-04 联调时启用）；prod 未来 |
 | X-17 | 数据迁移工具（✅ 已决） | Flyway / 手工脚本 | **不引入迁移工具**；用 `db-init.sh --env` 参数化重建，UAT 由"初始化+重放"生成 |
 | X-18 | 红冲策略（✅ 已决） | 反向分录 / 负数红字 | **允许人工红冲**（走 API）；当前实现为反向分录；UAT/prod 禁止 POSTED→VOID |
 
@@ -292,7 +292,7 @@
 | F-05 库存结转补期间锁 + 审计 | ✅ | 期间置 CLOSED 后出库 → **1009**；恢复 OPEN 后成功；audit_log 出现 `STOCK_COST_TRANSFER admin` |
 | F-17 凭证号并发安全 | ✅ | 连续两笔自动生成 `PZ-20261207-001/002`；新增 `voucher_sequence` 表 + `uk_voucher_date` 唯一索引 |
 | Q-04 密钥外置 | ✅ 部分 | JWT secret / OAuth client-id·secret / 引导账号改为环境变量；**待办：轮换已泄露的 GitHub secret** |
-| D-01 / D-06 阶段口径 | ✅ | ROADMAP 将 PHASE-03、PHASE-06 降级标注；PHASE-06 状态改为「基建完成 / 作业未实现」 |
+| D-01 / D-06 阶段口径 | ✅ | ROADMAP 将 PHASE1-03、PHASE1-06 降级标注；PHASE1-06 状态改为「基建完成 / 作业未实现」 |
 | D-04 / D-05 文档补全 | ✅ | 目录约定补 bigdata 与 phase SQL；架构端口表补 8085/8086/3377 |
 | F-19 Sentinel 兼容问题 | ✅ 已解决 | 固定 `csp.sentinel.log.dir` 后启用客户端，记账恢复正常；Dashboard 8858 可见 |
 | E-10 / E-11 运行环境 | ✅ | 启动脚本增加 `-Duser.home`，Nacos 缓存写入错误归零 |

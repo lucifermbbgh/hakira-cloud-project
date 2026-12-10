@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-08 凭证管理深化测试报告
+# hakira-cloud-project — PHASE1-08 凭证管理深化测试报告
 
-> **阶段：** PHASE-08 · 凭证管理深化（状态机/冲销/自动编号）
+> **阶段：** PHASE1-08 · 凭证管理深化（状态机/冲销/自动编号）
 > **状态：** ✅ 已通过
 
 ---
@@ -39,4 +39,4 @@
 
 ## 五、结论
 
-PHASE-08 凭证管理深化完成：凭证号自动编号（PZ-YYYYMMDD-NNN）、冲销（反向分录 + 辅助核算复制 + 乐观锁）、状态机（POSTED/REVERSED）。审核流对接 Flowable、VOID 作废、DRAFT 草稿留待后续阶段。
+PHASE1-08 凭证管理深化完成：凭证号自动编号（PZ-YYYYMMDD-NNN）、冲销（反向分录 + 辅助核算复制 + 乐观锁）、状态机（POSTED/REVERSED）。审核流对接 Flowable、VOID 作废、DRAFT 草稿留待后续阶段。

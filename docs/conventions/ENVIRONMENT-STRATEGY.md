@@ -30,12 +30,12 @@
 | uat | **业务规则、会计口径、审计要求满不满足** | 接近生产，只追加 |
 | prod | 真实业务 | 不可动 |
 
-**我们的触发条件**：当交易域（PHASE-18）接入、且有跨服务链路（trade → entry → 审计 → 对账）时，才需要 SIT：
+**我们的触发条件**：当交易域（PHASE2-02）接入、且有跨服务链路（trade → entry → 审计 → 对账）时，才需要 SIT：
 - 接口契约测试（OpenAPI 变更）
 - 事件重放一致性（同批事件重放两次结果一致）
 - 回滚演练（版本回退不污染数据）
 
-**结论**：**现在不建 sit 库**，用 dev 兼任；PHASE-18/PHASE-20 联调前再启用。命名先保留，避免以后改名。
+**结论**：**现在不建 sit 库**，用 dev 兼任；PHASE2-02/PHASE2-04 联调前再启用。命名先保留，避免以后改名。
 
 ---
 
@@ -44,7 +44,7 @@
 1. **初始化脚本参数化**：`scripts/db-init.sh --env dev|uat` 把 SQL 里的 `hakira_ledger` 替换为目标 schema 执行；
 2. **不迁移旧数据**：原 `hakira_ledger` 标记为 legacy，可随时删除；
 3. **配置覆盖**：数据源库名走 `${hakira.db.name:hakira_ledger_dev}`，UAT 启动时传 `--hakira.db.name=hakira_ledger_uat`；
-4. **UAT 重建方式**：drop → init → 事件重放（PHASE-18 提供 `replay` 脚本），不手工修数据。
+4. **UAT 重建方式**：drop → init → 事件重放（PHASE2-02 提供 `replay` 脚本），不手工修数据。
 
 ---
 
@@ -63,12 +63,12 @@
 
 ## 五、红冲策略（现状与建议）
 
-**已实现**（PHASE-08 / `EntryServiceImpl.reverseEntry`）：
+**已实现**（PHASE1-08 / `EntryServiceImpl.reverseEntry`）：
 - `POST /entry/reverse/{entryId}`，仅 `POSTED` 可冲销；
 - 生成**反向分录**（借贷互换），复制辅助核算，原凭证置 `REVERSED`；
 - 写审计 `REVERSE_ENTRY`，operator 为真实用户。
 
-**与设计的差异**：PHASE-08 设计写的是"借贷互换、负数红字"，实现是**反向正数分录**——两者等价于"全额红冲"，但报表上不是负数金额。
+**与设计的差异**：PHASE1-08 设计写的是"借贷互换、负数红字"，实现是**反向正数分录**——两者等价于"全额红冲"，但报表上不是负数金额。
 
 **发现的缺口**：
 

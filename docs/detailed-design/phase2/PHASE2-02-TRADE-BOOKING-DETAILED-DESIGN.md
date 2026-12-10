@@ -1,8 +1,8 @@
-# PHASE-18 交易记账适配 — 详细设计
+# PHASE2-02 交易记账适配 — 详细设计
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-18· **状态：** ✅ dev/uat 双库回放验证通过
-> **前置：** [PHASE-18 设计](../design/PHASE-18-TRADE-BOOKING-DESIGN.md) · [PHASE-17 模拟器详设](PHASE-17-TRADE-SIMULATOR-DETAILED-DESIGN.md)
+> **阶段：** PHASE2-02· **状态：** ✅ dev/uat 双库回放验证通过
+> **前置：** [PHASE2-02 设计](../../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) · [PHASE2-01 模拟器详设](PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md)
 
 ---
 
@@ -107,7 +107,7 @@ python3 replay.py --repeat 2                       # 验证幂等
 | 单账户 | 默认 SIM-001，事件可带 accountId |
 | 无冲销原因 | 后续加 reason |
 | 不做部分红冲 | 仅全额反向 |
-| 不接消息队列 | 当前 HTTP 回放，PHASE-20 改 outbox/Kafka |
+| 不接消息队列 | 当前 HTTP 回放，PHASE2-04 改 outbox/Kafka |
 | 无环境防呆 | 靠启动参数指定库名（待补 F-21） |
 
 ## 八、变更记录

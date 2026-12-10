@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-07 会计科目与辅助核算体系详细设计
+# hakira-cloud-project — PHASE1-07 会计科目与辅助核算体系详细设计
 
-> **阶段：** PHASE-07 · 会计科目与辅助核算体系
+> **阶段：** PHASE1-07 · 会计科目与辅助核算体系
 > **状态：** ✅ 已完成
 
 ---

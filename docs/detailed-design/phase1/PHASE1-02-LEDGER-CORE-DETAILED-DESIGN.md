@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-02 会计复式记账核心业务详细设计
+# hakira-cloud-project — PHASE1-02 会计复式记账核心业务详细设计
 
-> **阶段：** PHASE-02 · 会计复式记账核心业务
+> **阶段：** PHASE1-02 · 会计复式记账核心业务
 > **状态：** ✅ 已完成
 
 ---
@@ -66,6 +66,6 @@ StockSnapshotResponse { itemCode; itemName; currentQuantity; unit; lastUpdateTim
 |------|------|
 | 存储结构 | `ConcurrentHashMap<String, JournalEntryResponse>`（分录）、`ConcurrentHashMap<String, BigDecimal>`（库存） |
 | 线程安全 | ConcurrentHashMap 保证并发读写 |
-| 状态字段 | 分录 status=POSTED，PHASE-05 扩展为完整状态机 |
+| 状态字段 | 分录 status=POSTED，PHASE1-05 扩展为完整状态机 |
 
-> 注：本阶段为内存存储，重启数据丢失；PHASE-05 换成 MySQL 分区表持久化。
+> 注：本阶段为内存存储，重启数据丢失；PHASE1-05 换成 MySQL 分区表持久化。

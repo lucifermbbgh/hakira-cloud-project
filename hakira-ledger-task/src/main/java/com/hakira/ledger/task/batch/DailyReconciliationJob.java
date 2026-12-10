@@ -1,5 +1,6 @@
 package com.hakira.ledger.task.batch;
 
+import com.hakira.ledger.task.service.ReconciliationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.*;
@@ -18,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class DailyReconciliationJob {
     private final JobRepository jobRepository;
     private final PlatformTransactionManager transactionManager;
+    private final ReconciliationService reconciliationService;
 
     @Bean
     public Job reconciliationJob() {
@@ -32,9 +34,7 @@ public class DailyReconciliationJob {
         return new StepBuilder("reconcileStep", jobRepository)
             .tasklet((contribution, chunkContext) -> {
                 log.info("===== 日结对账开始 =====");
-                log.info("正在检查今日借贷平衡...");
-                // 实际场景：查询今日所有 Entry，校验 totalDebit == totalCredit
-                log.info("对账结果：借贷平衡 ✓");
+                log.info("对账结果: {}", reconciliationService.run());
                 log.info("===== 日结对账完成 =====");
                 return RepeatStatus.FINISHED;
             }, transactionManager)

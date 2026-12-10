@@ -1,9 +1,9 @@
-# PHASE-12 固定资产管理 — 详细设计
+# PHASE1-12 固定资产管理 — 详细设计
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-12 · 固定资产
+> **阶段：** PHASE1-12 · 固定资产
 > **状态：** ✅ 已完成
-> **前置：** PHASE-12-FIXED-ASSET-DESIGN.md
+> **前置：** PHASE1-12-FIXED-ASSET-DESIGN.md
 
 ---
 

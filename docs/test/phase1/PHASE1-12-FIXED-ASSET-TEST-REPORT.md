@@ -1,7 +1,7 @@
-# PHASE-12 固定资产管理 — 测试报告
+# PHASE1-12 固定资产管理 — 测试报告
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-12 · 固定资产
+> **阶段：** PHASE1-12 · 固定资产
 > **状态：** ✅ 已完成
 > **验证方式：** ad-hoc 运行时验证（`mktemp /tmp/hermes-verify-XXXXXX.sh` + 重启 entry fresh 验证）
 

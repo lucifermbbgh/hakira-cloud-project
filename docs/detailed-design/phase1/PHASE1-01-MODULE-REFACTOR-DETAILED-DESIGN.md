@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-01 模块架构重构详细设计
+# hakira-cloud-project — PHASE1-01 模块架构重构详细设计
 
-> **阶段：** PHASE-01 · 模块架构重构
+> **阶段：** PHASE1-01 · 模块架构重构
 > **状态：** ✅ 已完成
 
 ---
@@ -35,7 +35,7 @@
 
 - `LoginController`：登录页 + OAuth GitHub 登录
 - `UserController`：用户注册/查询（`/user/register`、`/user/getList`）
-- `WebSecurityConfig`：Spring Security 配置（后续 PHASE-05 换 BCrypt）
+- `WebSecurityConfig`：Spring Security 配置（后续 PHASE1-05 换 BCrypt）
 - JWT 签发：登录成功 → 生成 token 返回
 
 ### 2.3 认证数据流
@@ -50,7 +50,7 @@ POST /login → UsernamePasswordAuthenticationFilter
 
 `hakira-ledger-mq` 模块通过 Spring Boot 自动装配机制（`AutoConfiguration.imports`）暴露 RocketMQ 组件，业务模块按需引入依赖即可，无需显式配置。
 
-> 注：后续发现 auth 模块的 RocketMQ 依赖为僵尸依赖（登录认证不涉及 MQ），PHASE-04 清理。
+> 注：后续发现 auth 模块的 RocketMQ 依赖为僵尸依赖（登录认证不涉及 MQ），PHASE1-04 清理。
 
 ## 四、Lombok / JDK 兼容
 

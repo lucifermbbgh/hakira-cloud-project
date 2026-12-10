@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-05 数据持久化与安全优化详细设计
+# hakira-cloud-project — PHASE1-05 数据持久化与安全优化详细设计
 
-> **阶段：** PHASE-05 · 数据持久化与安全优化
+> **阶段：** PHASE1-05 · 数据持久化与安全优化
 > **状态：** ✅ 已完成
 
 ---

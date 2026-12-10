@@ -1,8 +1,8 @@
-# PHASE-17 交易模拟器 — 设计文档
+# PHASE2-01 交易模拟器 — 设计文档
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-17· **状态：** 🚧 进行中（合成行情验证完成，AkShare 待接）
-> **关联：** [交易路线](../requirements/QUANT-TRADING-ROADMAP.md) · [详细设计](../detailed-design/PHASE-17-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试报告](../test/PHASE-17-TRADE-SIMULATOR-TEST-REPORT.md)
+> **阶段：** PHASE2-01· **状态：** 🚧 进行中（合成行情验证完成，AkShare 待接）
+> **关联：** [交易路线](../../requirements/QUANT-TRADING-ROADMAP.md) · [详细设计](../../detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试报告](../../test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md)
 
 ---
 
@@ -51,7 +51,7 @@
 │              EventEmitter ──▶ events.jsonl                │
 └──────────────────────────────────────────────────────────┘
                           │
-                          ▼  （PHASE-18 起）
+                          ▼  （PHASE2-02 起）
               Java 交易域 → 记账适配 → 凭证 → 对账
 ```
 
@@ -69,7 +69,7 @@
 | `trade_fill` | 成交明细（`fill_id` 唯一，幂等键） |
 | `trade_position` | 持仓（总量/可用/成本金额） |
 | `trade_settlement` | 日终结算记录 |
-| `trade_event_outbox` | 事件发件箱（PHASE-20 使用） |
+| `trade_event_outbox` | 事件发件箱（PHASE2-04 使用） |
 
 ## 五、事件契约
 

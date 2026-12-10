@@ -1,9 +1,9 @@
 # 会计域交付就绪度（ACCOUNTING-READINESS）
 
 > **文档 ID：** DOC-ACCOUNTING-READINESS
-> **版本：** v1.6 · 2026-12-08
+> **版本：** v1.9 · 2026-12-09
 > **状态：** 活跃
-> **范围：** 会计域 PHASE-01–16、审计规则、RBAC
+> **范围：** 会计域 PHASE1-01–16、审计规则、RBAC
 > **结论：** 核心可用，但**不能判定“设计/开发/测试/上线全部完成”**；前端可开工，但需按闸门冻结接口。
 
 ---
@@ -13,10 +13,10 @@
 | 维度 | 实际状态 |
 |------|----------|
 | 需求/设计 | 16/16 阶段有三件套；03/06 设计有差距；RBAC 只有接口文档、无独立设计 |
-| 开发 | 会计域核心功能补口完成；PHASE-03 审批/批处理为 P2；PHASE-06 大数据不在会计前端范围 |
-| 测试 | 只读冒烟 12 项 + 写链路冒烟 4 项通过；19 份 TEST-REPORT 仍为手工记录 |
+| 开发 | 会计域核心功能补口完成；PHASE1-03 审批/批处理为 P2；PHASE1-06 大数据不在会计前端范围 |
+| 测试 | 只读冒烟 13 项 + 写链路冒烟 4 项通过；19 份 TEST-REPORT 仍为手工记录 |
 | 上线 | **仅 dev/uat 本地进程**；无生产部署、CI/CD、监控、备份 |
-| 前端 | 会计域可做；PHASE-03 Flowable/批处理、PHASE-06 大数据不纳入本轮前端 |
+| 前端 | 会计域可做；PHASE1-03 Flowable/批处理、PHASE1-06 大数据不纳入本轮前端 |
 
 > 截图中的 ✅ 是“阶段文档状态”，不是“测试通过/已上线”的证据。
 
@@ -28,14 +28,14 @@
 |---|--------|------|------|------|------|----------|------|
 | 01 | 模块架构重构 | ✅ | ✅ | 手工 | ❌ | — | 无 |
 | 02 | 复式记账核心 | ✅ | ✅ | 手工 | ❌ | ✅ | 无 |
-| 03 | 审批流与批处理 | ⚠️ | ⚠️ | 手工 | ❌ | ⚠️ | Flowable 未接 entry；批处理对账是日志空壳 |
+| 03 | 审批流与批处理 | ⚠️ | ⚠️ | 手工 | ❌ | ⚠️ | 批处理对账 ✅；Flowable 仍未接 entry |
 | 04 | 基础设施部署 | ✅ | ✅ | 手工 | ❌ | — | 无 |
 | 05 | 持久化与安全 | ✅ | ✅ | 手工 | ❌ | — | 无 |
 | 06 | 大数据分析层 | ✅ | ❌ | 手工 | ❌ | ❌ | Flink/Spark 仅 2 个启动类 |
 | 07 | 科目与辅助核算 | ✅ | ✅ | 手工 | ❌ | ✅ | 无 |
 | 08 | 凭证管理深化 | ✅ | ✅ | 手工 | ❌ | ✅ | 已补 reason；POSTED 作废默认禁止 |
 | 09 | 期末结账 | ✅ | ✅ | 手工 | ❌ | ✅ | 已支持受控反结账 |
-| 10 | 财务报表 | ✅ | ✅ | 手工 | ❌ | ✅ | 科目口径硬编码；无导出 |
+| 10 | 财务报表 | ✅ | ✅ | 手工 | ❌ | ✅ | 12 类报表齐备；多准则/同比待补 |
 | 11 | 成本核算 | ✅ | ✅ | 手工 | ❌ | ✅ | 无分页（列表少，影响小） |
 | 12 | 固定资产 | ✅ | ✅ | 手工 | ❌ | ✅ | 已补分页 |
 | 13 | 应收应付/账龄/坏账 | ✅ | ✅ | 手工 | ❌ | ✅ | 坏账政策可配置；账龄已按 FIFO 核销/收款抵扣 |
@@ -53,7 +53,7 @@
 
 - 自动化测试源码：5 个，全部在 hakira-common；entry/stock/audit 为 0；
 - 各阶段 TEST-REPORT 是运行时手工记录，不是可重复执行的回归；
-- `scripts/smoke_accounting.py`：只读冒烟 12 项，已通过；
+- `scripts/smoke_accounting.py`：只读冒烟 13 项（含批处理对账），已通过；
 - `scripts/smoke_accounting_write.py`：写链路冒烟 4 项（凭证生命周期、POSTED 作废拦截、冲销原因+审计、库存入库），自动清理，已通过；
 - 完整 CI 集成测试（测试库/事务回滚）仍建议在上线前补。
 
@@ -97,7 +97,7 @@
 ### 建议
 
 - 会计域 API 可冻结 v1.0，Kimi 一次性做会计前端；
-- P2（报表模板化/批处理/Flowable）作为后续质量项，不阻塞前端。
+- P2（报表导出/多准则、Flowable）作为后续质量项，不阻塞前端。
 
 ---
 
@@ -122,9 +122,9 @@
 
 | P2 项 | PHASE | 模块 | 关键类 / 接口 | 缺口 | 人日 |
 |------|-------|------|----------------|------|------|
-| 报表模板化 | PHASE-10 财务报表体系 | `hakira-ledger-entry` | `ReportServiceImpl`、`ReportMapper`、`ReportController`；`/report/*` | 利润表科目 6001/6401/6601… 硬编码；无模板表/多准则/导出 | 4 |
-| 批处理对账 | PHASE-03 审批流与批处理 | `hakira-ledger-task` | `DailyReconciliationJob`、`ReconciliationScheduler`、`ReconciliationController`；`/task/reconciliation/run` | tasklet 只打日志，无 SQL 规则/结果表/告警 | 3 |
-| Flowable 审批 | PHASE-03 + PHASE-08 凭证管理 | `hakira-ledger-workflow` + `hakira-ledger-entry` | `ApprovalController`、`LedgerValidationDelegate`；`EntryServiceImpl`、`EntryController` | workflow 为 H2 demo；entry 用本地状态机，未接 Flowable | 3–5 |
+| 报表模板化 | PHASE1-10 财务报表体系 | `hakira-ledger-entry` | `ReportServiceImpl`、`ReportTemplateService`、`ReportTemplateMapper`、`ReportController`；`/report/templates` | ✅ 模板表 + 查询/保存 + CSV 导出；多准则待补 | 1 |
+| 批处理对账 | PHASE1-03 审批流与批处理 | `hakira-ledger-task` | `ReconciliationService`、`DailyReconciliationJob`、`ReconciliationController`；`/task/reconciliation/*` | ✅ 已落地：业务库 JdbcTemplate + 4 条规则 + 运行/结果表 | 0（已完成） |
+| Flowable 审批 | PHASE1-03 + PHASE1-08 凭证管理 | `hakira-ledger-workflow` + `hakira-ledger-entry` | `ApprovalController`、`LedgerValidationDelegate`；`EntryServiceImpl`、`EntryController` | workflow 为 H2 demo；entry 用本地状态机，未接 Flowable | 3–5 |
 
 > 以上为 P2 质量/可选能力，不阻塞会计前端；若要做，建议在前端 FE-3/FE-4 之后排。
 
@@ -141,3 +141,6 @@
 | v1.4 | 2026-12-08 | 反结账、资产/审计分页完成；剩余自动化回归约 3 人日 |
 | v1.5 | 2026-12-08 | 新增只读冒烟脚本（12 项通过）；写链路集成测试待补 |
 | v1.6 | 2026-12-08 | 写链路冒烟通过；功能补口完成；补 PHASE/模块映射表 |
+| v1.7 | 2026-12-08 | PHASE1-03 批处理对账落地（4 规则 + 结果表） |
+| v1.8 | 2026-12-08 | PHASE1-10 报表模板化：利润表科目映射可配置 |
+| v1.9 | 2026-12-09 | 三大报表 CSV 导出 |

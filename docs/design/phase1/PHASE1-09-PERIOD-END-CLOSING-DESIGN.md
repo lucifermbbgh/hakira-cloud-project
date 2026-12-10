@@ -1,8 +1,8 @@
-# PHASE-09 期末结账与账务结转 — 设计文档
+# PHASE1-09 期末结账与账务结转 — 设计文档
 
 > **版本：** v1.0 · 2026-08-15
 > **状态：** ✅ 已完成
-> **阶段：** PHASE-09（依赖 PHASE-07 科目体系 + PHASE-08 凭证管理）
+> **阶段：** PHASE1-09（依赖 PHASE1-07 科目体系 + PHASE1-08 凭证管理）
 > **模块：** hakira-ledger-entry（账务域）
 
 ---
@@ -155,6 +155,6 @@ OPEN ──开始结账──> CLOSING ──完成──> CLOSED
 
 ## 八、依赖与产出
 
-- **依赖**：PHASE-07（科目表 balance_direction/category）、PHASE-08（凭证号自动编号、状态机）
+- **依赖**：PHASE1-07（科目表 balance_direction/category）、PHASE1-08（凭证号自动编号、状态机）
 - **产出**：`accounting_period` + `account_balance` 表、ClosingController/Service、结账接口
-- **验证**：见 PHASE-09-PERIOD-END-CLOSING-TEST-REPORT.md
+- **验证**：见 PHASE1-09-PERIOD-END-CLOSING-TEST-REPORT.md

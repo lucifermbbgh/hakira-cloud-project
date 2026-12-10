@@ -1,8 +1,8 @@
-# PHASE-10 财务报表体系（三大报表）— 设计文档
+# PHASE1-10 财务报表体系（三大报表）— 设计文档
 
-> **版本：** v1.0 · 2026-08-15
-> **状态：** ✅ 已完成
-> **阶段：** PHASE-10（依赖 PHASE-07 科目体系 + PHASE-09 期末结账）
+> **版本：** v1.2 · 2026-12-10
+> **状态：** ⚠️ 报表类型已实现；一期增强项设计待补（见 §6.2）
+> **阶段：** PHASE1-10（依赖 PHASE1-07 科目体系 + PHASE1-09 期末结账）
 > **模块：** hakira-ledger-entry（账务域）
 
 ---
@@ -74,27 +74,53 @@
 
 ## 五、验证
 
-见 PHASE-10-FINANCIAL-STATEMENTS-TEST-REPORT.md：录入带 CASH_FLOW 维度的分录，
+见 PHASE1-10-FINANCIAL-STATEMENTS-TEST-REPORT.md：录入带 CASH_FLOW 维度的分录，
 验证三大报表数据正确性 + 资产负债表平衡校验。
 
 ---
 
 ## 六、会计报表清单（完成 / 未完成）
 
-> 本节为会计报表全量清单，标注完成状态。账簿类（总账/明细账/日记账）当前未实现，
-> 专项报表随后续阶段落地。
+> 本节为会计报表全量清单，按“**报表类型是否已实现**”标注；账簿类与专项报表已在后续阶段完成。
+> 报表产品化增强（多准则、同比/环比、Excel、导出审计）**不在本清单范围**，见 §6.2。
 
 | 报表 | 分类 | 接口 | 状态 |
 |------|------|------|------|
-| 科目余额表 | 账务类 | /closing/balance | ✅ 已完成（PHASE-09） |
-| 试算平衡表 | 账务类 | /closing/trial-balance | ✅ 已完成（PHASE-09） |
-| 资产负债表 | 三大主表 | /report/balance-sheet | ✅ 已完成（PHASE-10） |
-| 利润表 | 三大主表 | /report/income-statement | ✅ 已完成（PHASE-10） |
-| 现金流量表 | 三大主表 | /report/cash-flow | ✅ 已完成（PHASE-10） |
+| 科目余额表 | 账务类 | /closing/balance | ✅ 已完成（PHASE1-09） |
+| 试算平衡表 | 账务类 | /closing/trial-balance | ✅ 已完成（PHASE1-09） |
+| 资产负债表 | 三大主表 | /report/balance-sheet | ✅ 已完成（PHASE1-10） |
+| 利润表 | 三大主表 | /report/income-statement | ✅ 已完成（PHASE1-10） |
+| 现金流量表 | 三大主表 | /report/cash-flow | ✅ 已完成（PHASE1-10） |
 | 总账（科目总分类账） | 账簿类 | /report/ledger | ✅ 已完成 |
 | 明细账（明细分类账） | 账簿类 | /report/detail-ledger | ✅ 已完成 |
 | 日记账（序时账） | 账簿类 | /report/journal | ✅ 已完成 |
-| 成本计算单 / 成本报表 | 专项 | /cost/cost-sheet | ✅ 已完成（PHASE-11） |
-| 固定资产折旧表 | 专项 | /asset/list + /asset/{code} | ✅ 已完成（PHASE-12） |
-| 往来账龄分析表 | 专项 | /aging/receivable + /aging/payable | ✅ 已完成（PHASE-13） |
-| 存货收发存报表 | 专项 | /stock/movements + /stock/snapshot | ✅ 已完成（PHASE-14） |
+| 成本计算单 / 成本报表 | 专项 | /cost/cost-sheet | ✅ 已完成（PHASE1-11） |
+| 固定资产折旧表 | 专项 | /asset/list + /asset/{code} | ✅ 已完成（PHASE1-12） |
+| 往来账龄分析表 | 专项 | /aging/receivable + /aging/payable | ✅ 已完成（PHASE1-13） |
+| 存货收发存报表 | 专项 | /stock/movements + /stock/snapshot | ✅ 已完成（PHASE1-14） |
+
+### 6.1 实现范围（2026-12-09 复核）
+
+- 上表 12 类报表接口均已实现并返回数据；
+- 利润表行次-科目映射已模板化（report_template 表）；
+- 三大报表支持 CSV 导出（/report/export/{type}）；
+- 现有 /report/* JSON 结构与旧版兼容。
+
+### 6.2 一期增强项（设计待补，开发前先评审）
+
+> 2026-12-10 范围确认：以下四项全部纳入一期 PHASE1-10；本节只登记范围，具体设计在开发前补齐并评审。
+
+| 增强项 | 一期状态 | 设计状态 |
+|--------|----------|----------|
+| 资产负债表/现金流量表的多准则模板 | ⬜ 未实现 | 待补 |
+| 同比/环比列 | ⬜ 未实现 | 待补 |
+| Excel（xlsx）导出 | ⬜ 未实现（当前 CSV） | 待补 |
+| 导出动作审计 | ⬜ 未实现 | 待补 |
+
+## 七、变更记录
+
+| 版本 | 日期 | 变更 |
+|------|------|------|
+| v1.0 | 2026-08-15 | 首版：三大报表与报表清单 |
+| v1.1 | 2026-12-09 | 修正“账簿类未实现”的旧说明；补报表模板/CSV 导出；拆分“已实现类型”与“未实现增强项” |
+| v1.2 | 2026-12-10 | 报表四项增强明确纳入一期；开发前先补设计 |

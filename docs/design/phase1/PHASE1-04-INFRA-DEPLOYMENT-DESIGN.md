@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-04 基础设施部署与冒烟测试方案设计
+# hakira-cloud-project — PHASE1-04 基础设施部署与冒烟测试方案设计
 
-> **阶段：** PHASE-04 · 基础设施部署与冒烟测试
+> **阶段：** PHASE1-04 · 基础设施部署与冒烟测试
 > **状态：** ✅ 已完成
 > **关联提交：** d21faa2d · dd489e32 · 4c93ba39 · a793a8ad · efb28519 · ac7cf0bb · 6c670d87
 
@@ -34,7 +34,7 @@
 |------|------|
 | hakira_nacos | Nacos 配置存储（预留） |
 | hakira_auth | 登录认证（hakira_user 表） |
-| hakira_ledger | 会计业务（PHASE-05 建表） |
+| hakira_ledger | 会计业务（PHASE1-05 建表） |
 
 ## 三、关键设计决策
 

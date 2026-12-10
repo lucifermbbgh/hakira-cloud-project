@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-06 大数据分析层测试报告
+# hakira-cloud-project — PHASE1-06 大数据分析层测试报告
 
-> **阶段：** PHASE-06 · 大数据分析层（Flink + Spark）
+> **阶段：** PHASE1-06 · 大数据分析层（Flink + Spark）
 > **状态：** ✅ 已通过
 
 ---
@@ -58,7 +58,7 @@
 
 ## 五、结论
 
-PHASE-06 大数据分析层基建完成：Flink + Spark 集群搭建成功，Spark 批式对账 + Flink 流式统计两条分析链路端到端跑通，均读取 MySQL 真实会计数据。控制台（Flink UI 8081 / Spark UI 8080）可浏览器访问。
+PHASE1-06 大数据分析层基建完成：Flink + Spark 集群搭建成功，Spark 批式对账 + Flink 流式统计两条分析链路端到端跑通，均读取 MySQL 真实会计数据。控制台（Flink UI 8081 / Spark UI 8080）可浏览器访问。
 
 ## 六、遗留
 

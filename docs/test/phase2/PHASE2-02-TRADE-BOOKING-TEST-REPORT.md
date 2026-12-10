@@ -1,10 +1,10 @@
-# PHASE-18 交易记账适配 — 测试报告
+# PHASE2-02 交易记账适配 — 测试报告
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-18 · 交易记账适配
+> **阶段：** PHASE2-02 · 交易记账适配
 > **状态：** ✅ 已完成
 > **验证方式：** 交易服务回放 118 笔成交事件（dev + uat 双库）
-> **前置：** [PHASE-18 设计](../design/PHASE-18-TRADE-BOOKING-DESIGN.md) · [详细设计](../detailed-design/PHASE-18-TRADE-BOOKING-DETAILED-DESIGN.md)
+> **前置：** [PHASE2-02 设计](../../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) · [详细设计](../../detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md)
 
 ---
 
@@ -66,11 +66,11 @@
 
 - 未测试"已结账期间拒记"的交易路径（需要新事件）；
 - 未做冲销原因、部分红冲；
-- 未接 Kafka/outbox（PHASE-20）。
+- 未接 Kafka/outbox（PHASE2-04）。
 
 ## 六、结论
 
-**PHASE-18 在 dev 与 uat 双库均通过**：118 笔成交全部记账、借贷平衡、三项对账差额为 0，重复回放幂等；UAT 可由事件重放完整重建。具备进入 PHASE-19（审计规则）的条件。
+**PHASE2-02 在 dev 与 uat 双库均通过**：118 笔成交全部记账、借贷平衡、三项对账差额为 0，重复回放幂等；UAT 可由事件重放完整重建。具备进入 PHASE2-03（审计规则）的条件。
 
 ## 七、变更记录
 

@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-08 凭证管理深化详细设计
+# hakira-cloud-project — PHASE1-08 凭证管理深化详细设计
 
-> **阶段：** PHASE-08 · 凭证管理深化（状态机/冲销/自动编号）
+> **阶段：** PHASE1-08 · 凭证管理深化（状态机/冲销/自动编号）
 > **状态：** ✅ 已完成（审核流对接 Flowable 后续单独做）
 
 ---
@@ -24,7 +24,7 @@ POSTED/DRAFT ──作废──> VOID(已作废)
 | REVERSED | 已冲销 | 只读 |
 | VOID | 已作废 | 只读 |
 
-> 审核流转当前为**本地状态机**（接口驱动），对接 PHASE-03 Flowable 审批流引擎后续单独做。
+> 审核流转当前为**本地状态机**（接口驱动），对接 PHASE1-03 Flowable 审批流引擎后续单独做。
 
 ## 二、冲销设计（reverseEntry）
 
@@ -76,6 +76,6 @@ POST /entry/reverse/{entryId}
 
 | 项 | 说明 |
 |----|------|
-| 审核流 | 对接 PHASE-03 Flowable（提交/通过/驳回），后续单独做 |
+| 审核流 | 对接 PHASE1-03 Flowable（提交/通过/驳回），后续单独做 |
 | VOID 作废 | 预留状态，作废接口后续补 |
 | DRAFT 草稿 | 配合审核流实现 |

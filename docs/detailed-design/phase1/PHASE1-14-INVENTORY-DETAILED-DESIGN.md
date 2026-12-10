@@ -1,9 +1,9 @@
-# PHASE-14 存货核算与计价 — 详细设计
+# PHASE1-14 存货核算与计价 — 详细设计
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-14 · 存货计价
+> **阶段：** PHASE1-14 · 存货计价
 > **状态：** ✅ 已完成
-> **前置：** PHASE-14-INVENTORY-DESIGN.md
+> **前置：** PHASE1-14-INVENTORY-DESIGN.md
 
 ---
 

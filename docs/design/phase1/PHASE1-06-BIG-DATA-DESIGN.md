@@ -1,14 +1,16 @@
-# hakira-cloud-project — PHASE-06 大数据分析层方案设计
+# hakira-cloud-project — PHASE1-06 大数据分析层方案设计
 
-> **阶段：** PHASE-06 · 大数据分析层（Flink + Spark）
-> **状态：** ✅ 集群基建完成 / ❌ Flink·Spark 作业未实现（2026-12-07 核对修正）
+> **阶段：** PHASE1-06 · 大数据分析层（Flink + Spark）
+> **状态：** ⚠️ 一期只做审计作业；Flink/Spark 平台化/工程化移二期（2026-12-10 范围修订）
 > **定位：** 基建（分析能力底座），优先于业务深化
 
 ---
 
 ## 一、阶段目标
 
-搭建 Flink + Spark **集群**（Docker 容器部署），让 `hakira-ledger-flink` / `hakira-ledger-spark` 两个模块具备「读 MySQL 会计流水 → 分析 → 输出」的分析能力，为后续报表/对账/监控提供基建。
+> **2026-12-10 一期范围修订**：PHASE1-06 一期只交付**审计作业**（Kafka 事件、Flink 实时审计规则、PySpark 批量对账/异常扫描）；Flink/Spark 集群平台化、通用分析平台、工程化运维放二期。本文件的集群章节仅作为本地验证环境，不作为一期交付物。
+
+搭建 Flink + Spark 集群（Docker 容器部署），让 `hakira-ledger-flink` / `hakira-ledger-spark` 两个模块具备「读 MySQL 会计流水 → 分析 → 输出」的分析能力；一期只保留审计相关作业，通用分析能力二期再做。
 
 ## 二、现状
 

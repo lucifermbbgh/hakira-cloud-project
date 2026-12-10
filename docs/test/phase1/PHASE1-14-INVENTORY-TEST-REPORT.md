@@ -1,7 +1,7 @@
-# PHASE-14 存货核算与计价 — 测试报告
+# PHASE1-14 存货核算与计价 — 测试报告
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-14 · 存货计价
+> **阶段：** PHASE1-14 · 存货计价
 > **状态：** ✅ 已完成
 > **验证方式：** ad-hoc 运行时验证（`mktemp /tmp/hermes-verify-XXXXXX.sh` + 重启 stock fresh 验证）
 

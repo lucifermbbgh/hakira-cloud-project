@@ -8,6 +8,7 @@ import com.hakira.ledger.api.dto.report.LedgerEntryItem;
 import com.hakira.ledger.api.report.IReportService;
 import com.hakira.ledger.entry.mapper.AccountBalanceMapper;
 import com.hakira.ledger.entry.mapper.ReportMapper;
+import com.hakira.ledger.entry.mapper.ReportTemplateMapper;
 import com.hakira.ledger.entry.pojo.AccountBalance;
 import com.hakira.ledger.entry.pojo.LedgerRow;
 import com.hakira.ledger.entry.pojo.ReportItem;
@@ -44,6 +45,7 @@ public class ReportServiceImpl implements IReportService {
     private static final String CF_FINANCING = "CF003";
 
     private final ReportMapper reportMapper;
+    private final ReportTemplateMapper reportTemplateMapper;
     private final AccountBalanceMapper accountBalanceMapper;
 
     @Override
@@ -124,16 +126,17 @@ public class ReportServiceImpl implements IReportService {
             net.merge(item.getSubjectCode(), netAmount(item), BigDecimal::add);
         }
 
-        BigDecimal operatingRevenue = sum(net, "6001", "6051");
-        BigDecimal operatingCost = sum(net, "6401", "6402");
-        BigDecimal taxSurcharge = sum(net, "6403");
-        BigDecimal sellingExpense = sum(net, "6601");
-        BigDecimal adminExpense = sum(net, "6602");
-        BigDecimal financeExpense = sum(net, "6603");
-        BigDecimal investmentIncome = sum(net, "6111");
-        BigDecimal nonOperatingIncome = sum(net, "6301");
-        BigDecimal nonOperatingExpense = sum(net, "6711");
-        BigDecimal incomeTax = sum(net, "6801");
+        Map<String, BigDecimal> templated = templateAmounts(net);
+        BigDecimal operatingRevenue = templated.getOrDefault("operatingRevenue", sum(net, "6001", "6051"));
+        BigDecimal operatingCost = templated.getOrDefault("operatingCost", sum(net, "6401", "6402"));
+        BigDecimal taxSurcharge = templated.getOrDefault("taxSurcharge", sum(net, "6403"));
+        BigDecimal sellingExpense = templated.getOrDefault("sellingExpense", sum(net, "6601"));
+        BigDecimal adminExpense = templated.getOrDefault("adminExpense", sum(net, "6602"));
+        BigDecimal financeExpense = templated.getOrDefault("financeExpense", sum(net, "6603"));
+        BigDecimal investmentIncome = templated.getOrDefault("investmentIncome", sum(net, "6111"));
+        BigDecimal nonOperatingIncome = templated.getOrDefault("nonOperatingIncome", sum(net, "6301"));
+        BigDecimal nonOperatingExpense = templated.getOrDefault("nonOperatingExpense", sum(net, "6711"));
+        BigDecimal incomeTax = templated.getOrDefault("incomeTax", sum(net, "6801"));
 
         BigDecimal operatingProfit = operatingRevenue.subtract(operatingCost).subtract(taxSurcharge)
                 .subtract(sellingExpense).subtract(adminExpense).subtract(financeExpense).add(investmentIncome);
@@ -288,6 +291,22 @@ public class ReportServiceImpl implements IReportService {
         r.setSubjectName(item.getSubjectName());
         r.setAmount(amount);
         return r;
+    }
+
+    /** 读取利润表模板；未配置的行次回退到内置科目映射 */
+    private Map<String, BigDecimal> templateAmounts(Map<String, BigDecimal> net) {
+        Map<String, BigDecimal> result = new HashMap<>();
+        for (Map<String, Object> row : reportTemplateMapper.selectActive("INCOME_STATEMENT")) {
+            BigDecimal amount = BigDecimal.ZERO;
+            String codes = String.valueOf(row.get("subjectCodes"));
+            for (String code : codes.split(",")) {
+                if (!code.isBlank()) {
+                    amount = amount.add(net.getOrDefault(code.trim(), BigDecimal.ZERO));
+                }
+            }
+            result.put(String.valueOf(row.get("lineCode")), amount);
+        }
+        return result;
     }
 
     private BigDecimal sum(Map<String, BigDecimal> map, String... codes) {

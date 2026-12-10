@@ -1,9 +1,9 @@
-# PHASE-17 交易模拟器 — 详细设计
+# PHASE2-01 交易模拟器 — 详细设计
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-17 · 交易模拟器
+> **阶段：** PHASE2-01 · 交易模拟器
 > **状态：** 🚧 进行中（AkShare 待接）
-> **前置：** [PHASE-17 设计文档](../design/PHASE-17-TRADE-SIMULATOR-DESIGN.md)
+> **前置：** [PHASE2-01 设计文档](../../design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md)
 > **代码：** `trade-sim/`
 
 ---
@@ -48,7 +48,7 @@ total_fee   = commission + stamp_duty + transfer_fee
 
 ```
 for each trading_day:
-  1. 取当日最后一根 K 线作为撮合价（PHASE-17 简化）
+  1. 取当日最后一根 K 线作为撮合价（PHASE2-01 简化）
   2. 结算前一日提交的挂单 → ORDER_FILLED / ORDER_REJECTED
   3. 调用策略 → 提交新订单（ORDER_CREATED）
   4. 日终结算 → 解锁 T+1、估值 → DAY_SETTLED
@@ -62,7 +62,7 @@ for each trading_day:
 - 成本金额 = 成交金额（**不含费用**，费用进 6111，见 §六）；
 - 卖出成本结转按移动加权平均：`cost_basis = cost_amount × qty / qty_total`。
 
-## 六、会计口径约定（与 PHASE-18 对齐）
+## 六、会计口径约定（与 PHASE2-02 对齐）
 
 | 项 | 口径 |
 |----|------|
@@ -85,7 +85,7 @@ for each trading_day:
 
 | 文件 | 格式 | 用途 |
 |------|------|------|
-| `out/events.jsonl` | 每行一个 CloudEvents 风格事件 | PHASE-18 消费 |
+| `out/events.jsonl` | 每行一个 CloudEvents 风格事件 | PHASE2-02 消费 |
 | `out/blotter.csv` | 成交单 | 人工核对 |
 | `out/summary.json` | 汇总与恒等式校验结果 | 测试报告引用 |
 

@@ -1,8 +1,8 @@
-# PHASE-13 应收应付与往来账龄 — 设计文档
+# PHASE1-13 应收应付与往来账龄 — 设计文档
 
 > **版本：** v1.0 · 2026-08-15
 > **状态：** ✅ 已完成
-> **阶段：** PHASE-13（依赖 PHASE-07 辅助核算 + PHASE-08 凭证管理）
+> **阶段：** PHASE1-13（依赖 PHASE1-07 辅助核算 + PHASE1-08 凭证管理）
 > **模块：** hakira-ledger-entry（账务域）
 
 ---
@@ -27,7 +27,7 @@
 | 应收账款 | 1122 应收账款 | CUSTOMER 客户 |
 | 应付账款 | 2202 应付账款 | SUPPLIER 供应商 |
 
-往来单位复用 PHASE-07 辅助核算维度值（auxiliary_value），不新建表。
+往来单位复用 PHASE1-07 辅助核算维度值（auxiliary_value），不新建表。
 
 ### 2.2 账龄段
 | 段 | 天数 |
@@ -73,7 +73,7 @@
 
 ## 六、验证
 
-见 PHASE-13-AGING-TEST-REPORT.md：录入不同日期的应收/应付分录（挂 CUSTOMER/SUPPLIER 维度），
+见 PHASE1-13-AGING-TEST-REPORT.md：录入不同日期的应收/应付分录（挂 CUSTOMER/SUPPLIER 维度），
 验证账龄段归类 + 90 天以上预警。
 
 ---

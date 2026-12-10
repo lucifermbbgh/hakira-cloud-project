@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.10 · 2026-12-08
+> **版本：** v3.14 · 2026-12-10
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -191,6 +191,9 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /report/ledger | 总账 |
 | GET | /report/detail-ledger | 明细账 |
 | GET | /report/journal | 日记账 |
+| GET | /report/templates?reportCode= | 报表模板（默认 INCOME_STATEMENT） |
+| PUT | /report/templates/{reportCode} | 覆盖式保存报表模板 |
+| GET | /report/export/{reportType}?period= | CSV 导出（balance-sheet/income-statement/cash-flow） |
 
 > **报表取数说明（2026-12-08）**：资产负债表/总账在 `account_balance` 为空（未结账）时自动回退为“流水累计”；损益类未结转金额计入权益“本期损益（未结转）”。现金流量表依赖 `CASH_FLOW` 辅助核算，交易凭证已自动打标（投资活动 CF002），期初资金为筹资活动 CF003。
 
@@ -293,7 +296,11 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /workflow/approval/start | 发起审批（Flowable demo） |
 | GET | /workflow/approval/tasks | 待办任务 |
 | POST | /workflow/approval/complete/{taskId} | 完成任务 |
-| POST | /task/reconciliation/run | 触发对账（当前为空壳） |
+| POST | /task/reconciliation/run | 手动触发对账（4 条真实 SQL 规则） |
+| GET | /task/reconciliation/runs | 最近对账运行记录 |
+| GET | /task/reconciliation/results?runId= | 对账规则结果；不传 runId 取最近一次 |
+
+> OpenAPI 网关入口：entry `/docs/entry/v3/api-docs`、task `/docs/task/v3/api-docs`；均返回标准 OpenAPI JSON，供前端 typegen。
 
 ### 3.6 建议下线的 Demo 接口
 
@@ -370,3 +377,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.8 | 2026-12-08 | 坏账计提政策表 + 查询/更新接口 |
 | v3.9 | 2026-12-08 | 账龄按 FIFO 核销/收款抵扣；坏账收回贷方补 CUSTOMER 维度 |
 | v3.10 | 2026-12-08 | 新增期间反结账；资产/审计日志分页 |
+| v3.11 | 2026-12-08 | PHASE1-03 批处理对账落地：运行记录/规则结果接口 |
+| v3.12 | 2026-12-08 | PHASE1-10 报表模板：利润表行次-科目映射可配置 |
+| v3.13 | 2026-12-09 | 三大报表 CSV 导出 |
+| v3.14 | 2026-12-10 | task 接入 springdoc；网关补 task OpenAPI 路由 |

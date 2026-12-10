@@ -1,15 +1,15 @@
-# PHASE-13 应收应付与往来账龄 — 详细设计
+# PHASE1-13 应收应付与往来账龄 — 详细设计
 
 > **版本：** v1.0 · 2026-08-15
-> **阶段：** PHASE-13 · 往来账龄与坏账
+> **阶段：** PHASE1-13 · 往来账龄与坏账
 > **状态：** ✅ 已完成
-> **前置：** PHASE-13-AGING-DESIGN.md
+> **前置：** PHASE1-13-AGING-DESIGN.md
 
 ---
 
 ## 一、数据模型（复用，不新增表）
 
-- 往来单位 = PHASE-07 辅助核算维度值（CUSTOMER 客户 / SUPPLIER 供应商）
+- 往来单位 = PHASE1-07 辅助核算维度值（CUSTOMER 客户 / SUPPLIER 供应商）
 - 账龄数据 = 分录行 `journal_entry_line` JOIN `journal_entry_line_aux`（往来维度）
   JOIN `auxiliary_value`（取单位名称）
 
@@ -46,12 +46,12 @@
 
 ## 四、关键坑与教训
 
-1. **期间锁定与测试数据冲突**：PHASE-09 结账后 202607 期间 CLOSED，账龄测试录入
+1. **期间锁定与测试数据冲突**：PHASE1-09 结账后 202607 期间 CLOSED，账龄测试录入
    7 月日期分录被期间锁定拦截（1009），导致部分数据静默未写入。验证前需确认
    目标日期落在 OPEN 期间（或用未结账的 5-6 月日期）。
 
 2. **账龄分析读明细而非余额物化**：账龄依赖逐笔发生日期（entry_date），不能读
    account_balance 物化值（无日期维度），必须从分录行 + 辅助核算维度聚合。
 
-3. **往来单位复用辅助核算框架**：CUSTOMER/SUPPLIER 维度复用 PHASE-07 框架，
+3. **往来单位复用辅助核算框架**：CUSTOMER/SUPPLIER 维度复用 PHASE1-07 框架，
    与 CASH_FLOW（现金流）、COST_ITEM（成本）同构，验证了辅助核算的多场景扩展性。

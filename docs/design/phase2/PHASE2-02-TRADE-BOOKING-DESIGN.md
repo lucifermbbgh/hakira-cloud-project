@@ -1,8 +1,8 @@
-# PHASE-18 交易记账适配 — 设计文档
+# PHASE2-02 交易记账适配 — 设计文档
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE-18· **状态：** ✅ 已完成（dev/uat 双库验证通过）
-> **前置：** [PHASE-17 设计](PHASE-17-TRADE-SIMULATOR-DESIGN.md) · [交易路线](../requirements/QUANT-TRADING-ROADMAP.md)
+> **阶段：** PHASE2-02· **状态：** ✅ 已完成（dev/uat 双库验证通过）
+> **前置：** [PHASE2-01 设计](PHASE2-01-TRADE-SIMULATOR-DESIGN.md) · [交易路线](../../requirements/QUANT-TRADING-ROADMAP.md)
 
 ---
 
@@ -31,7 +31,7 @@
 
 ```
 模拟器 events.jsonl
-   → （PHASE-18 先用脚本/HTTP 回放）POST /trade/events/fill
+   → （PHASE2-02 先用脚本/HTTP 回放）POST /trade/events/fill
    → TradeBookingService.book(fill)
        1. 幂等校验：trade_voucher_link.fill_id 是否已存在
        2. 生成凭证：journal_entry + journal_entry_line（借贷平衡）
@@ -79,9 +79,9 @@
 
 | 风险 | 应对 |
 |------|------|
-| 跨服务事务（trade → entry） | PHASE-18 先同库事务写入；PHASE-20 改 outbox + 幂等消费 |
-| 成本口径与模拟器不一致 | 统一使用移动加权平均，PHASE-18 联调用对账脚本验证 |
-| 凭证号并发 | 复用 PHASE-17 的 voucher_sequence 发号 |
+| 跨服务事务（trade → entry） | PHASE2-02 先同库事务写入；PHASE2-04 改 outbox + 幂等消费 |
+| 成本口径与模拟器不一致 | 统一使用移动加权平均，PHASE2-02 联调用对账脚本验证 |
+| 凭证号并发 | 复用 PHASE2-01 的 voucher_sequence 发号 |
 
 ## 九、变更记录
 

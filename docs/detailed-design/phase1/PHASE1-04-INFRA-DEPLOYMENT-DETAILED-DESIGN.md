@@ -1,6 +1,6 @@
-# hakira-cloud-project — PHASE-04 基础设施部署与冒烟测试详细设计
+# hakira-cloud-project — PHASE1-04 基础设施部署与冒烟测试详细设计
 
-> **阶段：** PHASE-04 · 基础设施部署与冒烟测试
+> **阶段：** PHASE1-04 · 基础设施部署与冒烟测试
 > **状态：** ✅ 已完成
 
 ---
