@@ -14,6 +14,13 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    consumer:
+      group-id: audit-stream-task
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
   quartz:
     job-store-type: memory
     properties:
@@ -25,6 +32,11 @@ spring:
             threadCount: 5
 
 # 业务库（ledger）独立 JdbcTemplate，避免 Spring Batch 元数据表写进业务库
+audit:
+  kafka:
+    enabled: ${AUDIT_KAFKA_ENABLED:true}
+    topic: ${AUDIT_KAFKA_TOPIC:audit-events}
+
 hakira:
   business:
     datasource:

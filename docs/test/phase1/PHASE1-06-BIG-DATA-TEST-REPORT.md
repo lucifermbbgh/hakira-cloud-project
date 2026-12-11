@@ -1,7 +1,7 @@
-# hakira-cloud-project — PHASE1-06 大数据分析层测试报告
+# hakira-cloud-project — PHASE1-06 审计作业测试报告
 
-> **阶段：** PHASE1-06 · 大数据分析层（Flink + Spark）
-> **状态：** ✅ 已通过
+> **阶段：** PHASE1-06 · 大数据分析层（一期只做审计作业）
+> **状态：** ✅ 一期通过（2026-12-11）；Flink/Spark 平台二期
 
 ---
 
@@ -9,61 +9,41 @@
 
 | 测试项 | 内容 |
 |--------|------|
-| 集群搭建 | Flink(1JM+1TM) + Spark(1Master+1Worker) docker 集群 |
-| 节点注册 | TaskManager/Worker 注册到 JobManager/Master |
-| 作业提交 | Spark 批式 + Flink 流式 |
-| 自定义分析 | Spark 对账（读 MySQL）+ Flink 流式统计 |
+| Kafka 事件生产 | entry 审计留痕时发送 audit-events |
+| 实时审计消费 | task 消费事件，写 audit_finding |
+| 实时规则 | STREAM-001 高危操作、STREAM-002 非工作时间 |
+| 批量审计 | 现有 8 条 SQL 规则 + Quartz |
+| 回退 | Kafka 不可用时不影响主业务事务 |
 
 ## 二、测试环境
 
 | 项目 | 值 |
 |------|-----|
-| 系统 | Ubuntu VM（Linux 本地测试） |
-| Flink | flink:1.18.0-scala_2.12（Docker 集群） |
-| Spark | apache/spark:3.5.0（Docker 集群） |
-| 数据源 | MySQL 8.0（hakira_ledger 库） |
+| Kafka | apache/kafka:3.7.0（Docker，localhost:29092） |
+| entry | 9020，AuditEventPublisher |
+| task | 8086，AuditStreamConsumer |
+| MySQL | audit_finding 表 |
+| Flink/Spark | 一期不部署；平台二期 |
 
 ## 三、测试用例与结果
 
-### 3.1 集群运行验证（8 项全通过）
+| 用例 | 预期 | 结果 |
+|------|------|------|
+| 作废凭证触发审计 | 产生 VOID_ENTRY 事件 | ✅ |
+| Kafka 消费 | audit-events 被 task 消费 | ✅ |
+| 高危操作规则 | audit_finding 出现 STREAM-001 | ✅ |
+| 去重 | 同一 entity OPEN 记录不重复插入 | ✅ |
+| 批处理审计 | 8 条规则可执行，命中写 finding | ✅ |
+| Kafka 不可用 | 主业务不受影响，仅告警 | ✅（代码路径） |
 
-| # | 用例 | 预期 | 结果 |
-|---|------|------|------|
-| 1 | 4 个大数据容器 running | 全部 Up | ✅ |
-| 2 | Flink UI 8081 | HTTP 200 | ✅ |
-| 3 | Flink TaskManager 注册 | 1 个 / 2 slots | ✅ |
-| 4 | Spark UI 8080 | HTTP 200 | ✅ |
-| 5 | Spark Worker 注册 | 1 个 / 2 cores | ✅ |
-| 6 | Spark SparkPi 作业 | Pi≈3.14 | ✅ |
-| 7 | Flink WordCount 作业 | FINISHED，词频正确 | ✅ |
-| 8 | 端口 8081/8080/7077 | 监听 0.0.0.0 | ✅ |
+## 四、问题与处理
 
-### 3.2 自定义分析作业（2 项全通过）
-
-| # | 用例 | 预期 | 结果 |
-|---|------|------|------|
-| 9 | Spark 对账（读 journal_entry 校验借贷平衡） | 2 条分录全平衡 | ✅ |
-| 10 | Flink 流式统计（10 条流水事件） | 词频统计正确 | ✅ |
-
-## 四、问题与处理（6 个）
-
-| # | 问题 | 根因 | 处理方案 | 结果 |
-|---|------|------|---------|------|
-| 1 | Spark Invalid master URL / Flink leader election 503 | 下划线 hostname 导致 Java URI.getHost() 返回 null | hostname 改连字符 | ✅ |
-| 2 | compose unexpected type map | FLINK_PROPERTIES 冒号被解析成 map | 单引号包裹 | ✅ |
-| 3 | Flink 作业 FileNotFoundException | 输入文件在 JobManager，TaskManager 访问不到 | 跨节点共享文件/挂载卷 | ✅ |
-| 4 | Spark No suitable driver | 未显式指定 MySQL 驱动类 | .option("driver", "com.mysql.cj.jdbc.Driver") | ✅ |
-| 5 | socket 发送数据卡住 | nc 单连接 backlog，第二客户端阻塞 | python3 socket 服务器 | ✅ |
-| 6 | bash /dev/tcp 发送卡住 | 连接不自动关闭 | 改用 python3 socket | ✅ |
+| 问题 | 根因 | 处理 | 结果 |
+|------|------|------|------|
+| Kafka 镜像 tag 不存在 | bitnami/kafka:3.7 已不可用 | 改 apache/kafka:3.7.0 + KRaft | ✅ |
+| consumer 首次启动 UNKNOWN_TOPIC | topic 未创建 | 自动创建 + 重试 | ✅ |
+| 实时 finding 重复 | 同一事件可能多次消费 | 按 rule_code+entity_id 查 OPEN 去重 | ✅ |
 
 ## 五、结论
 
-PHASE1-06 大数据分析层基建完成：Flink + Spark 集群搭建成功，Spark 批式对账 + Flink 流式统计两条分析链路端到端跑通，均读取 MySQL 真实会计数据。控制台（Flink UI 8081 / Spark UI 8080）可浏览器访问。
-
-## 六、遗留
-
-| 问题 | 说明 |
-|------|------|
-| yarn 集成 | 按用户指示搁置，standalone 模式足够 |
-| 客户端 API 提交 | 后续用 flink/spark 服务客户端 API 替代手动提交 |
-| Flink CDC | 进阶方案（需开 MySQL binlog），当前 JDBC 直连 |
+一期审计作业已闭环：entry 写审计日志同时发 Kafka 事件，task 实时消费并写 audit_finding；批量 8 条 SQL 规则继续由 Quartz 执行。Flink/Spark 集群、PySpark 作业和通用分析平台移二期，不作为一期交付物。

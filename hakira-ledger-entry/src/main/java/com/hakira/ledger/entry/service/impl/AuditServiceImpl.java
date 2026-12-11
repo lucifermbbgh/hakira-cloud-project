@@ -7,6 +7,7 @@ import com.hakira.common.exception.BizException;
 import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.audit.AuditLogResponse;
 import com.hakira.ledger.api.dto.audit.AuditTraceResponse;
+import com.hakira.ledger.entry.audit.AuditEventPublisher;
 import com.hakira.ledger.entry.mapper.AuditLogMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineAuxMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineMapper;
@@ -38,6 +39,7 @@ public class AuditServiceImpl implements IAuditService {
     private static final DateTimeFormatter DATETIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final AuditLogMapper auditLogMapper;
+    private final AuditEventPublisher auditEventPublisher;
     private final JournalEntryMapper journalEntryMapper;
     private final JournalEntryLineMapper journalEntryLineMapper;
     private final JournalEntryLineAuxMapper journalEntryLineAuxMapper;
@@ -51,6 +53,7 @@ public class AuditServiceImpl implements IAuditService {
         log.setEntityId(entityId);
         log.setDetail(detail);
         auditLogMapper.insert(log);
+        auditEventPublisher.publish(operation, entityType, entityId, detail, log.getOperator());
     }
 
     @Override

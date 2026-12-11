@@ -1,14 +1,16 @@
 # hakira-cloud-project — PHASE1-06 大数据分析层方案设计
 
 > **阶段：** PHASE1-06 · 大数据分析层（Flink + Spark）
-> **状态：** ⚠️ 一期只做审计作业；Flink/Spark 平台化/工程化移二期（2026-12-10 范围修订）
+> **状态：** ✅ 一期审计作业完成（Kafka + Spring Consumer）；Flink/Spark 平台化移二期
 > **定位：** 基建（分析能力底座），优先于业务深化
 
 ---
 
 ## 一、阶段目标
 
-> **2026-12-10 一期范围修订**：PHASE1-06 一期只交付**审计作业**（Kafka 事件、Flink 实时审计规则、PySpark 批量对账/异常扫描）；Flink/Spark 集群平台化、通用分析平台、工程化运维放二期。本文件的集群章节仅作为本地验证环境，不作为一期交付物。
+> **2026-12-10 一期范围修订**：PHASE1-06 一期只交付**审计作业**；Flink/Spark 集群平台化、通用分析平台、工程化运维放二期。
+>
+> **2026-12-11 实现落地**：一期采用 **Kafka + Spring Kafka Consumer**（task 服务）消费审计事件并写 audit_finding，避免引入 Flink/Spark 平台；Flink/Spark 仅保留二期规划。
 
 搭建 Flink + Spark 集群（Docker 容器部署），让 `hakira-ledger-flink` / `hakira-ledger-spark` 两个模块具备「读 MySQL 会计流水 → 分析 → 输出」的分析能力；一期只保留审计相关作业，通用分析能力二期再做。
 
@@ -85,6 +87,17 @@
 | Flink/Spark 与 Spring Boot 3.2 依赖冲突（jackson/guava/slf4j） | 作业提交客户端模式下，Spring Boot 服务与集群解耦，冲突面减小 |
 | 镜像体积大（~3.5GB） | 一次性拉取，后续复用 |
 | 集群资源占用 | 已评估充足，容器限制内存 |
+
+## 六点五、一期实现（2026-12-11）
+
+| 组件 | 实现 |
+|------|------|
+| 事件生产 | entry AuditEventPublisher → Kafka topic audit-events |
+| 事件消费 | task AuditStreamConsumer → audit_finding |
+| 实时规则 | STREAM-001 高危操作（冲销/作废/审批回调）、STREAM-002 非工作时间高危操作 |
+| 批量规则 | 沿用 entry AuditRuleService 的 8 条 SQL 规则 + Quartz |
+| 去重 | 同 rule_code + entity_id 的 OPEN finding 不重复插入 |
+| 平台化 | Flink/Spark 集群、PySpark 作业、通用分析平台放二期 |
 
 ## 七、执行步骤
 

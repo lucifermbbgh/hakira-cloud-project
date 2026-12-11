@@ -5,6 +5,11 @@ spring:
     name: hakira-ledger-entry
   profiles:
     default: local
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
   datasource:
     url: jdbc:mysql://${hakira.db.host}/${hakira.db.name:hakira_ledger_dev}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${hakira.db.username}
@@ -36,6 +41,9 @@ audit:
     enabled: true
     interval-ms: 300000      # 5 分钟跑一次
     initial-delay-ms: 60000  # 启动后 1 分钟首次执行
+  kafka:
+    enabled: ${AUDIT_KAFKA_ENABLED:true}
+    topic: ${AUDIT_KAFKA_TOPIC:audit-events}
 
 # 激活Sentinel对OpenFeign的支持
 feign:

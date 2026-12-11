@@ -17,7 +17,7 @@
 | PHASE1-03 | 审批流与批处理 | ✅ 后端单级 Flowable + 批处理完成 | PHASE1-02 |
 | PHASE1-04 | 基础设施部署与冒烟测试 | ✅ 已完成 | PHASE1-01-3 |
 | PHASE1-05 | 数据持久化与安全优化 | ✅ 已完成 | PHASE1-02-4 |
-| **PHASE1-06** | 大数据分析层（Flink + Spark） | ⚠️ 集群基建完成（作业未实现） | PHASE1-05 |
+| **PHASE1-06** | 大数据分析层（一期：Kafka 审计作业） | ✅ 实时审计 + 批处理；Flink/Spark 二期 | PHASE1-05 |
 | **PHASE1-07** | 会计科目与辅助核算体系 | ✅ 已完成 | PHASE1-05 |
 | **PHASE1-08** | 凭证管理深化（审核/冲销/红字） | ✅ 已完成 | PHASE1-02·3·7 |
 | **PHASE1-09** | 期末结账与账务结转 | ✅ 已完成 | PHASE1-07·8 |
@@ -208,7 +208,7 @@ PHASE1-01 ──> PHASE1-02 ──> PHASE1-03 ──> PHASE1-04 ──> PHASE1-0
 
 ## 六、完成总结（2026-08-15，2026-12-08 修正）
 
-会计域 PHASE1-01–16 已完成主体交付，账务核心形成闭环；其中 PHASE1-06（审计作业）、PHASE1-10（报表增强）、PHASE1-15（预算分页）仍有差距；PHASE1-03 单级已通过，多级放二期。交易域 PHASE2-01–06 见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md)。
+会计域 PHASE1-01–16 已完成主体交付，账务核心形成闭环；PHASE1-03 单级、PHASE1-06 审计作业已通过；PHASE1-10（报表增强）、PHASE1-15（预算分页）仍待收口，多级审批/平台化放二期。交易域 PHASE2-01–06 见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md)。
 
 ### 5.1 交付物清单
 

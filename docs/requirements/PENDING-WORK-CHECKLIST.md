@@ -13,7 +13,7 @@
 ## 0. 结论摘要
 
 1. **代码基线是干净的**：master @ 304e1a04（2026-08-19），13 模块中 11 个可构建模块在 Mac（JDK 21）上 `mvn package` 全部成功；flink/spark 只有启动类所以未纳入构建。
-2. **文档口径大于实际能力**：已由 2026-12-10 设计审计修正；PHASE1-03 单级 Flowable 已完成，PHASE1-06 审计作业仍未完成。
+2. **文档口径大于实际能力**：已由 2026-12-10 设计审计修正；PHASE1-03 单级 Flowable、PHASE1-06 一期审计作业均已完成。
 3. **本机环境缺三样东西**：业务数据库/注册中心没起、Docker 缺 8 类项目镜像、Python 数据栈与 pnpm 未装。JDK/Maven/Node/Docker 本体都在。
 4. **阻断级业务缺陷有 5 个**：网关漏路由、网关认证绕过、审计操作人恒为 system、库存结转凭证绕过期间锁、数据库初始化不可复现。
 5. **V3（区块链 + 量化 + 前端）不需要推翻现有代码**：现有会计域逻辑（PHASE1-02/05/07~15）是资产，V3 采用「双写 → 对账 → 切换」的绞杀者模式改造，详见 V3 需求与交易路线。
@@ -69,7 +69,7 @@
 | D-03 | README 业务流程含未实现环节 | [README.md](../../README.md) 流程图有「双向核对 → 复核审批 → 自动签字」；docs 全库检索「双向核对」0 命中，代码无实现 | README 标注「规划中」，或在 V3 文档接管该流程设计 | 高 | 0.5 |
 | D-04 | 目录约定未覆盖新增文件 | [目录约定](../conventions/目录约定.md) 未列 `docker-compose-bigdata.yml` 与 8 个 `phase*.sql` | 补齐文件表 + SQL 执行顺序（见 F-16） | 高 | 0.5 |
 | D-05 | 架构文档端口表不全 | [ARCHITECTURE.md](../design/ARCHITECTURE.md) §7.2 只列 gateway/auth/entry/stock；实际还有 workflow 8085、task 8086、config 3377 | 补全端口表，并标注 V3 新增端口段规划 | 高 | 0.5 |
-| D-06 | PHASE1-06 设计文档自相矛盾 | [PHASE1-06-BIG-DATA-DESIGN.md](../design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) 头部状态「🚧 实施中」，ROADMAP 却标 ✅ | 统一状态，改为「基建完成 / 作业未实现」 | 高 | 0.5 |
+| D-06 | PHASE1-06 设计文档自相矛盾 | ✅ 已统一为「一期审计作业完成；Flink/Spark 平台二期」 | 已完成 | 高 | 0 |
 | D-07 | 测试报告不可回归 | 各阶段 TEST-REPORT 均为 ad-hoc 运行时验证记录（如 P16「mktemp + 重启 entry」），无自动化用例 | 增加「验证方式」字段区分「自动化/手工」，并把可自动化项迁入测试工程 | 中 | 2 |
 | D-08 | 遗留项分散 | PHASE1-08 §七（Flowable 对接）、PHASE1-13 §七（坏账比例硬编码）、PHASE1-16 §七（RBAC/多租户）、PHASE1-04 §五（Nacos 外部存储） | 统一收敛到本清单（已收录为 F-06/F-08/F-10/F-11/F-13、I-02） | 中 | 0.5 |
 | D-09 | 缺运行手册 | 从零起服务需要：起 infra → 手工跑 10 个 SQL → 起 4 服务 → 登录；无任何文档串联 | 新增 `docs/RUNBOOK.md`（见 Q-06） | 阻断 | 1 |
@@ -86,10 +86,10 @@
 | F-03 | 审计操作人恒为 system | [AuditServiceImpl.java#L47](../hakira-ledger-entry/src/main/java/com/hakira/ledger/entry/service/impl/AuditServiceImpl.java#L44-L47) 硬编码 `setOperator("system")`；网关其实已注入 `X-User-Name`（[JwtAuthGatewayFilterFactory.java#L86](../hakira-ledger-gateway/src/main/java/com/hakira/ledger/gateway/filter/JwtAuthGatewayFilterFactory.java#L86-L88)） | entry 增加拦截器读取 X-User-* → 写审计 operator | 阻断 | 1 |
 | F-04 | 审计覆盖范围过窄 | 仅记录 `POST_ENTRY` / `REVERSE_ENTRY` / `CLOSE_PERIOD`；审核/驳回/作废、资产折旧、成本分配、预算变更、登录与用户操作全无日志 | 定义审计事件矩阵（操作 × 实体），补齐关键节点；登录成功/失败单独审计 | 高 | 3 |
 | F-05 | 库存结转凭证绕过期间锁与审计 | [CostTransferMapper.java](../hakira-ledger-stock/src/main/java/com/hakira/ledger/stock/mapper/CostTransferMapper.java) 直接 INSERT `journal_entry(status=POSTED)`，不校验 `accounting_period`、不写 audit_log | 抽出「记账写入」共享组件；或改为 stock 调 entry 的 Feign 接口 | 阻断 | 2 |
-| F-06 | 批处理对账是空壳 | [DailyReconciliationJob.java#L31](../hakira-ledger-task/src/main/java/com/hakira/ledger/task/batch/DailyReconciliationJob.java#L31-L52) tasklet 只打日志，无 SQL | 落真规则：借贷不平、期末余额勾稽、库存流水与凭证一致性；输出对账结果表 | 高 | 3 |
+| F-06 | 批处理对账是空壳 | ✅ 已落 4 条 SQL 规则 + reconciliation_run/result；task 8086 | 已完成 | 高 | 0 |
 | F-07 | MQ 未接入业务 | [MqTopicEnum.java](../hakira-ledger-mq/src/main/java/com/hakira/ledger/mq/enums/MqTopicEnum.java) 7 个 topic 全空转；entry/stock 记账后不投递事件 | 记账成功投递凭证事件（含幂等键），供 Flink/审计消费 | 高 | 2 |
 | F-08 | Flowable 审批流未接 entry | ✅ 2026-12-10 已接：MySQL/Nacos + entry 提交/审批/驳回 + 回调；多级/会签二期 | 已完成（单级）；二期扩展 | 高 | 0 |
-| F-09 | Flink/Spark 作业未实现 | 两模块仅含 `main()`；集群未部署；只有 [analysis/reconciliation.py](../analysis/reconciliation.py) 手工 demo | V3 中改用「Kafka + Flink 实时审计 + PySpark 批量对账」，Java 模块降级为 submission client 或直接退役 | 中 | 见 V3 |
+| F-09 | Flink/Spark 作业未实现 | ✅ 一期改为 Kafka + Spring Consumer 实时审计（task 8086）+ 现有 8 条批处理；Flink/Spark 平台放二期 | 已完成（一期）；平台二期 | 中 | 0 |
 | F-10 | RBAC 未启用 | [WebSecurityConfig.java](../hakira-ledger-auth/src/main/java/com/hakira/ledger/auth/config/WebSecurityConfig.java) 中 `hasAuthority/hasRole` 全部注释；网关只验签名不校验权限 | 设计 用户-角色-权限 模型并落地到网关/服务注解 | 高 | 5 |
 | F-11 | 多租户未做 | 全部业务表无 `tenant_id`；PHASE1-16 §七 已标为待规划 | V3 一并设计（建议租户维度进链上命名空间/通道） | 中 | 8 |
 | F-12 | Redis 未使用 | README 技术栈列了缓存，代码 0 引用 | 二选一：删除声明，或落地会话/热点缓存（V3 前不投入） | 低 | 0.5 |

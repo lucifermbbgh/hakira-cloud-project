@@ -101,7 +101,7 @@ docs/
 | PHASE1-03 | 审批流与批处理 | ✅ 后端单级完成；多级二期 | [设计](design/phase1/PHASE1-03-WORKFLOW-BATCH-DESIGN.md) |
 | PHASE1-04 | 基础设施部署 | ✅ | [设计](design/phase1/PHASE1-04-INFRA-DEPLOYMENT-DESIGN.md) |
 | PHASE1-05 | 持久化与安全 | ✅ | [设计](design/phase1/PHASE1-05-PERSISTENCE-OPTIMIZATION-DESIGN.md) |
-| PHASE1-06 | 大数据分析层 | ❌ 审计作业未完成 | [设计](design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) |
+| PHASE1-06 | 大数据分析层 | ✅ 一期审计作业完成；平台二期 | [设计](design/phase1/PHASE1-06-BIG-DATA-DESIGN.md) |
 | PHASE1-07 | 科目与辅助核算 | ✅ | [设计](design/phase1/PHASE1-07-ACCOUNT-SUBJECT-DESIGN.md) |
 | PHASE1-08 | 凭证管理深化 | ✅ 核心完成；Flowable 归 03 | [设计](design/phase1/PHASE1-08-VOUCHER-MANAGEMENT-DESIGN.md) |
 | PHASE1-09 | 期末结账 | ✅ | [设计](design/phase1/PHASE1-09-PERIOD-END-CLOSING-DESIGN.md) |

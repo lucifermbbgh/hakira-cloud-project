@@ -47,6 +47,8 @@ services:
       WORKFLOW_ENABLED: "true"
       WORKFLOW_URL: http://workflow:8085
       WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      AUDIT_KAFKA_ENABLED: "true"
     ports:
       - "9020:9020"
     networks:
@@ -117,6 +119,8 @@ services:
       HAKIRA_DB_URL: jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
       HAKIRA_DB_USER: root
       HAKIRA_DB_PASSWORD: root
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      AUDIT_KAFKA_ENABLED: "true"
     ports:
       - "8086:8086"
     networks:
