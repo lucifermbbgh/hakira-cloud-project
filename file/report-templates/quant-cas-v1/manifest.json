@@ -1,0 +1,92 @@
+{
+  "templateId": "quant-cas-v1",
+  "name": "量化交易公司（一人有限公司）三大报表模板",
+  "standardCode": "CAS",
+  "standardName": "企业会计准则",
+  "version": "1.0",
+  "sourceFile": "量化交易公司三大报表模板.xlsx",
+  "companyType": "小微企业·一人有限责任公司",
+  "business": "量化交易",
+  "generatedAt": "2026-12-11",
+  "sheets": {
+    "会计科目表": {
+      "dimensions": "A1:E169",
+      "maxRow": 169,
+      "maxColumn": 5,
+      "mergedCells": [
+        "A2:E2",
+        "A1:E1"
+      ],
+      "printArea": "",
+      "freezePanes": "A4"
+    },
+    "资产负债表": {
+      "dimensions": "A1:H58",
+      "maxRow": 58,
+      "maxColumn": 8,
+      "mergedCells": [
+        "E3:H3",
+        "A3:D3",
+        "A2:D2",
+        "A1:H1",
+        "E2:H2"
+      ],
+      "printArea": "",
+      "freezePanes": "A5"
+    },
+    "利润表": {
+      "dimensions": "A1:D78",
+      "maxRow": 78,
+      "maxColumn": 4,
+      "mergedCells": [
+        "A1:D1",
+        "A2:B2",
+        "C2:D2",
+        "C3:D3",
+        "A3:B3"
+      ],
+      "printArea": "",
+      "freezePanes": "A5"
+    },
+    "现金流量表": {
+      "dimensions": "A1:D116",
+      "maxRow": 116,
+      "maxColumn": 4,
+      "mergedCells": [
+        "A1:D1",
+        "A2:B2",
+        "C2:D2",
+        "C3:D3",
+        "A3:B3"
+      ],
+      "printArea": "",
+      "freezePanes": "A5"
+    }
+  },
+  "columns": {
+    "资产负债表": {
+      "current": "C",
+      "yearBegin": "D",
+      "currentLiab": "G",
+      "yearBeginLiab": "H"
+    },
+    "利润表": {
+      "current": "C",
+      "prior": "D"
+    },
+    "现金流量表": {
+      "current": "C",
+      "prior": "D"
+    }
+  },
+  "files": {
+    "template": "template.xlsx",
+    "accounts": "accounts.csv",
+    "lines": "lines.csv"
+  },
+  "counts": {
+    "accounts": 166,
+    "lines": 285,
+    "detailAccounts": 93
+  }
+}

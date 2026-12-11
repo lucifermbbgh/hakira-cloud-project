@@ -1,7 +1,7 @@
 # PHASE1-10 财务报表体系（三大报表）— 设计文档
 
-> **版本：** v1.3 · 2026-12-11
-> **状态：** ⚠️ 报表类型已实现；四项增强设计完成（§7），待开发
+> **版本：** v1.4 · 2026-12-11
+> **状态：** ⚠️ 基础报表已实现；报表模板体系重构中
 > **阶段：** PHASE1-10（依赖 PHASE1-07 科目体系 + PHASE1-09 期末结账）
 > **模块：** hakira-ledger-entry（账务域）
 
@@ -9,270 +9,179 @@
 
 ## 一、阶段目标
 
-输出三大财务报表：资产负债表、利润表、现金流量表。
-
-| 报表 | 核心公式 | 数据来源 |
-|------|---------|---------|
-| 资产负债表 | 资产 = 负债 + 所有者权益 | account_balance 期末余额（物化） |
-| 利润表 | 收入 - 费用 = 净利润 | 损益类科目本期发生额 |
-| 现金流量表 | 现金流入 - 流出 = 净流量 | CASH_FLOW 辅助核算维度聚合 |
+输出三大财务报表：资产负债表、利润表、现金流量表；并以量化交易公司 CAS 模板为正式版式基准，支持后续正式报送。
 
 ---
 
 ## 二、数据模型
 
-**复用现有表，不新增**：
-- `account_balance`（期末余额物化）→ 资产负债表、利润表
-- `journal_entry_line` + `journal_entry_line_aux`（CASH_FLOW 维度）→ 现金流量表
-- `account_subject`（category / balance_direction）→ 报表科目分类
+### 2.1 业务取数表（已有）
+
+- account_balance（期末余额物化）→ 资产负债表、利润表
+- journal_entry_line + journal_entry_line_aux（CASH_FLOW 维度）→ 现金流量表
+- account_subject（category / balance_direction / parent_code）→ 报表科目分类
+
+### 2.2 系统模板资产（2026-12-11 起）
+
+目录：file/report-templates/quant-cas-v1/
+
+| 文件 | 作用 |
+|------|------|
+| template.xlsx | 正式版式模板（会企01/02/03表） |
+| accounts.csv | 科目表：166 个科目，93 个明细 |
+| lines.csv | 285 个报表行次、行号、单元格地址 |
+| manifest.json | 模板元数据、列映射、合并单元格 |
+| README.md | 使用约定 |
+
+### 2.3 模板数据表（待建）
+
+| 表 | 用途 |
+|----|------|
+| report_template_def | 模板定义：template_id、name、standard_code、version、file_path、status |
+| report_template_line | 行次：template_id、sheet、line_code、section、side、row_no、line_name、indent、is_section/is_detail/is_subtotal、current_cell、base_cell |
+| report_template_account | 科目：template_id、account_code、level1_code、detail_name、account_name、level、category、note |
+| report_export_log | 导出审计：报表、期间、模板、格式、操作人、IP、状态 |
+
+旧的 report_template 表保留兼容，但**不再预置旧利润表模板**；旧行已清理。
 
 ---
 
 ## 三、功能设计
 
 ### 3.1 资产负债表
-读取期间 `account_balance`，按 `category` 分组：
-- 资产 = 资产类（1xxx）+ 成本类（5xxx，并入存货）
-- 负债 = 负债类（2xxx）
-- 权益 = 权益类（4xxx）
 
-期末余额按 balance_direction 归约（借正/贷负）后分类，校验「资产合计 = 负债合计 + 权益合计」。
+读取期间 account_balance，按 category 分组；模板版式保留资产/负债/权益左右分栏、行次 1–73、期末/年初。
 
 ### 3.2 利润表
-读取损益类科目本期发生额，按固定科目映射计算：
 
-```
-营业收入 = 6001 主营业务收入 + 6051 其他业务收入（净贷方）
-营业成本 = 6401 主营业务成本 + 6402 其他业务成本（净借方）
-税金及附加 = 6403
-期间费用 = 6601 销售费用 + 6602 管理费用 + 6603 财务费用
-投资收益 = 6111（净贷方为正）
-营业利润 = 营业收入 - 营业成本 - 税金及附加 - 期间费用 + 投资收益
-营业外收支 = 6301 营业外收入 - 6711 营业外支出
-利润总额 = 营业利润 + 营业外收支
-所得税费用 = 6801
-净利润 = 利润总额 - 所得税费用
-```
+读取损益类科目本期发生额，按模板行次 1–24 归集；保留“其中”项、营业利润/利润总额/净利润层级。
 
-### 3.3 现金流量表（直接法）
-现金类科目（1001 库存现金 / 1002 银行存款 / 1012 其他货币资金）按 CASH_FLOW
-辅助核算维度（CF001 经营 / CF002 投资 / CF003 筹资）聚合：
-- 流入 = 现金科目借方发生；流出 = 现金科目贷方发生
-- 净流量 = 流入 - 流出
+### 3.3 现金流量表
+
+现金类科目按 CASH_FLOW 维度聚合；模板保留行次 1–39 和补充资料（间接法）。
 
 ---
 
-## 四、接口设计
+## 四、接口设计（现有）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /report/balance-sheet?period=YYYYMM | 资产负债表 |
-| GET | /report/income-statement?period=YYYYMM | 利润表 |
-| GET | /report/cash-flow?period=YYYYMM | 现金流量表 |
+| GET | /report/balance-sheet?period=YYYYMM | 资产负债表数据 |
+| GET | /report/income-statement?period=YYYYMM | 利润表数据 |
+| GET | /report/cash-flow?period=YYYYMM | 现金流量表数据 |
+| GET | /report/export/{type}?period= | 数据导出（CSV） |
+
+> 新版式渲染接口在模板引擎实现后补充，需保持旧数据接口兼容。
 
 ---
 
 ## 五、验证
 
-见 PHASE1-10-FINANCIAL-STATEMENTS-TEST-REPORT.md：录入带 CASH_FLOW 维度的分录，
-验证三大报表数据正确性 + 资产负债表平衡校验。
+- 现有三大报表数据正确、资产负债表平衡；
+- 新模板能按行次/单元格填充，样式/合并单元格不丢失；
+- 科目表可导入并与现有 account_subject 映射；
+- 旧模板清理后，报表回退旧计算逻辑仍可用。
 
 ---
 
-## 六、会计报表清单（完成 / 未完成）
+## 六、会计报表清单
 
-> 本节为会计报表全量清单，按“**报表类型是否已实现**”标注；账簿类与专项报表已在后续阶段完成。
-> 报表产品化增强（多准则、同比/环比、Excel、导出审计）**不在本清单范围**，见 §6.2。
-
-| 报表 | 分类 | 接口 | 状态 |
-|------|------|------|------|
-| 科目余额表 | 账务类 | /closing/balance | ✅ 已完成（PHASE1-09） |
-| 试算平衡表 | 账务类 | /closing/trial-balance | ✅ 已完成（PHASE1-09） |
-| 资产负债表 | 三大主表 | /report/balance-sheet | ✅ 已完成（PHASE1-10） |
-| 利润表 | 三大主表 | /report/income-statement | ✅ 已完成（PHASE1-10） |
-| 现金流量表 | 三大主表 | /report/cash-flow | ✅ 已完成（PHASE1-10） |
-| 总账（科目总分类账） | 账簿类 | /report/ledger | ✅ 已完成 |
-| 明细账（明细分类账） | 账簿类 | /report/detail-ledger | ✅ 已完成 |
-| 日记账（序时账） | 账簿类 | /report/journal | ✅ 已完成 |
-| 成本计算单 / 成本报表 | 专项 | /cost/cost-sheet | ✅ 已完成（PHASE1-11） |
-| 固定资产折旧表 | 专项 | /asset/list + /asset/{code} | ✅ 已完成（PHASE1-12） |
-| 往来账龄分析表 | 专项 | /aging/receivable + /aging/payable | ✅ 已完成（PHASE1-13） |
-| 存货收发存报表 | 专项 | /stock/movements + /stock/snapshot | ✅ 已完成（PHASE1-14） |
-
-### 6.1 实现范围（2026-12-09 复核）
-
-- 上表 12 类报表接口均已实现并返回数据；
-- 利润表行次-科目映射已模板化（report_template 表）；
-- 三大报表支持 CSV 导出（/report/export/{type}）；
-- 现有 /report/* JSON 结构与旧版兼容。
-
-### 6.2 一期增强项（设计待补，开发前先评审）
-
-> 2026-12-10 范围确认：以下四项全部纳入一期 PHASE1-10；本节只登记范围，具体设计在开发前补齐并评审。
-
-| 增强项 | 一期状态 | 设计状态 |
-|--------|----------|----------|
-| 资产负债表/现金流量表的多准则模板 | ⬜ 未实现 | ✅ 已设计（§7） |
-| 同比/环比列 | ⬜ 未实现 | ✅ 已设计（§7） |
-| Excel（xlsx）导出 | ⬜ 未实现（当前 CSV） | ✅ 已设计（§7） |
-| 导出动作审计 | ⬜ 未实现 | ✅ 已设计（§7） |
-
-## 七、一期报表增强设计（2026-12-11）
-
-> 本节只定义方案与验收，开发前评审；不改变现有 /report/* 默认返回结构。
-
-### 7.1 范围与非目标
-
-| 纳入一期 | 不纳入一期 |
-|----------|------------|
-| 多准则模板（以 CAS 为默认，其他准则可配置） | 法定准则转换、税务调整、合并报表 |
-| 同比/环比 | 历史数据重述、外币折算 |
-| Excel（xlsx）导出 | 报表设计器、拖拽式自定义报表 |
-| 导出动作审计 | 报表订阅/邮件推送 |
-
-**多准则的边界**：只做“行次、取数口径、展示顺序”的模板化，不做两套准则之间的科目重分类和税务差异调整。IFRS 等模板由配置维护，系统不承诺自动符合外部审计要求。
-
-### 7.2 数据模型
-
-现有 report_template 保留，做增量迁移：
-
-| 字段 | 类型 | 说明 |
+| 报表 | 接口 | 状态 |
 |------|------|------|
-| standard_code | varchar(32) | 准则编码，默认 CAS |
-| parent_code | varchar(64) | 父行次，支持层级 |
-| line_type | varchar(16) | HEADER / SUBJECT / CATEGORY / CASHFLOW / CALC |
-| formula | varchar(1000) | 取数表达式；SUBJECT 时兼容 subject_codes |
-| direction | tinyint | 1 正 / -1 反 |
-| level | tinyint | 展示层级 |
+| 科目余额表 | /closing/balance | ✅ |
+| 试算平衡表 | /closing/trial-balance | ✅ |
+| 资产负债表 | /report/balance-sheet | ✅ 数据；新版式待接 |
+| 利润表 | /report/income-statement | ✅ 数据；新版式待接 |
+| 现金流量表 | /report/cash-flow | ✅ 数据；新版式待接 |
+| 总账/明细账/日记账 | /report/ledger、detail-ledger、journal | ✅ |
+| 成本/资产/账龄/存货 | /cost、/asset、/aging、/stock | ✅ |
 
-唯一键从 report_code + line_code 调整为 standard_code + report_code + line_code。迁移时旧数据统一回填 CAS、SUBJECT，formula=subject_codes。
+---
 
-新增两张表：
+## 七、系统报表模板设计（quant-cas-v1）
 
-| 表 | 用途 | 关键字段 |
-|----|------|----------|
-| report_standard | 准则字典 | code、name、status、sort |
-| report_export_log | 导出审计 | id、report_type、period、standard_code、format、operator、ip、status、error_msg、created_at |
+### 7.1 设计返工说明
 
-### 7.3 模板引擎
+2026-12-11 起废弃旧方案：
 
-新增 ReportTemplateEngine，按 line_type 计算：
+- 旧方案把 report_template 当报表模板，只做“行次→科目编码”；
+- 旧样例是数据导出表，不是会企01/02/03版式；
+- 旧的多准则/通用 XLSX 设计不能生成正式报表。
 
-| 类型 | 取数 |
-|------|------|
-| HEADER | 不取数，只做分组标题 |
-| SUBJECT | 按科目编码列表汇总净额（利润表） |
-| CATEGORY | 按 account_subject.category + 科目前缀汇总（资产负债表） |
-| CASHFLOW | 按 CASH_FLOW 辅助核算编码汇总（现金流量表） |
-| CALC | 引用其他行次的加减表达式，如 operatingProfit = operatingRevenue - operatingCost |
+新方案以用户提供的《量化交易公司三大报表模板.xlsx》为唯一版式基准。
 
-CALC 只允许行次编码、数字、加減乘除和括号，禁止脚本/SpEL，避免注入。
+### 7.2 模板分层
 
-取数顺序：
+| 层 | 资产 | 作用 |
+|----|------|------|
+| 科目表 | accounts.csv | 量化行业科目、明细科目 |
+| 取数映射 | lines.csv + 后续映射表 | 行次→科目树/公式 |
+| 版式 | template.xlsx + manifest.json | 行次、合并格、期间列、签字位 |
 
-1. 找 standard_code + report_code 的有效模板；
-2. 按 sort/level 计算；
-3. 模板缺失或某行计算失败时，回退到现有硬编码逻辑；
-4. 默认 CAS 模板不存在时，使用旧逻辑，保证现有接口不变。
+三层必须分开，不能再用一张 report_template 表代替。
 
-### 7.4 多准则与响应
+### 7.3 模板规模
 
-- 报表接口新增可选参数 standardCode，默认 CAS；
-- CAS 模板行次编码复用现有 DTO 字段，旧字段不变；
-- 非 CAS 或模板含自定义行次时，在响应中新增 lines 数组：
-  - lineCode、lineName、level、amount、parentCode；
-- 同时返回 standardCode、standardName；
-- 模板管理接口按 standardCode 隔离，PUT 覆盖式保存同一准则的模板。
+| Sheet | 行×列 | 关键结构 |
+|-------|------|----------|
+| 会计科目表 | 169 行 × 5 列 | 166 科目，93 明细 |
+| 资产负债表 | 58 行 × 8 列 | 左右两栏，行次 1–73，期末/年初 |
+| 利润表 | 78 行 × 4 列 | 行次 1–24，本期/上期 |
+| 现金流量表 | 116 行 × 4 列 | 行次 1–39，含补充资料 |
 
-### 7.5 同比/环比
+### 7.4 行次编码与列映射
 
-报表接口新增可选参数 compare：
+- 资产：BS-A-{Excel 行号}，C/D 列；
+- 负债/权益：BS-L-{Excel 行号}，G/H 列；
+- 利润表：IS-{Excel 行号}，C/D 列；
+- 现金流量表：CF-{Excel 行号}，C/D 列。
 
-| 值 | 基准期 |
-|----|--------|
-| 无 | 不计算 |
-| YoY | 上年同月 |
-| MoM | 上月 |
+行号仅用于定位；正式“行次”保留在 lines.csv 的 line_no。
 
-响应新增 comparison 对象：
+### 7.5 渲染流程
 
-| 字段 | 说明 |
-|------|------|
-| mode | YoY / MoM |
-| basePeriod | 基准期间 |
-| baseAvailable | 基准期是否有数据 |
-| lines | lineCode、current、base、change、changeRate |
+1. 加载 template.xlsx；
+2. 按 template_id 取行次/科目映射；
+3. 按 line_code + 列映射填入金额；
+4. 保留合并单元格、字体、行高、打印区域、签字位；
+5. 输出正式 XLSX。
 
-规则：
+CSV 只导出数据行，不承担法定版式。
 
-- change = current - base；
-- changeRate = change / base，base 为 0 时返回 null；
-- 基准期未结账/无数据：base=0、baseAvailable=false，不报错；
-- 不做历史重述，基准期数据以当前库为准。
+### 7.6 与旧模板的差异
 
-### 7.6 Excel 导出
+| 维度 | 旧 report_template | 新 quant-cas-v1 |
+|------|--------------------|------------------|
+| 定位 | 利润表取数映射 | 正式版式 + 科目 + 行次 |
+| 报表 | 只覆盖利润表部分行 | 三大报表完整版式 |
+| 科目 | 82 通用一级 + 4 示例 | 166 科目 + 93 明细 |
+| 行次 | 无 | 行次 1–73/1–24/1–39 |
+| 输出 | 数据 CSV/XLSX 表 | 会企01/02/03正式表 |
+| 多准则 | 先做了抽象 | 暂缓；本模板 CAS 专用 |
 
-现有 /report/export/{type} 增加 format 参数：
+### 7.7 旧模板清理
 
-| format | 行为 |
-|--------|------|
-| csv（默认） | 保持现有 CSV 行为 |
-| xlsx | Apache POI 生成工作簿 |
+- 删除 examples/report-enhancement 旧样例；
+- 清空 report_template 旧行；
+- 旧种子 SQL 只保留建表，不再插入旧模板；
+- 新模板资产在 file/report-templates/quant-cas-v1/。
 
-Excel 结构：
-
-- Sheet1 报表：期间、准则、行次、金额、同比/环比列（如请求）；
-- Sheet2 元数据：生成时间、操作人、报表类型、期间、准则、模板版本；
-- 金额格式 #,##0.00；表头冻结；列宽自适应；
-- 文件名：{reportType}-{period}-{standardCode}.xlsx；
-- 单元格文本做 Excel 公式注入防护（= + - @ 开头加单引号）。
-
-### 7.7 导出审计
-
-- 每次导出写 report_export_log；
-- 同时调用 AuditService.record("EXPORT_REPORT", ...)，记录报表类型、期间、准则、格式；
-- 记录 operator（JWT）、ip、状态、错误信息；
-- 审计写入失败不回滚导出，但必须记录 error 日志并落 status=LOG_FAILED；
-- 提供只读查询：GET /report/export/logs?page=&size=，默认按时间倒序。
-
-### 7.8 接口变更（新增，不破坏旧契约）
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | /report/standards | 准则列表 |
-| GET | /report/templates?reportCode=&standardCode= | 模板查询，standardCode 默认 CAS |
-| PUT | /report/templates/{reportCode}?standardCode= | 模板保存，按准则隔离 |
-| GET | /report/{type}?period=&standardCode=&compare= | 三大报表，新增可选参数 |
-| GET | /report/export/{type}?period=&standardCode=&format= | csv/xlsx |
-| GET | /report/export/logs?page=&size= | 导出审计查询 |
-
-旧调用不传新参数时行为与 v3.15 完全一致。
-
-### 7.9 验收标准
-
-| 用例 | 预期 |
-|------|------|
-| 不传 standardCode | 默认 CAS，旧响应字段不变 |
-| 切换 IFRS 模板 | 返回 IFRS 行次与 lines，CAS 模板不被修改 |
-| 模板缺失/计算失败 | 回退旧逻辑，并记录 warn |
-| YoY/MoM | comparison 的 change/changeRate 正确，基准缺失标记 baseAvailable=false |
-| xlsx 导出 | 文件可打开，金额/期间/准则正确 |
-| CSV 旧调用 | 与当前行为一致 |
-| 导出审计 | report_export_log 与 audit_log 各一条，失败有状态 |
-| 权限 | 导出/模板保存仅授权角色可操作（复用 RBAC） |
-
-### 7.10 实施顺序与估算
+### 7.8 实施步骤
 
 | 步骤 | 内容 | 预估 |
 |------|------|------|
-| 1 | SQL 迁移、准则/模板/导出日志表 | 1 天 |
-| 2 | 模板引擎 + 多准则 API + CAS 模板种子 | 1–1.5 天 |
-| 3 | 同比/环比 | 1 天 |
-| 4 | Excel 导出（POI） | 1 天 |
-| 5 | 导出审计 + 查询接口 | 0.5 天 |
-| 6 | 回归测试、API 文档、前端契约同步 | 1 天 |
+| 1 | 模板资产入库、表结构、导入脚本 | 1 天 |
+| 2 | 报表行次/科目映射与试算 | 1–1.5 天 |
+| 3 | 版式渲染（保留样式/合并格） | 1.5–2 天 |
+| 4 | 导出审计、接口、回归 | 1 天 |
 
-合计约 5.5–6 人日；不包含前端页面开发。
+约 4.5–5.5 人日；不含多准则/合并报表。
+
+### 7.9 非目标
+
+- IFRS 等多准则版式；
+- 准则间科目重分类、税务调整、合并报表；
+- 固定版式之外的拖拽式报表设计器。
 
 ---
 
@@ -281,6 +190,7 @@ Excel 结构：
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | v1.0 | 2026-08-15 | 首版：三大报表与报表清单 |
-| v1.1 | 2026-12-09 | 修正“账簿类未实现”的旧说明；补报表模板/CSV 导出；拆分“已实现类型”与“未实现增强项” |
-| v1.2 | 2026-12-10 | 报表四项增强明确纳入一期；开发前先补设计 |
-| v1.3 | 2026-12-11 | 完成多准则/同比环比/Excel/导出审计设计（§7） |
+| v1.1 | 2026-12-09 | 修正旧说明；补报表模板/CSV 导出 |
+| v1.2 | 2026-12-10 | 四项增强纳入一期 |
+| v1.3 | 2026-12-11 | 补多准则/同比/Excel/导出审计设计 |
+| v1.4 | 2026-12-11 | 设计返工：废弃旧取数模板/通用 XLSX；以 quant-cas-v1 正式版式模板为基准 |

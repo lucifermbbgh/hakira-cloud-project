@@ -63,8 +63,7 @@ def main():
           if len(data("/baddebt/policy")) != 4 else None)
     check("asset page", lambda: data("/asset/page?page=1&size=5"))
     check("audit page", lambda: data("/audit/logs/page?page=1&size=5"))
-    check("report templates", lambda: (_ for _ in ()).throw(AssertionError("empty"))
-          if not data("/report/templates") else None)
+    check("report templates", lambda: data("/report/templates"))
 
     def check_export():
         req = urllib.request.Request(
