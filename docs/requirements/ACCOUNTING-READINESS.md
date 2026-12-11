@@ -1,7 +1,7 @@
 # 会计域交付就绪度（ACCOUNTING-READINESS）
 
 > **文档 ID：** DOC-ACCOUNTING-READINESS
-> **版本：** v1.11 · 2026-12-11
+> **版本：** v1.12 · 2026-12-11
 > **状态：** 活跃
 > **范围：** 会计域 PHASE1-01–16、审计规则、RBAC
 > **结论：** 核心可用，但**不能判定“设计/开发/测试/上线全部完成”**；前端可开工，但需按闸门冻结接口。
@@ -35,7 +35,7 @@
 | 07 | 科目与辅助核算 | ✅ | ✅ | 手工 | ❌ | ✅ | 无 |
 | 08 | 凭证管理深化 | ✅ | ✅ | 手工 | ❌ | ✅ | 已补 reason；POSTED 作废默认禁止 |
 | 09 | 期末结账 | ✅ | ✅ | 手工 | ❌ | ✅ | 已支持受控反结账 |
-| 10 | 财务报表 | ✅ | ✅ | 手工 | ❌ | ✅ | 12 类报表齐备；多准则/同比待补 |
+| 10 | 财务报表 | ✅ | ⚠️ | 手工 | ❌ | ✅ | 12 类报表齐备；四项增强设计完成，开发待排 |
 | 11 | 成本核算 | ✅ | ✅ | 手工 | ❌ | ✅ | 无分页（列表少，影响小） |
 | 12 | 固定资产 | ✅ | ✅ | 手工 | ❌ | ✅ | 已补分页 |
 | 13 | 应收应付/账龄/坏账 | ✅ | ✅ | 手工 | ❌ | ✅ | 坏账政策可配置；账龄已按 FIFO 核销/收款抵扣 |
@@ -122,7 +122,7 @@
 
 | P2 项 | PHASE | 模块 | 关键类 / 接口 | 缺口 | 人日 |
 |------|-------|------|----------------|------|------|
-| 报表模板化 | PHASE1-10 财务报表体系 | `hakira-ledger-entry` | `ReportServiceImpl`、`ReportTemplateService`、`ReportTemplateMapper`、`ReportController`；`/report/templates` | ✅ 模板表 + 查询/保存 + CSV 导出；多准则待补 | 1 |
+| 报表模板化 | PHASE1-10 财务报表体系 | `hakira-ledger-entry` | `ReportServiceImpl`、`ReportTemplateService`、`ReportTemplateMapper`、`ReportController`；`/report/templates` | ✅ 模板 + CSV；四项增强设计完成，开发待排 | 1 |
 | 批处理对账 | PHASE1-03 审批流与批处理 | `hakira-ledger-task` | `ReconciliationService`、`DailyReconciliationJob`、`ReconciliationController`；`/task/reconciliation/*` | ✅ 已落地：业务库 JdbcTemplate + 4 条规则 + 运行/结果表 | 0（已完成） |
 | Flowable 审批 | PHASE1-03 + PHASE1-08 凭证管理 | `hakira-ledger-workflow` + `hakira-ledger-entry` | `ApprovalController`、`WorkflowCallbackService`；`EntryServiceImpl`、`EntryController` | ✅ 单级已接 entry；MySQL/Nacos；多级二期 | 0（已完成） |
 
@@ -146,3 +146,4 @@
 | v1.9 | 2026-12-09 | 三大报表 CSV 导出 |
 | v1.10 | 2026-12-10 | PHASE1-03 Flowable 单级接入完成 |
 | v1.11 | 2026-12-11 | PHASE1-06 审计作业（Kafka 实时 + 批处理）完成 |
+| v1.12 | 2026-12-11 | PHASE1-10 报表四项增强设计完成 |
