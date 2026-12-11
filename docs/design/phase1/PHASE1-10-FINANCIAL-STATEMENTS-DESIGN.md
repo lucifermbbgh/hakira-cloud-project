@@ -27,7 +27,7 @@
 
 | 文件 | 作用 |
 |------|------|
-| template.xlsx | 正式版式模板（会企01/02/03表） |
+| examples/report-enhancement/量化交易公司三大报表模板.xlsx | 唯一版式源文件（会企01/02/03表） |
 | accounts.csv | 科目表：166 个科目，93 个明细 |
 | lines.csv | 285 个报表行次、行号、单元格地址 |
 | manifest.json | 模板元数据、列映射、合并单元格 |
@@ -116,7 +116,7 @@
 |----|------|------|
 | 科目表 | accounts.csv | 量化行业科目、明细科目 |
 | 取数映射 | lines.csv + 后续映射表 | 行次→科目树/公式 |
-| 版式 | template.xlsx + manifest.json | 行次、合并格、期间列、签字位 |
+| 版式 | 源 xlsx + manifest.json | 行次、合并格、期间列、签字位 |
 
 三层必须分开，不能再用一张 report_template 表代替。
 
@@ -140,7 +140,7 @@
 
 ### 7.5 渲染流程
 
-1. 加载 template.xlsx；
+1. 加载 examples 下的源版式（不复制第二份）；
 2. 按 template_id 取行次/科目映射；
 3. 按 line_code + 列映射填入金额；
 4. 保留合并单元格、字体、行高、打印区域、签字位；
@@ -166,7 +166,7 @@ CSV 只导出数据行，不承担法定版式。
 - 清空 report_template 旧行；
 - 旧种子 SQL 只保留建表，不再插入旧模板；
 - 新模板资产在 file/report-templates/quant-cas-v1/；
-- 系统模板的可见 4 个 Sheet 与源文件同版式，模板 ID/版本/285 行次映射放在隐藏 _meta/_cells；
+- 系统模板 = 源 xlsx + 侧车映射（manifest/accounts.csv/lines.csv）；不再复制第二份 xlsx，避免版本漂移；
 - 源文件仅作对照，不参与渲染。
 
 ### 7.8 实施步骤

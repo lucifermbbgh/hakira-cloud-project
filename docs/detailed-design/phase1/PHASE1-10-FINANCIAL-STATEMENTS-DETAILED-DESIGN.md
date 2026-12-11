@@ -59,7 +59,7 @@ selectCashFlowByPeriod 聚合现金科目（1001/1002/1012）按 CASH_FLOW 维�
 
 目录 file/report-templates/quant-cas-v1/：
 
-- template.xlsx：会企01/02/03表正式版式；
+- examples/report-enhancement/量化交易公司三大报表模板.xlsx：唯一版式源文件；
 - accounts.csv：166 科目，93 明细；
 - lines.csv：285 行次、行号、单元格地址；
 - manifest.json：列映射、合并单元格、维度。
@@ -85,14 +85,14 @@ selectCashFlowByPeriod 聚合现金科目（1001/1002/1012）按 CASH_FLOW 维�
 | 类 | 职责 |
 |----|------|
 | ReportTemplateAssetService | 读取 manifest/CSV，导入模板定义/行次/科目 |
-| ReportLayoutRenderer | 加载 template.xlsx，按 line_code + 列填充，保留样式/合并格 |
+| ReportLayoutRenderer | 加载源版式 xlsx，按 line_code + 列填充，保留样式/合并格 |
 | ReportDataAdapter | 把现有报表数据映射到 quant-cas-v1 行次 |
 | ReportExportLogMapper | 导出日志 |
 | ReportTemplateController | 模板查询/渲染/导出接口 |
 
 ### 4.5 渲染流程
 
-1. 取 template.xlsx；
+1. 取 examples 下的源版式 xlsx；
 2. 取本期/上期数据；
 3. 按 lines.csv 的 current_cell/base_cell 填值；
 4. 保留合并单元格、字体、行高、打印区域、签字位；

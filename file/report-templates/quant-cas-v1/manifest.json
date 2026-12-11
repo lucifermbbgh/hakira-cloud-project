@@ -80,7 +80,7 @@
     }
   },
   "files": {
-    "template": "template.xlsx",
+    "source": "examples/report-enhancement/量化交易公司三大报表模板.xlsx",
     "accounts": "accounts.csv",
     "lines": "lines.csv"
   },
@@ -89,9 +89,8 @@
     "lines": 285,
     "detailAccounts": 93
   },
-  "systemMetadataSheets": [
-    "_meta",
-    "_cells"
-  ],
-  "sourcePreservedAt": "examples/report-enhancement/量化交易公司三大报表模板.xlsx"
+  "sourcePreservedAt": "examples/report-enhancement/量化交易公司三大报表模板.xlsx",
+  "templateKind": "source-layout + sidecar-mapping",
+  "layoutSource": "examples/report-enhancement/量化交易公司三大报表模板.xlsx",
+  "sourceSha256": "fb48f750f6175bca2322b885756658cd31f838f09d222ee8800efff940fb5dd3"
 }
