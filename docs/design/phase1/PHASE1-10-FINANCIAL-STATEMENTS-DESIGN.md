@@ -161,10 +161,13 @@ CSV 只导出数据行，不承担法定版式。
 
 ### 7.7 旧模板清理
 
-- 删除 examples/report-enhancement 旧样例；
+- 删除 examples/report-enhancement 下自造的旧样例（report-enhancement-example.xlsx 等）；
+- **用户提供的源文件保留在 examples/report-enhancement/量化交易公司三大报表模板.xlsx，不再删除**；
 - 清空 report_template 旧行；
 - 旧种子 SQL 只保留建表，不再插入旧模板；
-- 新模板资产在 file/report-templates/quant-cas-v1/。
+- 新模板资产在 file/report-templates/quant-cas-v1/；
+- 系统模板的可见 4 个 Sheet 与源文件同版式，模板 ID/版本/285 行次映射放在隐藏 _meta/_cells；
+- 源文件仅作对照，不参与渲染。
 
 ### 7.8 实施步骤
 

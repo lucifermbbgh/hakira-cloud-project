@@ -88,5 +88,10 @@
     "accounts": 166,
     "lines": 285,
     "detailAccounts": 93
-  }
+  },
+  "systemMetadataSheets": [
+    "_meta",
+    "_cells"
+  ],
+  "sourcePreservedAt": "examples/report-enhancement/量化交易公司三大报表模板.xlsx"
 }
