@@ -1,0 +1,18 @@
+{
+  "resultCode": 0,
+  "errorCode": null,
+  "errorInfo": null,
+  "data": {
+    "period": "202602",
+    "operatingInflow": 0,
+    "operatingOutflow": 0,
+    "operatingNet": 0,
+    "investingInflow": 135326.58,
+    "investingOutflow": 135668.95,
+    "investingNet": -342.37,
+    "financingInflow": 0,
+    "financingOutflow": 0,
+    "financingNet": 0,
+    "netIncrease": -342.37
+  }
+}

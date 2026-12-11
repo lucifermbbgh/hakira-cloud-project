@@ -1,0 +1,224 @@
+{
+  "period": "202603",
+  "operatingRevenue": 0,
+  "operatingCost": 0,
+  "taxSurcharge": 0,
+  "sellingExpense": 0,
+  "adminExpense": 0,
+  "financeExpense": 0,
+  "investmentIncome": -934.17,
+  "operatingProfit": -934.17,
+  "nonOperatingIncome": 0,
+  "nonOperatingExpense": 0,
+  "totalProfit": -934.17,
+  "incomeTax": 0,
+  "netProfit": -934.17,
+  "standardCode": "CAS",
+  "standardName": "企业会计准则",
+  "example": true,
+  "exampleNote": "新版结构样例；金额为 dev 真实数据，comparison 使用 202602 真实数据；standardCode/lines 为设计示例。",
+  "lines": [
+    {
+      "lineCode": "operatingRevenue",
+      "lineName": "营业收入",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "operatingCost",
+      "lineName": "营业成本",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "taxSurcharge",
+      "lineName": "税金及附加",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "sellingExpense",
+      "lineName": "销售费用",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "adminExpense",
+      "lineName": "管理费用",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "financeExpense",
+      "lineName": "财务费用",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "investmentIncome",
+      "lineName": "投资收益",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": -934.17
+    },
+    {
+      "lineCode": "operatingProfit",
+      "lineName": "营业利润",
+      "lineType": "CALC",
+      "level": 1,
+      "amount": -934.17
+    },
+    {
+      "lineCode": "nonOperatingIncome",
+      "lineName": "营业外收入",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "nonOperatingExpense",
+      "lineName": "营业外支出",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "totalProfit",
+      "lineName": "利润总额",
+      "lineType": "CALC",
+      "level": 1,
+      "amount": -934.17
+    },
+    {
+      "lineCode": "incomeTax",
+      "lineName": "所得税费用",
+      "lineType": "SUBJECT",
+      "level": 1,
+      "amount": 0.0
+    },
+    {
+      "lineCode": "netProfit",
+      "lineName": "净利润",
+      "lineType": "CALC",
+      "level": 1,
+      "amount": -934.17
+    }
+  ],
+  "comparison": {
+    "mode": "MoM",
+    "basePeriod": "202602",
+    "baseAvailable": true,
+    "lines": [
+      {
+        "lineCode": "operatingRevenue",
+        "lineName": "营业收入",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "operatingCost",
+        "lineName": "营业成本",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "taxSurcharge",
+        "lineName": "税金及附加",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "sellingExpense",
+        "lineName": "销售费用",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "adminExpense",
+        "lineName": "管理费用",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "financeExpense",
+        "lineName": "财务费用",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "investmentIncome",
+        "lineName": "投资收益",
+        "current": -934.17,
+        "base": -73.37,
+        "change": -860.8,
+        "changeRate": 11.7323
+      },
+      {
+        "lineCode": "operatingProfit",
+        "lineName": "营业利润",
+        "current": -934.17,
+        "base": -73.37,
+        "change": -860.8,
+        "changeRate": 11.7323
+      },
+      {
+        "lineCode": "nonOperatingIncome",
+        "lineName": "营业外收入",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "nonOperatingExpense",
+        "lineName": "营业外支出",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "totalProfit",
+        "lineName": "利润总额",
+        "current": -934.17,
+        "base": -73.37,
+        "change": -860.8,
+        "changeRate": 11.7323
+      },
+      {
+        "lineCode": "incomeTax",
+        "lineName": "所得税费用",
+        "current": 0.0,
+        "base": 0.0,
+        "change": 0.0,
+        "changeRate": null
+      },
+      {
+        "lineCode": "netProfit",
+        "lineName": "净利润",
+        "current": -934.17,
+        "base": -73.37,
+        "change": -860.8,
+        "changeRate": 11.7323
+      }
+    ]
+  }
+}
