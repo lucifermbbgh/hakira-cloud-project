@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue'
 import type { TabPaneName } from 'element-plus'
 import { useRouter } from 'vue-router'
 
-import { exportReport, getBalanceSheet, getCashFlowStatement, getIncomeStatement } from '@/api/report'
+import { exportReport, getBalanceSheet, getCashFlowStatement, getIncomeStatement, renderReport } from '@/api/report'
 import type { ReportType } from '@/api/report'
 import { getErrorMessage } from '@/api/result'
 import StatementTable from '@/components/accounting/StatementTable.vue'
@@ -23,6 +23,7 @@ const activeTab = ref<ReportTab>('balance')
 const router = useRouter()
 const period = ref(dayjs().format('YYYYMM'))
 const exporting = ref(false)
+const rendering = ref(false)
 const balanceRequest = useRequest(getBalanceSheet)
 const incomeRequest = useRequest(getIncomeStatement)
 const cashRequest = useRequest(getCashFlowStatement)
@@ -105,6 +106,23 @@ async function handleExport(): Promise<void> {
   }
 }
 
+async function handleRender(): Promise<void> {
+  if (!period.value) {
+    ElMessage.warning('请选择会计期间')
+    return
+  }
+  rendering.value = true
+  try {
+    const blob = await renderReport(activeReportType.value, period.value)
+    downloadBlob(blob, `${activeReportType.value}-${period.value}.xlsx`)
+    ElMessage.success('XLSX 报表导出成功')
+  } catch (reason) {
+    ElMessage.error(getErrorMessage(reason))
+  } finally {
+    rendering.value = false
+  }
+}
+
 onMounted(loadActive)
 </script>
 
@@ -112,8 +130,9 @@ onMounted(loadActive)
   <section>
     <PageHeader title="报表中心" description="按会计期间查看资产负债表、利润表和现金流量表">
       <template #extra>
-        <el-button @click="router.push({ name: 'ReportTemplates' })">模板管理</el-button>
-        <el-button type="primary" :icon="Download" :loading="exporting" @click="handleExport">导出当前报表</el-button>
+        <el-button @click="router.push({ name: 'ReportDelivery' })">模板与导出</el-button>
+        <el-button :icon="Download" :loading="exporting" @click="handleExport">导出 CSV</el-button>
+        <el-button type="primary" :icon="Download" :loading="rendering" @click="handleRender">导出 XLSX</el-button>
       </template>
     </PageHeader>
     <el-card class="panel-card filter-card" shadow="never">

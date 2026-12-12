@@ -23,7 +23,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'trade/positions',
         name: 'TradePositions',
         component: () => import('@/views/trade/PositionsView.vue'),
-        meta: { title: '持仓与成本', menuPath: '/trade/positions' },
+        meta: { title: '持仓与估值', menuPath: '/trade/positions' },
       },
       {
         path: 'trade/reconcile',
@@ -34,8 +34,14 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'trade/fills',
         name: 'TradeFills',
-        component: () => import('@/views/trade/FillsPlaceholderView.vue'),
+        component: () => import('@/views/trade/TradeFillsView.vue'),
         meta: { title: '成交记录', menuPath: '/trade/fills' },
+      },
+      {
+        path: 'trade/orders',
+        name: 'TradeOrders',
+        component: () => import('@/views/trade/TradeOrdersView.vue'),
+        meta: { title: '委托记录', menuPath: '/trade/orders' },
       },
       {
         path: 'audit',
@@ -102,16 +108,48 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '报表中心', menuPath: '/accounting/reports' },
       },
       {
+        path: 'accounting/report-delivery',
+        name: 'ReportDelivery',
+        component: () => import('@/views/accounting/ReportDeliveryView.vue'),
+        meta: { title: '模板覆盖与导出记录', menuPath: '/accounting/report-delivery' },
+      },
+      {
         path: 'accounting/report-templates',
-        name: 'ReportTemplates',
-        component: () => import('@/views/accounting/ReportTemplatesView.vue'),
-        meta: { title: '报表模板管理', menuPath: '/accounting/report-templates' },
+        redirect: { name: 'ReportDelivery' },
+      },
+      {
+        path: 'accounting/budget',
+        name: 'BudgetExecution',
+        component: () => import('@/views/accounting/BudgetView.vue'),
+        meta: { title: '预算执行', menuPath: '/accounting/budget' },
       },
       {
         path: 'accounting/reconciliation-runs',
         name: 'BatchReconciliation',
         component: () => import('@/views/accounting/BatchReconciliationView.vue'),
         meta: { title: '批处理对账', menuPath: '/accounting/reconciliation-runs' },
+      },
+      {
+        path: 'system',
+        redirect: { name: 'SystemUsers' },
+      },
+      {
+        path: 'system/users',
+        name: 'SystemUsers',
+        component: () => import('@/views/system/UsersView.vue'),
+        meta: { title: '用户与角色', menuPath: '/system/users' },
+      },
+      {
+        path: 'system/roles',
+        name: 'SystemRoles',
+        component: () => import('@/views/system/RolesView.vue'),
+        meta: { title: '角色与权限', menuPath: '/system/roles' },
+      },
+      {
+        path: 'system/dictionaries',
+        name: 'SystemDictionaries',
+        component: () => import('@/views/system/DictionariesView.vue'),
+        meta: { title: '基础字典', menuPath: '/system/dictionaries' },
       },
     ],
   },

@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v3.5 · 2026-12-10
+> **版本：** v3.6 · 2026-12-13
 > **状态：** 活跃
 > **结构：** 需求 / 总体设计 / 详细设计 / 测试 + 约定；Kimi 交接区单独保留
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -190,12 +190,18 @@ docs/
 | 文档 | 说明 |
 |------|------|
 | [frontend/README.md](frontend/README.md) | 前端工程进度、文档体系与联合开发约定 |
+| [FE-1 交易工作台总体设计](frontend/design/FE-1-TRADE-WORKSPACE-DESIGN.md) | 权益、盈亏、成交/委托和对账明细 |
+| [FE-1 交易工作台详细设计](frontend/detailed-design/FE-1-TRADE-WORKSPACE-DETAILED-DESIGN.md) | 交易分页、Map 适配和页面行为 |
+| [FE-1 交易工作台测试报告](frontend/test/FE-1-TRADE-WORKSPACE-TEST-REPORT.md) | 真实交易数据与全量回归结果 |
 | [FE-2 报表运行总体设计](frontend/design/FE-2-REPORT-OPERATIONS-DESIGN.md) | 报表模板、CSV 导出和批处理对账设计 |
 | [FE-2 报表运行详细设计](frontend/detailed-design/FE-2-REPORT-OPERATIONS-DETAILED-DESIGN.md) | 模板、Blob 下载和 task 适配设计 |
 | [FE-2 报表运行测试报告](frontend/test/FE-2-REPORT-OPERATIONS-TEST-REPORT.md) | 预检、自动化结果与 task 阻塞证据 |
 | [FE-3 总体设计](frontend/design/FE-3-AUDIT-DESIGN.md) | 审计中心页面、路由、组件与验收设计 |
 | [FE-3 详细设计](frontend/detailed-design/FE-3-AUDIT-DETAILED-DESIGN.md) | 审计 API 适配、页面行为与测试设计 |
-| [FE-3 测试报告](frontend/test/FE-3-AUDIT-TEST-REPORT.md) | 审计接口预检、自动化结果与限制 |
+| [FE-3 测试报告](frontend/test/FE-3-AUDIT-TEST-REPORT.md) | 审计自动化与授权人工写验收结果 |
+| [FE-4 系统管理总体设计](frontend/design/FE-4-SYSTEM-GOVERNANCE-DESIGN.md) | 用户、角色权限和字典工作台 |
+| [FE-4 系统管理详细设计](frontend/detailed-design/FE-4-SYSTEM-GOVERNANCE-DETAILED-DESIGN.md) | RBAC、用户白名单和只读字典设计 |
+| [FE-4 系统管理测试报告](frontend/test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) | 系统管理真实验收与安全边界 |
 | [FRONTEND-KICKOFF.md](FRONTEND-KICKOFF.md) | 当前前端分期与接口/契约缺口 |
 | [sessions/](sessions/) | 前端历史对话记录；由 Kimi 管理 |
 
@@ -224,7 +230,7 @@ docs/
 | 交易域 | ⚠️ 二期部分：模拟器/记账/审计接口有，行情/事件化/组合未做 |
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
-| 前端 | FE-0–FE-2 已交付，报表模板/CSV/批处理对账只读验收通过；FE-3 代码与只读验收完成；FE-4 待做 |
+| 前端 | FE-0–FE-4 一期全部完成；五服务类型生成、36 项单测、构建、5 条 E2E 与 FE-3 人工写验收通过 |
 | 文档治理 | ✅ 四类结构 + 约定 + doc-lint + pre-commit |
 
 ---
@@ -253,3 +259,4 @@ docs/
 | v3.3 | 2026-12-08 | 登记前后端协作约定及异步信箱、文件锁握手协议 |
 | v3.4 | 2026-12-10 | 新增 FE-2 报表运行三件套；清理已完成的前后交接文档 |
 | v3.5 | 2026-12-10 | 后端修复后 FE-2 类型生成与完整只读验收通过 |
+| v3.6 | 2026-12-13 | 登记 FE-1/FE-4 三件套；一期前端全部验收完成 |

@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entry/internal/approval/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approvalCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entry/approve/{entryId}": {
         parameters: {
             query?: never;
@@ -516,6 +532,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/report/render/{reportType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["render"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report/render/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["renderCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/report/ledger": {
         parameters: {
             query?: never;
@@ -572,6 +620,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report/export/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportLogs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -724,6 +788,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/budget/variance/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["variancePage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budget/query": {
         parameters: {
             query?: never;
@@ -732,6 +812,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["query"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budget/query/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["queryPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1368,6 +1464,26 @@ export interface components {
             errorInfo?: string;
             data?: components["schemas"]["BudgetResponse"];
         };
+        BudgetPageResponse: {
+            period?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int32 */
+            total?: number;
+            totalBudget?: number;
+            totalActual?: number;
+            totalVariance?: number;
+            items?: components["schemas"]["BudgetItem"][];
+        };
+        ResultBudgetPageResponse: {
+            /** Format: int32 */
+            resultCode?: number;
+            errorCode?: string;
+            errorInfo?: string;
+            data?: components["schemas"]["BudgetPageResponse"];
+        };
         AuditTraceResponse: {
             entryId?: string;
             voucherNo?: string;
@@ -1695,6 +1811,34 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["JournalEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultJournalEntryResponse"];
+                };
+            };
+        };
+    };
+    approvalCallback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workflow-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: Record<string, never>;
+                };
             };
         };
         responses: {
@@ -2243,6 +2387,51 @@ export interface operations {
             };
         };
     };
+    render: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                reportType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renderCoverage: {
+        parameters: {
+            query: {
+                reportType: string;
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
     getLedger: {
         parameters: {
             query: {
@@ -2328,6 +2517,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    exportLogs: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
             };
         };
     };
@@ -2530,6 +2742,30 @@ export interface operations {
             };
         };
     };
+    variancePage: {
+        parameters: {
+            query: {
+                period: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultBudgetPageResponse"];
+                };
+            };
+        };
+    };
     query: {
         parameters: {
             query: {
@@ -2548,6 +2784,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultBudgetResponse"];
+                };
+            };
+        };
+    };
+    queryPage: {
+        parameters: {
+            query: {
+                period: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultBudgetPageResponse"];
                 };
             };
         };

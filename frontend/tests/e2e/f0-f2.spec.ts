@@ -32,7 +32,7 @@ test('F0-F2 真实网关冒烟与认证守卫', async ({ page, request }) => {
 
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await expect(page).toHaveURL(/\/trade\/positions/)
-  await expect(page.getByRole('heading', { name: '持仓与成本' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '持仓与估值' })).toBeVisible()
   await expect(page.getByText('510300', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('600000', { exact: true }).first()).toBeVisible()
 
@@ -46,7 +46,7 @@ test('F0-F2 真实网关冒烟与认证守卫', async ({ page, request }) => {
   await page.goto('/trade/reconcile')
   await expect(page.getByRole('heading', { name: '每日对账' })).toBeVisible()
   await expect(page.locator('.reconcile-item')).toHaveCount(3)
-  await expect(page.getByText('已平账', { exact: true })).toHaveCount(3)
+  await expect(page.locator('.reconcile-item').getByText('已平账', { exact: true })).toHaveCount(3)
 
   let searchResponse: Response
   await page.goto('/accounting/vouchers')

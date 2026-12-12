@@ -84,7 +84,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stock/movements/{itemCode}": {
+    "/stock/movements": {
         parameters: {
             query?: never;
             header?: never;
@@ -92,6 +92,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/movements/{itemCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["movements_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -163,6 +179,43 @@ export interface components {
             weightedAvgCost?: number;
             unit?: string;
             lastUpdateTime?: string;
+        };
+        PageResultStockMovement: {
+            items?: components["schemas"]["StockMovement"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ResultPageResultStockMovement: {
+            /** Format: int32 */
+            resultCode?: number;
+            errorCode?: string;
+            errorInfo?: string;
+            data?: components["schemas"]["PageResultStockMovement"];
+        };
+        StockMovement: {
+            movementId?: string;
+            itemCode?: string;
+            itemName?: string;
+            direction?: string;
+            quantity?: number;
+            unitCost?: number;
+            totalCost?: number;
+            unit?: string;
+            relatedVoucherNo?: string;
+            /** Format: date */
+            movementDate?: string;
+            remark?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createTime?: string;
+            /** Format: date-time */
+            updateTime?: string;
         };
         ResultListStockMovementResponse: {
             /** Format: int32 */
@@ -297,6 +350,32 @@ export interface operations {
         };
     };
     movements: {
+        parameters: {
+            query?: {
+                itemCode?: string;
+                fromDate?: string;
+                toDate?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultStockMovement"];
+                };
+            };
+        };
+    };
+    movements_1: {
         parameters: {
             query?: {
                 fromDate?: string;

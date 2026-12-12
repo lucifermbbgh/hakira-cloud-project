@@ -5,6 +5,7 @@ import {
   Files,
   Odometer,
   PieChart,
+  Setting,
   Tickets,
   Warning,
 } from '@element-plus/icons-vue'
@@ -45,12 +46,13 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         </template>
         <el-menu-item index="/trade/positions">
           <el-icon><PieChart /></el-icon>
-          <template #title>持仓与成本</template>
+          <template #title>持仓与估值</template>
         </el-menu-item>
         <el-menu-item index="/trade/fills">
           <el-icon><Tickets /></el-icon>
           <template #title>成交记录</template>
         </el-menu-item>
+        <el-menu-item index="/trade/orders">委托记录</el-menu-item>
         <el-menu-item index="/trade/reconcile">
           <el-icon><Document /></el-icon>
           <template #title>每日对账</template>
@@ -75,8 +77,18 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         <el-menu-item index="/accounting/vouchers">凭证工作台</el-menu-item>
         <el-menu-item index="/accounting/ledger">账簿中心</el-menu-item>
         <el-menu-item index="/accounting/reports">报表中心</el-menu-item>
-        <el-menu-item index="/accounting/report-templates">报表模板</el-menu-item>
+        <el-menu-item index="/accounting/report-delivery">模板与导出</el-menu-item>
+        <el-menu-item index="/accounting/budget">预算执行</el-menu-item>
         <el-menu-item index="/accounting/reconciliation-runs">批处理对账</el-menu-item>
+      </el-sub-menu>
+      <el-sub-menu index="system">
+        <template #title>
+          <el-icon><Setting /></el-icon>
+          <span>系统管理</span>
+        </template>
+        <el-menu-item index="/system/users">用户与角色</el-menu-item>
+        <el-menu-item index="/system/roles">角色与权限</el-menu-item>
+        <el-menu-item index="/system/dictionaries">基础字典</el-menu-item>
       </el-sub-menu>
     </el-menu>
     <div v-show="!app.sidebarCollapsed" class="app-sidebar__footer">网关环境 · 9000</div>

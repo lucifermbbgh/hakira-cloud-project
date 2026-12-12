@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["fills"];
         put?: never;
         post: operations["book"];
         delete?: never;
@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trade/reconcile/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reconcileDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trade/positions": {
         parameters: {
             query?: never;
@@ -44,6 +60,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["positions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/pnl/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pnlDaily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -76,6 +124,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["account"];
         put?: never;
         post?: never;
         delete?: never;
@@ -122,6 +186,24 @@ export interface components {
                 [key: string]: Record<string, never>;
             }[];
         };
+        PageResultMapStringObject: {
+            items?: {
+                [key: string]: Record<string, never>;
+            }[];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ResultPageResultMapStringObject: {
+            /** Format: int32 */
+            resultCode?: number;
+            errorCode?: string;
+            errorInfo?: string;
+            data?: components["schemas"]["PageResultMapStringObject"];
+        };
     };
     responses: never;
     parameters: never;
@@ -131,6 +213,33 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    fills: {
+        parameters: {
+            query?: {
+                code?: string;
+                side?: string;
+                fromDate?: string;
+                toDate?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultMapStringObject"];
+                };
+            };
+        };
+    };
     book: {
         parameters: {
             query?: never;
@@ -179,6 +288,28 @@ export interface operations {
             };
         };
     };
+    reconcileDetail: {
+        parameters: {
+            query?: {
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
     positions: {
         parameters: {
             query?: never;
@@ -195,6 +326,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    pnlDaily: {
+        parameters: {
+            query?: {
+                fromDate?: string;
+                toDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    orders: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultMapStringObject"];
                 };
             };
         };
@@ -235,6 +412,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    account: {
+        parameters: {
+            query?: {
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
                 };
             };
         };

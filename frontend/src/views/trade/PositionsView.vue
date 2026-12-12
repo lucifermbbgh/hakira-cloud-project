@@ -22,16 +22,9 @@ usePolling(load).start()
 
 <template>
   <section>
-    <PageHeader title="持仓与成本" description="展示交易域当前持仓数量与成本；每 10 秒检查一次最新数据">
+    <PageHeader title="持仓与估值" description="展示真实持仓名称、数量、成本、市值和浮动盈亏；每 10 秒检查一次最新数据">
       <template #extra><el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button></template>
     </PageHeader>
-    <el-alert
-      title="后端暂未返回标的名称、实时价格、市值和浮动盈亏，因此本页不展示推算值。"
-      type="info"
-      show-icon
-      :closable="false"
-      class="page-notice"
-    />
     <el-card class="panel-card" shadow="never">
       <DataState :loading="loading && !data" :error="error" :empty="!loading && positions.length === 0" @retry="load">
         <PositionTable :positions="positions" :loading="loading" />

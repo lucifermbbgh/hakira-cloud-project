@@ -36,11 +36,14 @@ describe('认证路由', () => {
     await router.push('/audit/dashboard')
     expect(router.currentRoute.value.name).toBe('AuditDashboard')
 
-    await router.push('/accounting/report-templates')
-    expect(router.currentRoute.value.name).toBe('ReportTemplates')
+    await router.push('/accounting/report-delivery')
+    expect(router.currentRoute.value.name).toBe('ReportDelivery')
 
     await router.push('/accounting/reconciliation-runs')
     expect(router.currentRoute.value.name).toBe('BatchReconciliation')
+
+    await router.push('/system/roles')
+    expect(router.currentRoute.value.name).toBe('SystemRoles')
 
     window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT))
     await flushPromises()

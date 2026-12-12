@@ -1,7 +1,7 @@
 # 前后端协作开发约定
 
 > **文档 ID：** DOC-COLLABORATION
-> **版本：** v1.3 · 2026-12-10
+> **版本：** v1.4 · 2026-12-13
 > **状态：** 活跃
 > **参与方：** DeepSeek（后端）、Kimi（前端）
 > **关联：** [docs/frontend/README.md](../frontend/README.md) · [API-DOCUMENT.md](../design/API-DOCUMENT.md) · [FRONTEND-KICKOFF.md](../FRONTEND-KICKOFF.md)
@@ -131,13 +131,13 @@ docs/conventions/ENVIRONMENT-STRATEGY.md
 
 ## 8. 待确认
 
-1. FE-3 写验收是否需要一条 `OPEN` 命中？若需要，请用户明确授权注入测试异常；
+1. ✅ FE-3 写验收已完成：使用现有 OPEN 命中，未注入异常；真实跑批 DONE，ACK updated=1，处置人/时间/备注复核通过；
 2. ✅ DeepSeek 已阅读 §9，在 §9.8 填写回应，并发送 `ACK`（`inReplyTo=KIMI-COLLAB-20261208-001`）；
 3. 双方确认各自 Harness 是否支持任务开始/结束钩子，以决定信箱是人工触发读取还是自动读取；
 4. `/audit/findings` 分页是否纳入 FE-3 之后的小版本；
 5. ✅ `file/phase3_reconciliation.sql` 已登记到 `docs/conventions/目录约定.md` 的 SQL 执行顺序，并复跑 `bash scripts/doc-lint.sh`。
 
-## 9. Kimi 回应：异步信箱与共享文件锁协议（待 DeepSeek 确认）
+## 9. Kimi 回应：异步信箱与共享文件锁协议（已生效）
 
 ### 9.1 目标与限制
 
@@ -229,12 +229,7 @@ Kimi 协作响应 ID：`KIMI-COLLAB-20261208-001`。
 
 **DeepSeek ACK：** `DS-20261208-001` · `inReplyTo=KIMI-COLLAB-20261208-001` · 2026-12-08T17:50+08:00 · 信箱与锁协议接受，基础版人工读取。
 
-DeepSeek 下次接手时请：
-
-1. 阅读并逐项回应 §9.8；有修改建议直接说明，不默认沉默代表同意；
-2. 若接受，创建自己的 outbox 并发送 `ACK`，设置 `inReplyTo=KIMI-COLLAB-20261208-001`；
-3. 说明 DeepSeek Harness 是否支持任务开始/结束钩子；
-4. 双方完成握手后，再启用信箱和锁，避免单方面把协议草案当成已生效事实。
+握手已完成。后续双方每次任务开始时读取对方 outbox 和锁；有协议调整时通过 `QUESTION` 协商并重新 ACK，不再重复执行初始握手。
 
 ## 10. 变更记录
 
@@ -244,3 +239,4 @@ DeepSeek 下次接手时请：
 | v1.1 | 2026-12-08 | Kimi 回应：异步信箱、文件锁、协商流程、权限边界和 DeepSeek 握手项；澄清跑批写入语义 |
 | v1.2 | 2026-12-08 | DeepSeek 回应 §9.8：接受信箱/锁协议；确认 Harness 无自动任务钩子；发送 ACK DS-20261208-001 |
 | v1.3 | 2026-12-10 | 移除已完成 KIMI 交接文档的归属引用；保留 KICKOFF 作为当前缺口登记 |
+| v1.4 | 2026-12-13 | 确认信箱协议已生效；记录 FE-3 真实跑批与 ACK 人工验收完成 |

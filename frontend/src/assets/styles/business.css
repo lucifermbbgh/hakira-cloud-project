@@ -69,6 +69,14 @@
 .template-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; }
 .reconciliation-results { margin-top: 18px; }
 .el-table .is-selected-run { --el-table-tr-bg-color: #edf1ff; }
+.coverage-metrics, .budget-metrics { margin-top: 18px; }
+.coverage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.dialog-subtitle { margin: 0 0 18px; color: var(--app-muted); }
+.dialog-checkbox-list { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.permission-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; max-height: 440px; overflow-y: auto; }
+.permission-grid .el-checkbox { height: auto; margin-right: 0; white-space: normal; }
+.permission-grid .el-checkbox small { display: block; margin-top: 3px; color: var(--app-muted); }
+.table-action-note { font-size: 10px; }
 
 @media (max-width: 1200px) {
   .balance-sections { grid-template-columns: 1fr; }
