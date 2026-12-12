@@ -84,3 +84,13 @@
 - “其中”明细行、证券/期货/期权细分科目未映射，留空；
 - 导出审计日志未实现；
 - Docker 内模板路径未挂载。
+
+## 八、报表导出审计（2026-12-12）
+
+| 用例 | 结果 |
+|------|------|
+| GET /report/render/income-statement?period=202603 | 200，25KB XLSX |
+| GET /report/export/logs | 1 条 SUCCESS，template=quant-cas-v1，operator=admin |
+| 审计字段 | reportType/period/format/operator/ip/status 已落库 |
+
+结论：渲染接口已接导出审计；失败路径也会写 FAILED。

@@ -3,8 +3,10 @@ package com.hakira.ledger.entry.service;
 import com.hakira.ledger.api.dto.report.BalanceSheetResponse;
 import com.hakira.ledger.api.dto.report.CashFlowResponse;
 import com.hakira.ledger.api.dto.report.IncomeStatementResponse;
+import com.hakira.common.context.UserContext;
 import com.hakira.ledger.api.report.IReportService;
 import com.hakira.ledger.entry.pojo.ReportLayoutLine;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,11 +44,30 @@ public class ReportLayoutService {
 
     private final IReportService reportService;
     private final ReportLayoutCatalog reportLayoutCatalog;
+    private final ReportExportLogService reportExportLogService;
 
     @Value("${report.template.source:examples/report-enhancement/量化交易公司三大报表模板.xlsx}")
     private String templateSource;
 
-    public void render(String reportType, String period, HttpServletResponse response) throws IOException {
+    public void render(String reportType, String period, HttpServletRequest request,
+                       HttpServletResponse response) throws IOException {
+        String operator = UserContext.getOrDefault("system");
+        String ip = request.getRemoteAddr();
+        try {
+            doRender(reportType, period, response);
+            reportExportLogService.record(reportType, period, "quant-cas-v1", "xlsx",
+                    operator, ip, "SUCCESS", null);
+        } catch (Exception e) {
+            reportExportLogService.record(reportType, period, "quant-cas-v1", "xlsx",
+                    operator, ip, "FAILED", e.getMessage());
+            if (e instanceof IOException ioException) {
+                throw ioException;
+            }
+            throw new IllegalStateException("报表模板渲染失败: " + e.getMessage(), e);
+        }
+    }
+
+    private void doRender(String reportType, String period, HttpServletResponse response) throws IOException {
         String sheetName = sheetName(reportType);
         List<ReportLayoutLine> lines = reportLayoutCatalog.bySheet(sheetName);
         if (lines.isEmpty()) {

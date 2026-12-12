@@ -3,6 +3,7 @@ package com.hakira.ledger.entry.service.impl;
 import com.hakira.ledger.api.budget.IBudgetService;
 import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.budget.BudgetItem;
+import com.hakira.ledger.api.dto.budget.BudgetPageResponse;
 import com.hakira.ledger.api.dto.budget.BudgetResponse;
 import com.hakira.ledger.api.dto.budget.BudgetSetRequest;
 import com.hakira.ledger.entry.mapper.BudgetMapper;
@@ -60,6 +61,35 @@ public class BudgetServiceImpl implements IBudgetService {
     @Override
     public BudgetResponse variance(String period) {
         return buildResponse(period, true);
+    }
+
+    @Override
+    public BudgetPageResponse queryPage(String period, int page, int size) {
+        return toPage(buildResponse(period, false), page, size);
+    }
+
+    @Override
+    public BudgetPageResponse variancePage(String period, int page, int size) {
+        return toPage(buildResponse(period, true), page, size);
+    }
+
+    private BudgetPageResponse toPage(BudgetResponse full, int page, int size) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), 200);
+        List<BudgetItem> all = full.getItems() == null ? List.of() : full.getItems();
+        int from = Math.min((safePage - 1) * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+
+        BudgetPageResponse response = new BudgetPageResponse();
+        response.setPeriod(full.getPeriod());
+        response.setPage(safePage);
+        response.setSize(safeSize);
+        response.setTotal(all.size());
+        response.setTotalBudget(full.getTotalBudget());
+        response.setTotalActual(full.getTotalActual());
+        response.setTotalVariance(full.getTotalVariance());
+        response.setItems(all.subList(from, to));
+        return response;
     }
 
     private BudgetResponse buildResponse(String period, boolean onlyOverBudget) {

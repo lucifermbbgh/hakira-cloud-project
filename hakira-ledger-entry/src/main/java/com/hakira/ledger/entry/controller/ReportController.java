@@ -9,6 +9,8 @@ import com.hakira.ledger.api.dto.report.LedgerEntryItem;
 import com.hakira.ledger.api.report.IReportService;
 import com.hakira.ledger.entry.service.ReportExportService;
 import com.hakira.ledger.entry.service.ReportLayoutService;
+import com.hakira.ledger.entry.service.ReportExportLogService;
+import jakarta.servlet.http.HttpServletRequest;
 import com.hakira.ledger.entry.service.ReportTemplateService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +42,7 @@ public class ReportController {
     private final ReportTemplateService reportTemplateService;
     private final ReportExportService reportExportService;
     private final ReportLayoutService reportLayoutService;
+    private final ReportExportLogService reportExportLogService;
 
     @GetMapping("/balance-sheet")
     public Result<BalanceSheetResponse> getBalanceSheet(@RequestParam("period") String period) {
@@ -76,8 +79,21 @@ public class ReportController {
     @GetMapping("/render/{reportType}")
     public void render(@PathVariable("reportType") String reportType,
                        @RequestParam("period") String period,
+                       HttpServletRequest request,
                        HttpServletResponse response) throws IOException {
-        reportLayoutService.render(reportType, period, response);
+        reportLayoutService.render(reportType, period, request, response);
+    }
+
+    /** 报表导出审计分页 */
+    @GetMapping("/export/logs")
+    public Result<Map<String, Object>> exportLogs(
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return Result.returnSuccess(Map.of(
+                "page", page,
+                "size", size,
+                "total", reportExportLogService.count(),
+                "items", reportExportLogService.page(page, size)));
     }
 
     /** 导出报表 CSV：balance-sheet / income-statement / cash-flow */

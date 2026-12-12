@@ -1,5 +1,6 @@
 package com.hakira.ledger.api.budget;
 
+import com.hakira.ledger.api.dto.budget.BudgetPageResponse;
 import com.hakira.ledger.api.dto.budget.BudgetResponse;
 import com.hakira.ledger.api.dto.budget.BudgetSetRequest;
 
@@ -15,4 +16,10 @@ public interface IBudgetService {
 
     /** 差异分析（超支科目明细） */
     BudgetResponse variance(String period);
+
+    /** 执行监控分页 */
+    BudgetPageResponse queryPage(String period, int page, int size);
+
+    /** 差异分析分页 */
+    BudgetPageResponse variancePage(String period, int page, int size);
 }

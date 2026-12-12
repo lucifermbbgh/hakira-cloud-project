@@ -26,7 +26,7 @@
 | **PHASE1-12** | 固定资产管理 | ✅ 已完成 | PHASE1-07 |
 | **PHASE1-13** | 应收应付与往来账龄 | ✅ 已完成 | PHASE1-07·8 |
 | **PHASE1-14** | 存货核算与计价 | ✅ 已完成 | PHASE1-05·11 |
-| **PHASE1-15** | 预算管理 | ⚠️ 基本完成；分页待补 | PHASE1-07·10 |
+| **PHASE1-15** | 预算管理 | ✅ 完成（含查询分页） | PHASE1-07·10 |
 | **PHASE1-16** | 审计合规与系统治理 | ✅ 已完成 | 贯穿 |
 
 ## 二、依赖关系图
@@ -208,7 +208,7 @@ PHASE1-01 ──> PHASE1-02 ──> PHASE1-03 ──> PHASE1-04 ──> PHASE1-0
 
 ## 六、完成总结（2026-08-15，2026-12-08 修正）
 
-会计域 PHASE1-01–16 已完成主体交付，账务核心形成闭环；PHASE1-03 单级、PHASE1-06 审计作业已通过；PHASE1-10（报表增强）、PHASE1-15（预算分页）仍待收口，多级审批/平台化放二期。交易域 PHASE2-01–06 见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md)。
+会计域 PHASE1-01–16 已完成主体交付，账务核心形成闭环；PHASE1-03 单级、PHASE1-06 审计作业、PHASE1-15 预算分页已通过；PHASE1-10 正式报表行次覆盖/导出审计收口后，一期即可验收。交易域 PHASE2-01–06 见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md)。
 
 ### 5.1 交付物清单
 

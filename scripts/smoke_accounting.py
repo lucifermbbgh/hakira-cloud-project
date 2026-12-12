@@ -86,6 +86,8 @@ def main():
                 assert len(resp.read()) > 10000
 
     check("report render", check_render)
+    check("report export logs", lambda: data("/report/export/logs?page=1&size=2"))
+    check("budget page", lambda: data("/budget/query/page?period=" + PERIOD + "&page=1&size=2"))
 
     def check_openapi():
         for name in ("entry", "task"):

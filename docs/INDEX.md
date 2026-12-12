@@ -110,7 +110,7 @@ docs/
 | PHASE1-12 | 固定资产 | ✅ | [设计](design/phase1/PHASE1-12-FIXED-ASSET-DESIGN.md) |
 | PHASE1-13 | 往来账龄与坏账 | ✅ | [设计](design/phase1/PHASE1-13-AGING-DESIGN.md) |
 | PHASE1-14 | 存货计价 | ✅ | [设计](design/phase1/PHASE1-14-INVENTORY-DESIGN.md) |
-| PHASE1-15 | 预算管理 | ⚠️ 分页设计完成，开发待排 | [设计](design/phase1/PHASE1-15-BUDGET-DESIGN.md) |
+| PHASE1-15 | 预算管理 | ✅ 分页完成 | [设计](design/phase1/PHASE1-15-BUDGET-DESIGN.md) |
 | PHASE1-16 | 审计合规 | ✅ | [设计](design/phase1/PHASE1-16-AUDIT-DESIGN.md) |
 | PHASE2-01 | 交易模拟器 | 🚧 AkShare 待接 | [设计](design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
 | PHASE2-02 | 交易记账适配 | ✅ | [设计](design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
