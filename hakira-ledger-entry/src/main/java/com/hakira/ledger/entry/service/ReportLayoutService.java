@@ -92,9 +92,13 @@ public class ReportLayoutService {
                 if (currentValue != null) {
                     setCell(sheet, line.getCurrentCell(), currentValue);
                     filled++;
+                } else if (shouldZero(line, reportType)) {
+                    setCell(sheet, line.getCurrentCell(), ZERO);
                 }
                 if (baseValue != null) {
                     setCell(sheet, line.getBaseCell(), baseValue);
+                } else if (shouldZero(line, reportType)) {
+                    setCell(sheet, line.getBaseCell(), ZERO);
                 }
             }
             response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -211,6 +215,15 @@ public class ReportLayoutService {
         if (name.contains("四、净利润")) {
             return nz(r.getNetProfit());
         }
+        if (name.contains("（一）持续经营净利润")) {
+            return nz(r.getNetProfit());
+        }
+        if (name.contains("（二）终止经营净利润")) {
+            return ZERO;
+        }
+        if (name.contains("五、其他综合收益的税后净额")) {
+            return ZERO;
+        }
         if (name.contains("六、综合收益总额")) {
             return nz(r.getNetProfit());
         }
@@ -273,6 +286,42 @@ public class ReportLayoutService {
             return netProfit;
         }
         return null;
+    }
+
+    public Map<String, Object> coverage(String reportType, String period) {
+        String sheet = sheetName(reportType);
+        List<ReportLayoutLine> lines = reportLayoutCatalog.bySheet(sheet);
+        Map<String, BigDecimal> values = safeValues(reportType, period);
+        java.util.List<Map<String, Object>> details = new java.util.ArrayList<>();
+        int mapped = 0;
+        for (ReportLayoutLine line : lines) {
+            String name = line.getLineName() == null ? "" : line.getLineName().trim();
+            BigDecimal value = values.get(name);
+            Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("lineCode", line.getLineCode());
+            item.put("lineName", name);
+            boolean zeroFilled = value == null && shouldZero(line, reportType);
+            item.put("mapped", value != null);
+            item.put("zeroFilled", zeroFilled);
+            item.put("value", value);
+            details.add(item);
+            if (value != null) {
+                mapped++;
+            }
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("templateId", "quant-cas-v1");
+        result.put("reportType", reportType);
+        result.put("period", period);
+        result.put("sheet", sheet);
+        result.put("totalLines", lines.size());
+        long zeroFilled = details.stream().filter(x -> Boolean.TRUE.equals(x.get("zeroFilled"))).count();
+        result.put("mappedLines", mapped);
+        result.put("zeroFilledLines", zeroFilled);
+        result.put("renderedLines", mapped + zeroFilled);
+        result.put("unmappedLines", lines.size() - mapped - zeroFilled);
+        result.put("lines", details);
+        return result;
     }
 
     private Map<String, BigDecimal> balanceSheetValues(String period) {
@@ -350,6 +399,20 @@ public class ReportLayoutService {
             if (code.startsWith(prefix)) {
                 return false;
             }
+        }
+        return true;
+    }
+
+    private boolean shouldZero(ReportLayoutLine line, String reportType) {
+        if (line.getLineNo() == null || line.getLineNo().isBlank()) {
+            return false;
+        }
+        if ("true".equalsIgnoreCase(line.getIsSection()) || "true".equalsIgnoreCase(line.getIsDetail())) {
+            return false;
+        }
+        if ("cash-flow".equals(reportType)
+                && ("33".equals(line.getLineNo()) || "34".equals(line.getLineNo()))) {
+            return false;
         }
         return true;
     }

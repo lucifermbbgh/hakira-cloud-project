@@ -75,6 +75,13 @@ public class ReportController {
         return Result.returnSuccess(reportService.getJournal(period));
     }
 
+    /** 模板行次覆盖率：返回已映射/未映射行 */
+    @GetMapping("/render/coverage")
+    public Result<Map<String, Object>> renderCoverage(@RequestParam("reportType") String reportType,
+                                                       @RequestParam("period") String period) {
+        return Result.returnSuccess(reportLayoutService.coverage(reportType, period));
+    }
+
     /** 渲染正式 quant-cas-v1 XLSX：balance-sheet / income-statement / cash-flow */
     @GetMapping("/render/{reportType}")
     public void render(@PathVariable("reportType") String reportType,

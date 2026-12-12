@@ -15,6 +15,12 @@ public class ReportLayoutLine {
     private String lineCode;
     @JsonProperty("line_name")
     private String lineName;
+    @JsonProperty("line_no")
+    private String lineNo;
+    @JsonProperty("is_section")
+    private String isSection;
+    @JsonProperty("is_detail")
+    private String isDetail;
     @JsonProperty("current_cell")
     private String currentCell;
     @JsonProperty("base_cell")

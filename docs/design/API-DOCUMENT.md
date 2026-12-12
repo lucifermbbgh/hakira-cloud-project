@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.17 · 2026-12-12
+> **版本：** v3.18 · 2026-12-12
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -195,6 +195,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | PUT | /report/templates/{reportCode} | 覆盖式保存报表模板 |
 | GET | /report/export/{reportType}?period= | CSV 导出（balance-sheet/income-statement/cash-flow） |
 | GET | /report/render/{reportType}?period= | 按 quant-cas-v1 正式模板渲染 XLSX（balance-sheet/income-statement/cash-flow） |
+| GET | /report/render/coverage?reportType=&period= | 模板行次覆盖统计 |
 | GET | /report/export/logs?page=&size= | 报表导出审计分页 |
 
 > **报表取数说明（2026-12-08）**：资产负债表/总账在 `account_balance` 为空（未结账）时自动回退为“流水累计”；损益类未结转金额计入权益“本期损益（未结转）”。现金流量表依赖 `CASH_FLOW` 辅助核算，交易凭证已自动打标（投资活动 CF002），期初资金为筹资活动 CF003。
@@ -389,3 +390,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.15 | 2026-12-10 | PHASE1-03 Flowable 接入 entry：审批/驳回回调、开关回退 |
 | v3.16 | 2026-12-12 | 新增 quant-cas-v1 XLSX 模板渲染接口 |
 | v3.17 | 2026-12-12 | 预算查询分页；报表导出审计查询 |
+| v3.18 | 2026-12-12 | 报表渲染覆盖率接口；numbered 行零填充 |
