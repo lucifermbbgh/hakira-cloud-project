@@ -2,7 +2,7 @@
 
 > **版本：** v1.3 · 2026-12-12
 > **阶段：** PHASE1-10 · 财务报表
-> **状态：** ✅ 基础报表完成；quant-cas-v1 XLSX 渲染 MVP 完成，行次覆盖待补
+> **状态：** ✅ 基础报表 + quant-cas-v1 numbered 行渲染完成
 > **前置：** PHASE1-10-FINANCIAL-STATEMENTS-DESIGN.md
 
 ---

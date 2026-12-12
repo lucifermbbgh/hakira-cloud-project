@@ -5,6 +5,7 @@ import com.hakira.ledger.api.dto.report.CashFlowResponse;
 import com.hakira.ledger.api.dto.report.IncomeStatementResponse;
 import com.hakira.common.context.UserContext;
 import com.hakira.ledger.api.report.IReportService;
+import com.hakira.ledger.entry.mapper.ReportMapper;
 import com.hakira.ledger.entry.pojo.ReportLayoutLine;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -44,6 +46,7 @@ public class ReportLayoutService {
 
     private final IReportService reportService;
     private final ReportLayoutCatalog reportLayoutCatalog;
+    private final ReportMapper reportMapper;
     private final ReportExportLogService reportExportLogService;
 
     @Value("${report.template.source:examples/report-enhancement/量化交易公司三大报表模板.xlsx}")
@@ -238,9 +241,25 @@ public class ReportLayoutService {
         } catch (Exception ignored) {
         }
         Map<String, BigDecimal> values = new HashMap<>();
+        BigDecimal opening = cashOpening(period);
+        BigDecimal ending = opening.add(nz(r.getNetIncrease()));
         for (ReportLayoutLine line : reportLayoutCatalog.bySheet("现金流量表")) {
             String name = line.getLineName() == null ? "" : line.getLineName().trim();
             BigDecimal value = resolveCashFlow(name, r, netProfit);
+            if (value == null) {
+                if (name.contains("期初现金及现金等价物余额")) {
+                    value = opening;
+                } else if (name.contains("期末现金及现金等价物余额")) {
+                    value = ending;
+                } else if (name.equals("现金的期末余额")) {
+                    value = ending;
+                } else if (name.equals("减：现金的期初余额")) {
+                    value = opening;
+                } else if (name.equals("加：现金等价物的期末余额")
+                        || name.equals("减：现金等价物的期初余额")) {
+                    value = ZERO;
+                }
+            }
             if (value != null) {
                 values.put(name, value);
             }
@@ -286,6 +305,17 @@ public class ReportLayoutService {
             return netProfit;
         }
         return null;
+    }
+
+    private BigDecimal cashOpening(String period) {
+        try {
+            LocalDate start = YearMonth.parse(period, PERIOD_FORMATTER).atDay(1);
+            BigDecimal value = reportMapper.selectCashBalanceBefore(start);
+            return value == null ? ZERO : value;
+        } catch (Exception e) {
+            log.warn("现金期初余额计算失败: period={}", period, e);
+            return ZERO;
+        }
     }
 
     public Map<String, Object> coverage(String reportType, String period) {

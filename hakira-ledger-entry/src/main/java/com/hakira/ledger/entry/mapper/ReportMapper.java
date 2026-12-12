@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -62,6 +63,12 @@ public interface ReportMapper {
             "GROUP BY l.subject_code, s.subject_name, s.balance_direction")
     List<ReportItem> selectProfitLossByPeriod(@Param("startDate") LocalDate startDate,
                                              @Param("endDate") LocalDate endDate);
+
+    /** 现金流量表期初现金：期间开始日前现金科目累计余额（借-贷） */
+    @Select("SELECT COALESCE(SUM(l.debit_amount - l.credit_amount), 0) " +
+            "FROM journal_entry_line l " +
+            "WHERE l.entry_date < #{startDate} AND l.subject_code IN ('1001','1002','1012')")
+    BigDecimal selectCashBalanceBefore(@Param("startDate") LocalDate startDate);
 
     /** 现金流量表：现金科目按 CASH_FLOW 维度聚合（流入=借，流出=贷） */
     @Select("SELECT aux.value_code AS valueCode, " +
