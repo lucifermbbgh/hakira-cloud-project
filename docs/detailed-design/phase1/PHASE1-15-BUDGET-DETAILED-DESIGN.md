@@ -33,8 +33,12 @@ query 结果过滤 `overBudget=true` 的科目：
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /budget/set | 编制/更新预算 |
-| GET | /budget/query?period=YYYYMM | 执行监控 |
-| GET | /budget/variance?period=YYYYMM | 差异分析 |
+| GET | /budget/query?period=YYYYMM | 执行监控（全量兼容） |
+| GET | /budget/variance?period=YYYYMM | 差异分析（全量兼容） |
+| GET | /budget/query/page?period=&page=&size= | 执行监控分页 |
+| GET | /budget/variance/page?period=&page=&size= | 差异分析分页 |
+
+分页在现有 buildResponse 结果上切片，total/合计按过滤后全量计算；旧接口不变。
 
 ---
 
