@@ -75,6 +75,18 @@ def main():
 
     check("report export", check_export)
 
+    def check_render():
+        for report_type in ("balance-sheet", "income-statement", "cash-flow"):
+            req = urllib.request.Request(
+                BASE + "/report/render/" + report_type + "?period=" + PERIOD,
+                headers={"Authorization": "Bearer " + token})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                assert resp.status == 200
+                assert "spreadsheetml" in resp.headers.get("Content-Type", "")
+                assert len(resp.read()) > 10000
+
+    check("report render", check_render)
+
     def check_openapi():
         for name in ("entry", "task"):
             req = urllib.request.Request(BASE + "/docs/" + name + "/v3/api-docs")

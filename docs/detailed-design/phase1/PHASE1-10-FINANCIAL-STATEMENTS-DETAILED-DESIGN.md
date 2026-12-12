@@ -1,8 +1,8 @@
 # PHASE1-10 财务报表体系（三大报表）— 详细设计
 
-> **版本：** v1.2 · 2026-12-11
+> **版本：** v1.3 · 2026-12-12
 > **阶段：** PHASE1-10 · 财务报表
-> **状态：** ✅ 基础报表完成；quant-cas-v1 模板资产已建立，渲染待开发
+> **状态：** ✅ 基础报表完成；quant-cas-v1 XLSX 渲染 MVP 完成，行次覆盖待补
 > **前置：** PHASE1-10-FINANCIAL-STATEMENTS-DESIGN.md
 
 ---
@@ -105,7 +105,25 @@ selectCashFlowByPeriod 聚合现金科目（1001/1002/1012）按 CASH_FLOW 维�
 - 导入时保留外部编码 + 生成内部映射；
 - 明细科目用于取数映射，不改变现有制单编码规则，除非另行迁移。
 
-### 4.7 测试
+### 4.7 渲染实现（2026-12-12）
+
+类：
+
+- ReportLayoutCatalog：读取 lines.json（285 行）；
+- ReportLayoutService：POI 加载源 xlsx，按行次填 current_cell/base_cell；
+- ReportController：GET /report/render/{reportType}?period=。
+
+已验证覆盖：
+
+| 报表 | 已填行次 |
+|------|---------|
+| 资产负债表 | 12 |
+| 利润表 | 25 |
+| 现金流量表 | 13 |
+
+未覆盖的“其中”行留空；后续补行业科目映射与导出审计。
+
+### 4.8 测试
 
 - 模板尺寸/合并单元格与源文件一致；
 - 逐行填入后金额、期间、签字位正确；

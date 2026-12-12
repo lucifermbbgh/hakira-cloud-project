@@ -8,6 +8,7 @@ import com.hakira.ledger.api.dto.report.LedgerAccountItem;
 import com.hakira.ledger.api.dto.report.LedgerEntryItem;
 import com.hakira.ledger.api.report.IReportService;
 import com.hakira.ledger.entry.service.ReportExportService;
+import com.hakira.ledger.entry.service.ReportLayoutService;
 import com.hakira.ledger.entry.service.ReportTemplateService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class ReportController {
     private final IReportService reportService;
     private final ReportTemplateService reportTemplateService;
     private final ReportExportService reportExportService;
+    private final ReportLayoutService reportLayoutService;
 
     @GetMapping("/balance-sheet")
     public Result<BalanceSheetResponse> getBalanceSheet(@RequestParam("period") String period) {
@@ -68,6 +70,14 @@ public class ReportController {
     @GetMapping("/journal")
     public Result<List<LedgerEntryItem>> getJournal(@RequestParam("period") String period) {
         return Result.returnSuccess(reportService.getJournal(period));
+    }
+
+    /** 渲染正式 quant-cas-v1 XLSX：balance-sheet / income-statement / cash-flow */
+    @GetMapping("/render/{reportType}")
+    public void render(@PathVariable("reportType") String reportType,
+                       @RequestParam("period") String period,
+                       HttpServletResponse response) throws IOException {
+        reportLayoutService.render(reportType, period, response);
     }
 
     /** 导出报表 CSV：balance-sheet / income-statement / cash-flow */

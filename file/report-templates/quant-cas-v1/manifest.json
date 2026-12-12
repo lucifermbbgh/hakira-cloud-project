@@ -82,7 +82,8 @@
   "files": {
     "source": "examples/report-enhancement/量化交易公司三大报表模板.xlsx",
     "accounts": "accounts.csv",
-    "lines": "lines.csv"
+    "lines": "lines.csv",
+    "linesJson": "lines.json"
   },
   "counts": {
     "accounts": 166,

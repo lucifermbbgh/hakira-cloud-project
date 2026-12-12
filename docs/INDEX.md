@@ -105,7 +105,7 @@ docs/
 | PHASE1-07 | 科目与辅助核算 | ✅ | [设计](design/phase1/PHASE1-07-ACCOUNT-SUBJECT-DESIGN.md) |
 | PHASE1-08 | 凭证管理深化 | ✅ 核心完成；Flowable 归 03 | [设计](design/phase1/PHASE1-08-VOUCHER-MANAGEMENT-DESIGN.md) |
 | PHASE1-09 | 期末结账 | ✅ | [设计](design/phase1/PHASE1-09-PERIOD-END-CLOSING-DESIGN.md) |
-| PHASE1-10 | 财务报表 | ⚠️ 正式模板重构中 | [设计](design/phase1/PHASE1-10-FINANCIAL-STATEMENTS-DESIGN.md) |
+| PHASE1-10 | 财务报表 | ⚠️ XLSX 渲染 MVP 完成；覆盖待补 | [设计](design/phase1/PHASE1-10-FINANCIAL-STATEMENTS-DESIGN.md) |
 | PHASE1-11 | 成本核算 | ✅ | [设计](design/phase1/PHASE1-11-COST-ACCOUNTING-DESIGN.md) |
 | PHASE1-12 | 固定资产 | ✅ | [设计](design/phase1/PHASE1-12-FIXED-ASSET-DESIGN.md) |
 | PHASE1-13 | 往来账龄与坏账 | ✅ | [设计](design/phase1/PHASE1-13-AGING-DESIGN.md) |

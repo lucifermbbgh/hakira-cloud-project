@@ -49,6 +49,9 @@ services:
       WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       AUDIT_KAFKA_ENABLED: "true"
+    volumes:
+      - ./examples/report-enhancement:/app/examples/report-enhancement:ro
+      - ./file/report-templates:/app/file/report-templates:ro
     ports:
       - "9020:9020"
     networks:
