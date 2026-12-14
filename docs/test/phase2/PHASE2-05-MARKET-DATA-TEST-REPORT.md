@@ -2,7 +2,7 @@
 
 > **版本：** v1.0 · 2026-12-14
 > **阶段：** PHASE2-05
-> **状态：** ⬜ 未开始（以下为测试计划，尚未执行）
+> **状态：** 🚧 M1 开发中（表/API/归一化已验证；AkShare 实采未执行）
 > **设计：** [设计文档](../../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详细设计](../../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md)
 
 ---
@@ -40,4 +40,20 @@
 
 ## 四、结论
 
-**未开始。**
+**M1 开发中；完整测试/验收未通过。**
+
+---
+
+## 五、M1 开发中验证（2026-12-14）
+
+> 真实 AkShare 采集尚未执行；以下为表结构/API/归一化单测结果。
+
+| 项 | 结果 |
+|----|------|
+| DDL | 9 张 market_* 表在 dev/uat 创建成功 |
+| API | /market/instruments、/market/calendar、/market/bars/daily、/market/jobs、/market/datasets 均 200 |
+| 样本校验 | 2 个标的、2 个交易日可查；查询后已清理 |
+| 采集器单测 | 3/3 通过（日历前后链接、市场推断、去重） |
+| AkShare 实采 | ⬜ 未执行（环境未安装 akshare/pymysql） |
+
+结论：M1 代码骨架可用；测试/验收不勾选，待 AkShare 实采与幂等验证。

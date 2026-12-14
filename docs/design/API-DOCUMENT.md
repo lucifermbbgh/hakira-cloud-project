@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.19 · 2026-12-14
+> **版本：** v3.20 · 2026-12-14
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -124,6 +124,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | budget-api | `/budget/**` | entry |
 | audit-api | `/audit/**` | entry |
 | trade-api | `/trade/**` | trade:9040 |
+| market-api | `/market/**` | trade:9040（PHASE2-05） |
 
 > 除 auth-pages 外，全部挂 `JwtAuth`。
 
@@ -274,6 +275,11 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/pnl/daily?fromDate=&toDate= | 已实现盈亏日序列 |
 | GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
+| GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
+| GET | /market/calendar?start=&end= | 交易日历 |
+| GET | /market/bars/daily?code=&start=&end= | 日线（未复权） |
+| GET | /market/jobs?page=&size= | 采集任务 |
+| GET | /market/datasets?dataType= | 数据集版本 |
 
 **成交事件请求体：**
 
@@ -393,3 +399,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.17 | 2026-12-12 | 预算查询分页；报表导出审计查询 |
 | v3.18 | 2026-12-12 | 报表渲染覆盖率接口；numbered 行零填充 |
 | v3.19 | 2026-12-14 | 补 workflow 文档分组；记录 Swagger/Knife4j 入口 |
+| v3.20 | 2026-12-14 | PHASE2-05 M1：market_* 表与 5 个行情查询接口 |

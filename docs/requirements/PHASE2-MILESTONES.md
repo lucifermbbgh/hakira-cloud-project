@@ -56,7 +56,7 @@ PHASE2-02/03 已提前完成，不重复开发。
 | PHASE2-02 | 成交→凭证、幂等、四项对账 | [x] | [x] | [x] | [测试报告](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
 | PHASE2-03 | 8 条审计规则、异常/处置/跑批 | [x] | [x] | [x] | [测试报告](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
 | PHASE2-04 | outbox、Kafka/事件重放、幂等消费 | [ ] | [ ] | [ ] | 设计待补 |
-| PHASE2-05 | 标的、交易日历、数据源适配 | [ ] | [ ] | [ ] | [设计](../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
+| PHASE2-05 | 标的、交易日历、数据源适配 | [ ] | [ ] | [ ] | 🚧 M1 开发中；[设计](../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
 | PHASE2-05 | 日线、复权因子、2018 至今回填 | [ ] | [ ] | [ ] | 设计 §三/§七 |
 | PHASE2-05 | 质量规则、任务状态、重试/幂等 | [ ] | [ ] | [ ] | 设计 §四 |
 | PHASE2-05 | 分钟线/指数/查询 API | [ ] | [ ] | [ ] | 设计 §五 |

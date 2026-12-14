@@ -154,6 +154,13 @@ spring:
             - Path=/trade/**
           filters:
             - JwtAuth
+        # 行情数据（PHASE2-05）：同属 trade 服务
+        - id: market-api
+          uri: http://localhost:9040
+          predicates:
+            - Path=/market/**
+          filters:
+            - JwtAuth
         # ---- OpenAPI 文档聚合（公开，不鉴权）----
         - id: docs-auth
           uri: http://localhost:9010

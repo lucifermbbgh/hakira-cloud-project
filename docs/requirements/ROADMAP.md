@@ -1,7 +1,7 @@
 # hakira-cloud-project — 开发路线图（ROADMAP）
 
 > **文档 ID：** DOC-ROADMAP
-> **版本：** v2.0 · 2026-12-08
+> **版本：** v2.1 · 2026-12-14
 > **状态：** 活跃
 > **用途：** 会计域 PHASE1-01–16 路线与状态（唯一权威）；交易域 PHASE2-01–06 见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md)
 > **说明：** 前端在 `frontend/` 独立工程，不在本路线内；本文件不再维护交易域细节
@@ -182,12 +182,14 @@ PHASE1-01 ──> PHASE1-02 ──> PHASE1-03 ──> PHASE1-04 ──> PHASE1-0
 
 | 阶段 | 主题 | 状态 | 文档 |
 |------|------|------|------|
-| PHASE2-01 | 交易模拟器 | 🚧 合成行情通过，AkShare 待接 | 三件套 |
-| PHASE2-02 | 交易记账适配 | ✅ dev/uat 验证通过 | 三件套 |
-| PHASE2-03 | 审计规则 | ✅ 8 条规则 + 定时跑批 | 三件套 |
-| PHASE2-04 | 事件化 | ⬜ 预留 | — |
-| PHASE2-05 | 数据与信号 | ⬜ 预留 | — |
-| PHASE2-06 | 组合与风控 | ⬜ 预留 | — |
+| PHASE2-01 | 交易模拟器 | 🚧 合成行情通过，AkShare 待接 | [设计](../design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md) |
+| PHASE2-02 | 交易记账适配 | ✅ dev/uat 验证通过 | [设计](../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
+| PHASE2-03 | 审计规则 | ✅ 8 条规则 + 定时跑批 | [设计](../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
+| PHASE2-04 | 事件化 | ⬜ 设计待补；数据采集后做 | — |
+| PHASE2-05 | 行情数据采集 | 🚧 M1 开发中（表/API/采集器骨架） | [设计](../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
+| PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
+
+> 执行顺序是 **PHASE2-05 → PHASE2-04 → PHASE2-01 → PHASE2-06**；阶段编号是路线编号，不是开工顺序。PHASE2-04 事件化没有缺失，只是排在数据采集之后。
 
 ---
 
@@ -208,7 +210,7 @@ PHASE1-01 ──> PHASE1-02 ──> PHASE1-03 ──> PHASE1-04 ──> PHASE1-0
 
 ## 六、完成总结（2026-08-15，2026-12-08 修正）
 
-会计域 PHASE1-01–16 已完成主体交付，账务核心形成闭环；PHASE1-03 单级、PHASE1-06 审计作业、PHASE1-15 预算分页已通过；PHASE1-10 正式报表行次覆盖/导出审计收口后，一期即可验收。交易域 PHASE2-01–06 见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md)。
+会计域 PHASE1-01–16 已全部验收（16/16），账务核心形成闭环；交易域 PHASE2-02/03 已提前完成，二期按 **PHASE2-05 数据采集 → PHASE2-04 事件化 → PHASE2-01 真实行情 → PHASE2-06 组合/风控** 推进。详见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md) 与 [PHASE2-MILESTONES.md](PHASE2-MILESTONES.md)。
 
 ### 5.1 交付物清单
 

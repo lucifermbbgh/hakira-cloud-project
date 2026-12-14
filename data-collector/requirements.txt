@@ -1,0 +1,2 @@
+akshare>=1.17.0
+pymysql>=1.1.0

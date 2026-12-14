@@ -88,3 +88,5 @@ file/nacos-application.properties
 ### Python ###
 __pycache__/
 *.pyc
+data-collector/.venv/
+data-collector/raw/

@@ -74,6 +74,7 @@ run_sql phase3_reconciliation.sql
 run_sql phase10_report_template.sql
 run_sql phase3_workflow_instance.sql
 run_sql phase10_report_export_log.sql
+run_sql phase23_market_data.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "
