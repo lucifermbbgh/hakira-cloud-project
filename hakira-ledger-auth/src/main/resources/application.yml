@@ -11,14 +11,17 @@ spring:
     type: com.alibaba.druid.pool.DruidDataSource
   security:
     user:
-      name: asdf
-      password: qwer
+      # 默认仅用于本地开发，生产通过环境变量覆盖
+      name: ${AUTH_BOOTSTRAP_USER:asdf}
+      password: ${AUTH_BOOTSTRAP_PASSWORD:qwer}
     oauth2:
       client:
         registration:
           github:
-            client-id: 9076ecee0a2ffe938b53
-            client-secret: 9e3339b7e56baea091deb19f41b14d7903b0b27d
+            # 凭据不落库：由环境变量注入（原明文 secret 已作废，需重新生成）
+            # 占位默认值（Spring 要求非空）；真实凭据通过环境变量注入，不使用 OAuth 时不填
+            client-id: ${GITHUB_CLIENT_ID:not-configured}
+            client-secret: ${GITHUB_CLIENT_SECRET:not-configured}
 mybatis-plus:
   configuration:
 #    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
@@ -26,5 +29,5 @@ mybatis-plus:
 
 # JWT configuration (shared with gateway)
 jwt:
-  secret: hakira-ledger-jwt-secret-key-2024-must-be-at-least-256-bits-long
+  secret: ${JWT_SECRET:hakira-ledger-jwt-secret-key-2024-must-be-at-least-256-bits-long}
   expiration: 86400000  # 24 hours in milliseconds

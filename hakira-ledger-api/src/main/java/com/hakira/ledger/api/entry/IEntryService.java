@@ -17,13 +17,13 @@ public interface IEntryService {
     JournalEntryResponse getEntry(String entryId);
 
     /** 按条件查询分录列表 */
-    List<JournalEntryResponse> searchEntries(EntrySearchRequest request);
+    com.hakira.common.pojo.common.PageResult<JournalEntryResponse> searchEntries(EntrySearchRequest request);
 
     /** 冲销凭证（生成反向分录，原凭证置 REVERSED） */
-    JournalEntryResponse reverseEntry(String entryId);
+    JournalEntryResponse reverseEntry(String entryId, String reason);
 
     /** 作废凭证（POSTED/DRAFT → VOID） */
-    JournalEntryResponse voidEntry(String entryId);
+    JournalEntryResponse voidEntry(String entryId, String reason);
 
     /** 提交审核（DRAFT → PENDING） */
     JournalEntryResponse submitForApproval(String entryId);
@@ -33,4 +33,7 @@ public interface IEntryService {
 
     /** 审核驳回（PENDING → DRAFT） */
     JournalEntryResponse rejectEntry(String entryId);
+
+    /** Flowable 审批回调：通过 → POSTED，驳回 → DRAFT（幂等） */
+    JournalEntryResponse handleApprovalCallback(String entryId, boolean approved, String processInstanceId);
 }

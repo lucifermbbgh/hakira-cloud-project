@@ -4,18 +4,24 @@ server:
 spring:
   application:
     name: hakira-ledger-workflow
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${hakira.nacos.host:127.0.0.1:8848}
   datasource:
-    url: jdbc:h2:mem:flowable;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
+    url: jdbc:mysql://${hakira.db.host:127.0.0.1:3307}/hakira_workflow?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${hakira.db.username:root}
+    password: ${hakira.db.password:root}
 
 flowable:
   # 自动部署 processes/ 目录下的 BPMN 文件
   process-definition-location-prefix: classpath:/processes/
-  # 关闭异步执行器（开发环境简化）
+  # 开发环境关闭异步执行器
   async-executor-activate: false
+  database-schema-update: true
+
+hakira:
+  entry:
+    url: ${HAKIRA_ENTRY_URL:http://localhost:9020}
+    callback-token: ${WORKFLOW_CALLBACK_TOKEN:hakira-workflow-dev}

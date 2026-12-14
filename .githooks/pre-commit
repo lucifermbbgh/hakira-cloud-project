@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+if git diff --cached --name-only | grep -qE '^(docs/|scripts/|file/.*\.sql$)'; then
+  echo "[pre-commit] 文档变更，执行 doc-lint..."
+  bash scripts/doc-lint.sh
+fi

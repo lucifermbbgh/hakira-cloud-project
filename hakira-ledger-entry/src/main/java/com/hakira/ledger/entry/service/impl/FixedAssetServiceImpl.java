@@ -3,7 +3,9 @@ package com.hakira.ledger.entry.service.impl;
 import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.common.util.IdGeneratorUtil;
+import com.hakira.common.pojo.common.PageResult;
 import com.hakira.ledger.api.asset.IFixedAssetService;
+import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.asset.DepreciationResponse;
 import com.hakira.ledger.api.dto.asset.DisposeResponse;
 import com.hakira.ledger.api.dto.asset.FixedAssetRequest;
@@ -52,6 +54,7 @@ public class FixedAssetServiceImpl implements IFixedAssetService {
     private static final String SUBJECT_NON_OPERATING_EXPENSE = "6711";
 
     private final FixedAssetMapper fixedAssetMapper;
+    private final IAuditService auditService;
     private final JournalEntryMapper journalEntryMapper;
     private final JournalEntryLineMapper journalEntryLineMapper;
     private final AccountingPeriodMapper accountingPeriodMapper;
@@ -73,6 +76,8 @@ public class FixedAssetServiceImpl implements IFixedAssetService {
         asset.setStatus(STATUS_IN_USE);
         fixedAssetMapper.insert(asset);
         log.info("登记固定资产: {} {} 原值={}", asset.getAssetCode(), asset.getAssetName(), asset.getOriginalValue());
+        auditService.record("ASSET_CREATE", "FIXED_ASSET", asset.getAssetCode(),
+                "登记固定资产，原值=" + asset.getOriginalValue());
         return toResponse(asset);
     }
 
@@ -88,6 +93,18 @@ public class FixedAssetServiceImpl implements IFixedAssetService {
     @Override
     public List<FixedAssetResponse> list() {
         return fixedAssetMapper.selectAll().stream().map(this::toResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    public PageResult<FixedAssetResponse> page(int page, int size) {
+        int p = Math.max(page, 1);
+        int s = Math.min(Math.max(size, 1), 200);
+        long total = fixedAssetMapper.countAll();
+        List<FixedAssetResponse> items = total == 0
+                ? List.of()
+                : fixedAssetMapper.selectPage((p - 1) * s, s).stream()
+                        .map(this::toResponse).collect(Collectors.toList());
+        return PageResult.of(items, total, p, s);
     }
 
     @Override
@@ -129,6 +146,8 @@ public class FixedAssetServiceImpl implements IFixedAssetService {
         response.setTotalDepreciation(total);
         response.setVoucherNos(voucherNos);
         log.info("折旧计提: 期间={}, 资产数={}, 总折旧={}", period, count, total);
+        auditService.record("ASSET_DEPRECIATE", "FIXED_ASSET", period,
+                "折旧计提，资产数=" + count + "，总折旧=" + total);
         return response;
     }
 
@@ -150,6 +169,7 @@ public class FixedAssetServiceImpl implements IFixedAssetService {
             throw new BizException(BizErrorCode.DATA_VERSION_CONFLICT, assetCode);
         }
         log.info("处置固定资产: {} 净值={} 凭证={}", assetCode, netValue, voucherNo);
+        auditService.record("ASSET_DISPOSE", "FIXED_ASSET", assetCode, "处置固定资产，净值=" + netValue);
         DisposeResponse response = new DisposeResponse();
         response.setAssetCode(assetCode);
         response.setVoucherNo(voucherNo);

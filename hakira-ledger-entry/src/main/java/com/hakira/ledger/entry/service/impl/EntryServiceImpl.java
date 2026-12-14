@@ -8,6 +8,7 @@ import com.hakira.ledger.api.dto.entry.EntrySearchRequest;
 import com.hakira.ledger.api.dto.entry.JournalEntryRequest;
 import com.hakira.ledger.api.dto.entry.JournalEntryResponse;
 import com.hakira.ledger.api.entry.IEntryService;
+import com.hakira.ledger.entry.client.WorkflowClient;
 import com.hakira.ledger.entry.mapper.AccountingPeriodMapper;
 import com.hakira.ledger.entry.mapper.AccountSubjectMapper;
 import com.hakira.ledger.entry.mapper.AuxiliaryMapper;
@@ -20,7 +21,9 @@ import com.hakira.ledger.entry.pojo.JournalEntryLine;
 import com.hakira.ledger.entry.pojo.JournalEntryLineAux;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -53,12 +56,22 @@ public class EntryServiceImpl implements IEntryService {
     private static final String STATUS_CLOSED = "CLOSED";
 
     private final JournalEntryMapper journalEntryMapper;
+    private final WorkflowClient workflowClient;
+
+    @Value("${workflow.enabled:false}")
+    private boolean workflowEnabled;
+
+    @Value("${workflow.callback-token:hakira-workflow-dev}")
+    private String workflowCallbackToken;
     private final JournalEntryLineMapper journalEntryLineMapper;
     private final AccountSubjectMapper accountSubjectMapper;
     private final JournalEntryLineAuxMapper journalEntryLineAuxMapper;
     private final AuxiliaryMapper auxiliaryMapper;
     private final AccountingPeriodMapper accountingPeriodMapper;
     private final IAuditService auditService;
+
+    @org.springframework.beans.factory.annotation.Value("${hakira.entry.allow-posted-void:false}")
+    private boolean allowPostedVoid;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -141,13 +154,24 @@ public class EntryServiceImpl implements IEntryService {
     }
 
     @Override
-    public List<JournalEntryResponse> searchEntries(EntrySearchRequest request) {
-        List<JournalEntry> entries = journalEntryMapper.search(
+    public com.hakira.common.pojo.common.PageResult<JournalEntryResponse> searchEntries(EntrySearchRequest request) {
+        int page = request.getPage() == null || request.getPage() < 1 ? 1 : request.getPage();
+        int size = request.getSize() == null || request.getSize() < 1 ? 20 : Math.min(request.getSize(), 200);
+        int offset = (page - 1) * size;
+
+        long total = journalEntryMapper.countSearch(
                 request.getFromDate(), request.getToDate(),
                 request.getAccountCode(), request.getStatus());
-        return entries.stream()
+        if (total == 0) {
+            return com.hakira.common.pojo.common.PageResult.of(List.of(), 0, page, size);
+        }
+        List<JournalEntry> entries = journalEntryMapper.searchPage(
+                request.getFromDate(), request.getToDate(),
+                request.getAccountCode(), request.getStatus(), offset, size);
+        List<JournalEntryResponse> items = entries.stream()
                 .map(e -> buildResponse(e, journalEntryLineMapper.selectByEntryId(e.getEntryId(), e.getEntryDate())))
                 .collect(Collectors.toList());
+        return com.hakira.common.pojo.common.PageResult.of(items, total, page, size);
     }
 
     /** 头 + 行 -> 响应对象 */
@@ -210,7 +234,7 @@ public class EntryServiceImpl implements IEntryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public JournalEntryResponse reverseEntry(String entryId) {
+    public JournalEntryResponse reverseEntry(String entryId, String reason) {
         // 1. 查询原分录
         JournalEntry entry = journalEntryMapper.selectByEntryId(entryId);
         if (entry == null) {
@@ -229,9 +253,10 @@ public class EntryServiceImpl implements IEntryService {
                 .stream()
                 .collect(Collectors.groupingBy(JournalEntryLineAux::getLineId));
 
-        // 5. 生成反向分录头
+        // 5. 生成反向分录头（冲销凭证记在当前期间，须校验当前期间未结账）
         String reverseId = IdGeneratorUtil.getId();
         LocalDate reverseDate = LocalDate.now();
+        checkPeriodWritable(reverseDate);
         JournalEntry reverse = new JournalEntry();
         reverse.setEntryId(reverseId);
         reverse.setEntryDate(reverseDate);
@@ -273,36 +298,121 @@ public class EntryServiceImpl implements IEntryService {
 
         log.info("冲销成功: 原凭证={}, 冲销凭证={}", entryId, reverseId);
         auditService.record("REVERSE_ENTRY", "JOURNAL_ENTRY", entryId,
-                "冲销凭证=" + reverse.getVoucherNo());
+                "冲销凭证=" + reverse.getVoucherNo()
+                        + (reason == null || reason.isBlank() ? "" : "，原因：" + reason));
         return buildResponse(reverse, reverseLines);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public JournalEntryResponse voidEntry(String entryId) {
+    public JournalEntryResponse voidEntry(String entryId, String reason) {
+        JournalEntry entry = journalEntryMapper.selectByEntryId(entryId);
+        if (entry == null) {
+            throw new BizException(BizErrorCode.ENTRY_NOT_FOUND, entryId);
+        }
+        if (STATUS_POSTED.equals(entry.getStatus()) && !allowPostedVoid) {
+            throw new BizException(BizErrorCode.ENTRY_STATUS_INVALID,
+                    "POSTED 凭证不允许作废，请使用冲销");
+        }
         changeStatus(entryId, Set.of(STATUS_POSTED, STATUS_DRAFT), STATUS_VOID);
+        auditService.record("VOID_ENTRY", "JOURNAL_ENTRY", entryId,
+                "作废" + (reason == null || reason.isBlank() ? "" : "，原因：" + reason));
         return getEntry(entryId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public JournalEntryResponse submitForApproval(String entryId) {
+        JournalEntry entry = journalEntryMapper.selectByEntryId(entryId);
         changeStatus(entryId, Set.of(STATUS_DRAFT), STATUS_PENDING);
+        if (workflowEnabled) {
+            Map<String, Object> response = workflowClient.start(Map.of(
+                    "entryId", entryId,
+                    "voucherNo", entry.getVoucherNo() == null ? "" : entry.getVoucherNo()));
+            Map<String, Object> data = workflowData(response);
+            journalEntryMapper.updateWorkflowInstance(entryId, String.valueOf(data.get("processInstanceId")));
+        }
+        auditService.record("SUBMIT_ENTRY", "JOURNAL_ENTRY", entryId,
+                workflowEnabled ? "提交审核（Flowable）" : "提交审核");
         return getEntry(entryId);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public JournalEntryResponse approveEntry(String entryId) {
+        JournalEntry current = journalEntryMapper.selectByEntryId(entryId);
+        if (current != null && STATUS_POSTED.equals(current.getStatus())) {
+            return getEntry(entryId);
+        }
+        if (current != null && !STATUS_PENDING.equals(current.getStatus())) {
+            throw new BizException(BizErrorCode.ENTRY_STATUS_INVALID,
+                    "凭证 " + entryId + " 状态为 " + current.getStatus() + "，不允许审核通过");
+        }
+        if (workflowEnabled) {
+            workflowData(workflowClient.completeByEntry(entryId, true));
+            auditService.record("APPROVE_ENTRY", "JOURNAL_ENTRY", entryId, "审核通过（Flowable）");
+            return getEntry(entryId);
+        }
         changeStatus(entryId, Set.of(STATUS_PENDING), STATUS_POSTED);
+        auditService.record("APPROVE_ENTRY", "JOURNAL_ENTRY", entryId, "审核通过");
+        return getEntry(entryId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public JournalEntryResponse rejectEntry(String entryId) {
+        JournalEntry current = journalEntryMapper.selectByEntryId(entryId);
+        if (current != null && STATUS_DRAFT.equals(current.getStatus())) {
+            return getEntry(entryId);
+        }
+        if (current != null && !STATUS_PENDING.equals(current.getStatus())) {
+            throw new BizException(BizErrorCode.ENTRY_STATUS_INVALID,
+                    "凭证 " + entryId + " 状态为 " + current.getStatus() + "，不允许驳回");
+        }
+        if (workflowEnabled) {
+            workflowData(workflowClient.completeByEntry(entryId, false));
+            auditService.record("REJECT_ENTRY", "JOURNAL_ENTRY", entryId, "审核驳回（Flowable）");
+            return getEntry(entryId);
+        }
+        changeStatus(entryId, Set.of(STATUS_PENDING), STATUS_DRAFT);
+        auditService.record("REJECT_ENTRY", "JOURNAL_ENTRY", entryId, "审核驳回");
         return getEntry(entryId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public JournalEntryResponse rejectEntry(String entryId) {
-        changeStatus(entryId, Set.of(STATUS_PENDING), STATUS_DRAFT);
+    public JournalEntryResponse handleApprovalCallback(String entryId, boolean approved, String processInstanceId) {
+        JournalEntry entry = journalEntryMapper.selectByEntryId(entryId);
+        if (entry == null) {
+            throw new BizException(BizErrorCode.ENTRY_NOT_FOUND, entryId);
+        }
+        String target = approved ? STATUS_POSTED : STATUS_DRAFT;
+        if (target.equals(entry.getStatus())) {
+            return getEntry(entryId);
+        }
+        if (!STATUS_PENDING.equals(entry.getStatus())) {
+            throw new BizException(BizErrorCode.ENTRY_STATUS_INVALID,
+                    "凭证 " + entryId + " 状态为 " + entry.getStatus() + "，不能回调审批结果");
+        }
+        changeStatus(entryId, Set.of(STATUS_PENDING), target);
+        if (processInstanceId != null && !processInstanceId.isBlank()) {
+            journalEntryMapper.updateWorkflowInstance(entryId, processInstanceId);
+        }
+        auditService.record("APPROVAL_CALLBACK", "JOURNAL_ENTRY", entryId,
+                approved ? "Flowable 审批通过" : "Flowable 审批驳回");
         return getEntry(entryId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> workflowData(Map<String, Object> response) {
+        if (response == null || !"0".equals(String.valueOf(response.get("resultCode")))) {
+            throw new BizException("WORKFLOW_ERROR", "审批服务调用失败: " + response);
+        }
+        Object data = response.get("data");
+        if (!(data instanceof Map)) {
+            throw new BizException("WORKFLOW_ERROR", "审批服务返回缺少 data: " + response);
+        }
+        return (Map<String, Object>) data;
     }
 
     /** 通用状态流转（乐观锁）：校验当前状态 → 更新目标状态 */
@@ -327,18 +437,9 @@ public class EntryServiceImpl implements IEntryService {
             return voucherNo;
         }
         String dateStr = entryDate.format(VOUCHER_DATE_FORMATTER);
-        String maxVoucherNo = journalEntryMapper.selectMaxVoucherNo(dateStr);
-        int seq = 1;
-        if (maxVoucherNo != null && !maxVoucherNo.isEmpty()) {
-            int idx = maxVoucherNo.lastIndexOf('-');
-            if (idx >= 0) {
-                try {
-                    seq = Integer.parseInt(maxVoucherNo.substring(idx + 1)) + 1;
-                } catch (NumberFormatException ignored) {
-                    // 非数字后缀，从 1 开始
-                }
-            }
-        }
+        // 并发安全发号：序列表 + LAST_INSERT_ID，替代 MAX(voucher_no)+1 的竞态写法
+        journalEntryMapper.nextVoucherSeq(dateStr);
+        int seq = journalEntryMapper.lastInsertId();
         return String.format("PZ-%s-%03d", dateStr, seq);
     }
 

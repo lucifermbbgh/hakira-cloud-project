@@ -1,0 +1,342 @@
+package com.hakira.ledger.trade.service;
+
+import com.hakira.common.exception.BizErrorCode;
+import com.hakira.common.exception.BizException;
+import com.hakira.common.util.IdGeneratorUtil;
+import com.hakira.ledger.trade.dto.FillEventRequest;
+import com.hakira.ledger.trade.mapper.TradeMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 交易记账服务：ORDER_FILLED → 凭证（借 1101 / 贷 1002 / 费用进 6111）
+ * <p>
+ * 口径：
+ * 1. 1101 只记成交金额（不含费用）；
+ * 2. 交易费用（佣金/印花税/过户费）借 6111 投资收益；
+ * 3. 成本按移动加权平均结转；
+ * 4. fill_id 幂等，重复投递返回原凭证。
+ *
+ * @author hakiraKafka
+ */
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class TradeBookingService {
+
+    private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
+    private static final DateTimeFormatter VOUCHER_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final BigDecimal ZERO = new BigDecimal("0.00");
+
+    private final TradeMapper tradeMapper;
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> book(FillEventRequest req, String operator) {
+        if (req.getFillId() == null || req.getFillId().isBlank()) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "fillId 不能为空");
+        }
+        String existVoucher = tradeMapper.selectVoucherNo(req.getFillId());
+        if (existVoucher != null) {
+            return result(req.getFillId(), null, existVoucher, true);
+        }
+        if (tradeMapper.countFill(req.getFillId()) > 0) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "成交已存在但缺少凭证关联: " + req.getFillId());
+        }
+        if (req.getQty() == null || req.getQty() <= 0) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "数量必须为正");
+        }
+        if (!"BUY".equals(req.getSide()) && !"SELL".equals(req.getSide())) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "方向必须是 BUY/SELL");
+        }
+
+        String accountId = req.getAccountId() == null || req.getAccountId().isBlank() ? "SIM-001" : req.getAccountId();
+        LocalDate tradeDate = LocalDate.parse(req.getTradeDate());
+        checkPeriod(tradeDate);
+
+        BigDecimal amount = req.getAmount() != null ? req.getAmount()
+                : req.getPrice().multiply(BigDecimal.valueOf(req.getQty()));
+        amount = amount.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal commission = nz(req.getCommission());
+        BigDecimal stampDuty = nz(req.getStampDuty());
+        BigDecimal transferFee = nz(req.getTransferFee());
+        BigDecimal fees = commission.add(stampDuty).add(transferFee);
+
+        Map<String, Object> account = tradeMapper.selectAccount(accountId);
+        if (account == null) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "账户不存在: " + accountId);
+        }
+        BigDecimal cash = decimal(account.get("cash_total"));
+
+        Map<String, Object> position = tradeMapper.selectPosition(accountId, req.getCode());
+        int posQty = position == null ? 0 : ((Number) position.get("qty_total")).intValue();
+        BigDecimal posCost = position == null ? ZERO : decimal(position.get("cost_amount"));
+
+        List<Line> lines = new ArrayList<>();
+        int newQty;
+        BigDecimal newCost;
+        BigDecimal newCash;
+        BigDecimal costBasis = null;
+        String code = req.getCode();
+        String label = code + " " + req.getQty() + "股 @" + req.getPrice();
+
+        if ("BUY".equals(req.getSide())) {
+            newQty = posQty + req.getQty();
+            newCost = posCost.add(amount);
+            newCash = cash.subtract(amount).subtract(fees);
+            lines.add(new Line("1101", "交易性金融资产", "买入 " + label, amount, ZERO));
+            if (fees.signum() > 0) {
+                lines.add(new Line("6111", "投资收益", "买入费用 " + label, fees, ZERO));
+            }
+            lines.add(new Line("1002", "银行存款", "买入付款 " + label, ZERO, amount.add(fees)));
+        } else {
+            if (posQty < req.getQty()) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "持仓不足: 可用 " + posQty + ", 卖出 " + req.getQty());
+            }
+            costBasis = posCost.multiply(BigDecimal.valueOf(req.getQty()))
+                    .divide(BigDecimal.valueOf(posQty), 2, RoundingMode.HALF_UP);
+            newQty = posQty - req.getQty();
+            newCost = posCost.subtract(costBasis);
+            newCash = cash.add(amount).subtract(fees);
+            BigDecimal gain = amount.subtract(costBasis);
+            lines.add(new Line("1002", "银行存款", "卖出收款 " + label, amount.subtract(fees), ZERO));
+            if (fees.signum() > 0) {
+                lines.add(new Line("6111", "投资收益", "卖出费用 " + label, fees, ZERO));
+            }
+            if (gain.signum() > 0) {
+                lines.add(new Line("6111", "投资收益", "卖出收益 " + label, ZERO, gain));
+            } else if (gain.signum() < 0) {
+                lines.add(new Line("6111", "投资收益", "卖出亏损 " + label, gain.negate(), ZERO));
+            }
+            lines.add(new Line("1101", "交易性金融资产", "卖出结转成本 " + label, ZERO, costBasis));
+        }
+
+        BigDecimal totalDebit = lines.stream().map(Line::debit).reduce(ZERO, BigDecimal::add);
+        BigDecimal totalCredit = lines.stream().map(Line::credit).reduce(ZERO, BigDecimal::add);
+        if (totalDebit.compareTo(totalCredit) != 0) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "凭证借贷不平: " + totalDebit + " vs " + totalCredit);
+        }
+
+        String entryId = IdGeneratorUtil.getId();
+        String voucherNo = nextVoucherNo(tradeDate);
+        String description = ("BUY".equals(req.getSide()) ? "买入 " : "卖出 ") + label
+                + "，成交号 " + req.getFillId();
+        tradeMapper.insertEntry(entryId, tradeDate, voucherNo, description, totalDebit);
+        int lineNo = 1;
+        for (Line line : lines) {
+            tradeMapper.insertLine(entryId, tradeDate, lineNo++, line.subject(), line.name(),
+                    line.description(), line.debit(), line.credit());
+        }
+        tradeMapper.tagInvestingCashFlow(entryId);
+
+        tradeMapper.insertOrder(req.getOrderId(), accountId, code, req.getSide(), req.getQty(), tradeDate);
+        tradeMapper.insertFill(req.getFillId(), req.getOrderId(), accountId, code, req.getSide(),
+                req.getPrice(), req.getQty(), amount, costBasis, commission, stampDuty, transferFee,
+                tradeDate, tradeDate.atTime(15, 0));
+
+        BigDecimal costPrice = newQty == 0 ? ZERO.setScale(6)
+                : newCost.divide(BigDecimal.valueOf(newQty), 6, RoundingMode.HALF_UP);
+        if (position == null) {
+            tradeMapper.insertPosition(accountId, code, newQty, newCost, costPrice);
+        } else {
+            tradeMapper.updatePosition(accountId, code, newQty, newCost, costPrice);
+        }
+        tradeMapper.updateAccount(accountId, newCash);
+        tradeMapper.insertLink(req.getFillId(), entryId, voucherNo, operator);
+        tradeMapper.insertAudit("TRADE_BOOKED", operator == null ? "system" : operator,
+                "JOURNAL_ENTRY", entryId, description + "，金额 " + amount + "，费用 " + fees);
+
+        log.info("交易记账: fillId={}, side={}, code={}, qty={}, voucherNo={}",
+                req.getFillId(), req.getSide(), code, req.getQty(), voucherNo);
+        return result(req.getFillId(), entryId, voucherNo, false);
+    }
+
+    public List<Map<String, Object>> positions() {
+        return tradeMapper.listPositions();
+    }
+
+    /** 账户总览：现金 + 持仓市值 = 总权益 */
+    public Map<String, Object> accountSummary(String accountId) {
+        Map<String, Object> account = tradeMapper.selectAccountSummary(accountId);
+        if (account == null) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "账户不存在: " + accountId);
+        }
+        List<Map<String, Object>> positions = tradeMapper.listPositions();
+        BigDecimal marketValue = ZERO;
+        BigDecimal positionCost = ZERO;
+        BigDecimal unrealized = ZERO;
+        for (Map<String, Object> p : positions) {
+            marketValue = marketValue.add(decimal(p.get("marketValue")));
+            positionCost = positionCost.add(decimal(p.get("costAmount")));
+            unrealized = unrealized.add(decimal(p.get("unrealizedPnl")));
+        }
+        BigDecimal cash = decimal(account.get("cashTotal"));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("accountId", accountId);
+        result.put("initialCash", decimal(account.get("initialCash")));
+        result.put("cash", cash);
+        result.put("cashAvailable", decimal(account.get("cashAvailable")));
+        result.put("positionCost", positionCost);
+        result.put("marketValue", marketValue);
+        result.put("unrealizedPnl", unrealized);
+        result.put("totalEquity", cash.add(marketValue));
+        result.put("positionCount", positions.size());
+        return result;
+    }
+
+    /** 对账明细：按标的对比持仓成本与 1101 账簿余额 */
+    public Map<String, Object> reconcileDetail(String accountId) {
+        Map<String, Object> summary = reconcile(accountId);
+        Map<String, BigDecimal> ledgerByCode = new LinkedHashMap<>();
+        for (Map<String, Object> row : tradeMapper.ledgerCostByCode()) {
+            ledgerByCode.put(String.valueOf(row.get("code")), decimal(row.get("ledgerCost")));
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        boolean allMatch = true;
+        for (Map<String, Object> p : tradeMapper.listPositions()) {
+            String code = String.valueOf(p.get("code"));
+            BigDecimal positionCost = decimal(p.get("costAmount"));
+            BigDecimal ledgerCost = ledgerByCode.getOrDefault(code, ZERO);
+            BigDecimal diff = positionCost.subtract(ledgerCost);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("code", code);
+            row.put("name", p.get("name"));
+            row.put("quantity", p.get("quantity"));
+            row.put("positionCost", positionCost);
+            row.put("ledgerCost", ledgerCost);
+            row.put("diff", diff);
+            row.put("matched", diff.signum() == 0);
+            allMatch = allMatch && diff.signum() == 0;
+            rows.add(row);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("accountId", accountId);
+        result.put("cashAccount", summary.get("cashAccount"));
+        result.put("cashLedger", summary.get("cashLedger"));
+        result.put("diffCash", summary.get("diffCash"));
+        result.put("realizedPnl", summary.get("realizedPnl"));
+        result.put("pnlLedger", summary.get("pnlLedger"));
+        result.put("diffPnl", summary.get("diffPnl"));
+        result.put("rows", rows);
+        result.put("allMatched", allMatch);
+        return result;
+    }
+
+    public List<Map<String, Object>> instruments() {
+        return tradeMapper.listInstruments();
+    }
+
+    public List<Map<String, Object>> accounts() {
+        return tradeMapper.listAccounts();
+    }
+
+    /** 成交流水（分页） */
+    public com.hakira.common.pojo.common.PageResult<Map<String, Object>> fills(
+            String code, String side, String fromDate, String toDate, int page, int size) {
+        int p = Math.max(page, 1);
+        int s = Math.min(Math.max(size, 1), 200);
+        int offset = (p - 1) * s;
+        long total = tradeMapper.countFills(code, side, fromDate, toDate);
+        List<Map<String, Object>> items = total == 0
+                ? List.of()
+                : tradeMapper.pageFills(code, side, fromDate, toDate, offset, s);
+        return com.hakira.common.pojo.common.PageResult.of(items, total, p, s);
+    }
+
+    /** 委托流水（分页） */
+    public com.hakira.common.pojo.common.PageResult<Map<String, Object>> orders(int page, int size) {
+        int p = Math.max(page, 1);
+        int s = Math.min(Math.max(size, 1), 200);
+        int offset = (p - 1) * s;
+        long total = tradeMapper.countOrders();
+        List<Map<String, Object>> items = total == 0 ? List.of() : tradeMapper.pageOrders(offset, s);
+        return com.hakira.common.pojo.common.PageResult.of(items, total, p, s);
+    }
+
+    /** 已实现盈亏日序列（含费用） */
+    public List<Map<String, Object>> pnlDaily(String fromDate, String toDate) {
+        List<Map<String, Object>> rows = tradeMapper.pnlDaily(fromDate, toDate);
+        for (Map<String, Object> row : rows) {
+            BigDecimal realized = new BigDecimal(String.valueOf(row.get("realizedGross")));
+            BigDecimal fees = new BigDecimal(String.valueOf(row.get("fees")));
+            row.put("netPnl", realized.subtract(fees));
+        }
+        return rows;
+    }
+
+    public Map<String, Object> reconcile(String accountId) {
+        LocalDate from = LocalDate.of(2000, 1, 1);
+        LocalDate to = LocalDate.of(2100, 1, 1);
+        Map<String, Object> account = tradeMapper.selectAccount(accountId);
+        if (account == null) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "账户不存在: " + accountId);
+        }
+        BigDecimal cashAccount = decimal(account.get("cash_total"));
+        BigDecimal cashLedger = tradeMapper.subjectBalance("1002", from, to);
+        BigDecimal costLedger = tradeMapper.subjectBalance("1101", from, to);
+        BigDecimal pnlLedger = tradeMapper.subjectBalance("6111", from, to).negate();
+        BigDecimal posCost = tradeMapper.totalPositionCost();
+        BigDecimal realized = tradeMapper.realizedGross().subtract(tradeMapper.totalFee());
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("accountId", accountId);
+        result.put("cashAccount", cashAccount);
+        result.put("cashLedger", cashLedger);
+        result.put("diffCash", cashAccount.subtract(cashLedger));
+        result.put("positionCost", posCost);
+        result.put("costLedger", costLedger);
+        result.put("diffCost", posCost.subtract(costLedger));
+        result.put("realizedPnl", realized);
+        result.put("pnlLedger", pnlLedger);
+        result.put("diffPnl", realized.subtract(pnlLedger));
+        result.put("positions", tradeMapper.listPositions());
+        return result;
+    }
+
+    private void checkPeriod(LocalDate date) {
+        String period = date.format(PERIOD_FORMATTER);
+        String status = tradeMapper.selectPeriodStatus(period);
+        if (status == null) {
+            tradeMapper.insertPeriodOpen(period);
+        } else if ("CLOSED".equals(status)) {
+            throw new BizException(BizErrorCode.PERIOD_CLOSED, period);
+        }
+    }
+
+    private String nextVoucherNo(LocalDate date) {
+        String dateStr = date.format(VOUCHER_DATE_FORMATTER);
+        tradeMapper.nextVoucherSeq(dateStr);
+        int seq = tradeMapper.lastInsertId();
+        return String.format("PZ-%s-%03d", dateStr, seq);
+    }
+
+    private Map<String, Object> result(String fillId, String entryId, String voucherNo, boolean duplicate) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("fillId", fillId);
+        map.put("entryId", entryId);
+        map.put("voucherNo", voucherNo);
+        map.put("duplicate", duplicate);
+        return map;
+    }
+
+    private BigDecimal nz(BigDecimal value) {
+        return value == null ? ZERO : value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal decimal(Object value) {
+        return value == null ? ZERO : new BigDecimal(value.toString()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private record Line(String subject, String name, String description, BigDecimal debit, BigDecimal credit) {
+    }
+}

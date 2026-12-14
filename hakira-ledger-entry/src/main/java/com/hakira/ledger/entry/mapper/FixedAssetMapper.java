@@ -30,6 +30,12 @@ public interface FixedAssetMapper {
     @Select("SELECT * FROM fixed_asset ORDER BY asset_code")
     List<FixedAsset> selectAll();
 
+    @Select("SELECT COUNT(*) FROM fixed_asset")
+    long countAll();
+
+    @Select("SELECT * FROM fixed_asset ORDER BY asset_code LIMIT #{offset}, #{size}")
+    List<FixedAsset> selectPage(@Param("offset") int offset, @Param("size") int size);
+
     @Select("SELECT * FROM fixed_asset WHERE status = 'IN_USE' ORDER BY asset_code")
     List<FixedAsset> selectInUse();
 

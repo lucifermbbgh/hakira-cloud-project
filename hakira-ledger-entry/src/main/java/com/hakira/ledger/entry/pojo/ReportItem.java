@@ -23,6 +23,10 @@ public class ReportItem {
     private BigDecimal closingDebit;
     /** 期末贷方余额 */
     private BigDecimal closingCredit;
+    /** 期初借方余额（总账回退用） */
+    private BigDecimal openingDebit;
+    /** 期初贷方余额（总账回退用） */
+    private BigDecimal openingCredit;
     /** 本期借方发生额 */
     private BigDecimal periodDebit;
     /** 本期贷方发生额 */

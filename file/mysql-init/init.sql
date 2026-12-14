@@ -14,3 +14,7 @@ CREATE DATABASE IF NOT EXISTS `hakira_auth`
 -- 会计业务库
 CREATE DATABASE IF NOT EXISTS `hakira_ledger`
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+
+-- Flowable 工作流库（PHASE1-03）
+CREATE DATABASE IF NOT EXISTS `hakira_workflow`
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;

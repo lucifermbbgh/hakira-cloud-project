@@ -4,6 +4,7 @@ import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.common.util.IdGeneratorUtil;
 import com.hakira.ledger.api.cost.ICostService;
+import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.cost.CostAllocateResponse;
 import com.hakira.ledger.api.dto.cost.CostSheetResponse;
 import com.hakira.ledger.entry.mapper.AccountingPeriodMapper;
@@ -52,6 +53,7 @@ public class CostServiceImpl implements ICostService {
     private static final String COST_MO = "MO";
 
     private final CostMapper costMapper;
+    private final IAuditService auditService;
     private final JournalEntryMapper journalEntryMapper;
     private final JournalEntryLineMapper journalEntryLineMapper;
     private final JournalEntryLineAuxMapper journalEntryLineAuxMapper;
@@ -110,6 +112,7 @@ public class CostServiceImpl implements ICostService {
         journalEntryLineMapper.insert(creditLine);
 
         log.info("制造费用分配: 期间={}, 金额={}, 凭证={}", period, net, voucherNo);
+        auditService.record("COST_ALLOCATE", "COST", period, "制造费用分配，金额=" + net + "，凭证=" + voucherNo);
         CostAllocateResponse response = new CostAllocateResponse();
         response.setPeriod(period);
         response.setAllocatedAmount(net);

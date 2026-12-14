@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# 一期本地 Docker 质量门禁（不依赖云服务器、不做部署）
+# 用法：
+#   bash scripts/ci-local.sh
+#   bash scripts/ci-local.sh --with-write   # 追加写链路冒烟（会创建/清理测试凭证）
+#   bash scripts/ci-local.sh --no-smoke     # 只编译 + 单测 + 文档
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+WITH_WRITE=0
+SKIP_SMOKE=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-write) WITH_WRITE=1 ;;
+    --no-smoke) SKIP_SMOKE=1 ;;
+    *) echo "未知参数: $arg"; exit 2 ;;
+  esac
+done
+
+echo "== 1/4 单测（hakira-common）+ 编译 =="
+mvn -q -Dmaven.repo.local=.m2repo -pl hakira-common test
+mvn -q -Dmaven.repo.local=.m2repo -DskipTests -pl '!hakira-ledger-flink,!hakira-ledger-spark' clean package
+echo "BUILD/TEST OK"
+
+echo "== 2/4 文档校验 =="
+bash scripts/doc-lint.sh
+
+echo "== 3/4 只读冒烟 =="
+if [ "$SKIP_SMOKE" -eq 1 ]; then
+  echo "SKIP (--no-smoke)"
+else
+  python3 scripts/smoke_accounting.py
+  if [ "$WITH_WRITE" -eq 1 ]; then
+    echo "== 4/4 写链路冒烟 =="
+    python3 scripts/smoke_accounting_write.py
+  else
+    echo "== 4/4 写链路冒烟 SKIP（加 --with-write 开启） =="
+  fi
+fi
+
+echo "CI LOCAL PASSED"

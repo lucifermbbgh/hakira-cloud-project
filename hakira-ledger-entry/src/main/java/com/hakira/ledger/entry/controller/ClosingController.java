@@ -47,4 +47,10 @@ public class ClosingController {
     public Result<ClosingResponse> close(@RequestParam("period") String period) {
         return Result.returnSuccess(closingService.close(period));
     }
+
+    @PostMapping("/reopen")
+    public Result<ClosingResponse> reopen(@RequestParam("period") String period,
+                                          @RequestParam(value = "reason", required = false) String reason) {
+        return Result.returnSuccess(closingService.reopen(period, reason));
+    }
 }

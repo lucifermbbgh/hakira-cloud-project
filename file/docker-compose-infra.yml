@@ -48,6 +48,61 @@ services:
       - hakira_ledger_net
     restart: unless-stopped
 
+  # ==================== Redis（预置，业务暂未接入） ====================
+  # ADR-007：当前代码零使用点，先部署容器备用；业务侧不配置连接即不产生影响
+  hakira_ledger_redis:
+    image: redis:7-alpine
+    container_name: hakira_ledger_redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ==================== Kafka（一期审计作业目标消息栈） ====================
+  # RocketMQ 为旧选型；一期只启用 Kafka 供审计事件使用
+  hakira_ledger_kafka:
+    image: apache/kafka:3.7.0
+    container_name: hakira_ledger_kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  # ==================== Sentinel Dashboard（预置，业务暂未接入） ====================
+  # ADR-011：Sentinel 暂缓；容器仅用于将来开启时直接可用。
+  # 端口用 8858 而非 8080，避开 Spark Master UI 的 8080（见 M-04）
+  hakira_ledger_sentinel:
+    image: bladex/sentinel-dashboard:1.8.10
+    container_name: hakira_ledger_sentinel
+    ports:
+      - "8858:8858"   # 该镜像内置 server.port=8858，容器内外一致
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
 networks:
   hakira_ledger_net:
     name: hakira_ledger_net

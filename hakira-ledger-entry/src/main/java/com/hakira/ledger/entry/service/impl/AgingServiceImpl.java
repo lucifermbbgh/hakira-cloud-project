@@ -5,6 +5,7 @@ import com.hakira.ledger.api.dto.aging.AgingItem;
 import com.hakira.ledger.api.dto.aging.AgingResponse;
 import com.hakira.ledger.api.dto.aging.PartnerResponse;
 import com.hakira.ledger.entry.mapper.AgingMapper;
+import com.hakira.ledger.entry.pojo.AgingLayer;
 import com.hakira.ledger.entry.pojo.AgingRow;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -38,6 +40,7 @@ public class AgingServiceImpl implements IAgingService {
     private static final String SUBJECT_PAYABLE = "2202";
 
     private final AgingMapper agingMapper;
+    private final AgingFifoCalculator agingFifoCalculator;
 
     @Override
     public List<PartnerResponse> listPartners(String dimension) {
@@ -63,25 +66,24 @@ public class AgingServiceImpl implements IAgingService {
     private AgingResponse buildAging(String asOfDate, String dimension, String subjectCode,
                                      String type, boolean receivable) {
         LocalDate asOf = LocalDate.parse(asOfDate, DATE_FORMATTER);
-        List<AgingRow> rows = agingMapper.selectAgingDetails(dimension, subjectCode, asOf);
-        Map<String, List<AgingRow>> byPartner = rows.stream()
-                .collect(Collectors.groupingBy(AgingRow::getValueCode, Collectors.toList()));
+        List<AgingLayer> layers = agingFifoCalculator.calculate(dimension, subjectCode, asOf, receivable);
+        Map<String, List<AgingLayer>> byPartner = layers.stream()
+                .collect(Collectors.groupingBy(AgingLayer::getPartnerCode,
+                        LinkedHashMap::new, Collectors.toList()));
 
         List<AgingItem> items = new ArrayList<>();
         BigDecimal totalBalance = BigDecimal.ZERO;
         BigDecimal totalOverdue = BigDecimal.ZERO;
-        for (Map.Entry<String, List<AgingRow>> e : byPartner.entrySet()) {
+        for (Map.Entry<String, List<AgingLayer>> e : byPartner.entrySet()) {
             String partnerCode = e.getKey();
-            String partnerName = e.getValue().get(0).getValueName();
+            String partnerName = e.getValue().get(0).getPartnerName();
             BigDecimal aging30 = BigDecimal.ZERO;
             BigDecimal aging60 = BigDecimal.ZERO;
             BigDecimal aging90 = BigDecimal.ZERO;
             BigDecimal agingOver90 = BigDecimal.ZERO;
-            for (AgingRow row : e.getValue()) {
-                BigDecimal net = receivable
-                        ? nz(row.getDebitAmount()).subtract(nz(row.getCreditAmount()))
-                        : nz(row.getCreditAmount()).subtract(nz(row.getDebitAmount()));
-                long days = ChronoUnit.DAYS.between(row.getEntryDate(), asOf);
+            for (AgingLayer layer : e.getValue()) {
+                BigDecimal net = layer.getAmount();
+                long days = ChronoUnit.DAYS.between(layer.getEntryDate(), asOf);
                 if (days <= 30) {
                     aging30 = aging30.add(net);
                 } else if (days <= 60) {

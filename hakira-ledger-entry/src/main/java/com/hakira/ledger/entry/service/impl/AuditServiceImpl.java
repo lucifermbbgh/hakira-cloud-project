@@ -1,10 +1,13 @@
 package com.hakira.ledger.entry.service.impl;
 
+import com.hakira.common.context.UserContext;
+import com.hakira.common.pojo.common.PageResult;
 import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.audit.AuditLogResponse;
 import com.hakira.ledger.api.dto.audit.AuditTraceResponse;
+import com.hakira.ledger.entry.audit.AuditEventPublisher;
 import com.hakira.ledger.entry.mapper.AuditLogMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineAuxMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineMapper;
@@ -36,6 +39,7 @@ public class AuditServiceImpl implements IAuditService {
     private static final DateTimeFormatter DATETIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final AuditLogMapper auditLogMapper;
+    private final AuditEventPublisher auditEventPublisher;
     private final JournalEntryMapper journalEntryMapper;
     private final JournalEntryLineMapper journalEntryLineMapper;
     private final JournalEntryLineAuxMapper journalEntryLineAuxMapper;
@@ -44,26 +48,42 @@ public class AuditServiceImpl implements IAuditService {
     public void record(String operation, String entityType, String entityId, String detail) {
         AuditLog log = new AuditLog();
         log.setOperation(operation);
-        log.setOperator("system");
+        log.setOperator(UserContext.getOrDefault("system"));
         log.setEntityType(entityType);
         log.setEntityId(entityId);
         log.setDetail(detail);
         auditLogMapper.insert(log);
+        auditEventPublisher.publish(operation, entityType, entityId, detail, log.getOperator());
     }
 
     @Override
     public List<AuditLogResponse> listLogs(int limit) {
-        return auditLogMapper.selectRecent(limit).stream().map(log -> {
-            AuditLogResponse r = new AuditLogResponse();
-            r.setLogId(log.getLogId());
-            r.setOperation(log.getOperation());
-            r.setOperator(log.getOperator());
-            r.setEntityType(log.getEntityType());
-            r.setEntityId(log.getEntityId());
-            r.setDetail(log.getDetail());
-            r.setCreateTime(log.getCreateTime() != null ? log.getCreateTime().format(DATETIME_FORMATTER) : null);
-            return r;
-        }).collect(Collectors.toList());
+        return auditLogMapper.selectRecent(limit).stream()
+                .map(this::toResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    public PageResult<AuditLogResponse> page(int page, int size) {
+        int p = Math.max(page, 1);
+        int s = Math.min(Math.max(size, 1), 200);
+        long total = auditLogMapper.countAll();
+        List<AuditLogResponse> items = total == 0
+                ? List.of()
+                : auditLogMapper.selectPage((p - 1) * s, s).stream()
+                        .map(this::toResponse).collect(Collectors.toList());
+        return PageResult.of(items, total, p, s);
+    }
+
+    private AuditLogResponse toResponse(AuditLog log) {
+        AuditLogResponse r = new AuditLogResponse();
+        r.setLogId(log.getLogId());
+        r.setOperation(log.getOperation());
+        r.setOperator(log.getOperator());
+        r.setEntityType(log.getEntityType());
+        r.setEntityId(log.getEntityId());
+        r.setDetail(log.getDetail());
+        r.setCreateTime(log.getCreateTime() != null ? log.getCreateTime().format(DATETIME_FORMATTER) : null);
+        return r;
     }
 
     @Override

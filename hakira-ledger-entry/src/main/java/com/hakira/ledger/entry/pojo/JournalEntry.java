@@ -27,6 +27,8 @@ public class JournalEntry {
     private BigDecimal totalCredit;
     /** 状态：POSTED=已入账 REVERSED=已冲销 */
     private String status;
+    /** Flowable 流程实例 ID（PENDING 时使用） */
+    private String workflowInstanceId;
     /** 乐观锁版本号 */
     private Integer version;
     /** 创建时间 */

@@ -1,5 +1,6 @@
 package com.hakira.ledger.auth.config;
 
+import com.hakira.ledger.auth.filter.JwtAuthenticationFilter;
 import com.hakira.ledger.auth.manager.DBUserManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -36,9 +38,12 @@ public class WebSecurityConfig {
     private String password;
 
     private final MyAuthenticationSuccessHandler myAuthenticationSuccessHandler;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public WebSecurityConfig(MyAuthenticationSuccessHandler myAuthenticationSuccessHandler) {
+    public WebSecurityConfig(MyAuthenticationSuccessHandler myAuthenticationSuccessHandler,
+                             JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.myAuthenticationSuccessHandler = myAuthenticationSuccessHandler;
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
 
     /**
@@ -99,6 +104,9 @@ public class WebSecurityConfig {
 //                        .requestMatchers("/user/getList").hasAuthority("USER_QUERY")// 添加权限-资源访问授权
 //                        .requestMatchers("/user/register").hasAuthority("USER_ADD")// 添加权限-资源访问授权
 //                        .requestMatchers("/user/**").hasRole("ADMIN")// 添加权限-资源访问授权
+                        // OpenAPI / Swagger 文档放行（不对前端隐藏登录接口）
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
+                                "/webjars/**", "/doc.html").permitAll()
                         .anyRequest()// 对所有请求开启授权保护
                         .authenticated()// 需要身份认证才能访问，已认证的请求会被自动授权
         );
@@ -138,6 +146,7 @@ public class WebSecurityConfig {
         // 关闭csrf攻击防御
 //        httpSecurity.csrf().disable();
         httpSecurity.csrf(csrf -> csrf.disable());
+        httpSecurity.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return httpSecurity.build();
     }
 }

@@ -10,6 +10,7 @@ import com.hakira.ledger.api.dto.closing.ClosingResponse;
 import com.hakira.ledger.api.dto.closing.TrialBalanceResponse;
 import com.hakira.ledger.entry.mapper.AccountBalanceMapper;
 import com.hakira.ledger.entry.mapper.AccountingPeriodMapper;
+import com.hakira.ledger.entry.mapper.JournalEntryLineAuxMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryMapper;
 import com.hakira.ledger.entry.pojo.AccountBalance;
@@ -60,6 +61,7 @@ public class ClosingServiceImpl implements IClosingService {
     private final AccountBalanceMapper accountBalanceMapper;
     private final JournalEntryMapper journalEntryMapper;
     private final JournalEntryLineMapper journalEntryLineMapper;
+    private final JournalEntryLineAuxMapper journalEntryLineAuxMapper;
     private final IAuditService auditService;
 
     /** 结转科目（净额） */
@@ -179,6 +181,51 @@ public class ClosingServiceImpl implements IClosingService {
         log.info("月结完成: 期间={}, 结转凭证={}, 物化科目={}", period,
                 transferResult.getVoucherNos(), balanceCount);
         auditService.record("CLOSE_PERIOD", "PERIOD", period, "结账完成");
+        return response;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ClosingResponse reopen(String period, String reason) {
+        AccountingPeriod p = accountingPeriodMapper.selectByPeriod(period);
+        if (p == null || !STATUS_CLOSED.equals(p.getStatus())) {
+            throw new BizException(BizErrorCode.PERIOD_STATUS_INVALID,
+                    String.format("期间 %s 未结账，不可反结账", period));
+        }
+        // 后续期间已结账时禁止反结账，避免期初承接断裂
+        AccountingPeriod next = accountingPeriodMapper.selectByPeriod(nextPeriod(period));
+        if (next != null && STATUS_CLOSED.equals(next.getStatus())) {
+            throw new BizException(BizErrorCode.PERIOD_STATUS_INVALID,
+                    String.format("后续期间 %s 已结账，请先反结账后续期间", next.getPeriod()));
+        }
+
+        LocalDate start = parsePeriodStart(period);
+        LocalDate end = start.plusMonths(1);
+        List<JournalEntry> transfers = journalEntryMapper.selectTransferEntries(start, end);
+        List<String> voucherNos = new ArrayList<>();
+        for (JournalEntry entry : transfers) {
+            voucherNos.add(entry.getVoucherNo());
+            journalEntryLineAuxMapper.deleteByEntryId(entry.getEntryId());
+            journalEntryLineMapper.deleteByEntryId(entry.getEntryId());
+            journalEntryMapper.deleteById(entry.getEntryId());
+        }
+        accountBalanceMapper.deleteByPeriod(period);
+
+        int updated = accountingPeriodMapper.updateStatus(period, STATUS_OPEN, p.getVersion());
+        if (updated == 0) {
+            throw new BizException(BizErrorCode.DATA_VERSION_CONFLICT, period);
+        }
+        auditService.record("REOPEN_PERIOD", "PERIOD", period,
+                "反结账" + (reason == null || reason.isBlank() ? "" : "，原因：" + reason)
+                        + "，删除结转凭证=" + voucherNos);
+
+        ClosingResponse response = new ClosingResponse();
+        response.setPeriod(period);
+        response.setStatus(STATUS_OPEN);
+        response.setVoucherNos(voucherNos);
+        response.setTransferCount(voucherNos.size());
+        response.setBalanceCount(0);
+        log.info("反结账完成: 期间={}, 删除结转凭证={}", period, voucherNos);
         return response;
     }
 
@@ -402,18 +449,8 @@ public class ClosingServiceImpl implements IClosingService {
     /** 凭证号：PZ-YYYYMMDD-NNN 自动编号 */
     private String generateVoucherNo(LocalDate entryDate) {
         String dateStr = entryDate.format(VOUCHER_DATE_FORMATTER);
-        String maxVoucherNo = journalEntryMapper.selectMaxVoucherNo(dateStr);
-        int seq = 1;
-        if (maxVoucherNo != null && !maxVoucherNo.isEmpty()) {
-            int idx = maxVoucherNo.lastIndexOf('-');
-            if (idx >= 0) {
-                try {
-                    seq = Integer.parseInt(maxVoucherNo.substring(idx + 1)) + 1;
-                } catch (NumberFormatException ignored) {
-                    // 非数字后缀，从 1 开始
-                }
-            }
-        }
+        journalEntryMapper.nextVoucherSeq(dateStr);
+        int seq = journalEntryMapper.lastInsertId();
         return String.format("PZ-%s-%03d", dateStr, seq);
     }
 
@@ -423,6 +460,10 @@ public class ClosingServiceImpl implements IClosingService {
 
     private String prevPeriod(String period) {
         return YearMonth.parse(period, PERIOD_FORMATTER).minusMonths(1).format(PERIOD_FORMATTER);
+    }
+
+    private String nextPeriod(String period) {
+        return YearMonth.parse(period, PERIOD_FORMATTER).plusMonths(1).format(PERIOD_FORMATTER);
     }
 
     private BigDecimal nz(BigDecimal v) {

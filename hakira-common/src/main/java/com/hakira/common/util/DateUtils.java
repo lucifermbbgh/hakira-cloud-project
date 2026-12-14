@@ -233,6 +233,9 @@ public class DateUtils {
      * @return
      */
     public static Date setDay(Date date, int day) {
+        if (date == null) {
+            return null;
+        }
         if (day < 0) {
             day = 0;
         }
@@ -250,6 +253,9 @@ public class DateUtils {
      * @return
      */
     public static Date setHour(Date date, int hour) {
+        if (date == null) {
+            return null;
+        }
         if (hour < 0) {
             hour = 0;
         } else if (hour > 23) {
@@ -269,6 +275,9 @@ public class DateUtils {
      * @return
      */
     public static Date setMinute(Date date, int minute) {
+        if (date == null) {
+            return null;
+        }
         if (minute < 0) {
             minute = 0;
         } else if (minute > 59) {
@@ -288,6 +297,9 @@ public class DateUtils {
      * @return
      */
     public static Date setSecond(Date date, int second) {
+        if (date == null) {
+            return null;
+        }
         if (second < 0) {
             second = 0;
         } else if (second > 59) {
@@ -307,6 +319,9 @@ public class DateUtils {
      * @return
      */
     public static Date setMillisecond(Date date, int millisecond) {
+        if (date == null) {
+            return null;
+        }
         if (millisecond < 0) {
             millisecond = 0;
         } else if (millisecond > 999) {
@@ -314,7 +329,7 @@ public class DateUtils {
         }
         Calendar calendar = GregorianCalendar.getInstance();
         calendar.setTime(date);
-        calendar.set(Calendar.DST_OFFSET, millisecond);
+        calendar.set(Calendar.MILLISECOND, millisecond);
         return calendar.getTime();
     }
 
@@ -325,6 +340,9 @@ public class DateUtils {
      * @return
      */
     public static Date round(Date date) {
+        if (date == null) {
+            return null;
+        }
         Calendar calendar = GregorianCalendar.getInstance();
         calendar.setTime(date);
         calendar.set(Calendar.HOUR_OF_DAY, 0);

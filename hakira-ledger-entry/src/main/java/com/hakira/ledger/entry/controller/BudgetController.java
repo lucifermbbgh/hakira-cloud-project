@@ -2,6 +2,7 @@ package com.hakira.ledger.entry.controller;
 
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.api.budget.IBudgetService;
+import com.hakira.ledger.api.dto.budget.BudgetPageResponse;
 import com.hakira.ledger.api.dto.budget.BudgetResponse;
 import com.hakira.ledger.api.dto.budget.BudgetSetRequest;
 import lombok.RequiredArgsConstructor;
@@ -40,5 +41,21 @@ public class BudgetController {
     @GetMapping("/variance")
     public Result<BudgetResponse> variance(@RequestParam("period") String period) {
         return Result.returnSuccess(budgetService.variance(period));
+    }
+
+    @GetMapping("/query/page")
+    public Result<BudgetPageResponse> queryPage(
+            @RequestParam("period") String period,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return Result.returnSuccess(budgetService.queryPage(period, page, size));
+    }
+
+    @GetMapping("/variance/page")
+    public Result<BudgetPageResponse> variancePage(
+            @RequestParam("period") String period,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return Result.returnSuccess(budgetService.variancePage(period, page, size));
     }
 }

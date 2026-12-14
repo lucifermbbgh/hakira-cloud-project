@@ -2,10 +2,12 @@ package com.hakira.ledger.entry.service.impl;
 
 import com.hakira.common.util.IdGeneratorUtil;
 import com.hakira.ledger.api.aging.IBadDebtService;
+import com.hakira.ledger.api.audit.IAuditService;
 import com.hakira.ledger.api.dto.aging.BadDebtProvisionResponse;
 import com.hakira.ledger.api.dto.aging.BadDebtRequest;
 import com.hakira.ledger.api.dto.aging.BadDebtResponse;
-import com.hakira.ledger.entry.mapper.AgingMapper;
+import com.hakira.ledger.entry.mapper.BadDebtPolicyMapper;
+import com.hakira.ledger.entry.pojo.AgingLayer;
 import com.hakira.ledger.entry.mapper.BadDebtMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineAuxMapper;
 import com.hakira.ledger.entry.mapper.JournalEntryLineMapper;
@@ -25,6 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 坏账处理服务实现（计提 / 核销 / 收回）
@@ -45,7 +48,9 @@ public class BadDebtServiceImpl implements IBadDebtService {
     private static final String SUBJECT_IMPAIRMENT = "6701";
     private static final String SUBJECT_BANK = "1002";
 
-    private final AgingMapper agingMapper;
+    private final BadDebtPolicyMapper badDebtPolicyMapper;
+    private final AgingFifoCalculator agingFifoCalculator;
+    private final IAuditService auditService;
     private final BadDebtMapper badDebtMapper;
     private final JournalEntryMapper journalEntryMapper;
     private final JournalEntryLineMapper journalEntryLineMapper;
@@ -55,15 +60,15 @@ public class BadDebtServiceImpl implements IBadDebtService {
     @Transactional(rollbackFor = Exception.class)
     public BadDebtProvisionResponse provision(String asOfDate) {
         LocalDate asOf = LocalDate.parse(asOfDate, DATE_FORMATTER);
-        List<AgingRow> rows = agingMapper.selectAgingDetails("CUSTOMER", SUBJECT_RECEIVABLE, asOf);
+        List<AgingLayer> layers = agingFifoCalculator.calculate("CUSTOMER", SUBJECT_RECEIVABLE, asOf, true);
 
         BigDecimal b1 = BigDecimal.ZERO, b2 = BigDecimal.ZERO, b3 = BigDecimal.ZERO, b4 = BigDecimal.ZERO;
-        for (AgingRow row : rows) {
-            BigDecimal net = nz(row.getDebitAmount()).subtract(nz(row.getCreditAmount()));
+        for (AgingLayer layer : layers) {
+            BigDecimal net = layer.getAmount();
             if (net.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
-            long days = ChronoUnit.DAYS.between(row.getEntryDate(), asOf);
+            long days = ChronoUnit.DAYS.between(layer.getEntryDate(), asOf);
             if (days <= 365) {
                 b1 = b1.add(net);
             } else if (days <= 730) {
@@ -74,10 +79,10 @@ public class BadDebtServiceImpl implements IBadDebtService {
                 b4 = b4.add(net);
             }
         }
-        BigDecimal p1 = b1.multiply(new BigDecimal("0.05")).setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal p2 = b2.multiply(new BigDecimal("0.10")).setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal p3 = b3.multiply(new BigDecimal("0.30")).setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal p4 = b4.multiply(new BigDecimal("0.50")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal p1 = b1.multiply(rate("1年内", "0.05")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal p2 = b2.multiply(rate("1-2年", "0.10")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal p3 = b3.multiply(rate("2-3年", "0.30")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal p4 = b4.multiply(rate("3年以上", "0.50")).setScale(2, java.math.RoundingMode.HALF_UP);
         BigDecimal totalProvision = p1.add(p2).add(p3).add(p4);
 
         ReportItem bd = badDebtMapper.selectBadDebtBalance(asOf);
@@ -98,13 +103,15 @@ public class BadDebtServiceImpl implements IBadDebtService {
         response.setProvisionAmount(diff);
         response.setVoucherNo(voucherNo);
         List<BadDebtProvisionResponse.AgeBucket> buckets = new ArrayList<>();
-        buckets.add(bucket("1年内", b1, "0.05", p1));
-        buckets.add(bucket("1-2年", b2, "0.10", p2));
-        buckets.add(bucket("2-3年", b3, "0.30", p3));
-        buckets.add(bucket("3年以上", b4, "0.50", p4));
+        buckets.add(bucket("1年内", b1, rate("1年内", "0.05").toPlainString(), p1));
+        buckets.add(bucket("1-2年", b2, rate("1-2年", "0.10").toPlainString(), p2));
+        buckets.add(bucket("2-3年", b3, rate("2-3年", "0.30").toPlainString(), p3));
+        buckets.add(bucket("3年以上", b4, rate("3年以上", "0.50").toPlainString(), p4));
         response.setBuckets(buckets);
         log.info("坏账计提: 截止={}, 应计提={}, 已计提={}, 差额={}, 凭证={}",
                 asOfDate, totalProvision, existing, diff, voucherNo);
+        auditService.record("BADDEBT_PROVISION", "BAD_DEBT", asOfDate,
+                "应计提=" + totalProvision + "，差额=" + diff + "，凭证=" + voucherNo);
         return response;
     }
 
@@ -128,6 +135,8 @@ public class BadDebtServiceImpl implements IBadDebtService {
         response.setVoucherNos(List.of(voucherNo));
         response.setAmount(amount);
         log.info("坏账核销: 客户={}, 金额={}, 凭证={}", request.getCustomerCode(), amount, voucherNo);
+        auditService.record("BADDEBT_WRITEOFF", "BAD_DEBT", request.getCustomerCode(),
+                "核销金额=" + amount + "，凭证=" + voucherNo);
         return response;
     }
 
@@ -147,15 +156,30 @@ public class BadDebtServiceImpl implements IBadDebtService {
                 "坏账收回恢复", amount, BigDecimal.ZERO);
         journalEntryLineAuxMapper.insert(restoreLine.getLineId(), "CUSTOMER", request.getCustomerCode());
         insertLine(entryId, date, 2, SUBJECT_BAD_DEBT, "坏账准备", "坏账收回恢复", BigDecimal.ZERO, amount);
-        // 收款：借 1002 贷 1122
+        // 收款：借 1002 贷 1122（贷方也必须带 CUSTOMER 维度，否则账龄会多出余额）
         insertLine(entryId, date, 3, SUBJECT_BANK, "银行存款", "坏账收回收款", amount, BigDecimal.ZERO);
-        insertLine(entryId, date, 4, SUBJECT_RECEIVABLE, "应收账款", "坏账收回收款", BigDecimal.ZERO, amount);
+        JournalEntryLine paymentLine = insertLine(entryId, date, 4, SUBJECT_RECEIVABLE, "应收账款",
+                "坏账收回收款", BigDecimal.ZERO, amount);
+        journalEntryLineAuxMapper.insert(paymentLine.getLineId(), "CUSTOMER", request.getCustomerCode());
 
         BadDebtResponse response = new BadDebtResponse();
         response.setVoucherNos(List.of(voucherNo));
         response.setAmount(amount);
         log.info("坏账收回: 客户={}, 金额={}, 凭证={}", request.getCustomerCode(), amount, voucherNo);
+        auditService.record("BADDEBT_RECOVER", "BAD_DEBT", request.getCustomerCode(),
+                "收回金额=" + amount + "，凭证=" + voucherNo);
         return response;
+    }
+
+    /** 读取政策比例，缺失时用默认值 */
+    private BigDecimal rate(String bucketName, String fallback) {
+        for (Map<String, Object> row : badDebtPolicyMapper.selectAll()) {
+            if (bucketName.equals(String.valueOf(row.get("bucketName")))) {
+                Object v = row.get("rate");
+                return v == null ? new BigDecimal(fallback) : new BigDecimal(String.valueOf(v));
+            }
+        }
+        return new BigDecimal(fallback);
     }
 
     private BadDebtProvisionResponse.AgeBucket bucket(String name, BigDecimal balance,

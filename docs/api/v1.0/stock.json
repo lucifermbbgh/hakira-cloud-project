@@ -1,0 +1,564 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "OpenAPI definition",
+        "version": "v0"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9030",
+            "description": "Generated server url"
+        }
+    ],
+    "paths": {
+        "/stock/stocktake": {
+            "post": {
+                "tags": [
+                    "stock-controller"
+                ],
+                "operationId": "stocktake",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StocktakeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultStockMovementResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/stock/outbound": {
+            "post": {
+                "tags": [
+                    "stock-controller"
+                ],
+                "operationId": "outbound",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StockMovementRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultStockMovementResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/stock/inbound": {
+            "post": {
+                "tags": [
+                    "stock-controller"
+                ],
+                "operationId": "inbound",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StockMovementRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultStockMovementResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/test/timeout/{id}": {
+            "get": {
+                "tags": [
+                    "test-controller"
+                ],
+                "operationId": "testTimeout",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/stock/snapshot/{itemCode}": {
+            "get": {
+                "tags": [
+                    "stock-controller"
+                ],
+                "operationId": "snapshot",
+                "parameters": [
+                    {
+                        "name": "itemCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultStockSnapshotResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/stock/movements": {
+            "get": {
+                "tags": [
+                    "stock-query-controller"
+                ],
+                "operationId": "movements",
+                "parameters": [
+                    {
+                        "name": "itemCode",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "fromDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "toDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultPageResultStockMovement"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/stock/movements/{itemCode}": {
+            "get": {
+                "tags": [
+                    "stock-controller"
+                ],
+                "operationId": "movements_1",
+                "parameters": [
+                    {
+                        "name": "itemCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "fromDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "toDate",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListStockMovementResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "StocktakeRequest": {
+                "type": "object",
+                "properties": {
+                    "itemCode": {
+                        "type": "string"
+                    },
+                    "itemName": {
+                        "type": "string"
+                    },
+                    "actualQuantity": {
+                        "type": "number"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "remark": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultStockMovementResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/StockMovementResponse"
+                    }
+                }
+            },
+            "StockMovementResponse": {
+                "type": "object",
+                "properties": {
+                    "movementId": {
+                        "type": "string"
+                    },
+                    "itemCode": {
+                        "type": "string"
+                    },
+                    "itemName": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "number"
+                    },
+                    "unitCost": {
+                        "type": "number"
+                    },
+                    "totalCost": {
+                        "type": "number"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "relatedVoucherNo": {
+                        "type": "string"
+                    },
+                    "movementDate": {
+                        "type": "string"
+                    },
+                    "remark": {
+                        "type": "string"
+                    }
+                }
+            },
+            "StockMovementRequest": {
+                "type": "object",
+                "properties": {
+                    "itemCode": {
+                        "type": "string"
+                    },
+                    "itemName": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "number"
+                    },
+                    "unitCost": {
+                        "type": "number"
+                    },
+                    "costingMethod": {
+                        "type": "string"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "relatedVoucherNo": {
+                        "type": "string"
+                    },
+                    "remark": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultString": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultStockSnapshotResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/StockSnapshotResponse"
+                    }
+                }
+            },
+            "StockSnapshotResponse": {
+                "type": "object",
+                "properties": {
+                    "itemCode": {
+                        "type": "string"
+                    },
+                    "itemName": {
+                        "type": "string"
+                    },
+                    "currentQuantity": {
+                        "type": "number"
+                    },
+                    "totalCost": {
+                        "type": "number"
+                    },
+                    "weightedAvgCost": {
+                        "type": "number"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "lastUpdateTime": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PageResultStockMovement": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StockMovement"
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ResultPageResultStockMovement": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/PageResultStockMovement"
+                    }
+                }
+            },
+            "StockMovement": {
+                "type": "object",
+                "properties": {
+                    "movementId": {
+                        "type": "string"
+                    },
+                    "itemCode": {
+                        "type": "string"
+                    },
+                    "itemName": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "number"
+                    },
+                    "unitCost": {
+                        "type": "number"
+                    },
+                    "totalCost": {
+                        "type": "number"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "relatedVoucherNo": {
+                        "type": "string"
+                    },
+                    "movementDate": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "remark": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "createTime": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updateTime": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "ResultListStockMovementResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StockMovementResponse"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

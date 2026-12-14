@@ -8,6 +8,7 @@ import com.hakira.ledger.api.dto.report.LedgerEntryItem;
 import com.hakira.ledger.api.report.IReportService;
 import com.hakira.ledger.entry.mapper.AccountBalanceMapper;
 import com.hakira.ledger.entry.mapper.ReportMapper;
+import com.hakira.ledger.entry.mapper.ReportTemplateMapper;
 import com.hakira.ledger.entry.pojo.AccountBalance;
 import com.hakira.ledger.entry.pojo.LedgerRow;
 import com.hakira.ledger.entry.pojo.ReportItem;
@@ -44,17 +45,29 @@ public class ReportServiceImpl implements IReportService {
     private static final String CF_FINANCING = "CF003";
 
     private final ReportMapper reportMapper;
+    private final ReportTemplateMapper reportTemplateMapper;
     private final AccountBalanceMapper accountBalanceMapper;
 
     @Override
     public BalanceSheetResponse getBalanceSheet(String period) {
+        LocalDate endDate = YearMonth.parse(period, PERIOD_FORMATTER).plusMonths(1).atDay(1);
         List<ReportItem> items = reportMapper.selectBalanceByPeriod(period);
+        if (items.isEmpty()) {
+            items = reportMapper.selectCumulativeBalance(endDate);
+            for (ReportItem item : items) {
+                BigDecimal net = nz(item.getPeriodDebit()).subtract(nz(item.getPeriodCredit()));
+                item.setClosingDebit(net.signum() > 0 ? net : BigDecimal.ZERO);
+                item.setClosingCredit(net.signum() < 0 ? net.negate() : BigDecimal.ZERO);
+            }
+            log.info("资产负债表回退: 期间={} 无物化余额，改由流水累计", period);
+        }
         List<BalanceSheetResponse.Item> assets = new ArrayList<>();
         List<BalanceSheetResponse.Item> liabilities = new ArrayList<>();
         List<BalanceSheetResponse.Item> equity = new ArrayList<>();
         BigDecimal totalAssets = BigDecimal.ZERO;
         BigDecimal totalLiabilities = BigDecimal.ZERO;
         BigDecimal totalEquity = BigDecimal.ZERO;
+        BigDecimal undistributedPnl = BigDecimal.ZERO;
 
         for (ReportItem item : items) {
             String category = item.getCategory();
@@ -74,7 +87,19 @@ public class ReportServiceImpl implements IReportService {
                 amount = nz(item.getClosingCredit()).subtract(nz(item.getClosingDebit()));
                 equity.add(buildItem(item, amount));
                 totalEquity = totalEquity.add(amount);
+            } else if ("损益".equals(category)) {
+                // 未结转损益：贷正借负（贷方=利润，借方=亏损）
+                undistributedPnl = undistributedPnl.add(
+                        nz(item.getClosingCredit()).subtract(nz(item.getClosingDebit())));
             }
+        }
+        if (undistributedPnl.signum() != 0) {
+            BalanceSheetResponse.Item pnlItem = new BalanceSheetResponse.Item();
+            pnlItem.setSubjectCode("__PNL__");
+            pnlItem.setSubjectName("本期损益（未结转）");
+            pnlItem.setAmount(undistributedPnl);
+            equity.add(pnlItem);
+            totalEquity = totalEquity.add(undistributedPnl);
         }
 
         BalanceSheetResponse response = new BalanceSheetResponse();
@@ -101,16 +126,17 @@ public class ReportServiceImpl implements IReportService {
             net.merge(item.getSubjectCode(), netAmount(item), BigDecimal::add);
         }
 
-        BigDecimal operatingRevenue = sum(net, "6001", "6051");
-        BigDecimal operatingCost = sum(net, "6401", "6402");
-        BigDecimal taxSurcharge = sum(net, "6403");
-        BigDecimal sellingExpense = sum(net, "6601");
-        BigDecimal adminExpense = sum(net, "6602");
-        BigDecimal financeExpense = sum(net, "6603");
-        BigDecimal investmentIncome = sum(net, "6111");
-        BigDecimal nonOperatingIncome = sum(net, "6301");
-        BigDecimal nonOperatingExpense = sum(net, "6711");
-        BigDecimal incomeTax = sum(net, "6801");
+        Map<String, BigDecimal> templated = templateAmounts(net);
+        BigDecimal operatingRevenue = templated.getOrDefault("operatingRevenue", sum(net, "6001", "6051"));
+        BigDecimal operatingCost = templated.getOrDefault("operatingCost", sum(net, "6401", "6402"));
+        BigDecimal taxSurcharge = templated.getOrDefault("taxSurcharge", sum(net, "6403"));
+        BigDecimal sellingExpense = templated.getOrDefault("sellingExpense", sum(net, "6601"));
+        BigDecimal adminExpense = templated.getOrDefault("adminExpense", sum(net, "6602"));
+        BigDecimal financeExpense = templated.getOrDefault("financeExpense", sum(net, "6603"));
+        BigDecimal investmentIncome = templated.getOrDefault("investmentIncome", sum(net, "6111"));
+        BigDecimal nonOperatingIncome = templated.getOrDefault("nonOperatingIncome", sum(net, "6301"));
+        BigDecimal nonOperatingExpense = templated.getOrDefault("nonOperatingExpense", sum(net, "6711"));
+        BigDecimal incomeTax = templated.getOrDefault("incomeTax", sum(net, "6801"));
 
         BigDecimal operatingProfit = operatingRevenue.subtract(operatingCost).subtract(taxSurcharge)
                 .subtract(sellingExpense).subtract(adminExpense).subtract(financeExpense).add(investmentIncome);
@@ -187,18 +213,39 @@ public class ReportServiceImpl implements IReportService {
                 .collect(Collectors.groupingBy(LedgerRow::getSubjectCode,
                         Collectors.mapping(this::toEntryItem, Collectors.toList())));
         List<LedgerAccountItem> result = new ArrayList<>();
-        for (AccountBalance b : balances) {
-            LedgerAccountItem item = new LedgerAccountItem();
-            item.setSubjectCode(b.getSubjectCode());
-            item.setSubjectName(b.getSubjectName());
-            item.setOpeningDebit(nz(b.getOpeningDebit()));
-            item.setOpeningCredit(nz(b.getOpeningCredit()));
-            item.setPeriodDebit(nz(b.getPeriodDebit()));
-            item.setPeriodCredit(nz(b.getPeriodCredit()));
-            item.setClosingDebit(nz(b.getClosingDebit()));
-            item.setClosingCredit(nz(b.getClosingCredit()));
-            item.setEntries(detailsBySubject.get(b.getSubjectCode()));
-            result.add(item);
+        if (!balances.isEmpty()) {
+            for (AccountBalance b : balances) {
+                LedgerAccountItem item = new LedgerAccountItem();
+                item.setSubjectCode(b.getSubjectCode());
+                item.setSubjectName(b.getSubjectName());
+                item.setOpeningDebit(nz(b.getOpeningDebit()));
+                item.setOpeningCredit(nz(b.getOpeningCredit()));
+                item.setPeriodDebit(nz(b.getPeriodDebit()));
+                item.setPeriodCredit(nz(b.getPeriodCredit()));
+                item.setClosingDebit(nz(b.getClosingDebit()));
+                item.setClosingCredit(nz(b.getClosingCredit()));
+                item.setEntries(detailsBySubject.get(b.getSubjectCode()));
+                result.add(item);
+            }
+        } else {
+            for (ReportItem r : reportMapper.selectLedgerBalances(start, end)) {
+                LedgerAccountItem item = new LedgerAccountItem();
+                item.setSubjectCode(r.getSubjectCode());
+                item.setSubjectName(r.getSubjectName());
+                BigDecimal openingDebit = nz(r.getOpeningDebit());
+                BigDecimal openingCredit = nz(r.getOpeningCredit());
+                BigDecimal netClose = openingDebit.subtract(openingCredit)
+                        .add(nz(r.getPeriodDebit())).subtract(nz(r.getPeriodCredit()));
+                item.setOpeningDebit(openingDebit);
+                item.setOpeningCredit(openingCredit);
+                item.setPeriodDebit(nz(r.getPeriodDebit()));
+                item.setPeriodCredit(nz(r.getPeriodCredit()));
+                item.setClosingDebit(netClose.signum() > 0 ? netClose : BigDecimal.ZERO);
+                item.setClosingCredit(netClose.signum() < 0 ? netClose.negate() : BigDecimal.ZERO);
+                item.setEntries(detailsBySubject.get(r.getSubjectCode()));
+                result.add(item);
+            }
+            log.info("总账回退: 期间={} 无物化余额，改由流水计算", period);
         }
         log.info("总账: 期间={}, 科目数={}", period, result.size());
         return result;
@@ -244,6 +291,22 @@ public class ReportServiceImpl implements IReportService {
         r.setSubjectName(item.getSubjectName());
         r.setAmount(amount);
         return r;
+    }
+
+    /** 读取利润表模板；未配置的行次回退到内置科目映射 */
+    private Map<String, BigDecimal> templateAmounts(Map<String, BigDecimal> net) {
+        Map<String, BigDecimal> result = new HashMap<>();
+        for (Map<String, Object> row : reportTemplateMapper.selectActive("INCOME_STATEMENT")) {
+            BigDecimal amount = BigDecimal.ZERO;
+            String codes = String.valueOf(row.get("subjectCodes"));
+            for (String code : codes.split(",")) {
+                if (!code.isBlank()) {
+                    amount = amount.add(net.getOrDefault(code.trim(), BigDecimal.ZERO));
+                }
+            }
+            result.put(String.valueOf(row.get("lineCode")), amount);
+        }
+        return result;
     }
 
     private BigDecimal sum(Map<String, BigDecimal> map, String... codes) {

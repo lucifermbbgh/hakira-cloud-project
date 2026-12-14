@@ -36,6 +36,13 @@ build/
 ### Mac OS ###
 .DS_Store
 
+### 本地运行产物 ###
+.runtime/
+logs/
+.m2repo/
+trade-sim/out/
+
+
 ### maven ###
 .mvn
 mvnw
@@ -77,3 +84,7 @@ coverage
 
 # Nacos 连 MySQL 调试中间产物（最终方案用内置存储，含明文凭据不入库）
 file/nacos-application.properties
+
+### Python ###
+__pycache__/
+*.pyc

@@ -1,0 +1,3252 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "OpenAPI definition",
+        "version": "v0"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9020",
+            "description": "Generated server url"
+        }
+    ],
+    "paths": {
+        "/baddebt/policy": {
+            "get": {
+                "tags": [
+                    "bad-debt-controller"
+                ],
+                "operationId": "policy",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "bad-debt-controller"
+                ],
+                "operationId": "updatePolicy",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "object"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultInteger"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/void/{entryId}": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "voidEntry",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/submit/{entryId}": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "submitForApproval",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/search": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "searchEntries",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EntrySearchRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultPageResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/reverse/{entryId}": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "reverseEntry",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/reject/{entryId}": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "rejectEntry",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/post": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "postEntry",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/JournalEntryRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/approve/{entryId}": {
+            "post": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "approveEntry",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/allocate-overhead": {
+            "post": {
+                "tags": [
+                    "cost-controller"
+                ],
+                "operationId": "allocateOverhead",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultCostAllocateResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/closing/reopen": {
+            "post": {
+                "tags": [
+                    "closing-controller"
+                ],
+                "operationId": "reopen",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultClosingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/closing/profit-transfer": {
+            "post": {
+                "tags": [
+                    "closing-controller"
+                ],
+                "operationId": "profitTransfer",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultClosingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/closing/close": {
+            "post": {
+                "tags": [
+                    "closing-controller"
+                ],
+                "operationId": "close",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultClosingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/budget/set": {
+            "post": {
+                "tags": [
+                    "budget-controller"
+                ],
+                "operationId": "set",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BudgetSetRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultVoid"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/baddebt/writeoff": {
+            "post": {
+                "tags": [
+                    "bad-debt-controller"
+                ],
+                "operationId": "writeoff",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BadDebtRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultBadDebtResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/baddebt/recover": {
+            "post": {
+                "tags": [
+                    "bad-debt-controller"
+                ],
+                "operationId": "recover",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BadDebtRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultBadDebtResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/baddebt/provision": {
+            "post": {
+                "tags": [
+                    "bad-debt-controller"
+                ],
+                "operationId": "provision",
+                "parameters": [
+                    {
+                        "name": "asOf",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultBadDebtProvisionResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/run": {
+            "post": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "run",
+                "parameters": [
+                    {
+                        "name": "X-User-Name",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/findings/{findingId}/ack": {
+            "post": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "ack",
+                "parameters": [
+                    {
+                        "name": "findingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "RESOLVED"
+                        }
+                    },
+                    {
+                        "name": "note",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-User-Name",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultInteger"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/asset/dispose/{assetCode}": {
+            "post": {
+                "tags": [
+                    "fixed-asset-controller"
+                ],
+                "operationId": "dispose",
+                "parameters": [
+                    {
+                        "name": "assetCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultDisposeResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/asset/depreciate": {
+            "post": {
+                "tags": [
+                    "fixed-asset-controller"
+                ],
+                "operationId": "depreciate",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultDepreciationResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/asset/create": {
+            "post": {
+                "tags": [
+                    "fixed-asset-controller"
+                ],
+                "operationId": "create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FixedAssetRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultFixedAssetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/subject/list": {
+            "get": {
+                "tags": [
+                    "meta-controller"
+                ],
+                "operationId": "subjects",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/timeout/{id}": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "testTimeout",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/testHotKey": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "testHotKey",
+                "parameters": [
+                    {
+                        "name": "hot1",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hot2",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hot3",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/testHandler2": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "testHandler2",
+                "parameters": [
+                    {
+                        "name": "arg0",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/testHandler1": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "testHandler1",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/infoB": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "getConfigInfoB",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/infoA": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "getConfigInfoA",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/info2": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "getOrderInfo2",
+                "parameters": [
+                    {
+                        "name": "arg0",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/sentinel/info1": {
+            "get": {
+                "tags": [
+                    "config-controller"
+                ],
+                "operationId": "getOrderInfo1",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultString"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/report/ledger": {
+            "get": {
+                "tags": [
+                    "report-controller"
+                ],
+                "operationId": "getLedger",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListLedgerAccountItem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/report/journal": {
+            "get": {
+                "tags": [
+                    "report-controller"
+                ],
+                "operationId": "getJournal",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListLedgerEntryItem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/report/income-statement": {
+            "get": {
+                "tags": [
+                    "report-controller"
+                ],
+                "operationId": "getIncomeStatement",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultIncomeStatementResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/report/detail-ledger": {
+            "get": {
+                "tags": [
+                    "report-controller"
+                ],
+                "operationId": "getDetailLedger",
+                "parameters": [
+                    {
+                        "name": "subjectCode",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListLedgerEntryItem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/report/cash-flow": {
+            "get": {
+                "tags": [
+                    "report-controller"
+                ],
+                "operationId": "getCashFlow",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultCashFlowResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/report/balance-sheet": {
+            "get": {
+                "tags": [
+                    "report-controller"
+                ],
+                "operationId": "getBalanceSheet",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultBalanceSheetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/partner/list": {
+            "get": {
+                "tags": [
+                    "aging-controller"
+                ],
+                "operationId": "listPartners",
+                "parameters": [
+                    {
+                        "name": "dimension",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListPartnerResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/entry/{entryId}": {
+            "get": {
+                "tags": [
+                    "entry-controller"
+                ],
+                "operationId": "getEntry",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultJournalEntryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/cost-sheet": {
+            "get": {
+                "tags": [
+                    "cost-controller"
+                ],
+                "operationId": "getCostSheet",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultCostSheetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/closing/trial-balance": {
+            "get": {
+                "tags": [
+                    "closing-controller"
+                ],
+                "operationId": "getTrialBalance",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultTrialBalanceResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/closing/balance": {
+            "get": {
+                "tags": [
+                    "closing-controller"
+                ],
+                "operationId": "getBalance",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListAccountBalanceResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/budget/variance": {
+            "get": {
+                "tags": [
+                    "budget-controller"
+                ],
+                "operationId": "variance",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultBudgetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/budget/query": {
+            "get": {
+                "tags": [
+                    "budget-controller"
+                ],
+                "operationId": "query",
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultBudgetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/aux/dimensions": {
+            "get": {
+                "tags": [
+                    "meta-controller"
+                ],
+                "operationId": "dimensions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/trace/{entryId}": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "trace",
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultAuditTraceResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/stats": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "stats",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/runs": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "runs",
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/rules": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "rules",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/logs": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "logs",
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListAuditLogResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/logs/page": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "logsPage",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultPageResultAuditLogResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audit/findings": {
+            "get": {
+                "tags": [
+                    "audit-controller"
+                ],
+                "operationId": "findings",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListMapStringObject"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/asset/{assetCode}": {
+            "get": {
+                "tags": [
+                    "fixed-asset-controller"
+                ],
+                "operationId": "get",
+                "parameters": [
+                    {
+                        "name": "assetCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultFixedAssetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/asset/page": {
+            "get": {
+                "tags": [
+                    "fixed-asset-controller"
+                ],
+                "operationId": "page",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultPageResultFixedAssetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/asset/list": {
+            "get": {
+                "tags": [
+                    "fixed-asset-controller"
+                ],
+                "operationId": "list",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultListFixedAssetResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/aging/receivable": {
+            "get": {
+                "tags": [
+                    "aging-controller"
+                ],
+                "operationId": "getReceivableAging",
+                "parameters": [
+                    {
+                        "name": "asOf",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultAgingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/aging/payable": {
+            "get": {
+                "tags": [
+                    "aging-controller"
+                ],
+                "operationId": "getPayableAging",
+                "parameters": [
+                    {
+                        "name": "asOf",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultAgingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ResultInteger": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "AuxItem": {
+                "type": "object",
+                "properties": {
+                    "dimensionCode": {
+                        "type": "string"
+                    },
+                    "valueCode": {
+                        "type": "string"
+                    }
+                }
+            },
+            "EntryLineResponse": {
+                "type": "object",
+                "properties": {
+                    "accountCode": {
+                        "type": "string"
+                    },
+                    "accountName": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "debitAmount": {
+                        "type": "number"
+                    },
+                    "creditAmount": {
+                        "type": "number"
+                    },
+                    "aux": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuxItem"
+                        }
+                    }
+                }
+            },
+            "JournalEntryResponse": {
+                "type": "object",
+                "properties": {
+                    "entryId": {
+                        "type": "string"
+                    },
+                    "voucherNo": {
+                        "type": "string"
+                    },
+                    "entryDate": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "totalDebit": {
+                        "type": "number"
+                    },
+                    "totalCredit": {
+                        "type": "number"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EntryLineResponse"
+                        }
+                    }
+                }
+            },
+            "ResultJournalEntryResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/JournalEntryResponse"
+                    }
+                }
+            },
+            "EntrySearchRequest": {
+                "type": "object",
+                "properties": {
+                    "fromDate": {
+                        "type": "string"
+                    },
+                    "toDate": {
+                        "type": "string"
+                    },
+                    "accountCode": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PageResultJournalEntryResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/JournalEntryResponse"
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ResultPageResultJournalEntryResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/PageResultJournalEntryResponse"
+                    }
+                }
+            },
+            "AuxEntry": {
+                "type": "object",
+                "properties": {
+                    "dimensionCode": {
+                        "type": "string"
+                    },
+                    "valueCode": {
+                        "type": "string"
+                    }
+                }
+            },
+            "EntryLine": {
+                "type": "object",
+                "properties": {
+                    "accountCode": {
+                        "type": "string"
+                    },
+                    "accountName": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "debitAmount": {
+                        "type": "number"
+                    },
+                    "creditAmount": {
+                        "type": "number"
+                    },
+                    "aux": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuxEntry"
+                        }
+                    }
+                }
+            },
+            "JournalEntryRequest": {
+                "type": "object",
+                "properties": {
+                    "voucherNo": {
+                        "type": "string"
+                    },
+                    "entryDate": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EntryLine"
+                        }
+                    },
+                    "draft": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "CostAllocateResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "allocatedAmount": {
+                        "type": "number"
+                    },
+                    "voucherNo": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultCostAllocateResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/CostAllocateResponse"
+                    }
+                }
+            },
+            "ClosingResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "voucherNos": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "transferCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "balanceCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ResultClosingResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/ClosingResponse"
+                    }
+                }
+            },
+            "BudgetSetRequest": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "subjectCode": {
+                        "type": "string"
+                    },
+                    "budgetAmount": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultVoid": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "object"
+                    }
+                }
+            },
+            "BadDebtRequest": {
+                "type": "object",
+                "properties": {
+                    "customerCode": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "number"
+                    }
+                }
+            },
+            "BadDebtResponse": {
+                "type": "object",
+                "properties": {
+                    "voucherNos": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "amount": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultBadDebtResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/BadDebtResponse"
+                    }
+                }
+            },
+            "AgeBucket": {
+                "type": "object",
+                "properties": {
+                    "bucket": {
+                        "type": "string"
+                    },
+                    "balance": {
+                        "type": "number"
+                    },
+                    "rate": {
+                        "type": "number"
+                    },
+                    "provision": {
+                        "type": "number"
+                    }
+                }
+            },
+            "BadDebtProvisionResponse": {
+                "type": "object",
+                "properties": {
+                    "asOfDate": {
+                        "type": "string"
+                    },
+                    "provisionAmount": {
+                        "type": "number"
+                    },
+                    "voucherNo": {
+                        "type": "string"
+                    },
+                    "buckets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AgeBucket"
+                        }
+                    }
+                }
+            },
+            "ResultBadDebtProvisionResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/BadDebtProvisionResponse"
+                    }
+                }
+            },
+            "ResultMapStringObject": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object"
+                        }
+                    }
+                }
+            },
+            "DisposeResponse": {
+                "type": "object",
+                "properties": {
+                    "assetCode": {
+                        "type": "string"
+                    },
+                    "voucherNo": {
+                        "type": "string"
+                    },
+                    "netValue": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultDisposeResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/DisposeResponse"
+                    }
+                }
+            },
+            "DepreciationResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "depreciatedCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalDepreciation": {
+                        "type": "number"
+                    },
+                    "voucherNos": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "ResultDepreciationResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/DepreciationResponse"
+                    }
+                }
+            },
+            "FixedAssetRequest": {
+                "type": "object",
+                "properties": {
+                    "assetCode": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "type": "string"
+                    },
+                    "originalValue": {
+                        "type": "number"
+                    },
+                    "residualRate": {
+                        "type": "number"
+                    },
+                    "usefulLife": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "depreciationMethod": {
+                        "type": "string"
+                    },
+                    "purchaseDate": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                }
+            },
+            "FixedAssetResponse": {
+                "type": "object",
+                "properties": {
+                    "assetCode": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "type": "string"
+                    },
+                    "originalValue": {
+                        "type": "number"
+                    },
+                    "residualRate": {
+                        "type": "number"
+                    },
+                    "usefulLife": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "depreciationMethod": {
+                        "type": "string"
+                    },
+                    "accumulatedDepreciation": {
+                        "type": "number"
+                    },
+                    "netValue": {
+                        "type": "number"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "purchaseDate": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                }
+            },
+            "ResultFixedAssetResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/FixedAssetResponse"
+                    }
+                }
+            },
+            "ResultListMapStringObject": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                }
+            },
+            "ResultString": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "string"
+                    }
+                }
+            },
+            "LedgerAccountItem": {
+                "type": "object",
+                "properties": {
+                    "subjectCode": {
+                        "type": "string"
+                    },
+                    "subjectName": {
+                        "type": "string"
+                    },
+                    "openingDebit": {
+                        "type": "number"
+                    },
+                    "openingCredit": {
+                        "type": "number"
+                    },
+                    "periodDebit": {
+                        "type": "number"
+                    },
+                    "periodCredit": {
+                        "type": "number"
+                    },
+                    "closingDebit": {
+                        "type": "number"
+                    },
+                    "closingCredit": {
+                        "type": "number"
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LedgerEntryItem"
+                        }
+                    }
+                }
+            },
+            "LedgerEntryItem": {
+                "type": "object",
+                "properties": {
+                    "voucherNo": {
+                        "type": "string"
+                    },
+                    "entryDate": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "debitAmount": {
+                        "type": "number"
+                    },
+                    "creditAmount": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultListLedgerAccountItem": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LedgerAccountItem"
+                        }
+                    }
+                }
+            },
+            "ResultListLedgerEntryItem": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LedgerEntryItem"
+                        }
+                    }
+                }
+            },
+            "IncomeStatementResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "operatingRevenue": {
+                        "type": "number"
+                    },
+                    "operatingCost": {
+                        "type": "number"
+                    },
+                    "taxSurcharge": {
+                        "type": "number"
+                    },
+                    "sellingExpense": {
+                        "type": "number"
+                    },
+                    "adminExpense": {
+                        "type": "number"
+                    },
+                    "financeExpense": {
+                        "type": "number"
+                    },
+                    "investmentIncome": {
+                        "type": "number"
+                    },
+                    "operatingProfit": {
+                        "type": "number"
+                    },
+                    "nonOperatingIncome": {
+                        "type": "number"
+                    },
+                    "nonOperatingExpense": {
+                        "type": "number"
+                    },
+                    "totalProfit": {
+                        "type": "number"
+                    },
+                    "incomeTax": {
+                        "type": "number"
+                    },
+                    "netProfit": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultIncomeStatementResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/IncomeStatementResponse"
+                    }
+                }
+            },
+            "CashFlowResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "operatingInflow": {
+                        "type": "number"
+                    },
+                    "operatingOutflow": {
+                        "type": "number"
+                    },
+                    "operatingNet": {
+                        "type": "number"
+                    },
+                    "investingInflow": {
+                        "type": "number"
+                    },
+                    "investingOutflow": {
+                        "type": "number"
+                    },
+                    "investingNet": {
+                        "type": "number"
+                    },
+                    "financingInflow": {
+                        "type": "number"
+                    },
+                    "financingOutflow": {
+                        "type": "number"
+                    },
+                    "financingNet": {
+                        "type": "number"
+                    },
+                    "netIncrease": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultCashFlowResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/CashFlowResponse"
+                    }
+                }
+            },
+            "BalanceSheetResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "assets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Item"
+                        }
+                    },
+                    "liabilities": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Item"
+                        }
+                    },
+                    "equity": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Item"
+                        }
+                    },
+                    "totalAssets": {
+                        "type": "number"
+                    },
+                    "totalLiabilities": {
+                        "type": "number"
+                    },
+                    "totalEquity": {
+                        "type": "number"
+                    },
+                    "balanced": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "Item": {
+                "type": "object",
+                "properties": {
+                    "subjectCode": {
+                        "type": "string"
+                    },
+                    "subjectName": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultBalanceSheetResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/BalanceSheetResponse"
+                    }
+                }
+            },
+            "PartnerResponse": {
+                "type": "object",
+                "properties": {
+                    "valueCode": {
+                        "type": "string"
+                    },
+                    "valueName": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultListPartnerResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PartnerResponse"
+                        }
+                    }
+                }
+            },
+            "CostSheetResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "directMaterial": {
+                        "type": "number"
+                    },
+                    "directLabor": {
+                        "type": "number"
+                    },
+                    "manufacturingOverhead": {
+                        "type": "number"
+                    },
+                    "totalCost": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultCostSheetResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/CostSheetResponse"
+                    }
+                }
+            },
+            "AccountBalanceResponse": {
+                "type": "object",
+                "properties": {
+                    "subjectCode": {
+                        "type": "string"
+                    },
+                    "subjectName": {
+                        "type": "string"
+                    },
+                    "openingDebit": {
+                        "type": "number"
+                    },
+                    "openingCredit": {
+                        "type": "number"
+                    },
+                    "periodDebit": {
+                        "type": "number"
+                    },
+                    "periodCredit": {
+                        "type": "number"
+                    },
+                    "closingDebit": {
+                        "type": "number"
+                    },
+                    "closingCredit": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultTrialBalanceResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/TrialBalanceResponse"
+                    }
+                }
+            },
+            "TrialBalanceResponse": {
+                "type": "object",
+                "properties": {
+                    "balanced": {
+                        "type": "boolean"
+                    },
+                    "totalDebit": {
+                        "type": "number"
+                    },
+                    "totalCredit": {
+                        "type": "number"
+                    },
+                    "difference": {
+                        "type": "number"
+                    },
+                    "details": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccountBalanceResponse"
+                        }
+                    }
+                }
+            },
+            "ResultListAccountBalanceResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccountBalanceResponse"
+                        }
+                    }
+                }
+            },
+            "BudgetItem": {
+                "type": "object",
+                "properties": {
+                    "subjectCode": {
+                        "type": "string"
+                    },
+                    "subjectName": {
+                        "type": "string"
+                    },
+                    "budgetAmount": {
+                        "type": "number"
+                    },
+                    "actualAmount": {
+                        "type": "number"
+                    },
+                    "variance": {
+                        "type": "number"
+                    },
+                    "overBudget": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "BudgetResponse": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BudgetItem"
+                        }
+                    },
+                    "totalBudget": {
+                        "type": "number"
+                    },
+                    "totalActual": {
+                        "type": "number"
+                    },
+                    "totalVariance": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultBudgetResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/BudgetResponse"
+                    }
+                }
+            },
+            "AuditTraceResponse": {
+                "type": "object",
+                "properties": {
+                    "entryId": {
+                        "type": "string"
+                    },
+                    "voucherNo": {
+                        "type": "string"
+                    },
+                    "entryDate": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "totalDebit": {
+                        "type": "number"
+                    },
+                    "totalCredit": {
+                        "type": "number"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Line"
+                        }
+                    },
+                    "movements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Movement"
+                        }
+                    }
+                }
+            },
+            "Aux": {
+                "type": "object",
+                "properties": {
+                    "dimensionCode": {
+                        "type": "string"
+                    },
+                    "valueCode": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Line": {
+                "type": "object",
+                "properties": {
+                    "lineId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "subjectCode": {
+                        "type": "string"
+                    },
+                    "subjectName": {
+                        "type": "string"
+                    },
+                    "debitAmount": {
+                        "type": "number"
+                    },
+                    "creditAmount": {
+                        "type": "number"
+                    },
+                    "aux": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Aux"
+                        }
+                    }
+                }
+            },
+            "Movement": {
+                "type": "object",
+                "properties": {
+                    "movementId": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "number"
+                    },
+                    "itemCode": {
+                        "type": "string"
+                    },
+                    "itemName": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultAuditTraceResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/AuditTraceResponse"
+                    }
+                }
+            },
+            "AuditLogResponse": {
+                "type": "object",
+                "properties": {
+                    "logId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "operation": {
+                        "type": "string"
+                    },
+                    "operator": {
+                        "type": "string"
+                    },
+                    "entityType": {
+                        "type": "string"
+                    },
+                    "entityId": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "createTime": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResultListAuditLogResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuditLogResponse"
+                        }
+                    }
+                }
+            },
+            "PageResultAuditLogResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuditLogResponse"
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ResultPageResultAuditLogResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/PageResultAuditLogResponse"
+                    }
+                }
+            },
+            "PageResultFixedAssetResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FixedAssetResponse"
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ResultPageResultFixedAssetResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/PageResultFixedAssetResponse"
+                    }
+                }
+            },
+            "ResultListFixedAssetResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FixedAssetResponse"
+                        }
+                    }
+                }
+            },
+            "AgingItem": {
+                "type": "object",
+                "properties": {
+                    "partnerCode": {
+                        "type": "string"
+                    },
+                    "partnerName": {
+                        "type": "string"
+                    },
+                    "totalBalance": {
+                        "type": "number"
+                    },
+                    "aging30": {
+                        "type": "number"
+                    },
+                    "aging60": {
+                        "type": "number"
+                    },
+                    "aging90": {
+                        "type": "number"
+                    },
+                    "agingOver90": {
+                        "type": "number"
+                    },
+                    "overdue": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "AgingResponse": {
+                "type": "object",
+                "properties": {
+                    "asOfDate": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AgingItem"
+                        }
+                    },
+                    "totalBalance": {
+                        "type": "number"
+                    },
+                    "totalOverdue": {
+                        "type": "number"
+                    }
+                }
+            },
+            "ResultAgingResponse": {
+                "type": "object",
+                "properties": {
+                    "resultCode": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorInfo": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/AgingResponse"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+server:
+  port: 9040
+
+spring:
+  application:
+    name: hakira-ledger-trade
+  datasource:
+    url: jdbc:mysql://${hakira.db.host:localhost:3307}/${hakira.db.name:hakira_ledger_dev}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${hakira.db.username:root}
+    password: ${hakira.db.password:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoint:
+    web:
+      exposure:
+        include: '*'
+
+logging:
+  level:
+    com.hakira.ledger.trade: debug

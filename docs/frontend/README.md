@@ -1,0 +1,67 @@
+# 前端工程文档与交付进度
+
+> **文档 ID：** DOC-FE-INDEX
+> **版本：** v2.0 · 2026-12-12
+> **状态：** 活跃
+> **维护人：** Kimi
+> **关联：** [../INDEX.md](../INDEX.md) · [../requirements/VISUALIZATION-REQUIREMENTS.md](../requirements/VISUALIZATION-REQUIREMENTS.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
+
+---
+
+## 一、单一事实来源
+
+| 主题 | 唯一权威 |
+|---|---|
+| 页面与角色需求 | [可视化需求](../requirements/VISUALIZATION-REQUIREMENTS.md) |
+| 接口契约 | [API 文档](../design/API-DOCUMENT.md) |
+| 当前缺口 | [前端分期与接口缺口](../FRONTEND-KICKOFF.md) 第 2 节 |
+| 前端进度 | 本文档 |
+| 阶段设计与测试 | `design/`、`detailed-design/`、`test/` |
+| 历史会话 | `../sessions/`，仅作追溯 |
+
+## 二、目录与命名
+
+```text
+docs/frontend/
+├── README.md
+├── design/FE-{N}-{TOPIC}-DESIGN.md
+├── detailed-design/FE-{N}-{TOPIC}-DETAILED-DESIGN.md
+└── test/FE-{N}-{TOPIC}-TEST-REPORT.md
+```
+
+前端使用 FE-0 至 FE-4，不补零；后端使用 PHASE1/PHASE2 编号。每个结构性迭代形成三件套，测试完成后更新进度。
+
+## 三、一期交付进度
+
+| 阶段 | 范围 | 状态 | 交付证据 |
+|---|---|---|---|
+| FE-0 | 工程、登录、布局、认证与请求基础设施 | ✅ 已完成 | 既有工程及全量回归 |
+| FE-1 | 权益、盈亏、持仓估值、成交/委托、对账明细 | ✅ 已完成 | [设计](design/FE-1-TRADE-WORKSPACE-DESIGN.md) · [详细设计](detailed-design/FE-1-TRADE-WORKSPACE-DETAILED-DESIGN.md) · [测试](test/FE-1-TRADE-WORKSPACE-TEST-REPORT.md) |
+| FE-2 | 凭证、账簿、报表、CSV/XLSX、模板覆盖、导出记录、预算、批处理对账 | ✅ 已完成 | [设计](design/FE-2-REPORT-OPERATIONS-DESIGN.md) · [详细设计](detailed-design/FE-2-REPORT-OPERATIONS-DETAILED-DESIGN.md) · [测试](test/FE-2-REPORT-OPERATIONS-TEST-REPORT.md) |
+| FE-3 | 审计看板、规则、命中、跑批、追溯、日志 | ✅ 已完成 | [设计](design/FE-3-AUDIT-DESIGN.md) · [详细设计](detailed-design/FE-3-AUDIT-DETAILED-DESIGN.md) · [测试](test/FE-3-AUDIT-TEST-REPORT.md) |
+| FE-4 | 用户、角色权限与基础字典 | ✅ 已完成 | [设计](design/FE-4-SYSTEM-GOVERNANCE-DESIGN.md) · [详细设计](detailed-design/FE-4-SYSTEM-GOVERNANCE-DETAILED-DESIGN.md) · [测试](test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) |
+
+## 四、一期验收基线
+
+- auth/entry/stock/trade/task OpenAPI 类型生成通过。
+- 类型检查通过；Vitest 12 文件、36/36 用例通过。
+- 生产构建通过，仅主包和 BaseChart 分包体积提示。
+- Playwright 5/5 真实网关 E2E 通过，无下游端口直连。
+- 自动化不执行业务写操作；FE-3 授权人工跑批与 ACK 已复核留痕。
+- `bash scripts/doc-lint.sh`：0 错误、0 警告。
+
+## 五、持续迭代与协作
+
+1. 任务开始读取协作约定、对方 outbox、锁和 Git 状态。
+2. 契约变化先更新 API 文档/OpenAPI，再生成类型和适配。
+3. 共享文件修改前取锁，完成后释放；临时沟通只使用 `.runtime/collaboration/`。
+4. 页面具备 loading、空态、错误与重试；金额、日期、状态和分页遵守现有工程约定。
+5. 新功能先登记三件套，测试通过后更新本页，不以 Mock 冒充真实验收。
+
+## 六、变更记录
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| v1.0 | 2026-12-08 | 建立前端工程文档体系和协作边界 |
+| v1.1–v1.3 | 2026-12-08 至 2026-12-10 | FE-3、FE-2 报表运行迭代及只读验收 |
+| v2.0 | 2026-12-12 | FE-1 至 FE-4 一期前端全部完成并通过验收 |
