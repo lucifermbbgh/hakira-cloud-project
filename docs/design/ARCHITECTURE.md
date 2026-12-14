@@ -284,7 +284,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-02 | 交易记账适配 | ✅ dev/uat 验证 | [设计](phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ 8 条规则 | [设计](phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
 | PHASE2-04 | 事件化 | ⬜ 设计待补 | — |
-| PHASE2-05 | 行情数据采集 | 🚧 开发中：表/API/采集器骨架 | [设计](phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
+| PHASE2-05 | 行情数据采集 | 🚧 日历/标的已真实入库，待验收 | [设计](phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
 
 阶段验收勾选见 [QUANT-TRADING-ROADMAP.md](../requirements/QUANT-TRADING-ROADMAP.md) §10.5。
@@ -309,7 +309,7 @@ gateway 校验 JWT → 放行/401
 
 ### 6.4 后续规划
 
-- **PHASE2-05 行情数据采集**：开发中（9 张表、5 个查询 API、采集器骨架）；
+- **PHASE2-05 行情数据采集**：日历/标的已真实入库（8797/6971），日线待开发；
 - **PHASE2-04 事件化**：outbox + Kafka/重放，前置设计待补；
 - **PHASE2-06 组合与风控**：设计待补；
 - **多租户 / 生产硬化 / 多准则**：不进当前交易主线，按需另立阶段。

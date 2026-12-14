@@ -186,7 +186,7 @@ PHASE1-01 ──> PHASE1-02 ──> PHASE1-03 ──> PHASE1-04 ──> PHASE1-0
 | PHASE2-02 | 交易记账适配 | ✅ dev/uat 验证通过 | [设计](../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
 | PHASE2-03 | 审计规则 | ✅ 8 条规则 + 定时跑批 | [设计](../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
 | PHASE2-04 | 事件化 | ⬜ 设计待补；数据采集后做 | — |
-| PHASE2-05 | 行情数据采集 | 🚧 开发中（表/API/采集器骨架） | [设计](../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
+| PHASE2-05 | 行情数据采集 | 🚧 日历/标的已真实入库，待验收 | [设计](../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
 
 > 执行顺序是 **PHASE2-05 → PHASE2-04 → PHASE2-01 → PHASE2-06**；阶段编号是路线编号，不是开工顺序。PHASE2-04 事件化没有缺失，只是排在数据采集之后。

@@ -8,7 +8,10 @@ class AkShareSource:
 
     def trading_calendar(self) -> list[str]:
         import akshare as ak
-        df = ak.tool_trade_date_hist_sina()
+        if hasattr(ak, "calendar_trade_date_hist_sina"):
+            df = ak.calendar_trade_date_hist_sina()
+        else:
+            df = ak.tool_trade_date_hist_sina()
         column = "trade_date" if "trade_date" in df.columns else df.columns[0]
         return [str(v) for v in df[column].tolist()]
 
@@ -27,6 +30,11 @@ class AkShareSource:
                     rows.append({"code": code, "name": str(item.get("名称", "")),
                                  "asset_type": "ETF"})
         except Exception:
-            # ETF 接口不可用时不阻断股票列表；质量报告会记录缺失
-            pass
+            # 东财 ETF 被限流时回退新浪基金列表（代码带 sh/sz 前缀）
+            etf = ak.fund_etf_category_sina(symbol="ETF基金")
+            for _, item in etf.iterrows():
+                code = str(item.get("代码", "")).lower().removeprefix("sh").removeprefix("sz")
+                if len(code) == 6 and code.isdigit():
+                    rows.append({"code": code, "name": str(item.get("名称", "")),
+                                 "asset_type": "ETF"})
         return rows

@@ -116,7 +116,7 @@ docs/
 | PHASE2-02 | 交易记账适配 | ✅ | [设计](design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ | [设计](design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
 | PHASE2-04 | 事件化 | ⬜ 设计待补 | — |
-| PHASE2-05 | 行情数据采集 | 🚧 开发中：表/API/采集器骨架 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
+| PHASE2-05 | 行情数据采集 | 🚧 日历/标的已真实入库，待验收 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
 
 ---
