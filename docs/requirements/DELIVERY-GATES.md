@@ -94,7 +94,7 @@
 - [ ] 前端任务包（页面、接口、验收）一页纸；
 - [ ] 后端回归通过（mvn test / curl 冒烟）；
 - [ ] 前端基线通过（FE 阶段验收）；
-- [ ] 里程碑表三项（开发/测试/验收）已复核，见 [PHASE2-MILESTONES.md](PHASE2-MILESTONES.md)；
+- [ ] 里程碑表三项（开发/测试/验收）已复核，见 [QUANT-TRADING-ROADMAP.md](QUANT-TRADING-ROADMAP.md) §10.5；
 
 ---
 

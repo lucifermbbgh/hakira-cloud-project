@@ -399,4 +399,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.17 | 2026-12-12 | 预算查询分页；报表导出审计查询 |
 | v3.18 | 2026-12-12 | 报表渲染覆盖率接口；numbered 行零填充 |
 | v3.19 | 2026-12-14 | 补 workflow 文档分组；记录 Swagger/Knife4j 入口 |
-| v3.20 | 2026-12-14 | PHASE2-05 M1：market_* 表与 5 个行情查询接口 |
+| v3.20 | 2026-12-14 | PHASE2-05：market_* 表与 5 个行情查询接口 |

@@ -1,10 +1,10 @@
 # PHASE2-05 行情数据采集 — 设计文档
 
 > **版本：** v1.0 · 2026-12-14
-> **状态：** 设计已确认；M1 开发中
+> **状态：** 设计已确认；开发中（元数据/API 骨架）
 > **阶段：** PHASE2-05（交易域数据底座）
 > **模块：** 数据采集 + hakira-ledger-trade 查询接口
-> **关联：** [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) · [PHASE2-MILESTONES.md](../../requirements/PHASE2-MILESTONES.md)
+> **关联：** [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) · [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md)
 
 ---
 
@@ -137,16 +137,16 @@ MySQL market_* 表
 
 ---
 
-## 六、里程碑
+## 六、阶段任务与验收
 
-| 里程碑 | 目标 | 开发 | 测试 | 验收 |
-|--------|------|:---:|:---:|:---:|
-| 1 元数据与日历 | 标的/日历/采集适配 | [ ] | [ ] | [ ] |
-| 2 日线与复权 | 2018 至今日线、复权因子 | [ ] | [ ] | [ ] |
-| 3 质量与调度 | 幂等、重试、质量报告 | [ ] | [ ] | [ ] |
-| 4 分钟/指数/API | 小范围分钟线、指数、查询接口 | [ ] | [ ] | [ ] |
+| 任务 | 目标 | 开发 | 测试 | 验收 |
+|------|------|:---:|:---:|:---:|
+| 元数据与日历 | 标的/日历/采集适配 | [ ] | [ ] | [ ] |
+| 日线与复权 | 2018 至今日线、复权因子 | [ ] | [ ] | [ ] |
+| 质量与调度 | 幂等、重试、质量报告 | [ ] | [ ] | [ ] |
+| 分钟/指数/查询 API | 小范围分钟线、指数、查询接口 | [ ] | [ ] | [ ] |
 
-> 勾选规则见 [PHASE2-MILESTONES.md](../../requirements/PHASE2-MILESTONES.md)：只有测试报告和验收记录齐全才可标 `[x]`。
+> 勾选规则见 [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) §10.5：只有测试报告和验收记录齐全才可标 `[x]`。
 
 ---
 

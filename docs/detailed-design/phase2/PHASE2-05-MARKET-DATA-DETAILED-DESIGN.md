@@ -1,7 +1,7 @@
 # PHASE2-05 行情数据采集 — 详细设计
 
 > **版本：** v1.0 · 2026-12-14
-> **状态：** 设计已确认；M1 开发中
+> **状态：** 设计已确认；开发中（元数据/API 骨架）
 > **阶段：** PHASE2-05
 > **模块：** 数据采集 CLI + hakira-ledger-trade 查询接口
 > **上游：** [设计文档](../../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md)
@@ -237,7 +237,7 @@ GET /market/datasets?dataType=DAILY
 | W3 | 质量/任务/重试 | 失败可定位、可重跑 |
 | W4 | 分钟/指数/API | 查询接口可用 |
 
-详细里程碑勾选见 [PHASE2-MILESTONES.md](../../requirements/PHASE2-MILESTONES.md)。
+阶段验收勾选见 [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) §10.5。
 
 ---
 

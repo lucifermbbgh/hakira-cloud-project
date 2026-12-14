@@ -37,7 +37,7 @@ docs/
 │   ├── ARCHITECTURE.md
 │   ├── API-DOCUMENT.md
 │   ├── phase1/PHASE1-01..16-*-DESIGN.md
-│   └── phase2/PHASE2-01..06-*-DESIGN.md + PHASE2-MILESTONES.md
+│   └── phase2/PHASE2-01..06-*-DESIGN.md
 ├── detailed-design/              详细设计（19）
 ├── test/                         测试报告（19）
 ├── conventions/                  强制规范（5）
@@ -67,7 +67,6 @@ docs/
 | [V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md](requirements/V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md) | 链上存证、长期治理、M0–M4 里程碑 | 部分已取代 |
 | [VISUALIZATION-REQUIREMENTS.md](requirements/VISUALIZATION-REQUIREMENTS.md) | 前端页面、角色、数据需求 | 活跃 |
 | [DELIVERY-GATES.md](requirements/DELIVERY-GATES.md) | 后端→前端交接闸门（Gate A–D） | 活跃 |
-| [PHASE2-MILESTONES.md](requirements/PHASE2-MILESTONES.md) | 二期里程碑、开发/测试/验收勾选 | 活跃 |
 | [ACCOUNTING-READINESS.md](requirements/ACCOUNTING-READINESS.md) | 会计域设计/开发/测试/上线就绪度 | 活跃 |
 
 > V3 需求中：前端页面以 VISUALIZATION 为准；量化路线以 QUANT 为准；原 V3 排期文档已删除。
@@ -117,7 +116,7 @@ docs/
 | PHASE2-02 | 交易记账适配 | ✅ | [设计](design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ | [设计](design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
 | PHASE2-04 | 事件化 | ⬜ 设计待补 | — |
-| PHASE2-05 | 行情数据采集 | 🚧 M1：表/API/采集器骨架 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
+| PHASE2-05 | 行情数据采集 | 🚧 开发中：表/API/采集器骨架 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
 
 ---
