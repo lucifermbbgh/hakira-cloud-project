@@ -185,6 +185,12 @@ spring:
             - Path=/docs/task/v3/api-docs
           filters:
             - RewritePath=/docs/task/v3/api-docs, /v3/api-docs
+        - id: docs-workflow
+          uri: http://localhost:8085
+          predicates:
+            - Path=/docs/workflow/v3/api-docs
+          filters:
+            - RewritePath=/docs/workflow/v3/api-docs, /v3/api-docs
 
 # JWT configuration (for gateway validation)
 jwt:
@@ -206,3 +212,5 @@ springdoc:
         url: /docs/trade/v3/api-docs
       - name: task（批处理）
         url: /docs/task/v3/api-docs
+      - name: workflow（工作流）
+        url: /docs/workflow/v3/api-docs
