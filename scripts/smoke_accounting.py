@@ -119,6 +119,8 @@ def main():
         assert "hitCount" in result, result
 
     check("reconciliation run", check_reconciliation)
+    check("market instruments", lambda: data("/market/instruments?page=1&size=2"))
+    check("market jobs", lambda: data("/market/jobs?page=1&size=2"))
 
     if failures:
         print("SMOKE FAILED:", ", ".join(failures))
