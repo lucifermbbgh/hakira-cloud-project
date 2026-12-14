@@ -1,7 +1,7 @@
 # PHASE2-05 行情数据采集 — 设计文档
 
 > **版本：** v1.0 · 2026-12-14
-> **状态：** 设计确认中；开发未开始
+> **状态：** 设计已确认；开发未开始
 > **阶段：** PHASE2-05（交易域数据底座）
 > **模块：** 数据采集 + hakira-ledger-trade 查询接口
 > **关联：** [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) · [PHASE2-MILESTONES.md](../../requirements/PHASE2-MILESTONES.md)
