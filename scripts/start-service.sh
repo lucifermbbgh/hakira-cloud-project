@@ -14,6 +14,10 @@ shift 2
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT_DIR/logs" "$ROOT_DIR/logs/sentinel" "$ROOT_DIR/.runtime/home"
 
+# 本地开发统一用 127.0.0.1 注册，避免 DHCP/IP 变化导致网关连到旧地址。
+# Docker 部署不走此脚本，仍由容器网络自动选择 IP。
+export SPRING_CLOUD_NACOS_DISCOVERY_IP="${SPRING_CLOUD_NACOS_DISCOVERY_IP:-127.0.0.1}"
+
 exec env HOME="$ROOT_DIR/.runtime/home" \
   java \
   -Duser.home="$ROOT_DIR/.runtime/home" \
