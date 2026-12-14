@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v3.6 · 2026-12-13
+> **版本：** v3.7 · 2026-12-14
 > **状态：** 活跃
 > **结构：** 需求 / 总体设计 / 详细设计 / 测试 + 约定；Kimi 交接区单独保留
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -37,7 +37,7 @@ docs/
 │   ├── ARCHITECTURE.md
 │   ├── API-DOCUMENT.md
 │   ├── phase1/PHASE1-01..16-*-DESIGN.md
-│   └── phase2/PHASE2-01..06-*-DESIGN.md
+│   └── phase2/PHASE2-01..06-*-DESIGN.md + PHASE2-MILESTONES.md
 ├── detailed-design/              详细设计（19）
 ├── test/                         测试报告（19）
 ├── conventions/                  强制规范（5）
@@ -67,6 +67,7 @@ docs/
 | [V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md](requirements/V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md) | 链上存证、长期治理、M0–M4 里程碑 | 部分已取代 |
 | [VISUALIZATION-REQUIREMENTS.md](requirements/VISUALIZATION-REQUIREMENTS.md) | 前端页面、角色、数据需求 | 活跃 |
 | [DELIVERY-GATES.md](requirements/DELIVERY-GATES.md) | 后端→前端交接闸门（Gate A–D） | 活跃 |
+| [PHASE2-MILESTONES.md](requirements/PHASE2-MILESTONES.md) | 二期里程碑、开发/测试/验收勾选 | 活跃 |
 | [ACCOUNTING-READINESS.md](requirements/ACCOUNTING-READINESS.md) | 会计域设计/开发/测试/上线就绪度 | 活跃 |
 
 > V3 需求中：前端页面以 VISUALIZATION 为准；量化路线以 QUANT 为准；原 V3 排期文档已删除。
@@ -115,9 +116,9 @@ docs/
 | PHASE2-01 | 交易模拟器 | 🚧 AkShare 待接 | [设计](design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
 | PHASE2-02 | 交易记账适配 | ✅ | [设计](design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ | [设计](design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
-| PHASE2-04 | 事件化 | ⬜ 预留 | 设计待补 |
-| PHASE2-05 | 行情/数据/信号 | ⬜ 预留 | 设计待补 |
-| PHASE2-06 | 组合与风控 | ⬜ 预留 | 设计待补 |
+| PHASE2-04 | 事件化 | ⬜ 设计待补 | — |
+| PHASE2-05 | 行情数据采集 | 🟡 设计完成，开发未开始 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
+| PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
 
 ---
 
@@ -144,6 +145,7 @@ docs/
 | PHASE2-01 | 交易模拟器 | [详细设计](detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) |
 | PHASE2-02 | 交易记账适配 | [详细设计](detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md) |
 | PHASE2-03 | 审计规则 | [详细设计](detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) |
+| PHASE2-05 | 行情数据采集 | [详细设计](detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
 
 ---
 
@@ -170,6 +172,7 @@ docs/
 | PHASE2-01 | 交易模拟器 | [测试报告](test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md) |
 | PHASE2-02 | 交易记账适配 | [测试报告](test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
 | PHASE2-03 | 审计规则 | [测试报告](test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
+| PHASE2-05 | 行情数据采集 | [测试计划](test/phase2/PHASE2-05-MARKET-DATA-TEST-REPORT.md)（未执行） |
 
 ---
 

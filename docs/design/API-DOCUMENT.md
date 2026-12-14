@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.18 · 2026-12-12
+> **版本：** v3.19 · 2026-12-14
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -338,20 +338,21 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 ## 5. OpenAPI / Swagger 方案
 
-**状态：✅ 已落地（2026-12-08）**——springdoc 2.3.0 已接入 entry / stock / trade / gateway。
+**状态：✅ 已落地（2026-12-14）**——springdoc 已接入 auth / entry / stock / trade / task / workflow / gateway；网关聚合 6 组。
 
 ### 5.1 访问入口
 
 | 入口 | 地址 | 说明 |
 |------|------|------|
-| **聚合 UI（推荐）** | `http://localhost:9000/swagger-ui.html` | 右上角切换 entry / stock / trade |
+| **Swagger UI（聚合，推荐）** | `http://localhost:9000/swagger-ui.html` | 6 分组：auth / entry / stock / trade / task / workflow |
 | 网关 OpenAPI | `http://localhost:9000/v3/api-docs` | 网关自身 |
+| **Knife4j（增强，按服务）** | `http://localhost:9020/doc.html`、`http://localhost:9040/doc.html` | 中文界面/调试；网关不聚合 Knife4j |
 | entry 文档 | `http://localhost:9000/docs/entry/v3/api-docs` | 代理到 9020 |
 | stock 文档 | `http://localhost:9000/docs/stock/v3/api-docs` | 代理到 9030 |
 | trade 文档 | `http://localhost:9000/docs/trade/v3/api-docs` | 代理到 9040 |
-| auth 文档 | `http://localhost:9000/docs/auth/v3/api-docs` | 代理到 9010（4 个路径） |
-| 直连 UI | `http://localhost:9010/9020/9030/9040/swagger-ui/index.html` | 各服务自带 |
-| **Knife4j（增强）** | `http://localhost:9020/doc.html` 等 | 已升级 4.5.0，中文界面/调试 |
+| auth 文档 | `http://localhost:9000/docs/auth/v3/api-docs` | 代理到 9010（10 个路径） |
+| task 文档 | `http://localhost:9000/docs/task/v3/api-docs` | 代理到 8086 |
+| workflow 文档 | `http://localhost:9000/docs/workflow/v3/api-docs` | 代理到 8085 |
 
 ### 5.2 约定
 
@@ -391,3 +392,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.16 | 2026-12-12 | 新增 quant-cas-v1 XLSX 模板渲染接口 |
 | v3.17 | 2026-12-12 | 预算查询分页；报表导出审计查询 |
 | v3.18 | 2026-12-12 | 报表渲染覆盖率接口；numbered 行零填充 |
+| v3.19 | 2026-12-14 | 补 workflow 文档分组；记录 Swagger/Knife4j 入口 |

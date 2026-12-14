@@ -1,7 +1,8 @@
 # PHASE2-01 交易模拟器 — 设计文档
 
 > **版本：** v1.0 · 2026-12-07
-> **阶段：** PHASE2-01· **状态：** 🚧 进行中（合成行情验证完成，AkShare 待接）
+> **阶段：** PHASE2-01
+> **状态：** 🚧 进行中（合成行情验证完成，AkShare 待接）
 > **关联：** [交易路线](../../requirements/QUANT-TRADING-ROADMAP.md) · [详细设计](../../detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试报告](../../test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md)
 
 ---

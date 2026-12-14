@@ -1,6 +1,6 @@
 # 账簿系统 — A股交易闭环与量化路线（v1.0）
 
-> **版本：** v1.0 · 2026-12-07
+> **版本：** v1.1 · 2026-12-14
 > **范围：** 本阶段只做 **A 股（含 ETF）二级市场**；加密货币 / 外汇**只记录、不开发**，仅预留扩展字段
 > **目标：** 用自建薄模拟器打通「成交 → 记账 → 对账 → 审计」闭环，为长期自用量化平台打底
 > **关联：** [V3 需求](V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md) · [待推进清单](PENDING-WORK-CHECKLIST.md) · [命名约定](../conventions/NAMING-CONVENTIONS.md)
@@ -188,30 +188,49 @@
 
 ## 10. 分期路线与排期
 
-> 起始：2026-12-08（W01）；春节 W10（2027-02-09）为假期，避开。
+> **2026-12-14 重排**：二期交易先做数据；范围限定 A 股/ETF，存储先用 MySQL。里程碑勾选统一见 [PHASE2-MILESTONES.md](PHASE2-MILESTONES.md)。
 
-| 阶段 | 周次 | 日期 | 交付物 | 验收 |
-|------|------|------|--------|------|
-| **PHASE2-01模拟器** | W01–W02 | 12-08 ~ 12-21 | 标的配置、撮合、费用、T+1、账户/持仓、blotter.csv + events.jsonl | 100 笔成交：现金/持仓自洽，边界场景（涨跌停、部分成交）正确拒绝或成交<br>📄 [设计](../design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md) |
+### 10.1 执行顺序
 
-> **PHASE2-03 进展（2026-12-07）**：8 条规则 + 三张表（audit_rule/finding/run）已落地；干净数据命中 0，注入 4 类异常全部检出，重复跑批幂等，处置接口可用，定时任务 5 分钟自动执行。详见 [测试报告](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md)。
+| 顺序 | 阶段 | 周次 | 日期 | 交付物 | 状态 |
+|---:|------|------|------|--------|------|
+| 1 | PHASE2-05 行情数据采集 | W1–W4 | 12-15 ~ 01-09 | 标的/日历/日线/复权/质量/查询 API | 🟡 设计完成 |
+| 2 | PHASE2-04 事件化 | W5 | 01-12 ~ 01-16 | outbox、事件重放、幂等消费 | ⬜ 设计待补 |
+| 3 | PHASE2-01 模拟器接真实行情 | W6 | 01-19 ~ 01-23 | 真实行情回放、限价/部分成交 | 🚧 合成行情完成 |
+| 4 | PHASE2-06 组合与风控 | W7–W8 | 01-26 ~ 02-06 | 多标的组合、仓位、限额/止损 | ⬜ 设计待补 |
+| 5 | 信号 / 区块链 | 待排 | — | 因子、信号、存证 | ⬜ 后续 |
 
-> **PHASE2-02 进展（2026-12-07）**：模块 `hakira-ledger-trade` 完成；dev 9040 / uat 9041 双库回放 118 笔，借贷平衡、三项对账差额 0、重复回放 118 笔全部幂等。详见 [测试报告](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md)。
+> PHASE2-02 交易记账、PHASE2-03 审计规则已提前完成，不重复排期。
 
-> **进展（2026-12-07）**：交易域 7 张表已建（`file/phase18_trade.sql`）；模拟器核心完成（`trade-sim/`），合成行情 **118 笔成交**，现金/权益恒等式差额 **0.00**，4 项规则单测通过。**待办**：接 AkShare 真实行情、限价单与部分成交。 |
-| **PHASE2-02记账闭环** | W03–W04 | 12-22 ~ 01-04 | `hakira-ledger-trade` 模块、成交→凭证、幂等、对账报告 | 100 笔全记账；借贷平衡；持仓/成本/现金/已实现盈亏差异 = 0<br>📄 [设计](../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
-| **PHASE2-03审计规则** | W05 | 01-05 ~ 01-11 | 8 条规则（先 SQL）、异常报告、audit_log 关联 | 人为制造 8 类异常均能检出<br>📄 [设计](../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
-| **PHASE2-04事件化** | W06 | 01-12 ~ 01-18 | outbox + 重放 + 幂等消费 | 重放 10 次，账簿结果不变 |
-| **PHASE2-05数据与信号** | W07–W09 | 01-19 ~ 02-08 | 行情接入（AkShare）、Parquet/DuckDB 数据层、简单策略、信号表 | 一天自动跑通：信号→订单→成交→凭证→对账 |
-| **PHASE2-06组合与风控** | W11–W12 | 02-16 ~ 03-01 | 多标的组合、仓位管理、限额/止损、停牌处理 | 组合净值曲线 + 风险指标 + 每日对账 |
+### 10.2 阶段出口
 
-**里程碑**：
-- **M-1（01-04）** 记账闭环验证通过 ← **核心决策点**
-- **M-2（01-18）** 可审计、可重放
-- **M-3（02-08）** 信号驱动全自动
-- **M-4（03-01）** 组合化
+| 阶段 | 出口标准 |
+|------|---------|
+| PHASE2-05 | 日线覆盖率 ≥ 99%；重复/OHLC 违规 0；任务可重跑；查询 API 可用 |
+| PHASE2-04 | 事件重放 10 次账簿结果不变 |
+| PHASE2-01 | 真实行情回放一周，现金/持仓/权益差额 0 |
+| PHASE2-06 | 组合净值曲线 + 风险指标 + 每日对账 |
 
-**总工期**：约 12 周（含春节假期）。
+### 10.3 文档索引
+
+| 阶段 | 设计 | 详细设计 | 测试报告 |
+|------|------|---------|---------|
+| PHASE2-01 | [设计](../design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) | [详设](../detailed-design/phase2/PHASE2-01-TRADE-SIMULATOR-DETAILED-DESIGN.md) | [测试](../test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md) |
+| PHASE2-02 | [设计](../design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) | [详设](../detailed-design/phase2/PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md) | [测试](../test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
+| PHASE2-03 | [设计](../design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) | [详设](../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) | [测试](../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
+| PHASE2-05 | [设计](../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) | [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) | 开发后补 |
+
+### 10.4 总工期
+
+| 阶段 | 周数 |
+|------|------|
+| PHASE2-05 数据采集 | 4 周 |
+| PHASE2-04 事件化 | 1 周 |
+| PHASE2-01 真实行情 | 1 周 |
+| PHASE2-06 组合/风控 | 2 周 |
+| 小计 | 8 周 |
+
+信号、区块链另排；春节假期顺延。
 
 ---
 
@@ -233,3 +252,4 @@
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | v1.0 | 2026-12-07 | 首版：确定 A 股范围、自建模拟器、PHASE2-01–06 路线与 12 周排期 |
+| v1.1 | 2026-12-14 | 数据先行重排；A股/ETF + MySQL；修复排期表格 |

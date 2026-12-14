@@ -94,7 +94,7 @@ for phase in phase1 phase2; do
   for n in $(find docs/design/$phase docs/detailed-design/$phase docs/test/$phase -name 'PHASE*.md' 2>/dev/null \
     | sed -E 's/.*(PHASE[12]-[0-9]+)-.*/\1/' | sort -u); do
     cnt=$(find docs/design/$phase docs/detailed-design/$phase docs/test/$phase -name "$n-*.md" | wc -l | tr -d ' ')
-    [ "$cnt" -ne 3 ] && warn "$n 文档数量为 $cnt（期望 3）"
+    [ "$cnt" -ne 3 ] && warn "$n 文档数量为 ${cnt}（期望 3）"
   done
 done
 

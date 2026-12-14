@@ -1,0 +1,180 @@
+# PHASE2-05 行情数据采集 — 设计文档
+
+> **版本：** v1.0 · 2026-12-14
+> **状态：** 设计确认中；开发未开始
+> **阶段：** PHASE2-05（交易域数据底座）
+> **模块：** 数据采集 + hakira-ledger-trade 查询接口
+> **关联：** [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) · [PHASE2-MILESTONES.md](../../requirements/PHASE2-MILESTONES.md)
+
+---
+
+## 一、总体目标
+
+> **先建立 A 股/ETF 可复现的行情数据底座，再让模拟交易、信号和组合风控使用同一份数据。**
+
+PHASE2-05 的第一交付不是策略，而是：
+
+1. 标的、交易日历、日线、复权因子可重复采集；
+2. 数据质量可检查、失败可重试、批次可追溯；
+3. 查询接口可供后续模拟器/策略/前端使用；
+4. 回放和回测不读取未来数据。
+
+### 当前范围
+
+| 维度 | 本期 |
+|---|---|
+| 市场 | A 股股票、场内 ETF（上交所/深交所） |
+| 数据 | 交易日历、标的、日线、复权因子、停牌/涨跌停状态 |
+| 扩展 | 沪深 300/常用 ETF 分钟线；指数行情 |
+| 数据源 | AkShare 主；Tushare 可选备用 |
+| 存储 | **MySQL 单库**（用户确认） |
+| 调度 | 采集 CLI + 本机定时任务；后续接 task 8086 |
+| 查询 | trade 服务提供只读接口 |
+
+### 非目标
+
+- 加密货币、外汇、期货、期权；
+- Tick / Level-2 / 高频；
+- 真实券商下单；
+- ClickHouse / Parquet / DuckDB / MinIO；
+- Flink / Spark 平台化；
+- 策略收益承诺。
+
+---
+
+## 二、数据分层
+
+```text
+AkShare / Tushare
+        │
+        ▼
+原始快照 raw snapshot（文件 + 批次号）
+        │
+        ▼
+标准化（代码/日期/单位/复权）
+        │
+        ▼
+MySQL market_* 表
+        │
+        ├─ 质量检查 / 任务状态
+        └─ trade 查询 API
+```
+
+原则：
+
+- 原始快照保留，标准化表可重建；
+- 原始价与复权因子分列，不把复权价当成交价；
+- 采集幂等：同一批次重复执行不产生重复行；
+- 数据质量失败不静默跳过，任务标记 FAILED。
+
+---
+
+## 三、MySQL 数据模型
+
+| 表 | 关键字段 | 说明 |
+|----|---------|------|
+| `market_instrument` | code, name, market, board, asset_type, list_date, delist_date, lot_size, tick_size, price_limit_pct, t_plus, status | 标的元数据 |
+| `market_calendar` | trade_date, prev_trade_date, next_trade_date, is_open | 交易日历 |
+| `market_daily_bar` | code, trade_date, open, high, low, close, pre_close, volume, amount, turnover_rate, trade_status | 未复权日线 |
+| `market_adjust_factor` | code, trade_date, factor, reason | 复权因子/除权除息 |
+| `market_minute_bar` | code, trade_date, bar_time, interval, open, high, low, close, volume, amount | 分钟线，先小范围 |
+| `market_index_bar` | index_code, trade_date, open, high, low, close, volume, amount | 指数日线 |
+| `market_collect_job` | job_id, job_type, data_date, status, batch_id, started_at, finished_at, error_msg | 采集任务 |
+| `market_dataset` | dataset_id, data_type, date_from, date_to, row_count, quality_status, created_at | 数据集版本 |
+| `market_quality_report` | batch_id, rule_code, severity, affected_rows, detail, created_at | 质量报告 |
+
+索引：
+
+- `market_daily_bar`：`UNIQUE(code, trade_date)`，`idx_trade_date`；
+- `market_minute_bar`：`UNIQUE(code, trade_date, bar_time, interval)`；
+- `market_calendar`：主键 `trade_date`；
+- `market_instrument`：主键 `code`，`idx_market_status`。
+
+---
+
+## 四、采集流程
+
+1. 读取交易日历，确定待采日期；
+2. 按标的/日期调用 AkShare；
+3. 原始响应写入 raw snapshot（JSON/CSV + hash）；
+4. 标准化字段，校验代码/日期/数值；
+5. 质量规则检查；
+6. 事务 upsert 到 MySQL；
+7. 写 `market_collect_job` 与 `market_quality_report`；
+8. 失败重试，超过阈值标记 FAILED 并保留错误。
+
+### 质量规则（第一版）
+
+| 规则 | 级别 | 处理 |
+|------|------|------|
+| 主键重复 | 高 | 拒绝批次 |
+| OHLC 逻辑违规 | 高 | 拒绝该行并报告 |
+| low > high / volume < 0 | 高 | 拒绝该行 |
+| 日历缺失 | 中 | 报告，停牌需解释 |
+| 复权因子为空 | 中 | 报告，不阻断原始价 |
+| 价格/成交额异常跳变 | 中 | 报告，人工确认 |
+| 标的退市/停牌 | 低 | 标记 trade_status |
+
+---
+
+## 五、查询接口（trade 服务）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/market/instruments?market=&type=&status=` | 标的列表 |
+| GET | `/market/calendar?start=&end=` | 交易日历 |
+| GET | `/market/bars/daily?code=&start=&end=&adjust=` | 日线，adjust=none/qfq/hfq |
+| GET | `/market/bars/minute?code=&tradeDate=&interval=` | 分钟线 |
+| GET | `/market/index/bars?code=&start=&end=` | 指数日线 |
+| GET | `/market/jobs?page=&size=` | 采集任务状态 |
+| GET | `/market/datasets?dataType=` | 数据集版本/质量 |
+
+约束：
+
+- 只读接口，先不做管理端写操作；
+- 分页参数明确，不用假分页；
+- 返回字段与 OpenAPI 一致，前端只经网关 9000。
+
+---
+
+## 六、里程碑
+
+| 里程碑 | 目标 | 开发 | 测试 | 验收 |
+|--------|------|:---:|:---:|:---:|
+| 1 元数据与日历 | 标的/日历/采集适配 | [ ] | [ ] | [ ] |
+| 2 日线与复权 | 2018 至今日线、复权因子 | [ ] | [ ] | [ ] |
+| 3 质量与调度 | 幂等、重试、质量报告 | [ ] | [ ] | [ ] |
+| 4 分钟/指数/API | 小范围分钟线、指数、查询接口 | [ ] | [ ] | [ ] |
+
+> 勾选规则见 [PHASE2-MILESTONES.md](../../requirements/PHASE2-MILESTONES.md)：只有测试报告和验收记录齐全才可标 `[x]`。
+
+---
+
+## 七、验收指标
+
+- 日线覆盖率 ≥ 99%，缺失可解释；
+- 重复主键 0，OHLC 违规 0；
+- 同一批次重跑结果一致；
+- 任一日线可追溯到 raw snapshot / batch_id；
+- 模拟器回放指定周不读取未来数据；
+- 日线单标的查询 < 500ms（本机 MySQL）。
+
+---
+
+## 八、风险
+
+| 风险 | 影响 | 应对 |
+|------|------|------|
+| AkShare 限频/字段变更 | 采集中断 | 重试、原始快照、适配层隔离 |
+| MySQL 分钟线膨胀 | 查询变慢 | 本期只做小范围；后续再评估列存 |
+| 复权价误用 | 记账/回测错 | 原始价、复权因子分离 |
+| 退市/停牌缺失 | 回测存活偏差 | 标的表保留 delist/status |
+| 定时任务漏跑 | 数据缺口 | 任务表 + 日历补偿 + 告警 |
+
+---
+
+## 九、变更记录
+
+| 版本 | 日期 | 变更 |
+|------|------|------|
+| v1.0 | 2026-12-14 | 首版：确定 A 股/ETF、MySQL、数据先行、四个里程碑 |
