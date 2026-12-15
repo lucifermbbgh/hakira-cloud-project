@@ -75,15 +75,25 @@ public interface MarketDataMapper {
     @Select("SELECT asset_type FROM market_instrument WHERE code = #{code}")
     String instrumentAssetType(@Param("code") String code);
 
+    @Select("SELECT name FROM market_instrument WHERE code = #{code}")
+    String instrumentName(@Param("code") String code);
+
+    @Select("SELECT index_name FROM market_index WHERE index_code = #{code}")
+    String indexName(@Param("code") String code);
+
     @Select("SELECT trade_date AS tradeDate, factor, cum_dividend AS cumDividend, reason " +
             "FROM market_adjust_factor WHERE code = #{code} ORDER BY trade_date")
     List<MarketFactorEvent> adjustFactors(@Param("code") String code);
 
-    @Select("SELECT job_id AS jobId, job_type AS jobType, data_date AS dataDate, status, " +
-            "batch_id AS batchId, target_code AS targetCode, fetched_rows AS fetchedRows, " +
-            "inserted_rows AS insertedRows, " +
-            "started_at AS startedAt, finished_at AS finishedAt, error_msg AS errorMsg " +
-            "FROM market_collect_job ORDER BY job_id DESC LIMIT #{offset}, #{size}")
+    @Select("SELECT j.job_id AS jobId, j.job_type AS jobType, j.data_date AS dataDate, j.status AS status, " +
+            "j.batch_id AS batchId, j.target_code AS targetCode, " +
+            "CASE WHEN j.job_type = 'INDEX' THEN ix.index_name ELSE mi.name END AS targetName, " +
+            "j.fetched_rows AS fetchedRows, j.inserted_rows AS insertedRows, " +
+            "j.started_at AS startedAt, j.finished_at AS finishedAt, j.error_msg AS errorMsg " +
+            "FROM market_collect_job j " +
+            "LEFT JOIN market_instrument mi ON mi.code = j.target_code " +
+            "LEFT JOIN market_index ix ON ix.index_code = j.target_code " +
+            "ORDER BY j.job_id DESC LIMIT #{offset}, #{size}")
     List<MarketJobItem> jobs(@Param("offset") int offset, @Param("size") int size);
 
     @Select("SELECT COUNT(*) FROM market_collect_job")

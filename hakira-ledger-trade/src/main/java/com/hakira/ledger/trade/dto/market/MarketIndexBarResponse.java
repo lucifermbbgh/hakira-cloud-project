@@ -15,6 +15,9 @@ public class MarketIndexBarResponse {
     @Schema(description = "指数代码", example = "000300")
     private String code;
 
+    @Schema(description = "指数名称（来自 market_index；未知为空）", example = "沪深300")
+    private String name;
+
     @Schema(description = "指数日线列表（按交易日升序）")
     private List<MarketIndexBarItem> items;
 }

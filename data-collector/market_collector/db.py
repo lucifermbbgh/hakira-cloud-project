@@ -228,6 +228,19 @@ class MarketDb:
             raise
         return len(values)
 
+    def upsert_index_meta(self, rows: Sequence[dict]) -> int:
+        """指数名称字典 upsert（market_index；查询接口返回中文名称用）。"""
+        if not rows:
+            return 0
+        sql = ("INSERT INTO market_index(index_code, index_name, market, category) "
+               "VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE index_name=VALUES(index_name), "
+               "market=VALUES(market), category=VALUES(category)")
+        values = [(r["index_code"], r["index_name"], r["market"], r.get("category")) for r in rows]
+        with self.conn.cursor() as cur:
+            cur.executemany(sql, values)
+        self.conn.commit()
+        return len(values)
+
     def upsert_index_bars(self, rows: Sequence[dict], batch_id: str) -> int:
         """写入指数日线（幂等 upsert）。rows 含 index_code。"""
         if not rows:

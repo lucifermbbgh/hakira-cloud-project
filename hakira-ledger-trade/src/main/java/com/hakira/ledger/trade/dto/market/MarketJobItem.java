@@ -33,6 +33,9 @@ public class MarketJobItem {
     @Schema(description = "按标的采集时的标的代码", example = "600000")
     private String targetCode;
 
+    @Schema(description = "标的/指数中文名称（股票/ETF 取 market_instrument，指数取 market_index）", example = "浦发银行")
+    private String targetName;
+
     @Schema(description = "源返回行数", example = "2191")
     private Integer fetchedRows;
 

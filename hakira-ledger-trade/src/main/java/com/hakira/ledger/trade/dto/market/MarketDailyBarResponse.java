@@ -15,6 +15,9 @@ public class MarketDailyBarResponse {
     @Schema(description = "标的代码", example = "600000")
     private String code;
 
+    @Schema(description = "标的名称（来自 market_instrument；未知标的为空）", example = "浦发银行")
+    private String name;
+
     @Schema(description = "复权方式：none=不复权 / qfq=前复权 / hfq=后复权", example = "hfq")
     private String adjust;
 

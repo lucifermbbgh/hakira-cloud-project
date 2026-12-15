@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.25 · 2026-12-15
+> **版本：** v3.26 · 2026-12-15
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -270,8 +270,8 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/account?accountId= | 账户总览（现金+市值=总权益） |
 | GET | /trade/instruments | 标的字典（前端下拉） |
 | GET | /trade/accounts | 模拟账户字典 |
-| GET | /trade/fills?page=&size=&code=&side=&fromDate=&toDate= | 成交流水（分页） |
-| GET | /trade/orders?page=&size= | 委托流水（分页） |
+| GET | /trade/fills?page=&size=&code=&side=&fromDate=&toDate= | 成交流水（分页；含 code 对应的中文 name） |
+| GET | /trade/orders?page=&size= | 委托流水（分页；含 code 对应的中文 name） |
 | GET | /trade/pnl/daily?fromDate=&toDate= | 已实现盈亏日序列 |
 | GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
@@ -280,10 +280,10 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /trade/outbox/replay/{eventId} | 按 eventId 重放（重置 NEW 并立即投递；entry 幂等不重复记账） |
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
-| GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,adjust,items}） |
-| GET | /market/bars/minute?code=&tradeDate=&interval= | 分钟线（interval=1/5/15/30/60，默认 5；tradeDate 省略取最近交易日；返回 {code,tradeDate,interval,items}） |
-| GET | /market/index/bars?code=&start=&end= | 指数日线（8 个常用指数；返回 {code,items}） |
-| GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode） |
+| GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,name,adjust,items}） |
+| GET | /market/bars/minute?code=&tradeDate=&interval= | 分钟线（interval=1/5/15/30/60，默认 5；tradeDate 省略取最近交易日；返回 {code,name,tradeDate,interval,items}） |
+| GET | /market/index/bars?code=&start=&end= | 指数日线（8 个常用指数；返回 {code,name,items}；指数名称来自 market_index） |
+| GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode 与 targetName） |
 | GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
 > 交易事件说明（PHASE2-04，2026-12-15）：`POST /trade/fills` 响应新增 `status`（ACCEPTED/BOOKED）；凭证由 entry 消费 Kafka `trade-events` 异步生成（幂等键 eventId + fillId），可在 `trade_voucher_link` / 重复投递 / `/trade/reconcile` 获取结果；`/trade/outbox/**` 为运维接口（Knife4j 分组「交易事件」）。
@@ -414,3 +414,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.23 | 2026-12-15 | 新增分钟线、指数日线查询接口；每日调度采集任务与数据集类型补充说明 |
 | v3.24 | 2026-12-15 | PHASE2-04 事件化：/trade/fills 异步受理语义、/trade/outbox relay/query/replay 接口 |
 | v3.25 | 2026-12-15 | /trade/outbox 查询参数 status 校验（仅 NEW/SENT/FAILED 或省略）与说明完善 |
+| v3.26 | 2026-12-15 | 返回中文名称：日线/分钟线/指数响应加 name；采集任务加 targetName；成交流水/委托流水加 name；新增 market_index 名称字典表 |

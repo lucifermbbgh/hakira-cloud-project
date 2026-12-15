@@ -1,6 +1,6 @@
 # PHASE2-05 行情数据采集 — 详细设计
 
-> **版本：** v1.2 · 2026-12-15
+> **版本：** v1.3 · 2026-12-15
 > **状态：** 日历/标的/日线/复权/分钟/指数/每日调度已实现并真实入库；待验收
 > **阶段：** PHASE2-05
 > **模块：** 数据采集 CLI + hakira-ledger-trade 查询接口
@@ -124,7 +124,7 @@ CREATE TABLE market_dataset (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-分钟线、指数、质量报告表按同一模式追加。DDL 以 `file/phase23_market_data.sql` 为准；v1.1 新增 `market_adjust_factor.cum_dividend` 与 `market_collect_job.target_code`（dev/uat 已同步 ALTER）。
+分钟线、指数、质量报告表按同一模式追加。v1.3 新增 `market_index(index_code PK, index_name, market, category)`（`file/phase25_market_names.sql`，`sync-index` 时由采集器 upsert）；日线/分钟线/指数查询响应加 `name`，任务列表加 `targetName`（INDEX 取指数名、其余取标的名称）。DDL 以 `file/phase23_market_data.sql` 为准；v1.1 新增 `market_adjust_factor.cum_dividend` 与 `market_collect_job.target_code`（dev/uat 已同步 ALTER）。
 
 ---
 
@@ -308,3 +308,4 @@ python -m market_collector sync-minute --interval 5 --workers 3
 | v1.0 | 2026-12-14 | 首版详细设计：目录、DDL、幂等、AkShare、API、测试 |
 | v1.1 | 2026-12-15 | 日线/复权实现细节：实际接口与回退、批次与续采、DDL 两列、复权查询口径、测试项 |
 | v1.2 | 2026-12-15 | 分钟线/指数查询 API、每日调度脚本与结算日续采规则、测试项 |
+| v1.3 | 2026-12-15 | 名称字典 market_index 与响应 name/targetName 字段 |

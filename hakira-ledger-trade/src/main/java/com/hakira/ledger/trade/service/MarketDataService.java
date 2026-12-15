@@ -75,6 +75,7 @@ public class MarketDataService {
         List<MarketDailyBarItem> bars = marketDataMapper.dailyBars(code, from, to);
         MarketDailyBarResponse response = new MarketDailyBarResponse();
         response.setCode(code);
+        response.setName(marketDataMapper.instrumentName(code));
         response.setAdjust(mode);
         if ("none".equals(mode) || bars.isEmpty()) {
             response.setItems(bars);
@@ -189,6 +190,7 @@ public class MarketDataService {
         }
         MarketMinuteBarResponse response = new MarketMinuteBarResponse();
         response.setCode(code);
+        response.setName(marketDataMapper.instrumentName(code));
         response.setInterval(period);
         LocalDate date;
         if (tradeDate != null && !tradeDate.isBlank()) {
@@ -216,6 +218,7 @@ public class MarketDataService {
         }
         MarketIndexBarResponse response = new MarketIndexBarResponse();
         response.setCode(code);
+        response.setName(marketDataMapper.indexName(code));
         response.setItems(marketDataMapper.indexBars(code, from, to));
         return response;
     }

@@ -1,6 +1,6 @@
 # PHASE2-05 行情数据采集 — 设计文档
 
-> **版本：** v1.2 · 2026-12-15
+> **版本：** v1.3 · 2026-12-15
 > **状态：** 日历/标的/日线/复权/分钟/指数/每日调度已实现并真实入库；待验收
 > **阶段：** PHASE2-05（交易域数据底座）
 > **模块：** 数据采集 + hakira-ledger-trade 查询接口
@@ -82,6 +82,7 @@ MySQL market_* 表
 | `market_collect_job` | job_id, job_type, data_date, status, batch_id, target_code, started_at, finished_at, error_msg | 采集任务（日线按标的记一条） |
 | `market_dataset` | dataset_id, data_type, date_from, date_to, row_count, quality_status, created_at | 数据集版本（每次运行一条，结束回写 PASS/WARN/FAIL） |
 | `market_quality_report` | batch_id, rule_code, severity, affected_rows, detail, created_at | 质量报告 |
+| `market_index` | index_code, index_name, market, category | 指数元数据/名称字典（v1.3；8 个常用指数） |
 
 索引：
 
@@ -230,3 +231,4 @@ AkShare 1.20.x 的东财 push2 行情接口在批量采集时会快速限流（�
 | v1.0 | 2026-12-14 | 首版：确定 A 股/ETF、MySQL、数据先行、四个里程碑 |
 | v1.1 | 2026-12-15 | 日线/复权实现：多源回退、hfq.js 复权变更点、质量拒绝语义、断点续采 |
 | v1.2 | 2026-12-15 | 分钟线（沪深300+常用ETF，5分钟）、指数（8个）、每日调度（增量+脚本+结算日口径） |
+| v1.3 | 2026-12-15 | 新增 market_index 名称字典；日线/分钟线/指数响应与任务列表返回中文名称 |

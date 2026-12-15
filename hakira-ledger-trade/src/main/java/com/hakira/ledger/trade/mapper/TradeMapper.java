@@ -122,12 +122,14 @@ public interface TradeMapper {
     @Select("SELECT COALESCE(SUM(commission + stamp_duty + transfer_fee), 0) FROM trade_fill")
     BigDecimal totalFee();
 
-    @Select("SELECT p.code AS code, i.name AS name, p.qty_total AS quantity, " +
+    @Select("SELECT p.code AS code, COALESCE(mi.name, ti.name) AS name, p.qty_total AS quantity, " +
             "p.qty_available AS qtyAvailable, p.cost_amount AS costAmount, p.cost_price AS costPrice, " +
             "p.last_price AS lastPrice, " +
             "ROUND(p.qty_total * COALESCE(p.last_price, p.cost_price), 2) AS marketValue, " +
             "ROUND(p.qty_total * COALESCE(p.last_price, p.cost_price) - p.cost_amount, 2) AS unrealizedPnl " +
-            "FROM trade_position p LEFT JOIN trade_instrument i ON i.code = p.code ORDER BY p.code")
+            "FROM trade_position p " +
+            "LEFT JOIN trade_instrument ti ON ti.code = p.code " +
+            "LEFT JOIN market_instrument mi ON mi.code = p.code ORDER BY p.code")
     List<Map<String, Object>> listPositions();
 
     @Select("SELECT account_id AS accountId, name, initial_cash AS initialCash, " +
@@ -163,15 +165,19 @@ public interface TradeMapper {
     long countFills(@Param("code") String code, @Param("side") String side,
                     @Param("fromDate") String fromDate, @Param("toDate") String toDate);
 
-    @Select("<script>SELECT fill_id AS fillId, order_id AS orderId, account_id AS accountId, code, side, " +
-            "price, qty, amount, cost_basis AS costBasis, commission, stamp_duty AS stampDuty, " +
-            "transfer_fee AS transferFee, trade_date AS tradeDate, trade_time AS tradeTime " +
-            "FROM trade_fill WHERE 1=1" +
-            "<if test='code != null and code != \"\"'> AND code = #{code}</if>" +
-            "<if test='side != null and side != \"\"'> AND side = #{side}</if>" +
-            "<if test='fromDate != null and fromDate != \"\"'> AND trade_date &gt;= #{fromDate}</if>" +
-            "<if test='toDate != null and toDate != \"\"'> AND trade_date &lt;= #{toDate}</if>" +
-            " ORDER BY trade_date DESC, fill_id DESC LIMIT #{offset}, #{size}</script>")
+    @Select("<script>SELECT f.fill_id AS fillId, f.order_id AS orderId, f.account_id AS accountId, " +
+            "f.code AS code, COALESCE(mi.name, ti.name) AS name, f.side AS side, " +
+            "f.price AS price, f.qty AS qty, f.amount AS amount, f.cost_basis AS costBasis, " +
+            "f.commission AS commission, f.stamp_duty AS stampDuty, f.transfer_fee AS transferFee, " +
+            "f.trade_date AS tradeDate, f.trade_time AS tradeTime " +
+            "FROM trade_fill f " +
+            "LEFT JOIN market_instrument mi ON mi.code = f.code " +
+            "LEFT JOIN trade_instrument ti ON ti.code = f.code WHERE 1=1" +
+            "<if test='code != null and code != \"\"'> AND f.code = #{code}</if>" +
+            "<if test='side != null and side != \"\"'> AND f.side = #{side}</if>" +
+            "<if test='fromDate != null and fromDate != \"\"'> AND f.trade_date &gt;= #{fromDate}</if>" +
+            "<if test='toDate != null and toDate != \"\"'> AND f.trade_date &lt;= #{toDate}</if>" +
+            " ORDER BY f.trade_date DESC, f.fill_id DESC LIMIT #{offset}, #{size}</script>")
     List<Map<String, Object>> pageFills(@Param("code") String code, @Param("side") String side,
                                         @Param("fromDate") String fromDate, @Param("toDate") String toDate,
                                         @Param("offset") int offset, @Param("size") int size);
@@ -179,9 +185,14 @@ public interface TradeMapper {
     @Select("SELECT COUNT(*) FROM trade_order")
     long countOrders();
 
-    @Select("SELECT order_id AS orderId, account_id AS accountId, code, side, order_type AS orderType, " +
-            "qty, filled_qty AS filledQty, status, trade_date AS tradeDate, create_time AS createTime " +
-            "FROM trade_order ORDER BY trade_date DESC, order_id DESC LIMIT #{offset}, #{size}")
+    @Select("SELECT o.order_id AS orderId, o.account_id AS accountId, o.code AS code, " +
+            "COALESCE(mi.name, ti.name) AS name, o.side AS side, o.order_type AS orderType, " +
+            "o.qty AS qty, o.filled_qty AS filledQty, o.status AS status, " +
+            "o.trade_date AS tradeDate, o.create_time AS createTime " +
+            "FROM trade_order o " +
+            "LEFT JOIN market_instrument mi ON mi.code = o.code " +
+            "LEFT JOIN trade_instrument ti ON ti.code = o.code " +
+            "ORDER BY o.trade_date DESC, o.order_id DESC LIMIT #{offset}, #{size}")
     List<Map<String, Object>> pageOrders(@Param("offset") int offset, @Param("size") int size);
 
     @Select("SELECT trade_date AS tradeDate, " +

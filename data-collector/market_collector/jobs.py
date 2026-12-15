@@ -261,7 +261,17 @@ def sync_daily(db: MarketDb, source: AkShareSource, *, start: str = "2018-01-01"
     stats["elapsed_seconds"] = round((datetime.now() - started).total_seconds(), 1)
     return stats
 
-DEFAULT_INDEX_CODES = ["000001", "399001", "399006", "000300", "000905", "000852", "000688", "000016"]
+DEFAULT_INDEXES = [
+    {"code": "000001", "name": "上证指数", "market": "SSE", "category": "综合指数"},
+    {"code": "399001", "name": "深证成指", "market": "SZSE", "category": "综合指数"},
+    {"code": "399006", "name": "创业板指", "market": "SZSE", "category": "综合指数"},
+    {"code": "000300", "name": "沪深300", "market": "CSI", "category": "规模指数"},
+    {"code": "000905", "name": "中证500", "market": "CSI", "category": "规模指数"},
+    {"code": "000852", "name": "中证1000", "market": "CSI", "category": "规模指数"},
+    {"code": "000688", "name": "科创50", "market": "SSE", "category": "规模指数"},
+    {"code": "000016", "name": "上证50", "market": "SSE", "category": "规模指数"},
+]
+DEFAULT_INDEX_CODES = [x["code"] for x in DEFAULT_INDEXES]
 DEFAULT_MINUTE_ETFS = ["510300", "510050", "510500", "159915", "159919", "588000", "512880",
                        "512690", "159949", "512100"]
 
@@ -278,6 +288,9 @@ def sync_index(db: MarketDb, source: AkShareSource, *, codes: list[str] | None =
     first_day, _ = db.calendar_bounds(start, end)
     first_day = first_day or start
     last_day = settled_trading_day(db, end)
+    # 指数名称字典（market_index）随采集同步，供查询接口返回中文名称
+    db.upsert_index_meta([{"index_code": x["code"], "index_name": x["name"],
+                          "market": x["market"], "category": x["category"]} for x in DEFAULT_INDEXES])
     coverage = db.index_coverage() if resume else {}
     done = set()
     if resume:
