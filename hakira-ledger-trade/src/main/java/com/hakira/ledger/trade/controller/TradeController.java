@@ -3,11 +3,14 @@ package com.hakira.ledger.trade.controller;
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.FillEventRequest;
 import com.hakira.ledger.trade.service.TradeBookingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,6 +22,7 @@ import java.util.Map;
 /**
  * 交易记账接口
  */
+@Tag(name = "交易", description = "PHASE2-01/02 交易域：成交记账（幂等）、持仓、账户、成交流水、委托、盈亏、对账")
 @RestController
 @RequestMapping("/trade")
 @Slf4j
@@ -27,77 +31,94 @@ public class TradeController {
 
     private final TradeBookingService tradeBookingService;
 
-    /** 成交事件记账（幂等：fillId 重复投递返回原凭证） */
+    @Operation(summary = "成交事件记账（幂等）",
+            description = "提交一笔成交并生成借贷凭证。幂等键为 fillId：重复投递返回原凭证；请求头 X-User-Name 由网关从 JWT 注入并写入凭证操作人（直连缺省为 system）。")
     @PostMapping("/fills")
-    public Result<Map<String, Object>> book(@RequestBody FillEventRequest request,
-                                            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+    public Result<Map<String, Object>> book(
+            @RequestBody(description = "成交事件：fillId、side、code、price、qty、费用与交易日；fillId 必填且幂等")
+            @org.springframework.web.bind.annotation.RequestBody FillEventRequest request,
+            @Parameter(description = "操作人（由网关注入 X-User-Name，直连可省略）")
+            @RequestHeader(value = "X-User-Name", required = false) String operator) {
         log.info("收到成交事件: fillId={}, code={}, side={}", request.getFillId(), request.getCode(), request.getSide());
         return Result.returnSuccess(tradeBookingService.book(request, operator == null ? "system" : operator));
     }
 
-    /** 当前持仓 */
+    @Operation(summary = "当前持仓", description = "返回模拟账户当前持仓列表（含持仓数量、成本、市值与浮动盈亏；无行情时按成本价估值）。")
     @GetMapping("/positions")
     public Result<List<Map<String, Object>>> positions() {
         return Result.returnSuccess(tradeBookingService.positions());
     }
 
-    /** 账户总览（现金 + 市值 = 总权益） */
+    @Operation(summary = "账户总览", description = "返回指定账户的现金、持仓市值与总权益（现金 + 市值 = 总权益）。")
     @GetMapping("/account")
     public Result<Map<String, Object>> account(
+            @Parameter(description = "模拟账户 ID", example = "SIM-001")
             @RequestParam(value = "accountId", defaultValue = "SIM-001") String accountId) {
         return Result.returnSuccess(tradeBookingService.accountSummary(accountId));
     }
 
-    /** 对账明细（按标的对比持仓成本与 1101 账簿） */
+    @Operation(summary = "对账明细（按标的）", description = "按标的对比交易域持仓成本与账簿 1101 科目余额，返回差异明细。")
     @GetMapping("/reconcile/detail")
     public Result<Map<String, Object>> reconcileDetail(
+            @Parameter(description = "模拟账户 ID", example = "SIM-001")
             @RequestParam(value = "accountId", defaultValue = "SIM-001") String accountId) {
         return Result.returnSuccess(tradeBookingService.reconcileDetail(accountId));
     }
 
-    /** 成交流水（分页） */
+    @Operation(summary = "成交流水（分页）", description = "分页查询成交记录，可按标的、方向、日期区间过滤；按成交时间倒序。")
     @GetMapping("/fills")
     public Result<com.hakira.common.pojo.common.PageResult<Map<String, Object>>> fills(
+            @Parameter(description = "标的代码过滤", example = "600000")
             @RequestParam(value = "code", required = false) String code,
+            @Parameter(description = "方向过滤：BUY / SELL", example = "BUY")
             @RequestParam(value = "side", required = false) String side,
+            @Parameter(description = "起始交易日（含），yyyy-MM-dd", example = "2026-01-01")
             @RequestParam(value = "fromDate", defaultValue = "2000-01-01") String fromDate,
+            @Parameter(description = "结束交易日（含），yyyy-MM-dd", example = "2026-12-31")
             @RequestParam(value = "toDate", defaultValue = "2100-01-01") String toDate,
+            @Parameter(description = "页码，从 1 开始", example = "1")
             @RequestParam(value = "page", defaultValue = "1") int page,
+            @Parameter(description = "每页条数，1-200", example = "20")
             @RequestParam(value = "size", defaultValue = "20") int size) {
         return Result.returnSuccess(tradeBookingService.fills(code, side, fromDate, toDate, page, size));
     }
 
-    /** 委托流水（分页） */
+    @Operation(summary = "委托流水（分页）", description = "分页查询委托记录，按时间倒序。")
     @GetMapping("/orders")
     public Result<com.hakira.common.pojo.common.PageResult<Map<String, Object>>> orders(
+            @Parameter(description = "页码，从 1 开始", example = "1")
             @RequestParam(value = "page", defaultValue = "1") int page,
+            @Parameter(description = "每页条数，1-200", example = "20")
             @RequestParam(value = "size", defaultValue = "20") int size) {
         return Result.returnSuccess(tradeBookingService.orders(page, size));
     }
 
-    /** 已实现盈亏日序列 */
+    @Operation(summary = "已实现盈亏日序列", description = "返回指定日期区间内每个交易日的已实现盈亏汇总。")
     @GetMapping("/pnl/daily")
     public Result<List<Map<String, Object>>> pnlDaily(
+            @Parameter(description = "起始日期，yyyy-MM-dd", example = "2026-01-01")
             @RequestParam(value = "fromDate", defaultValue = "2000-01-01") String fromDate,
+            @Parameter(description = "结束日期，yyyy-MM-dd", example = "2026-12-31")
             @RequestParam(value = "toDate", defaultValue = "2100-01-01") String toDate) {
         return Result.returnSuccess(tradeBookingService.pnlDaily(fromDate, toDate));
     }
 
-    /** 标的字典（前端下拉） */
+    @Operation(summary = "标的字典（前端下拉）", description = "返回交易域可交易的标的列表（代码、名称等）。")
     @GetMapping("/instruments")
     public Result<List<Map<String, Object>>> instruments() {
         return Result.returnSuccess(tradeBookingService.instruments());
     }
 
-    /** 模拟账户字典 */
+    @Operation(summary = "模拟账户字典", description = "返回模拟账户列表（账户 ID、名称等）。")
     @GetMapping("/accounts")
     public Result<List<Map<String, Object>>> accounts() {
         return Result.returnSuccess(tradeBookingService.accounts());
     }
 
-    /** 交易域与账簿对账 */
+    @Operation(summary = "交易域与账簿对账", description = "汇总对比交易域数据与账簿账务数据（如证券市值、现金、持仓成本），用于一致性对账。")
     @GetMapping("/reconcile")
     public Result<Map<String, Object>> reconcile(
+            @Parameter(description = "模拟账户 ID", example = "SIM-001")
             @RequestParam(value = "accountId", defaultValue = "SIM-001") String accountId) {
         return Result.returnSuccess(tradeBookingService.reconcile(accountId));
     }

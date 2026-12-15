@@ -3,6 +3,13 @@ package com.hakira.ledger.trade.service;
 import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.common.pojo.common.PageResult;
+import com.hakira.ledger.trade.dto.market.MarketCalendarItem;
+import com.hakira.ledger.trade.dto.market.MarketDailyBarItem;
+import com.hakira.ledger.trade.dto.market.MarketDailyBarResponse;
+import com.hakira.ledger.trade.dto.market.MarketDatasetItem;
+import com.hakira.ledger.trade.dto.market.MarketFactorEvent;
+import com.hakira.ledger.trade.dto.market.MarketInstrumentItem;
+import com.hakira.ledger.trade.dto.market.MarketJobItem;
 import com.hakira.ledger.trade.mapper.MarketDataMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -12,9 +19,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -35,9 +40,9 @@ public class MarketDataService {
 
     private final MarketDataMapper marketDataMapper;
 
-    public PageResult<Map<String, Object>> instruments(String market, String assetType,
-                                                        String status, String keyword,
-                                                        int page, int size) {
+    public PageResult<MarketInstrumentItem> instruments(String market, String assetType,
+                                                         String status, String keyword,
+                                                         int page, int size) {
         int p = Math.max(page, 1);
         int s = Math.min(Math.max(size, 1), 200);
         long total = marketDataMapper.instrumentCount(market, assetType, status, keyword);
@@ -45,11 +50,11 @@ public class MarketDataService {
                 total, p, s);
     }
 
-    public List<Map<String, Object>> calendar(String start, String end) {
+    public List<MarketCalendarItem> calendar(String start, String end) {
         return marketDataMapper.calendar(parseDate(start, "start"), parseDate(end, "end"));
     }
 
-    public Map<String, Object> dailyBars(String code, String start, String end, String adjust) {
+    public MarketDailyBarResponse dailyBars(String code, String start, String end, String adjust) {
         if (code == null || code.isBlank()) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "code 不能为空");
         }
@@ -62,20 +67,18 @@ public class MarketDataService {
         if (from.isAfter(to)) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "start 不能晚于 end");
         }
-        List<Map<String, Object>> bars = marketDataMapper.dailyBars(code, from, to);
-        List<Map<String, Object>> items;
+        List<MarketDailyBarItem> bars = marketDataMapper.dailyBars(code, from, to);
+        MarketDailyBarResponse response = new MarketDailyBarResponse();
+        response.setCode(code);
+        response.setAdjust(mode);
         if ("none".equals(mode) || bars.isEmpty()) {
-            items = bars;
+            response.setItems(bars);
         } else {
             String assetType = marketDataMapper.instrumentAssetType(code);
-            items = adjustBars(bars, marketDataMapper.adjustFactors(code),
-                    "ETF".equalsIgnoreCase(assetType), mode);
+            response.setItems(adjustBars(bars, marketDataMapper.adjustFactors(code),
+                    "ETF".equalsIgnoreCase(assetType), mode));
         }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("code", code);
-        result.put("adjust", mode);
-        result.put("items", items);
-        return result;
+        return response;
     }
 
     private LocalDate parseDate(String value, String name) {
@@ -86,104 +89,98 @@ public class MarketDataService {
         }
     }
 
-    private static class FactorEvent {
-        String date;
-        BigDecimal factor;
-        BigDecimal cumDividend;
-    }
-
-    private List<Map<String, Object>> adjustBars(List<Map<String, Object>> bars,
-                                                 List<Map<String, Object>> factorRows,
-                                                 boolean etf, String mode) {
-        List<FactorEvent> events = new ArrayList<>();
-        for (Map<String, Object> r : factorRows) {
-            FactorEvent e = new FactorEvent();
-            e.date = String.valueOf(r.get("tradeDate"));
-            e.factor = toDecimal(r.get("factor"));
-            e.cumDividend = toDecimal(r.get("cumDividend"));
-            events.add(e);
-        }
+    private List<MarketDailyBarItem> adjustBars(List<MarketDailyBarItem> bars,
+                                                List<MarketFactorEvent> events,
+                                                boolean etf, String mode) {
         BigDecimal latestFactor = null;
         BigDecimal latestDividend = null;
-        for (FactorEvent e : events) {
-            if (e.factor != null) {
-                latestFactor = e.factor;
+        for (MarketFactorEvent e : events) {
+            if (e.getFactor() != null) {
+                latestFactor = e.getFactor();
             }
-            if (e.cumDividend != null) {
-                latestDividend = e.cumDividend;
+            if (e.getCumDividend() != null) {
+                latestDividend = e.getCumDividend();
             }
         }
         boolean hfq = "hfq".equals(mode);
         BigDecimal effFactor = BigDecimal.ONE;
         BigDecimal effDividend = BigDecimal.ZERO;
         int cursor = -1;
-        List<Map<String, Object>> out = new ArrayList<>(bars.size());
-        for (Map<String, Object> bar : bars) {
-            String d = String.valueOf(bar.get("tradeDate"));
-            while (cursor + 1 < events.size() && events.get(cursor + 1).date.compareTo(d) <= 0) {
+        List<MarketDailyBarItem> out = new ArrayList<>(bars.size());
+        for (MarketDailyBarItem bar : bars) {
+            LocalDate d = bar.getTradeDate();
+            while (cursor + 1 < events.size() && !events.get(cursor + 1).getTradeDate().isAfter(d)) {
                 cursor++;
-                FactorEvent e = events.get(cursor);
-                if (e.factor != null) {
-                    effFactor = e.factor;
+                MarketFactorEvent e = events.get(cursor);
+                if (e.getFactor() != null) {
+                    effFactor = e.getFactor();
                 }
-                if (e.cumDividend != null) {
-                    effDividend = e.cumDividend;
+                if (e.getCumDividend() != null) {
+                    effDividend = e.getCumDividend();
                 }
             }
-            Map<String, Object> row = new LinkedHashMap<>(bar);
-            BigDecimal priceFactor;
+            MarketDailyBarItem row = copyOf(bar);
             if (etf) {
                 BigDecimal uLatest = latestDividend != null ? latestDividend : BigDecimal.ZERO;
                 // hfq: p + u_t；qfq: p - (u_latest - u_t)
                 BigDecimal delta = hfq ? effDividend : uLatest.subtract(effDividend);
-                for (String field : new String[]{"open", "high", "low", "close", "preClose"}) {
-                    BigDecimal raw = toDecimal(bar.get(field));
-                    if (raw != null) {
-                        row.put(field, scale(hfq ? raw.add(delta) : raw.subtract(delta)));
-                    }
-                }
-                row.put("cumDividend", effDividend);
+                row.setOpen(shift(row.getOpen(), delta, hfq));
+                row.setHigh(shift(row.getHigh(), delta, hfq));
+                row.setLow(shift(row.getLow(), delta, hfq));
+                row.setClose(shift(row.getClose(), delta, hfq));
+                row.setPreClose(shift(row.getPreClose(), delta, hfq));
+                row.setCumDividend(effDividend);
             } else {
                 BigDecimal fLatest = latestFactor != null ? latestFactor : BigDecimal.ONE;
-                priceFactor = hfq ? effFactor : effFactor.divide(fLatest, 10, RoundingMode.HALF_UP);
-                for (String field : new String[]{"open", "high", "low", "close", "preClose"}) {
-                    BigDecimal raw = toDecimal(bar.get(field));
-                    if (raw != null) {
-                        row.put(field, scale(raw.multiply(priceFactor)));
-                    }
-                }
-                row.put("adjustFactor", effFactor);
+                BigDecimal priceFactor = hfq ? effFactor
+                        : effFactor.divide(fLatest, 10, RoundingMode.HALF_UP);
+                row.setOpen(multiply(row.getOpen(), priceFactor));
+                row.setHigh(multiply(row.getHigh(), priceFactor));
+                row.setLow(multiply(row.getLow(), priceFactor));
+                row.setClose(multiply(row.getClose(), priceFactor));
+                row.setPreClose(multiply(row.getPreClose(), priceFactor));
+                row.setAdjustFactor(effFactor);
             }
             out.add(row);
         }
         return out;
     }
 
-    private BigDecimal toDecimal(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof BigDecimal bd) {
-            return bd;
-        }
-        try {
-            return new BigDecimal(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+    private MarketDailyBarItem copyOf(MarketDailyBarItem bar) {
+        MarketDailyBarItem row = new MarketDailyBarItem();
+        row.setCode(bar.getCode());
+        row.setTradeDate(bar.getTradeDate());
+        row.setOpen(bar.getOpen());
+        row.setHigh(bar.getHigh());
+        row.setLow(bar.getLow());
+        row.setClose(bar.getClose());
+        row.setPreClose(bar.getPreClose());
+        row.setVolume(bar.getVolume());
+        row.setAmount(bar.getAmount());
+        row.setTurnoverRate(bar.getTurnoverRate());
+        row.setTradeStatus(bar.getTradeStatus());
+        row.setBatchId(bar.getBatchId());
+        return row;
     }
 
-    private BigDecimal scale(BigDecimal value) {
-        return value.setScale(PRICE_SCALE, RoundingMode.HALF_UP);
+    private BigDecimal multiply(BigDecimal raw, BigDecimal factor) {
+        return raw == null ? null : raw.multiply(factor).setScale(PRICE_SCALE, RoundingMode.HALF_UP);
     }
 
-    public PageResult<Map<String, Object>> jobs(int page, int size) {
+    private BigDecimal shift(BigDecimal raw, BigDecimal delta, boolean plus) {
+        if (raw == null) {
+            return null;
+        }
+        return (plus ? raw.add(delta) : raw.subtract(delta)).setScale(PRICE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    public PageResult<MarketJobItem> jobs(int page, int size) {
         int p = Math.max(page, 1);
         int s = Math.min(Math.max(size, 1), 200);
         return PageResult.of(marketDataMapper.jobs((p - 1) * s, s), marketDataMapper.jobCount(), p, s);
     }
 
-    public List<Map<String, Object>> datasets(String dataType) {
+    public List<MarketDatasetItem> datasets(String dataType) {
         return marketDataMapper.datasets(dataType, 100);
     }
 }

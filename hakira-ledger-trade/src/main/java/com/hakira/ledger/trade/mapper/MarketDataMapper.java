@@ -1,15 +1,20 @@
 package com.hakira.ledger.trade.mapper;
 
+import com.hakira.ledger.trade.dto.market.MarketCalendarItem;
+import com.hakira.ledger.trade.dto.market.MarketDailyBarItem;
+import com.hakira.ledger.trade.dto.market.MarketDatasetItem;
+import com.hakira.ledger.trade.dto.market.MarketFactorEvent;
+import com.hakira.ledger.trade.dto.market.MarketInstrumentItem;
+import com.hakira.ledger.trade.dto.market.MarketJobItem;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 /**
- * PHASE2-05 行情数据只读查询（MySQL）。
+ * PHASE2-05 行情数据只读查询（MySQL）。返回类型为带 OpenAPI 描述的 DTO。
  */
 @Mapper
 public interface MarketDataMapper {
@@ -30,12 +35,12 @@ public interface MarketDataMapper {
             LIMIT #{offset}, #{size}
             </script>
             """)
-    List<Map<String, Object>> instruments(@Param("market") String market,
-                                          @Param("assetType") String assetType,
-                                          @Param("status") String status,
-                                          @Param("keyword") String keyword,
-                                          @Param("offset") int offset,
-                                          @Param("size") int size);
+    List<MarketInstrumentItem> instruments(@Param("market") String market,
+                                           @Param("assetType") String assetType,
+                                           @Param("status") String status,
+                                           @Param("keyword") String keyword,
+                                           @Param("offset") int offset,
+                                           @Param("size") int size);
 
     @Select("""
             <script>
@@ -56,29 +61,28 @@ public interface MarketDataMapper {
     @Select("SELECT trade_date AS tradeDate, prev_trade_date AS prevTradeDate, " +
             "next_trade_date AS nextTradeDate, is_open AS isOpen " +
             "FROM market_calendar WHERE trade_date BETWEEN #{start} AND #{end} ORDER BY trade_date")
-    List<Map<String, Object>> calendar(@Param("start") LocalDate start, @Param("end") LocalDate end);
+    List<MarketCalendarItem> calendar(@Param("start") LocalDate start, @Param("end") LocalDate end);
 
     @Select("SELECT code, trade_date AS tradeDate, open, high, low, close, pre_close AS preClose, " +
             "volume, amount, turnover_rate AS turnoverRate, trade_status AS tradeStatus, batch_id AS batchId " +
             "FROM market_daily_bar WHERE code = #{code} AND trade_date BETWEEN #{start} AND #{end} ORDER BY trade_date")
-    List<Map<String, Object>> dailyBars(@Param("code") String code,
-                                        @Param("start") LocalDate start,
-                                        @Param("end") LocalDate end);
+    List<MarketDailyBarItem> dailyBars(@Param("code") String code,
+                                       @Param("start") LocalDate start,
+                                       @Param("end") LocalDate end);
 
     @Select("SELECT asset_type FROM market_instrument WHERE code = #{code}")
     String instrumentAssetType(@Param("code") String code);
 
-    @Select("SELECT DATE_FORMAT(trade_date, '%Y-%m-%d') AS tradeDate, factor, " +
-            "cum_dividend AS cumDividend, reason " +
+    @Select("SELECT trade_date AS tradeDate, factor, cum_dividend AS cumDividend, reason " +
             "FROM market_adjust_factor WHERE code = #{code} ORDER BY trade_date")
-    List<Map<String, Object>> adjustFactors(@Param("code") String code);
+    List<MarketFactorEvent> adjustFactors(@Param("code") String code);
 
     @Select("SELECT job_id AS jobId, job_type AS jobType, data_date AS dataDate, status, " +
             "batch_id AS batchId, target_code AS targetCode, fetched_rows AS fetchedRows, " +
             "inserted_rows AS insertedRows, " +
             "started_at AS startedAt, finished_at AS finishedAt, error_msg AS errorMsg " +
             "FROM market_collect_job ORDER BY job_id DESC LIMIT #{offset}, #{size}")
-    List<Map<String, Object>> jobs(@Param("offset") int offset, @Param("size") int size);
+    List<MarketJobItem> jobs(@Param("offset") int offset, @Param("size") int size);
 
     @Select("SELECT COUNT(*) FROM market_collect_job")
     long jobCount();
@@ -96,5 +100,5 @@ public interface MarketDataMapper {
             LIMIT #{size}
             </script>
             """)
-    List<Map<String, Object>> datasets(@Param("dataType") String dataType, @Param("size") int size);
+    List<MarketDatasetItem> datasets(@Param("dataType") String dataType, @Param("size") int size);
 }
