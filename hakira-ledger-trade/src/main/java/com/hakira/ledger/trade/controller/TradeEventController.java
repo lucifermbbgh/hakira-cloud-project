@@ -38,15 +38,21 @@ public class TradeEventController {
         return Result.returnSuccess(tradeEventOutboxRelay.relay());
     }
 
-    @Operation(summary = "查询 outbox 事件",
-            description = "按状态过滤（NEW / SENT / FAILED）查看发件箱事件及其重试次数、最近失败原因（告警排查用）；按创建时间倒序，最多 200 条。")
+    @Operation(summary = "查询 outbox 事件（内部事件队列，正常为空）",
+            description = "查看交易事件发件箱 trade_event_outbox（成交受理时与业务同事务写入，relay 约 2 秒内投递 Kafka 后变为 SENT，属内部排障接口，不是业务数据）。"
+                    + "status 只接受 NEW（待投递）/ SENT（已投递）/ FAILED（超过重试上限，死信）；不传则返回最近事件（所有状态）；传入其他值返回 1000。"
+                    + "事件通常在数秒内变为 SENT，且排障后历史事件可能被清理，因此查询结果为空并不代表异常；按创建时间倒序，最多 200 条。")
     @GetMapping
     public Result<List<Map<String, Object>>> list(
-            @Parameter(description = "状态过滤：NEW=待投递 / SENT=已投递 / FAILED=超过重试上限", example = "FAILED")
+            @Parameter(description = "状态过滤：NEW=待投递 / SENT=已投递 / FAILED=超过重试上限（死信）；不传=全部状态；其他值返回 1000", example = "FAILED")
             @RequestParam(value = "status", required = false) String status,
             @Parameter(description = "最多返回条数，取值 1-200", example = "50")
             @RequestParam(value = "limit", defaultValue = "50") int limit) {
-        return Result.returnSuccess(tradeEventMapper.listEvents(status, Math.min(Math.max(limit, 1), 200)));
+        String normalized = status == null || status.isBlank() ? null : status.trim().toUpperCase();
+        if (normalized != null && !List.of("NEW", "SENT", "FAILED").contains(normalized)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "status 只支持 NEW/SENT/FAILED（省略则查询全部）");
+        }
+        return Result.returnSuccess(tradeEventMapper.listEvents(normalized, Math.min(Math.max(limit, 1), 200)));
     }
 
     @Operation(summary = "按 eventId 重放事件",

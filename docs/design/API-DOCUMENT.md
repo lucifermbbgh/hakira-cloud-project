@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.24 · 2026-12-15
+> **版本：** v3.25 · 2026-12-15
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -276,7 +276,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
 | POST | /trade/outbox/relay | 立即投递 outbox（NEW→Kafka；返回 scanned/sent/failed） |
-| GET | /trade/outbox?status=&limit= | 查询 outbox 事件（NEW/SENT/FAILED、重试与失败原因） |
+| GET | /trade/outbox?status=&limit= | 查询 outbox 事件（内部事件队列，status 仅支持 NEW/SENT/FAILED；不传=全部状态；非法值返回 1000） |
 | POST | /trade/outbox/replay/{eventId} | 按 eventId 重放（重置 NEW 并立即投递；entry 幂等不重复记账） |
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
@@ -413,3 +413,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.22 | 2026-12-15 | 行情/交易接口补齐 OpenAPI 注解（分组、接口说明、参数说明与示例）；行情响应改为带字段说明的 DTO |
 | v3.23 | 2026-12-15 | 新增分钟线、指数日线查询接口；每日调度采集任务与数据集类型补充说明 |
 | v3.24 | 2026-12-15 | PHASE2-04 事件化：/trade/fills 异步受理语义、/trade/outbox relay/query/replay 接口 |
+| v3.25 | 2026-12-15 | /trade/outbox 查询参数 status 校验（仅 NEW/SENT/FAILED 或省略）与说明完善 |
