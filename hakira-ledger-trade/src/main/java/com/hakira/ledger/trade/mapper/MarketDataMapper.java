@@ -65,8 +65,17 @@ public interface MarketDataMapper {
                                         @Param("start") LocalDate start,
                                         @Param("end") LocalDate end);
 
+    @Select("SELECT asset_type FROM market_instrument WHERE code = #{code}")
+    String instrumentAssetType(@Param("code") String code);
+
+    @Select("SELECT DATE_FORMAT(trade_date, '%Y-%m-%d') AS tradeDate, factor, " +
+            "cum_dividend AS cumDividend, reason " +
+            "FROM market_adjust_factor WHERE code = #{code} ORDER BY trade_date")
+    List<Map<String, Object>> adjustFactors(@Param("code") String code);
+
     @Select("SELECT job_id AS jobId, job_type AS jobType, data_date AS dataDate, status, " +
-            "batch_id AS batchId, fetched_rows AS fetchedRows, inserted_rows AS insertedRows, " +
+            "batch_id AS batchId, target_code AS targetCode, fetched_rows AS fetchedRows, " +
+            "inserted_rows AS insertedRows, " +
             "started_at AS startedAt, finished_at AS finishedAt, error_msg AS errorMsg " +
             "FROM market_collect_job ORDER BY job_id DESC LIMIT #{offset}, #{size}")
     List<Map<String, Object>> jobs(@Param("offset") int offset, @Param("size") int size);

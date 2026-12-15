@@ -25,5 +25,7 @@ printf '%s' "$LOGIN" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(
 call "/market/instruments?page=1&size=20"
 call "/market/calendar?start=$PERIOD_START&end=$PERIOD_END"
 call "/market/bars/daily?code=$CODE&start=$PERIOD_START&end=$PERIOD_END"
+call "/market/bars/daily?code=$CODE&start=$PERIOD_START&end=$PERIOD_END&adjust=hfq"
+call "/market/bars/daily?code=$CODE&start=$PERIOD_START&end=$PERIOD_END&adjust=qfq"
 call "/market/jobs?page=1&size=20"
 call "/market/datasets?dataType=DAILY"

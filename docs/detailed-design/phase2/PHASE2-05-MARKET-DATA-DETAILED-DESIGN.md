@@ -1,7 +1,7 @@
 # PHASE2-05 行情数据采集 — 详细设计
 
-> **版本：** v1.0 · 2026-12-14
-> **状态：** 设计已确认；日历/标的已真实入库，日线待开发
+> **版本：** v1.1 · 2026-12-15
+> **状态：** 日历/标的/日线/复权因子已实现并真实入库；待验收
 > **阶段：** PHASE2-05
 > **模块：** 数据采集 CLI + hakira-ledger-trade 查询接口
 > **上游：** [设计文档](../../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md)
@@ -11,20 +11,19 @@
 ## 一、模块与目录
 
 ```text
-data-collector/                 # Python 采集 CLI（新增）
-├── main.py
-├── sources/
-│   ├── akshare_source.py
-│   └── tushare_source.py       # 可选备用
-├── normalize.py
-├── quality.py
-├── db.py
-├── jobs/
-│   ├── sync_calendar.py
-│   ├── sync_instruments.py
-│   ├── sync_daily.py
-│   └── sync_minute.py
-└── tests/
+data-collector/
+├── market_collector/
+│   ├── __main__.py
+│   ├── cli.py            # sync-calendar / sync-instruments / sync-daily
+│   ├── config.py
+│   ├── db.py             # MySQL upsert / 任务 / 数据集 / 质量报告
+│   ├── jobs.py           # 任务编排（重试、回退、断点续采、并发取数）
+│   ├── normalize.py      # 日历/标的/日线标准化 + 复权上下文
+│   ├── quality.py        # 日线质量规则
+│   └── source.py         # AkShare 适配：日历/标的/日线多源回退/新浪 hfq.js
+├── tests/                # unittest（归一化/质量/解析/任务编排）
+└── raw/                  # 原始快照（gitignore）
+```
 
 hakira-ledger-trade/
 └── src/main/java/.../market/   # 查询 Controller/Service/Mapper
@@ -88,8 +87,9 @@ CREATE TABLE market_daily_bar (
 
 CREATE TABLE market_adjust_factor (
   code              varchar(16) NOT NULL,
-  trade_date        date        NOT NULL,
-  factor            decimal(20,10) NOT NULL,
+  trade_date        date        NOT NULL COMMENT '除权除息/分红生效日（变更点）',
+  factor            decimal(20,10) NOT NULL COMMENT '乘以后复权因子（股票）；ETF 恒为 1',
+  cum_dividend      decimal(20,10) NULL COMMENT '累计分红（ETF 加法复权）',
   reason            varchar(64) NULL,
   batch_id          varchar(64) NOT NULL,
   PRIMARY KEY (code, trade_date),
@@ -102,6 +102,7 @@ CREATE TABLE market_collect_job (
   data_date         date        NULL,
   status            varchar(16) NOT NULL,
   batch_id          varchar(64) NULL,
+  target_code       varchar(16) NULL COMMENT '按标的采集时的代码（日线）',
   started_at        datetime    NULL,
   finished_at       datetime    NULL,
   error_msg         varchar(500) NULL,
@@ -123,7 +124,7 @@ CREATE TABLE market_dataset (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-分钟线、指数、质量报告表按同一模式追加。
+分钟线、指数、质量报告表按同一模式追加。DDL 以 `file/phase23_market_data.sql` 为准；v1.1 新增 `market_adjust_factor.cum_dividend` 与 `market_collect_job.target_code`（dev/uat 已同步 ALTER）。
 
 ---
 
@@ -144,29 +145,37 @@ ON DUPLICATE KEY UPDATE
 批次号：
 
 ```text
-BATCH-{job_type}-{data_date}-{yyyyMMddHHmmss}
+运行批次（数据集）  DAY-{yyyyMMddHHmmss}
+标的批次（任务/行）  DAY-{运行批次}-{code}
+原始快照            raw/daily-{code}-{yyyyMmddHHmmss}.json.gz / raw/factor-{code}-*.json
 ```
 
-同一 data_date 重复采集覆盖为最新批次；上游历史修订需保留 `batch_id` 追溯。
+同一 code/trade_date 重复采集走 upsert 覆盖为最新批次；上游历史修订通过 `batch_id` 追溯。
+
+断点续采：成功标的写一条 `market_collect_job(job_type=DAILY, target_code=code, data_date=截止交易日, status=SUCCESS)`；同截止日重跑跳过已成功标的，`--force` 强制重采。数据抓取用 fetch_start = start − 30 天作为前收上下文，入库仍从 start 起。
 
 ---
 
 ## 四、AkShare 适配
 
-| 数据 | 接口方向 |
-|------|---------|
-| 交易日历 | `tool_trade_date_hist_sina` |
-| 标的列表 | `stock_info_a_code_name` / ETF 列表 |
-| 日线 | `stock_zh_a_hist` / `fund_etf_hist_em` |
-| 复权因子 | 优先用日线复权参数 + 除权除息数据 |
-| 分钟线 | `stock_zh_a_hist_min_em`（先小范围） |
+| 数据 | 实际接口（AkShare 1.20.78） |
+|------|------------------------------|
+| 交易日历 | `calendar_trade_date_hist_sina`（旧名 `tool_trade_date_hist_sina` 已改名） |
+| 标的列表 | `stock_info_a_code_name` + `fund_etf_spot_em`（东财限流回退 `fund_etf_category_sina`） |
+| 日线（股票） | `stock_zh_a_hist_sina` → `stock_zh_a_hist_tx` → `stock_zh_a_hist_em` |
+| 日线（ETF） | `stock_zh_a_hist_tx`（3 位小数）→ `fund_etf_hist_em` → `stock_zh_a_hist_sina`（2 位小数，兜底） |
+| 复权因子（股票） | 新浪 `hfq.js`：`{d: 生效日, f: 乘以后复权因子}`（变更点稀疏） |
+| 复权因子（ETF） | 新浪 `hfq.js`：`{d, f: 1, u: 累计分红}`（加法复权） |
+| 分钟线 | `stock_zh_a_hist_min_em`（未开始） |
 
 规则：
 
-- 每个调用设置超时、重试（最多 3 次）、限频；
-- 原始响应先落盘，再解析；
+- 每个调用设置重试（默认 3 次，指数退避）、标的间休眠（`--sleep`）、取数并发（`--workers`，写库串行）；
+- 原始响应先落盘（日线 gzip），再解析；
 - 字段缺失不猜值，记录质量报告；
-- AkShare 不可用时任务 FAILED，不生成假数据。
+- AkShare 不可用时任务 FAILED，不生成假数据；
+- 东财 push2 易限流，因此默认把新浪/腾讯放前面、东财兜底（见设计文档 §4.1）；
+- 单位统一：volume 股、amount 元、turnover_rate 百分比；腾讯 ETF 换手率口径不一致置空。
 
 ---
 
@@ -178,17 +187,24 @@ BATCH-{job_type}-{data_date}-{yyyyMMddHHmmss}
 GET /market/bars/daily?code=600000&start=2026-01-01&end=2026-03-31&adjust=none
 ```
 
-返回：
+`adjust` 取 `none`（默认）/`qfq`/`hfq`；非法值返回 `1000 业务处理失败：adjust 只支持 none/qfq/hfq`；日期非法或 start>end 同样返回 1000。返回：
 
 ```json
 {
-  "code": "600000",
-  "adjust": "none",
-  "items": [
-    {"tradeDate":"2026-01-05","open":10.1,"high":10.3,"low":10.0,"close":10.2,"volume":123456,"amount":1234567.89}
-  ]
+  "code": "600000", "adjust": "hfq",
+  "items": [{
+    "tradeDate": "2024-12-02", "open": 152.3175, "high": 153.1234, "low": 151.0281, "close": 152.9622,
+    "preClose": 152.4787, "volume": 46604260, "amount": 440070881.00, "turnoverRate": 0.158776,
+    "tradeStatus": "NORMAL", "adjustFactor": 16.1182559331, "batchId": "DAY-20261215104356-600000"
+  }]
 }
 ```
+
+- 股票复权：`hfq` = 原价 × f_t；`qfq` = 原价 × f_t / f_latest；
+- ETF 复权：`hfq` = 原价 + u_t；`qfq` = 原价 − (u_latest − u_t)；
+- 返回包含 `adjustFactor`（股票）或 `cumDividend`（ETF）；`preClose` 同样按复权口径折算；
+- 无日线或 `adjust=none` 时原样返回未复权行；
+- 任务列表新增 `targetCode` 字段。
 
 ### 任务
 
@@ -214,10 +230,13 @@ GET /market/datasets?dataType=DAILY
 | 日历导入幂等 | 连续执行两次，行数不变 |
 | 日线 upsert | 同一 code/date 两次，行数不变、值更新 |
 | OHLC 违规 | 注入 low>high，批次失败并写报告 |
-| 复权因子 | 同一日期因子可查，原始价不变 |
-| 查询边界 | 无数据/非法日期/超范围 |
+| 复权因子 | 除权日 pre_close 按因子折算；hfq/qfq 查询与源数据一致 |
+| 查询边界 | 无数据返回空 items / 非法日期 / 非法 adjust / start>end |
 | 回放时点 | 指定 tradeDate 不返回未来行 |
-| 任务状态 | SUCCESS/FAILED 可查 |
+| 任务状态 | SUCCESS/FAILED 按标的可查，含 target_code |
+| 断点续采 | 同截止日重跑跳过已成功标的；--force 强制重采 |
+| 质量拒绝 | HIGH 规则拒绝该标的写入；MEDIUM 写入并记 WARN |
+| 采集器单测 | unittest：归一化/复权上下文/质量规则/解析/编排，共 20 条 |
 
 验收证据：
 
@@ -229,6 +248,8 @@ GET /market/datasets?dataType=DAILY
 ---
 
 ## 七、排期
+
+> v1.1 状态：W1（日历/标的）、W2（日线/复权/回填）、W3（质量/任务/重试/断点续采）已完成；W4（分钟/指数）与每日调度未开始。
 
 | 周 | 目标 | 出口 |
 |----|------|------|
@@ -246,3 +267,4 @@ GET /market/datasets?dataType=DAILY
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | v1.0 | 2026-12-14 | 首版详细设计：目录、DDL、幂等、AkShare、API、测试 |
+| v1.1 | 2026-12-15 | 日线/复权实现细节：实际接口与回退、批次与续采、DDL 两列、复权查询口径、测试项 |

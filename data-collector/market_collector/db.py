@@ -20,16 +20,28 @@ class MarketDb:
     def close(self):
         self.conn.close()
 
-    def start_job(self, job_type: str, data_date=None, batch_id: str = "") -> int:
+    # ---------- 任务 ----------
+
+    def start_job(self, job_type: str, data_date=None, batch_id: str = "",
+                  target_code: str | None = None) -> int:
         with self.conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO market_collect_job(job_type, data_date, status, batch_id, started_at) "
-                "VALUES(%s, %s, 'RUNNING', %s, %s)",
-                (job_type, data_date, batch_id, datetime.now()),
+                "INSERT INTO market_collect_job(job_type, data_date, status, batch_id, started_at, target_code) "
+                "VALUES(%s, %s, 'RUNNING', %s, %s, %s)",
+                (job_type, data_date, batch_id, datetime.now(), target_code),
             )
             job_id = cur.lastrowid
         self.conn.commit()
         return job_id
+
+    def completed_daily_codes(self, data_date) -> set[str]:
+        """已成功完成指定数据截止日的日线采集标的（断点续采取用）。"""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT DISTINCT target_code FROM market_collect_job "
+                "WHERE job_type='DAILY' AND status='SUCCESS' AND data_date=%s AND target_code IS NOT NULL",
+                (data_date,))
+            return {r[0] for r in cur.fetchall()}
 
     def finish_job(self, job_id: int, status: str, fetched: int = 0, inserted: int = 0, error: str | None = None):
         with self.conn.cursor() as cur:
@@ -39,6 +51,8 @@ class MarketDb:
                 (status, fetched, inserted, datetime.now(), (error or "")[:500], job_id),
             )
         self.conn.commit()
+
+    # ---------- 日历 / 标的 ----------
 
     def upsert_calendar(self, rows: Sequence[dict]) -> int:
         sql = ("INSERT INTO market_calendar(trade_date, prev_trade_date, next_trade_date, is_open) "
@@ -64,6 +78,85 @@ class MarketDb:
         self.conn.commit()
         return len(values)
 
+    def list_instruments(self, asset_type: str | None = None, codes: Sequence[str] | None = None) -> list[dict]:
+        sql = ("SELECT code, name, market, asset_type, tick_size, price_limit_pct, status "
+               "FROM market_instrument WHERE 1=1")
+        params: list = []
+        if asset_type:
+            sql += " AND asset_type=%s"
+            params.append(asset_type)
+        if codes:
+            sql += " AND code IN (" + ",".join(["%s"] * len(codes)) + ")"
+            params.extend(list(codes))
+        sql += " ORDER BY code"
+        with self.conn.cursor(pymysql.cursors.DictCursor) as cur:
+            cur.execute(sql, params)
+            return list(cur.fetchall())
+
+    def calendar_bounds(self, start: str, end: str) -> tuple[str | None, str | None]:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT MIN(trade_date), MAX(trade_date) FROM market_calendar "
+                "WHERE trade_date BETWEEN %s AND %s", (start, end))
+            row = cur.fetchone()
+        return (str(row[0]) if row and row[0] else None, str(row[1]) if row and row[1] else None)
+
+    # ---------- 日线 / 复权因子 ----------
+
+    def daily_coverage(self) -> dict[str, str]:
+        """每个标的已入库日线的最大交易日（用于断点续采）。"""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT code, MAX(trade_date) FROM market_daily_bar GROUP BY code")
+            return {r[0]: str(r[1]) for r in cur.fetchall()}
+
+    def replace_symbol_daily(self, code: str, bars: Sequence[dict],
+                             factors: Sequence[dict], batch_id: str) -> int:
+        """同一事务内写入某标的的日线 + 复权因子（幂等 upsert）。返回写入的日线条数。"""
+        bar_sql = (
+            "INSERT INTO market_daily_bar(code, trade_date, open, high, low, close, pre_close, "
+            "volume, amount, turnover_rate, trade_status, batch_id) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
+            "open=VALUES(open), high=VALUES(high), low=VALUES(low), close=VALUES(close), "
+            "pre_close=VALUES(pre_close), volume=VALUES(volume), amount=VALUES(amount), "
+            "turnover_rate=VALUES(turnover_rate), trade_status=VALUES(trade_status), batch_id=VALUES(batch_id)")
+        bar_values = [
+            (code, b["trade_date"], b["open"], b["high"], b["low"], b["close"], b.get("pre_close"),
+             b.get("volume"), b.get("amount"), b.get("turnover_rate"), b.get("trade_status"), batch_id)
+            for b in bars
+        ]
+        factor_sql = (
+            "INSERT INTO market_adjust_factor(code, trade_date, factor, reason, batch_id, cum_dividend) "
+            "VALUES(%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE factor=VALUES(factor), "
+            "reason=VALUES(reason), batch_id=VALUES(batch_id), cum_dividend=VALUES(cum_dividend)")
+        factor_values = [
+            (code, f["trade_date"], f["factor"], f.get("reason"), batch_id, f.get("cum_dividend"))
+            for f in factors
+        ]
+        try:
+            with self.conn.cursor() as cur:
+                if bar_values:
+                    cur.executemany(bar_sql, bar_values)
+                if factor_values:
+                    cur.executemany(factor_sql, factor_values)
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        return len(bar_values)
+
+    def insert_quality_reports(self, batch_id: str, issues: Sequence[dict]):
+        sql = ("INSERT INTO market_quality_report(batch_id, rule_code, severity, affected_rows, detail) "
+               "VALUES(%s,%s,%s,%s,%s)")
+        values = [(batch_id, i["rule_code"], i["severity"], i.get("affected_rows", 0),
+                   (i.get("detail") or "")[:1000]) for i in issues]
+        if not values:
+            return
+        with self.conn.cursor() as cur:
+            cur.executemany(sql, values)
+        self.conn.commit()
+
+    # ---------- 数据集 ----------
+
     def create_dataset(self, data_type: str, date_from, date_to, row_count: int, batch_id: str):
         with self.conn.cursor() as cur:
             cur.execute(
@@ -74,3 +167,10 @@ class MarketDb:
             dataset_id = cur.lastrowid
         self.conn.commit()
         return dataset_id
+
+    def finish_dataset(self, dataset_id: int, quality_status: str, row_count: int):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE market_dataset SET quality_status=%s, row_count=%s WHERE dataset_id=%s",
+                (quality_status, row_count, dataset_id))
+        self.conn.commit()

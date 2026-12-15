@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.20 · 2026-12-14
+> **版本：** v3.21 · 2026-12-15
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -277,9 +277,11 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
-| GET | /market/bars/daily?code=&start=&end= | 日线（未复权） |
-| GET | /market/jobs?page=&size= | 采集任务 |
+| GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,adjust,items}） |
+| GET | /market/jobs?page=&size= | 采集任务（日线任务含 targetCode） |
 | GET | /market/datasets?dataType= | 数据集版本 |
+
+> 行情接口说明（PHASE2-05，2026-12-15）：`adjust=none` 返回未复权原值；`hfq` 股票按乘以后复权因子、ETF 按累计分红加；`qfq` 股票按 `f_t/f_latest`、ETF 按 `−(u_latest−u_t)`；非法 adjust 或日期返回 1000。响应项含 `preClose`/`turnoverRate`/`tradeStatus`，复权时附 `adjustFactor`（股票）或 `cumDividend`（ETF）。
 
 **成交事件请求体：**
 
@@ -400,3 +402,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.18 | 2026-12-12 | 报表渲染覆盖率接口；numbered 行零填充 |
 | v3.19 | 2026-12-14 | 补 workflow 文档分组；记录 Swagger/Knife4j 入口 |
 | v3.20 | 2026-12-14 | PHASE2-05：market_* 表与 5 个行情查询接口 |
+| v3.21 | 2026-12-15 | 日线复权参数 adjust、响应结构与 jobs targetCode；日线/复权/质量规则上线 |

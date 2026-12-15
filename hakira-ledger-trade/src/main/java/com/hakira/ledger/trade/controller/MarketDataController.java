@@ -41,11 +41,12 @@ public class MarketDataController {
     }
 
     @GetMapping("/bars/daily")
-    public Result<List<Map<String, Object>>> dailyBars(
+    public Result<Map<String, Object>> dailyBars(
             @RequestParam("code") String code,
             @RequestParam("start") String start,
-            @RequestParam("end") String end) {
-        return Result.returnSuccess(marketDataService.dailyBars(code, start, end));
+            @RequestParam("end") String end,
+            @RequestParam(value = "adjust", defaultValue = "none") String adjust) {
+        return Result.returnSuccess(marketDataService.dailyBars(code, start, end, adjust));
     }
 
     @GetMapping("/jobs")

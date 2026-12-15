@@ -53,13 +53,14 @@ CREATE TABLE IF NOT EXISTS market_daily_bar (
 
 CREATE TABLE IF NOT EXISTS market_adjust_factor (
     code             varchar(16)  NOT NULL,
-    trade_date       date         NOT NULL,
-    factor           decimal(20,10) NOT NULL,
-    reason           varchar(64)  NULL,
+    trade_date       date         NOT NULL COMMENT '除权除息/分红生效日（变更点，稀疏存储）',
+    factor           decimal(20,10) NOT NULL COMMENT '乘以后复权因子（股票分段常数；ETF 恒为 1）',
+    cum_dividend     decimal(20,10) NULL COMMENT '累计分红（ETF 加法复权用；股票为空）',
+    reason           varchar(64)  NULL COMMENT 'EX_RIGHTS / DIVIDEND',
     batch_id         varchar(64)  NOT NULL,
     PRIMARY KEY (code, trade_date),
     KEY idx_batch (batch_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='复权因子/除权除息';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='复权因子/除权除息（变更点）';
 
 CREATE TABLE IF NOT EXISTS market_minute_bar (
     code             varchar(16)  NOT NULL,
@@ -94,9 +95,10 @@ CREATE TABLE IF NOT EXISTS market_index_bar (
 CREATE TABLE IF NOT EXISTS market_collect_job (
     job_id           bigint       NOT NULL AUTO_INCREMENT,
     job_type         varchar(32)  NOT NULL COMMENT 'CALENDAR/INSTRUMENT/DAILY/MINUTE/INDEX',
-    data_date        date         NULL,
+    data_date        date         NULL COMMENT '数据截止交易日（日线按标的）',
     status           varchar(16)  NOT NULL COMMENT 'RUNNING/SUCCESS/FAILED',
     batch_id         varchar(64)  NULL,
+    target_code      varchar(16)  NULL COMMENT '按标的采集时的标的代码（如 DAILY）',
     fetched_rows     int          NOT NULL DEFAULT 0,
     inserted_rows    int          NOT NULL DEFAULT 0,
     started_at       datetime     NULL,
