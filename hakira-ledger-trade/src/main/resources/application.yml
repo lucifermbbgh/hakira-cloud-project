@@ -9,6 +9,20 @@ spring:
     username: ${hakira.db.username:root}
     password: ${hakira.db.password:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+# PHASE2-04 交易事件 outbox → Kafka → entry 幂等记账
+trade:
+  events:
+    enabled: ${TRADE_EVENTS_ENABLED:true}
+    topic: ${TRADE_EVENTS_TOPIC:trade-events}
+    relay-interval-ms: ${TRADE_EVENTS_RELAY_INTERVAL_MS:2000}
+    relay-batch-size: 50
+    max-retries: 3
 
 mybatis:
   configuration:

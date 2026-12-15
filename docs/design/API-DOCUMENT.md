@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.23 · 2026-12-15
+> **版本：** v3.24 · 2026-12-15
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -265,7 +265,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | /trade/fills | 成交事件记账（幂等） |
+| POST | /trade/fills | 成交受理（PHASE2-04 起异步记账：写 outbox，返回 status=ACCEPTED；幂等重复投递已记账时返回 duplicate=true + 原凭证） |
 | GET | /trade/positions | 持仓列表（含名称/市值/浮动盈亏；无行情时按成本价估值） |
 | GET | /trade/account?accountId= | 账户总览（现金+市值=总权益） |
 | GET | /trade/instruments | 标的字典（前端下拉） |
@@ -275,6 +275,9 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/pnl/daily?fromDate=&toDate= | 已实现盈亏日序列 |
 | GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
+| POST | /trade/outbox/relay | 立即投递 outbox（NEW→Kafka；返回 scanned/sent/failed） |
+| GET | /trade/outbox?status=&limit= | 查询 outbox 事件（NEW/SENT/FAILED、重试与失败原因） |
+| POST | /trade/outbox/replay/{eventId} | 按 eventId 重放（重置 NEW 并立即投递；entry 幂等不重复记账） |
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
 | GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,adjust,items}） |
@@ -283,6 +286,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode） |
 | GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
+> 交易事件说明（PHASE2-04，2026-12-15）：`POST /trade/fills` 响应新增 `status`（ACCEPTED/BOOKED）；凭证由 entry 消费 Kafka `trade-events` 异步生成（幂等键 eventId + fillId），可在 `trade_voucher_link` / 重复投递 / `/trade/reconcile` 获取结果；`/trade/outbox/**` 为运维接口（Knife4j 分组「交易事件」）。
 > 行情接口说明（PHASE2-05，2026-12-15）：`adjust=none` 返回未复权原值；`hfq` 股票按乘以后复权因子、ETF 按累计分红加；`qfq` 股票按 `f_t/f_latest`、ETF 按 `−(u_latest−u_t)`；非法 adjust 或日期返回 1000。响应项含 `preClose`/`turnoverRate`/`tradeStatus`，复权时附 `adjustFactor`（股票）或 `cumDividend`（ETF）。
 > 分钟线默认覆盖沪深 300 成分 + 10 只常用 ETF（新浪源，约最近 2000 根）；指数默认 8 个：000001/399001/399006/000300/000905/000852/000688/000016。以上接口均已加 OpenAPI 中文说明与响应字段 schema，可在 Knife4j 查看。
 
@@ -408,3 +412,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.21 | 2026-12-15 | 日线复权参数 adjust、响应结构与 jobs targetCode；日线/复权/质量规则上线 |
 | v3.22 | 2026-12-15 | 行情/交易接口补齐 OpenAPI 注解（分组、接口说明、参数说明与示例）；行情响应改为带字段说明的 DTO |
 | v3.23 | 2026-12-15 | 新增分钟线、指数日线查询接口；每日调度采集任务与数据集类型补充说明 |
+| v3.24 | 2026-12-15 | PHASE2-04 事件化：/trade/fills 异步受理语义、/trade/outbox relay/query/replay 接口 |

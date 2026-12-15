@@ -1,9 +1,11 @@
 package com.hakira.ledger.trade.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.common.util.IdGeneratorUtil;
 import com.hakira.ledger.trade.dto.FillEventRequest;
+import com.hakira.ledger.trade.mapper.TradeEventMapper;
 import com.hakira.ledger.trade.mapper.TradeMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,18 +43,26 @@ public class TradeBookingService {
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
     private final TradeMapper tradeMapper;
+    private final TradeEventMapper tradeEventMapper;
+    private final ObjectMapper objectMapper;
 
+    /**
+     * 受理成交（PHASE2-04 事件化）：同库事务写成交/持仓/现金 + trade_event_outbox。
+     * 凭证由 entry 消费 ORDER_FILLED 事件异步生成；本方法不再直接写 journal_entry。
+     */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> book(FillEventRequest req, String operator) {
         if (req.getFillId() == null || req.getFillId().isBlank()) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "fillId 不能为空");
         }
-        String existVoucher = tradeMapper.selectVoucherNo(req.getFillId());
-        if (existVoucher != null) {
-            return result(req.getFillId(), null, existVoucher, true);
+        // 幂等：已生成凭证 → 返回原凭证；已受理但尚未记账 → 返回重复受理（voucherNo 为空）
+        Map<String, Object> link = tradeMapper.selectLink(req.getFillId());
+        if (link != null) {
+            return result(req.getFillId(), (String) link.get("entryId"),
+                    (String) link.get("voucherNo"), true);
         }
         if (tradeMapper.countFill(req.getFillId()) > 0) {
-            throw new BizException(BizErrorCode.BIZ_ERROR, "成交已存在但缺少凭证关联: " + req.getFillId());
+            return result(req.getFillId(), null, null, true);
         }
         if (req.getQty() == null || req.getQty() <= 0) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "数量必须为正");
@@ -82,7 +93,6 @@ public class TradeBookingService {
         int posQty = position == null ? 0 : ((Number) position.get("qty_total")).intValue();
         BigDecimal posCost = position == null ? ZERO : decimal(position.get("cost_amount"));
 
-        List<Line> lines = new ArrayList<>();
         int newQty;
         BigDecimal newCost;
         BigDecimal newCash;
@@ -94,11 +104,6 @@ public class TradeBookingService {
             newQty = posQty + req.getQty();
             newCost = posCost.add(amount);
             newCash = cash.subtract(amount).subtract(fees);
-            lines.add(new Line("1101", "交易性金融资产", "买入 " + label, amount, ZERO));
-            if (fees.signum() > 0) {
-                lines.add(new Line("6111", "投资收益", "买入费用 " + label, fees, ZERO));
-            }
-            lines.add(new Line("1002", "银行存款", "买入付款 " + label, ZERO, amount.add(fees)));
         } else {
             if (posQty < req.getQty()) {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "持仓不足: 可用 " + posQty + ", 卖出 " + req.getQty());
@@ -108,36 +113,7 @@ public class TradeBookingService {
             newQty = posQty - req.getQty();
             newCost = posCost.subtract(costBasis);
             newCash = cash.add(amount).subtract(fees);
-            BigDecimal gain = amount.subtract(costBasis);
-            lines.add(new Line("1002", "银行存款", "卖出收款 " + label, amount.subtract(fees), ZERO));
-            if (fees.signum() > 0) {
-                lines.add(new Line("6111", "投资收益", "卖出费用 " + label, fees, ZERO));
-            }
-            if (gain.signum() > 0) {
-                lines.add(new Line("6111", "投资收益", "卖出收益 " + label, ZERO, gain));
-            } else if (gain.signum() < 0) {
-                lines.add(new Line("6111", "投资收益", "卖出亏损 " + label, gain.negate(), ZERO));
-            }
-            lines.add(new Line("1101", "交易性金融资产", "卖出结转成本 " + label, ZERO, costBasis));
         }
-
-        BigDecimal totalDebit = lines.stream().map(Line::debit).reduce(ZERO, BigDecimal::add);
-        BigDecimal totalCredit = lines.stream().map(Line::credit).reduce(ZERO, BigDecimal::add);
-        if (totalDebit.compareTo(totalCredit) != 0) {
-            throw new BizException(BizErrorCode.BIZ_ERROR, "凭证借贷不平: " + totalDebit + " vs " + totalCredit);
-        }
-
-        String entryId = IdGeneratorUtil.getId();
-        String voucherNo = nextVoucherNo(tradeDate);
-        String description = ("BUY".equals(req.getSide()) ? "买入 " : "卖出 ") + label
-                + "，成交号 " + req.getFillId();
-        tradeMapper.insertEntry(entryId, tradeDate, voucherNo, description, totalDebit);
-        int lineNo = 1;
-        for (Line line : lines) {
-            tradeMapper.insertLine(entryId, tradeDate, lineNo++, line.subject(), line.name(),
-                    line.description(), line.debit(), line.credit());
-        }
-        tradeMapper.tagInvestingCashFlow(entryId);
 
         tradeMapper.insertOrder(req.getOrderId(), accountId, code, req.getSide(), req.getQty(), tradeDate);
         tradeMapper.insertFill(req.getFillId(), req.getOrderId(), accountId, code, req.getSide(),
@@ -152,13 +128,43 @@ public class TradeBookingService {
             tradeMapper.updatePosition(accountId, code, newQty, newCost, costPrice);
         }
         tradeMapper.updateAccount(accountId, newCash);
-        tradeMapper.insertLink(req.getFillId(), entryId, voucherNo, operator);
-        tradeMapper.insertAudit("TRADE_BOOKED", operator == null ? "system" : operator,
-                "JOURNAL_ENTRY", entryId, description + "，金额 " + amount + "，费用 " + fees);
 
-        log.info("交易记账: fillId={}, side={}, code={}, qty={}, voucherNo={}",
-                req.getFillId(), req.getSide(), code, req.getQty(), voucherNo);
-        return result(req.getFillId(), entryId, voucherNo, false);
+        // 同库事务写事件发件箱：后续由 relay 投递 Kafka，entry 消费记账（幂等键 fillId）
+        String eventId = "EVT-" + IdGeneratorUtil.getId();
+        String description = ("BUY".equals(req.getSide()) ? "买入 " : "卖出 ") + label
+                + "，成交号 " + req.getFillId();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("fillId", req.getFillId());
+        data.put("orderId", req.getOrderId());
+        data.put("accountId", accountId);
+        data.put("code", code);
+        data.put("side", req.getSide());
+        data.put("price", req.getPrice());
+        data.put("qty", req.getQty());
+        data.put("amount", amount);
+        data.put("commission", commission);
+        data.put("stampDuty", stampDuty);
+        data.put("transferFee", transferFee);
+        data.put("fees", fees);
+        data.put("costBasis", costBasis);
+        data.put("tradeDate", tradeDate.toString());
+        data.put("operator", operator == null ? "system" : operator);
+        data.put("description", description);
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("eventId", eventId);
+        envelope.put("type", "ORDER_FILLED");
+        envelope.put("source", "trade-service");
+        envelope.put("occurredAt", OffsetDateTime.now().toString());
+        envelope.put("data", data);
+        try {
+            tradeEventMapper.insertEvent(eventId, "ORDER_FILLED", objectMapper.writeValueAsString(envelope));
+        } catch (Exception e) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "事件写入失败: " + e.getMessage());
+        }
+
+        log.info("交易受理（待记账）: fillId={}, side={}, code={}, qty={}, eventId={}",
+                req.getFillId(), req.getSide(), code, req.getQty(), eventId);
+        return result(req.getFillId(), null, null, false);
     }
 
     public List<Map<String, Object>> positions() {
@@ -326,6 +332,7 @@ public class TradeBookingService {
         map.put("entryId", entryId);
         map.put("voucherNo", voucherNo);
         map.put("duplicate", duplicate);
+        map.put("status", duplicate ? (voucherNo != null ? "BOOKED" : "ACCEPTED") : "ACCEPTED");
         return map;
     }
 
@@ -337,6 +344,5 @@ public class TradeBookingService {
         return value == null ? ZERO : new BigDecimal(value.toString()).setScale(2, RoundingMode.HALF_UP);
     }
 
-    private record Line(String subject, String name, String description, BigDecimal debit, BigDecimal credit) {
-    }
+
 }

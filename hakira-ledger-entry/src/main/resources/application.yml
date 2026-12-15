@@ -10,6 +10,11 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${TRADE_EVENTS_GROUP:entry-trade-booking}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
   datasource:
     url: jdbc:mysql://${hakira.db.host}/${hakira.db.name:hakira_ledger_dev}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${hakira.db.username}
@@ -44,6 +49,13 @@ audit:
   kafka:
     enabled: ${AUDIT_KAFKA_ENABLED:true}
     topic: ${AUDIT_KAFKA_TOPIC:audit-events}
+
+# PHASE2-04 交易事件消费（Kafka；ORDER_FILLED → 凭证）
+trade:
+  events:
+    kafka:
+      enabled: ${TRADE_EVENTS_KAFKA_ENABLED:true}
+    topic: ${TRADE_EVENTS_TOPIC:trade-events}
 
 # 激活Sentinel对OpenFeign的支持
 feign:

@@ -21,6 +21,9 @@ public interface TradeMapper {
     @Select("SELECT voucher_no FROM trade_voucher_link WHERE fill_id = #{fillId}")
     String selectVoucherNo(@Param("fillId") String fillId);
 
+    @Select("SELECT entry_id AS entryId, voucher_no AS voucherNo FROM trade_voucher_link WHERE fill_id = #{fillId}")
+    Map<String, Object> selectLink(@Param("fillId") String fillId);
+
     @Select("SELECT COUNT(*) FROM trade_fill WHERE fill_id = #{fillId}")
     int countFill(@Param("fillId") String fillId);
 
