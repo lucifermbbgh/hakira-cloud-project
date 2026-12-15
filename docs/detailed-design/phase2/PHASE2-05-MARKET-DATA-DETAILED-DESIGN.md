@@ -1,7 +1,7 @@
 # PHASE2-05 行情数据采集 — 详细设计
 
-> **版本：** v1.1 · 2026-12-15
-> **状态：** 日历/标的/日线/复权因子已实现并真实入库；待验收
+> **版本：** v1.2 · 2026-12-15
+> **状态：** 日历/标的/日线/复权/分钟/指数/每日调度已实现并真实入库；待验收
 > **阶段：** PHASE2-05
 > **模块：** 数据采集 CLI + hakira-ledger-trade 查询接口
 > **上游：** [设计文档](../../design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md)
@@ -223,6 +223,42 @@ GET /market/datasets?dataType=DAILY
 
 ---
 
+### 分钟线
+
+```http
+GET /market/bars/minute?code=600000&tradeDate=2026-12-15&interval=5
+```
+
+返回 `{code, tradeDate, interval, items:[{tradeDate, barTime, intervalMin, open, high, low, close, volume, amount, batchId}]}`：
+
+- `tradeDate` 省略时取该标的该周期最近有数据的交易日；无数据时 `tradeDate` 为空、`items` 为空数组；
+- `interval` 取 1/5/15/30/60（默认 5），非法值返回 1000；`barTime` 为该 K 线结束时间（5 分钟线为 09:35…15:00）；
+- 数据来源新浪 `stock_zh_a_hist_min_sina`（约最近 2000 根），单位：volume 股、amount 元。
+
+### 指数日线
+
+```http
+GET /market/index/bars?code=000300&start=2024-12-01&end=2024-12-31
+```
+
+返回 `{code, items:[{indexCode, tradeDate, open, high, low, close, volume, amount, batchId}]}`（按交易日升序，不复权）；默认采集 8 个指数：000001、399001、399006、000300、000905、000852、000688、000016。
+
+### 每日调度（CLI + 脚本）
+
+```bash
+# 增量日线（每标的只回补最近 30 天窗口）
+python -m market_collector sync-daily --incremental --workers 4 --sleep 0.05 --retries 3
+# 指数日线（默认 8 个）
+python -m market_collector sync-index
+# 分钟线（默认沪深300成分股 + 10 只常用 ETF；interval=5）
+python -m market_collector sync-minute --interval 5 --workers 3
+```
+
+- 定时脚本：`scripts/market-collect-daily.sh`（`mkdir` 锁；按序 calendar → daily → index → minute；`SKIP_DAILY/SKIP_INDEX/SKIP_MINUTE=1` 可跳过）；cron 示例见设计文档 §4.4；
+- **结算日口径**：15:05 前运行视为当日未收盘，截止日回退到上一交易日；只有收盘后（或之后日期）完成且数据覆盖到截止日的 SUCCESS 任务才计入续采（`completed_settled_codes`：`DATE(finished_at) > data_date OR TIME(finished_at) >= '15:05:00'`，daily/index 另需 coverage ≥ 截止日）；
+- 分钟线默认范围：`source.hs300_codes()`（中证官方 HS300 成分，快照落 raw/）+ `DEFAULT_MINUTE_ETFS` 10 只；指数默认 `DEFAULT_INDEX_CODES` 8 只；
+- 截止日过滤：只写入 `trade_date <= 截止日` 的行，盘中未完成 bar 不落库。
+
 ## 六、测试计划
 
 | 用例 | 方法 |
@@ -236,7 +272,10 @@ GET /market/datasets?dataType=DAILY
 | 任务状态 | SUCCESS/FAILED 按标的可查，含 target_code |
 | 断点续采 | 同截止日重跑跳过已成功标的；--force 强制重采 |
 | 质量拒绝 | HIGH 规则拒绝该标的写入；MEDIUM 写入并记 WARN |
-| 采集器单测 | unittest：归一化/复权上下文/质量规则/解析/编排，共 20 条 |
+| 分钟线 | 归一化（时间拆分/排序/去重）、check_minute、真实 310 只入库与幂等 |
+| 指数 | 真实 8 个指数 2018 至今入库、check_index |
+| 每日调度 | `--incremental` 只回补近 30 天、结算日续采规则、脚本锁与 SKIP 开关 |
+| 采集器单测 | unittest：归一化/复权上下文/质量规则/解析/编排/分钟·指数规则/增量窗口，共 25 条 |
 
 验收证据：
 
@@ -249,7 +288,7 @@ GET /market/datasets?dataType=DAILY
 
 ## 七、排期
 
-> v1.1 状态：W1（日历/标的）、W2（日线/复权/回填）、W3（质量/任务/重试/断点续采）已完成；W4（分钟/指数）与每日调度未开始。
+> v1.2 状态：W1–W4 全部完成（日历/标的、日线/复权/回填、质量/续采、分钟/指数/每日调度）；待验收。
 
 | 周 | 目标 | 出口 |
 |----|------|------|
@@ -268,3 +307,4 @@ GET /market/datasets?dataType=DAILY
 |------|------|------|
 | v1.0 | 2026-12-14 | 首版详细设计：目录、DDL、幂等、AkShare、API、测试 |
 | v1.1 | 2026-12-15 | 日线/复权实现细节：实际接口与回退、批次与续采、DDL 两列、复权查询口径、测试项 |
+| v1.2 | 2026-12-15 | 分钟线/指数查询 API、每日调度脚本与结算日续采规则、测试项 |

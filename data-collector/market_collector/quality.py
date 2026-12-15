@@ -52,6 +52,62 @@ def check_daily(rows: list[dict], *, invalid_rows: int = 0, duplicate_dates: int
     return issues
 
 
+def _ohlc_bad(rows: list[dict], key_fields: tuple) -> list[str]:
+    bad = []
+    for r in rows:
+        if not (r["low"] <= r["high"]
+                and r["high"] >= max(r["open"], r["close"])
+                and r["low"] <= min(r["open"], r["close"])
+                and min(r["open"], r["high"], r["low"], r["close"]) > 0):
+            bad.append(" ".join(str(r.get(k)) for k in key_fields))
+    return bad
+
+
+def _neg_volume(rows: list[dict], key_fields: tuple) -> list[str]:
+    return [" ".join(str(r.get(k)) for k in key_fields) for r in rows
+            if (r.get("volume") or 0) < 0 or (r.get("amount") is not None and r["amount"] < 0)]
+
+
+def check_minute(rows: list[dict], *, invalid_rows: int = 0, duplicate_bars: int = 0) -> list[dict]:
+    """分钟线质量规则（HIGH 拒绝该标的本次写入）。"""
+    issues: list[dict] = []
+    if invalid_rows > 0:
+        issues.append({"rule_code": "BAD_ROW", "severity": "HIGH",
+                       "affected_rows": int(invalid_rows), "detail": "时间/OHLC 字段缺失或非数值，已丢弃"})
+    if duplicate_bars > 0:
+        issues.append({"rule_code": "DUP_BAR", "severity": "HIGH",
+                       "affected_rows": int(duplicate_bars), "detail": "同一 date+barTime 重复，仅保留最后一条"})
+    bad = _ohlc_bad(rows, ("trade_date", "bar_time"))
+    if bad:
+        issues.append({"rule_code": "OHLC_INVALID", "severity": "HIGH",
+                       "affected_rows": len(bad), "detail": "OHLC 矛盾或非正: " + ",".join(bad[:8])[:850]})
+    neg = _neg_volume(rows, ("trade_date", "bar_time"))
+    if neg:
+        issues.append({"rule_code": "VOLUME_NEGATIVE", "severity": "HIGH",
+                       "affected_rows": len(neg), "detail": "成交量/成交额为负: " + ",".join(neg[:8])[:850]})
+    return issues
+
+
+def check_index(rows: list[dict], *, invalid_rows: int = 0, duplicate_dates: int = 0) -> list[dict]:
+    """指数日线质量规则（HIGH 拒绝该指数本次写入）。"""
+    issues: list[dict] = []
+    if invalid_rows > 0:
+        issues.append({"rule_code": "BAD_ROW", "severity": "HIGH",
+                       "affected_rows": int(invalid_rows), "detail": "日期或OHLC字段缺失/非数值，已丢弃"})
+    if duplicate_dates > 0:
+        issues.append({"rule_code": "DUP_DATE", "severity": "HIGH",
+                       "affected_rows": int(duplicate_dates), "detail": "同一指数同一交易日重复，仅保留最后一条"})
+    bad = _ohlc_bad(rows, ("trade_date",))
+    if bad:
+        issues.append({"rule_code": "OHLC_INVALID", "severity": "HIGH",
+                       "affected_rows": len(bad), "detail": "OHLC 矛盾或非正: " + ",".join(bad[:8])[:850]})
+    neg = _neg_volume(rows, ("trade_date",))
+    if neg:
+        issues.append({"rule_code": "VOLUME_NEGATIVE", "severity": "HIGH",
+                       "affected_rows": len(neg), "detail": "成交量/成交额为负: " + ",".join(neg[:8])[:850]})
+    return issues
+
+
 def summarize(issues: list[dict]) -> str:
     """取最高级别用于作业/数据集状态：FAIL / WARN / PASS。"""
     if any(i["severity"] == "HIGH" for i in issues):

@@ -38,16 +38,33 @@ python -m market_collector sync-instruments
 # 日线 + 复权因子（2018 至今，默认断点续采）
 python -m market_collector sync-daily --start 2018-01-01 --workers 4 --sleep 0.05 --retries 3
 
+# 日线增量（每日调度用：每标的只回补最近 30 天）
+python -m market_collector sync-daily --incremental --workers 4 --sleep 0.05
+
+# 指数日线（默认 8 个常用指数）
+python -m market_collector sync-index
+
+# 分钟线（默认沪深300成分股 + 10 只常用 ETF；interval=1/5/15/30/60）
+python -m market_collector sync-minute --interval 5 --workers 3
+
 # 只采指定标的 / 只采 ETF / 强制重采
 python -m market_collector sync-daily --codes 600000,510300 --force
 python -m market_collector sync-daily --asset-type ETF --limit 10
 ```
 
-参数：`--start/--end/--codes/--asset-type/--limit/--sleep/--retries/--workers/--force`。
+每日调度脚本（收盘后，含锁与 calendar/daily/index/minute 顺序）：
+
+```bash
+bash scripts/market-collect-daily.sh
+# cron: 30 17 * * 1-5 cd <repo> && bash scripts/market-collect-daily.sh >> logs/market-cron.log 2>&1
+```
+
+参数：`--start/--end/--codes/--asset-type/--limit/--sleep/--retries/--workers/--incremental/--interval/--force`。
 
 ## 数据源
 
 - 交易日历：新浪 `calendar_trade_date_hist_sina`；
+- 分钟线：新浪 `stock_zh_a_hist_min_sina`（约最近 2000 根）；指数：新浪 `stock_zh_a_hist_sina`（与个股同一接口）；HS300 成分：`index_stock_cons_csindex`；
 - 标的：`stock_info_a_code_name` + `fund_etf_spot_em`（东财限流回退 `fund_etf_category_sina`）；
 - 日线：股票 新浪 → 腾讯 → 东财；ETF 腾讯 → 东财 → 新浪（任一源失败自动回退）；
 - 复权因子：新浪 `hfq.js`（变更点；股票 f 为乘以后复权因子，ETF u 为累计分红）。

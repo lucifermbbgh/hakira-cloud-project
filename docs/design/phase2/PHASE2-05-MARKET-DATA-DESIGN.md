@@ -1,7 +1,7 @@
 # PHASE2-05 行情数据采集 — 设计文档
 
-> **版本：** v1.1 · 2026-12-15
-> **状态：** 日历/标的/日线/复权因子已真实入库；待验收（分钟/指数/每日调度未开始）
+> **版本：** v1.2 · 2026-12-15
+> **状态：** 日历/标的/日线/复权/分钟/指数/每日调度已实现并真实入库；待验收
 > **阶段：** PHASE2-05（交易域数据底座）
 > **模块：** 数据采集 + hakira-ledger-trade 查询接口
 > **关联：** [ROADMAP](../../requirements/ROADMAP.md) · [ARCHITECTURE](../../design/ARCHITECTURE.md)
@@ -117,26 +117,6 @@ MySQL market_* 表
 
 ---
 
-## 五、查询接口（trade 服务）
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/market/instruments?market=&type=&status=` | 标的列表 |
-| GET | `/market/calendar?start=&end=` | 交易日历 |
-| GET | `/market/bars/daily?code=&start=&end=&adjust=` | 日线，adjust=none/qfq/hfq |
-| GET | `/market/bars/minute?code=&tradeDate=&interval=` | 分钟线 |
-| GET | `/market/index/bars?code=&start=&end=` | 指数日线 |
-| GET | `/market/jobs?page=&size=` | 采集任务状态 |
-| GET | `/market/datasets?dataType=` | 数据集版本/质量 |
-
-约束：
-
-- 只读接口，先不做管理端写操作；
-- 分页参数明确，不用假分页；
-- 返回字段与 OpenAPI 一致，前端只经网关 9000。
-
----
-
 ### 4.1 数据源与回退（v1.1 实现补充）
 
 AkShare 1.20.x 的东财 push2 行情接口在批量采集时会快速限流（实测连续数次即触发 5–40 分钟拒绝），因此日线按资产类型设回退梯子，任一源失败自动换下一个，全部失败才记任务 FAILED：
@@ -165,6 +145,47 @@ AkShare 1.20.x 的东财 push2 行情接口在批量采集时会快速限流（�
 
 每个成功标的记 `market_collect_job(target_code, data_date=截止交易日, status=SUCCESS)`；同截止日重跑默认跳过已成功标的（`--force` 强制重采）。
 
+### 4.4 每日调度（v1.2 补充）
+
+- 采集 CLI：`python -m market_collector sync-daily --incremental`（每个标的只回补最近 30 天窗口）、`sync-index`、`sync-minute --interval 5`；
+- 定时脚本：`scripts/market-collect-daily.sh`（`mkdir` 锁防并发；按序执行 calendar → daily → index → minute；`SKIP_DAILY/SKIP_INDEX/SKIP_MINUTE=1` 可跳过某类）；
+- cron 建议（交易日收盘后）：`30 17 * * 1-5 cd <repo> && bash scripts/market-collect-daily.sh >> logs/market-cron.log 2>&1`；
+- **结算日口径**：15:05 前运行视为当日未收盘，数据截止日回退到上一交易日；只有“截止日匹配 + 收盘后成功完成（或之后日期完成）+ 数据覆盖到截止日”的任务才计入已完成（`completed_settled_codes` + 覆盖度校验），避免盘中运行把当日标记完成导致收盘后漏采；
+- 任务 8086 接入（可选）：后续可由 task 服务定时触发同一 CLI。
+
+### 4.5 分钟线与指数（v1.2 补充）
+
+| 项 | 方案 |
+|----|------|
+| 分钟线范围 | 沪深 300 当前成分股（`index_stock_cons_csindex`，快照落 raw/）+ 常用 ETF 10 只（510300/510050/510500/159915/159919/588000/512880/512690/159949/512100） |
+| 分钟线源 | 新浪 `stock_zh_a_hist_min_sina`（1/5/15/30/60 分钟，约最近 2000 根）；默认 5 分钟 |
+| 指数 | 默认 8 个：000001 上证指数、399001 深证成指、399006 创业板指、000300 沪深300、000905 中证500、000852 中证1000、000688 科创50、000016 上证50；源：新浪 `stock_zh_a_hist_sina`（与个股同一接口） |
+| 单位 | 分钟线 volume 股、amount 元；指数沿用新浪口径（不复权） |
+| 截止日过滤 | 只写入 `trade_date <= 结算截止日` 的行，盘中采到的当日未完成 bar 不落库（已落库的旧数据在收盘后重采覆盖） |
+| 质量 | `check_minute` / `check_index`：BAD_ROW、DUP_BAR/DUP_DATE、OHLC_INVALID、VOLUME_NEGATIVE（HIGH 拒绝该标的） |
+| 断点续采 | 按 job_type + 截止日 + 收盘后完成条件续采；`--force` 强制重采 |
+| 已知限制 | 分钟线仅新浪源（无东财回退）；分钟历史约 2000 根；指数为固定清单、不含成分权重 |
+
+## 五、查询接口（trade 服务）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/market/instruments?market=&type=&status=` | 标的列表 |
+| GET | `/market/calendar?start=&end=` | 交易日历 |
+| GET | `/market/bars/daily?code=&start=&end=&adjust=` | 日线，adjust=none/qfq/hfq |
+| GET | `/market/bars/minute?code=&tradeDate=&interval=` | 分钟线 |
+| GET | `/market/index/bars?code=&start=&end=` | 指数日线 |
+| GET | `/market/jobs?page=&size=` | 采集任务状态 |
+| GET | `/market/datasets?dataType=` | 数据集版本/质量 |
+
+约束：
+
+- 只读接口，先不做管理端写操作；
+- 分页参数明确，不用假分页；
+- 返回字段与 OpenAPI 一致，前端只经网关 9000。
+
+---
+
 ## 六、阶段任务与验收
 
 | 任务 | 目标 | 开发 | 测试 | 验收 |
@@ -172,8 +193,8 @@ AkShare 1.20.x 的东财 push2 行情接口在批量采集时会快速限流（�
 | 元数据与日历 | 标的/日历/采集适配 | [x] | [x] | [ ] |
 | 日线与复权 | 2018 至今日线、复权因子 | [x] | [x] | [ ] |
 | 质量与重试 | 幂等、重试、质量报告、断点续采 | [x] | [x] | [ ] |
-| 每日调度 | 定时增量采集 + 定时任务 | [ ] | [ ] | [ ] |
-| 分钟/指数/查询 API | 小范围分钟线、指数、查询接口 | [ ] | [ ] | [ ] |
+| 每日调度 | 定时增量采集 + 定时任务 | [x] | [x] | [ ] |
+| 分钟/指数/查询 API | 小范围分钟线、指数、查询接口 | [x] | [x] | [ ] |
 
 > 勾选规则见 [DOCUMENTATION-STANDARDS.md](../../conventions/DOCUMENTATION-STANDARDS.md)：只有测试报告和验收记录齐全才可标 `[x]`。
 
@@ -208,3 +229,4 @@ AkShare 1.20.x 的东财 push2 行情接口在批量采集时会快速限流（�
 |------|------|------|
 | v1.0 | 2026-12-14 | 首版：确定 A 股/ETF、MySQL、数据先行、四个里程碑 |
 | v1.1 | 2026-12-15 | 日线/复权实现：多源回退、hfq.js 复权变更点、质量拒绝语义、断点续采 |
+| v1.2 | 2026-12-15 | 分钟线（沪深300+常用ETF，5分钟）、指数（8个）、每日调度（增量+脚本+结算日口径） |

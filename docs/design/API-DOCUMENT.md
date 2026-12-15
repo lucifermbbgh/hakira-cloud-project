@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.22 · 2026-12-15
+> **版本：** v3.23 · 2026-12-15
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -278,10 +278,13 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
 | GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,adjust,items}） |
-| GET | /market/jobs?page=&size= | 采集任务（日线任务含 targetCode） |
-| GET | /market/datasets?dataType= | 数据集版本 |
+| GET | /market/bars/minute?code=&tradeDate=&interval= | 分钟线（interval=1/5/15/30/60，默认 5；tradeDate 省略取最近交易日；返回 {code,tradeDate,interval,items}） |
+| GET | /market/index/bars?code=&start=&end= | 指数日线（8 个常用指数；返回 {code,items}） |
+| GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode） |
+| GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
 > 行情接口说明（PHASE2-05，2026-12-15）：`adjust=none` 返回未复权原值；`hfq` 股票按乘以后复权因子、ETF 按累计分红加；`qfq` 股票按 `f_t/f_latest`、ETF 按 `−(u_latest−u_t)`；非法 adjust 或日期返回 1000。响应项含 `preClose`/`turnoverRate`/`tradeStatus`，复权时附 `adjustFactor`（股票）或 `cumDividend`（ETF）。
+> 分钟线默认覆盖沪深 300 成分 + 10 只常用 ETF（新浪源，约最近 2000 根）；指数默认 8 个：000001/399001/399006/000300/000905/000852/000688/000016。以上接口均已加 OpenAPI 中文说明与响应字段 schema，可在 Knife4j 查看。
 
 **成交事件请求体：**
 
@@ -404,3 +407,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.20 | 2026-12-14 | PHASE2-05：market_* 表与 5 个行情查询接口 |
 | v3.21 | 2026-12-15 | 日线复权参数 adjust、响应结构与 jobs targetCode；日线/复权/质量规则上线 |
 | v3.22 | 2026-12-15 | 行情/交易接口补齐 OpenAPI 注解（分组、接口说明、参数说明与示例）；行情响应改为带字段说明的 DTO |
+| v3.23 | 2026-12-15 | 新增分钟线、指数日线查询接口；每日调度采集任务与数据集类型补充说明 |

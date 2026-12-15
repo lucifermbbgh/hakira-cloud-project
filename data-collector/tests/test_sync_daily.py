@@ -20,8 +20,10 @@ class FakeSource:
         self.rows = RAW_ROWS if rows is None else rows
         self.factors = FACTORS if factors is None else factors
         self.fail_codes = set(fail_codes)
+        self.calls = []
 
     def daily_bars(self, code, market, asset_type, start, end):
+        self.calls.append((code, start, end))
         if code in self.fail_codes:
             raise RuntimeError("source down")
         return list(self.rows), "fake"
@@ -33,12 +35,13 @@ class FakeSource:
 
 
 class FakeDb:
-    def __init__(self, instruments=None, done=()):
+    def __init__(self, instruments=None, done=(), coverage=None):
         self.instruments = instruments if instruments is not None else [
             {"code": "600000", "name": "浦发银行", "market": "SSE", "asset_type": "STOCK",
              "tick_size": 0.01, "price_limit_pct": 10.0, "status": "ACTIVE"},
         ]
         self.done = set(done)
+        self.coverage = coverage or {}
         self.jobs = {}
         self.reports = []
         self.written = {}
@@ -55,6 +58,12 @@ class FakeDb:
 
     def completed_daily_codes(self, data_date):
         return set(self.done)
+
+    def completed_settled_codes(self, job_type, data_date):
+        return set(self.done)
+
+    def daily_coverage(self):
+        return dict(self.coverage)
 
     def create_dataset(self, data_type, date_from, date_to, row_count, batch_id):
         self._ds += 1
@@ -79,7 +88,7 @@ class FakeDb:
         self.written[code] = {"bars": bars, "factors": factors, "batch": batch_id}
         return len(bars)
 
-    def finish_dataset(self, dataset_id, quality_status, row_count):
+    def finish_dataset(self, dataset_id, quality_status, row_count, date_from=None, date_to=None):
         self.finished[dataset_id] = {"quality": quality_status, "row_count": row_count}
 
 
@@ -114,13 +123,21 @@ class SyncDailyTest(unittest.TestCase):
         self.assertEqual(db.finished[1]["quality"], "FAIL")
 
     def test_resume_skips_completed_codes(self):
-        db, src = FakeDb(done={"600000"}), FakeSource()
+        db, src = FakeDb(done={"600000"}, coverage={"600000": "2024-12-03"}), FakeSource()
         stats = sync_daily(db, src, start="2024-12-01", end="2024-12-03", sleep_seconds=0,
                            log=lambda *a: None)
         self.assertEqual(stats["skipped"], 1)
         self.assertEqual(stats["processed"], 0)
         self.assertNotIn("600000", db.written)
         self.assertEqual(db.jobs, {})
+
+    def test_incremental_uses_coverage_window(self):
+        db = FakeDb(coverage={"600000": "2024-11-20"})
+        src = FakeSource()
+        stats = sync_daily(db, src, start="2024-01-01", end="2024-12-03", sleep_seconds=0,
+                           incremental=True, resume=False, log=lambda *a: None)
+        self.assertEqual(stats["processed"], 1)
+        self.assertEqual(src.calls[0][1], "2024-10-21")  # 2024-11-20 - 30 天
 
     def test_source_failure_marks_job_failed_and_continues(self):
         instruments = [

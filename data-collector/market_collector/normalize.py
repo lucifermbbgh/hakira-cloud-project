@@ -93,6 +93,51 @@ def normalize_instruments(raw: Iterable[dict[str, Any]]) -> list[dict]:
 
 
 # ============================================================
+# 分钟线标准化
+# ============================================================
+
+def normalize_minute_rows(raw_rows: Iterable[dict], interval_min: int) -> dict:
+    """分钟线源行 → 规范行。
+
+    raw 行：bar_time='YYYY-MM-DD HH:MM:SS'（新浪 day 列）、OHLC、volume(股)、amount(元)。
+    返回 {"rows": [...按 trade_date/bar_time 升序], "invalid_rows": n, "duplicate_bars": n}。
+    """
+    by_key: dict[tuple, dict] = {}
+    invalid = 0
+    dup = 0
+    for r in raw_rows:
+        bt = str(r.get("bar_time") or r.get("day") or "").strip()
+        try:
+            dt = datetime.strptime(bt[:19], "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            invalid += 1
+            continue
+        o = _num(r.get("open")); h = _num(r.get("high"))
+        l = _num(r.get("low")); c = _num(r.get("close"))
+        if None in (o, h, l, c):
+            invalid += 1
+            continue
+        vol = _num(r.get("volume"))
+        amt = _num(r.get("amount"))
+        trade_date = dt.date().isoformat()
+        bar_time = dt.strftime("%H:%M:%S")
+        key = (trade_date, bar_time)
+        if key in by_key:
+            dup += 1
+        by_key[key] = {
+            "trade_date": trade_date,
+            "bar_time": bar_time,
+            "interval_min": int(interval_min),
+            "open": _round(o, 4), "high": _round(h, 4),
+            "low": _round(l, 4), "close": _round(c, 4),
+            "volume": int(round(vol)) if vol is not None else 0,
+            "amount": _round(amt, 2) if amt is not None else None,
+        }
+    rows = sorted(by_key.values(), key=lambda x: (x["trade_date"], x["bar_time"]))
+    return {"rows": rows, "invalid_rows": invalid, "duplicate_bars": dup}
+
+
+# ============================================================
 # 日线标准化 / 复权上下文
 # ============================================================
 

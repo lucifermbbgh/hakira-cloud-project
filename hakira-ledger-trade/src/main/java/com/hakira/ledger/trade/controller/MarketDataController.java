@@ -5,7 +5,9 @@ import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.market.MarketCalendarItem;
 import com.hakira.ledger.trade.dto.market.MarketDailyBarResponse;
 import com.hakira.ledger.trade.dto.market.MarketDatasetItem;
+import com.hakira.ledger.trade.dto.market.MarketIndexBarResponse;
 import com.hakira.ledger.trade.dto.market.MarketInstrumentItem;
+import com.hakira.ledger.trade.dto.market.MarketMinuteBarResponse;
 import com.hakira.ledger.trade.dto.market.MarketJobItem;
 import com.hakira.ledger.trade.service.MarketDataService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -73,6 +75,32 @@ public class MarketDataController {
             @Parameter(description = "复权方式：none=不复权（默认），qfq=前复权，hfq=后复权", example = "none")
             @RequestParam(value = "adjust", defaultValue = "none") String adjust) {
         return Result.returnSuccess(marketDataService.dailyBars(code, start, end, adjust));
+    }
+
+    @Operation(summary = "分钟线查询",
+            description = "返回指定标的某交易日的分钟线（按时间升序）。interval 取 1/5/15/30/60（默认 5）；tradeDate 省略时取该标的该周期最近有数据的交易日；数据来自新浪分钟线（约最近 2000 根）；未传 tradeDate 且无数据时 tradeDate 为空、items 为空数组。")
+    @GetMapping("/bars/minute")
+    public Result<MarketMinuteBarResponse> minuteBars(
+            @Parameter(description = "标的代码，如 600000 / 510300", example = "600000")
+            @RequestParam("code") String code,
+            @Parameter(description = "交易日 yyyy-MM-dd；省略时取最近有数据的交易日", example = "2026-12-15")
+            @RequestParam(value = "tradeDate", required = false) String tradeDate,
+            @Parameter(description = "周期（分钟）：1/5/15/30/60，默认 5", example = "5")
+            @RequestParam(value = "interval", required = false) Integer interval) {
+        return Result.returnSuccess(marketDataService.minuteBars(code, tradeDate, interval));
+    }
+
+    @Operation(summary = "指数日线查询",
+            description = "返回指定指数在日期区间内的日线（按交易日升序，不复权）。支持的常用指数：000001 上证指数、399001 深证成指、399006 创业板指、000300 沪深300、000905 中证500、000852 中证1000、000688 科创50、000016 上证50。参数非法返回错误码 1000。")
+    @GetMapping("/index/bars")
+    public Result<MarketIndexBarResponse> indexBars(
+            @Parameter(description = "指数代码（6 位）", example = "000300")
+            @RequestParam("code") String code,
+            @Parameter(description = "起始日期（含），格式 yyyy-MM-dd", example = "2024-12-01")
+            @RequestParam("start") String start,
+            @Parameter(description = "结束日期（含），格式 yyyy-MM-dd", example = "2024-12-31")
+            @RequestParam("end") String end) {
+        return Result.returnSuccess(marketDataService.indexBars(code, start, end));
     }
 
     @Operation(summary = "采集任务列表（分页）",

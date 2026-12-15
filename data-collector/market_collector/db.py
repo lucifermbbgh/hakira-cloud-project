@@ -34,14 +34,39 @@ class MarketDb:
         self.conn.commit()
         return job_id
 
-    def completed_daily_codes(self, data_date) -> set[str]:
-        """已成功完成指定数据截止日的日线采集标的（断点续采取用）。"""
+    def completed_codes(self, job_type: str, data_date) -> set[str]:
+        """已成功完成指定类型、数据截止日的标的（断点续采取用）。"""
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT DISTINCT target_code FROM market_collect_job "
-                "WHERE job_type='DAILY' AND status='SUCCESS' AND data_date=%s AND target_code IS NOT NULL",
-                (data_date,))
+                "WHERE job_type=%s AND status='SUCCESS' AND data_date=%s AND target_code IS NOT NULL",
+                (job_type, data_date))
             return {r[0] for r in cur.fetchall()}
+
+    def completed_daily_codes(self, data_date) -> set[str]:
+        return self.completed_codes("DAILY", data_date)
+
+    def completed_settled_codes(self, job_type: str, data_date) -> set[str]:
+        """已收盘（≥15:05，或之后日期）成功完成且截止日匹配的标的（定时调度断点续采取用）。"""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT DISTINCT target_code FROM market_collect_job "
+                "WHERE job_type=%s AND status='SUCCESS' AND data_date=%s AND target_code IS NOT NULL "
+                "AND (DATE(finished_at) > data_date OR TIME(finished_at) >= '15:05:00')",
+                (job_type, data_date))
+            return {r[0] for r in cur.fetchall()}
+
+    def index_coverage(self) -> dict[str, str]:
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT index_code, MAX(trade_date) FROM market_index_bar GROUP BY index_code")
+            return {r[0]: str(r[1]) for r in cur.fetchall()}
+
+    def minute_coverage(self, interval: int) -> dict[str, str]:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT code, MAX(trade_date) FROM market_minute_bar WHERE interval_min=%s GROUP BY code",
+                (int(interval),))
+            return {r[0]: str(r[1]) for r in cur.fetchall()}
 
     def finish_job(self, job_id: int, status: str, fetched: int = 0, inserted: int = 0, error: str | None = None):
         with self.conn.cursor() as cur:
@@ -168,9 +193,60 @@ class MarketDb:
         self.conn.commit()
         return dataset_id
 
-    def finish_dataset(self, dataset_id: int, quality_status: str, row_count: int):
+    def finish_dataset(self, dataset_id: int, quality_status: str, row_count: int,
+                       date_from=None, date_to=None):
         with self.conn.cursor() as cur:
             cur.execute(
-                "UPDATE market_dataset SET quality_status=%s, row_count=%s WHERE dataset_id=%s",
-                (quality_status, row_count, dataset_id))
+                "UPDATE market_dataset SET quality_status=%s, row_count=%s, "
+                "date_from=COALESCE(%s, date_from), date_to=COALESCE(%s, date_to) WHERE dataset_id=%s",
+                (quality_status, row_count, date_from, date_to, dataset_id))
         self.conn.commit()
+
+    # ---------- 分钟线 / 指数 ----------
+
+    def replace_symbol_minute(self, code: str, bars: Sequence[dict], batch_id: str) -> int:
+        """同一事务内写入某标的的分钟线（幂等 upsert）。"""
+        if not bars:
+            return 0
+        sql = (
+            "INSERT INTO market_minute_bar(code, trade_date, bar_time, interval_min, "
+            "open, high, low, close, volume, amount, batch_id) "
+            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
+            "open=VALUES(open), high=VALUES(high), low=VALUES(low), close=VALUES(close), "
+            "volume=VALUES(volume), amount=VALUES(amount), batch_id=VALUES(batch_id)")
+        values = [
+            (code, b["trade_date"], b["bar_time"], b["interval_min"], b["open"], b["high"],
+             b["low"], b["close"], b.get("volume"), b.get("amount"), batch_id)
+            for b in bars
+        ]
+        try:
+            with self.conn.cursor() as cur:
+                cur.executemany(sql, values)
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        return len(values)
+
+    def upsert_index_bars(self, rows: Sequence[dict], batch_id: str) -> int:
+        """写入指数日线（幂等 upsert）。rows 含 index_code。"""
+        if not rows:
+            return 0
+        sql = (
+            "INSERT INTO market_index_bar(index_code, trade_date, open, high, low, close, "
+            "volume, amount, batch_id) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+            "ON DUPLICATE KEY UPDATE open=VALUES(open), high=VALUES(high), low=VALUES(low), "
+            "close=VALUES(close), volume=VALUES(volume), amount=VALUES(amount), batch_id=VALUES(batch_id)")
+        values = [
+            (r["index_code"], r["trade_date"], r["open"], r["high"], r["low"], r["close"],
+             r.get("volume"), r.get("amount"), batch_id)
+            for r in rows
+        ]
+        try:
+            with self.conn.cursor() as cur:
+                cur.executemany(sql, values)
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        return len(values)

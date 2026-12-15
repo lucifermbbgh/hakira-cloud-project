@@ -4,7 +4,9 @@ import com.hakira.ledger.trade.dto.market.MarketCalendarItem;
 import com.hakira.ledger.trade.dto.market.MarketDailyBarItem;
 import com.hakira.ledger.trade.dto.market.MarketDatasetItem;
 import com.hakira.ledger.trade.dto.market.MarketFactorEvent;
+import com.hakira.ledger.trade.dto.market.MarketIndexBarItem;
 import com.hakira.ledger.trade.dto.market.MarketInstrumentItem;
+import com.hakira.ledger.trade.dto.market.MarketMinuteBarItem;
 import com.hakira.ledger.trade.dto.market.MarketJobItem;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -101,4 +103,23 @@ public interface MarketDataMapper {
             </script>
             """)
     List<MarketDatasetItem> datasets(@Param("dataType") String dataType, @Param("size") int size);
+
+    @Select("SELECT index_code AS indexCode, trade_date AS tradeDate, open, high, low, close, " +
+            "volume, amount, batch_id AS batchId " +
+            "FROM market_index_bar WHERE index_code = #{code} AND trade_date BETWEEN #{start} AND #{end} " +
+            "ORDER BY trade_date")
+    List<MarketIndexBarItem> indexBars(@Param("code") String code,
+                                       @Param("start") LocalDate start,
+                                       @Param("end") LocalDate end);
+
+    @Select("SELECT code, trade_date AS tradeDate, bar_time AS barTime, interval_min AS intervalMin, " +
+            "open, high, low, close, volume, amount, batch_id AS batchId " +
+            "FROM market_minute_bar WHERE code = #{code} AND trade_date = #{tradeDate} " +
+            "AND interval_min = #{interval} ORDER BY bar_time")
+    List<MarketMinuteBarItem> minuteBars(@Param("code") String code,
+                                         @Param("tradeDate") LocalDate tradeDate,
+                                         @Param("interval") int interval);
+
+    @Select("SELECT MAX(trade_date) FROM market_minute_bar WHERE code = #{code} AND interval_min = #{interval}")
+    LocalDate latestMinuteDate(@Param("code") String code, @Param("interval") int interval);
 }

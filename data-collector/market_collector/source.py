@@ -172,6 +172,56 @@ class AkShareSource:
             })
         return rows
 
+    # ---------- 指数日线（新浪，与个股同一接口） ----------
+
+    def index_daily(self, index_code: str, start: str, end: str) -> list[dict]:
+        """指数日线；index_code 为 6 位（399xxx→深市，其余→沪市）。返回结构与个股日线一致。"""
+        import akshare as ak
+        symbol = ("sz" if index_code.startswith("399") else "sh") + index_code
+        df = ak.stock_zh_a_hist_sina(symbol=symbol,
+                                     start_date=start.replace("-", ""),
+                                     end_date=end.replace("-", ""))
+        rows = []
+        for item in df.to_dict("records"):
+            rows.append({
+                "date": str(item.get("date"))[:10],
+                "open": item.get("open"), "high": item.get("high"),
+                "low": item.get("low"), "close": item.get("close"),
+                "volume": item.get("volume"), "amount": item.get("amount"),
+                "turnover_rate": None,
+            })
+        return rows
+
+    # ---------- 分钟线（新浪） ----------
+
+    def minute_bars(self, code: str, market: str, period: str = "5") -> list[dict]:
+        """分钟线（新浪）；period 取 1/5/15/30/60。返回按时间升序，最近约 2000 根。"""
+        import akshare as ak
+        df = ak.stock_zh_a_hist_min_sina(symbol=_prefix(market, code), period=str(period))
+        rows = []
+        for item in df.to_dict("records"):
+            rows.append({
+                "bar_time": str(item.get("day"))[:19],
+                "open": item.get("open"), "high": item.get("high"),
+                "low": item.get("low"), "close": item.get("close"),
+                "volume": item.get("volume"), "amount": item.get("amount"),
+            })
+        return rows
+
+    # ---------- 指数成分股（沪深 300） ----------
+
+    def hs300_codes(self) -> list[str]:
+        """沪深 300 当前成分股代码（中证官方列表，最近快照）。"""
+        import akshare as ak
+        df = ak.index_stock_cons_csindex(symbol="000300")
+        col = "成分券代码" if "成分券代码" in df.columns else df.columns[1]
+        codes = set()
+        for v in df[col].tolist():
+            c = str(v).strip().zfill(6)
+            if len(c) == 6 and c.isdigit():
+                codes.add(c)
+        return sorted(codes)
+
     # ---------- 复权因子（新浪 hfq.js） ----------
 
     def factor_events(self, code: str, market: str) -> list[dict]:

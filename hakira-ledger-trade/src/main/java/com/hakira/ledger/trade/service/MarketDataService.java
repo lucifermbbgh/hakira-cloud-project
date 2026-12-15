@@ -8,7 +8,11 @@ import com.hakira.ledger.trade.dto.market.MarketDailyBarItem;
 import com.hakira.ledger.trade.dto.market.MarketDailyBarResponse;
 import com.hakira.ledger.trade.dto.market.MarketDatasetItem;
 import com.hakira.ledger.trade.dto.market.MarketFactorEvent;
+import com.hakira.ledger.trade.dto.market.MarketIndexBarItem;
+import com.hakira.ledger.trade.dto.market.MarketIndexBarResponse;
 import com.hakira.ledger.trade.dto.market.MarketInstrumentItem;
+import com.hakira.ledger.trade.dto.market.MarketMinuteBarItem;
+import com.hakira.ledger.trade.dto.market.MarketMinuteBarResponse;
 import com.hakira.ledger.trade.dto.market.MarketJobItem;
 import com.hakira.ledger.trade.mapper.MarketDataMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +40,7 @@ import java.util.Set;
 public class MarketDataService {
 
     private static final Set<String> ADJUST_MODES = Set.of("none", "qfq", "hfq");
+    private static final Set<Integer> MINUTE_INTERVALS = Set.of(1, 5, 15, 30, 60);
     private static final int PRICE_SCALE = 4;
 
     private final MarketDataMapper marketDataMapper;
@@ -172,6 +177,47 @@ public class MarketDataService {
             return null;
         }
         return (plus ? raw.add(delta) : raw.subtract(delta)).setScale(PRICE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    public MarketMinuteBarResponse minuteBars(String code, String tradeDate, Integer interval) {
+        if (code == null || code.isBlank()) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "code 不能为空");
+        }
+        int period = interval == null ? 5 : interval;
+        if (!MINUTE_INTERVALS.contains(period)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "interval 只支持 1/5/15/30/60");
+        }
+        MarketMinuteBarResponse response = new MarketMinuteBarResponse();
+        response.setCode(code);
+        response.setInterval(period);
+        LocalDate date;
+        if (tradeDate != null && !tradeDate.isBlank()) {
+            date = parseDate(tradeDate, "tradeDate");
+        } else {
+            date = marketDataMapper.latestMinuteDate(code, period);
+        }
+        if (date == null) {
+            response.setItems(List.of());
+            return response;
+        }
+        response.setTradeDate(date);
+        response.setItems(marketDataMapper.minuteBars(code, date, period));
+        return response;
+    }
+
+    public MarketIndexBarResponse indexBars(String code, String start, String end) {
+        if (code == null || code.isBlank()) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "code 不能为空");
+        }
+        LocalDate from = parseDate(start, "start");
+        LocalDate to = parseDate(end, "end");
+        if (from.isAfter(to)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "start 不能晚于 end");
+        }
+        MarketIndexBarResponse response = new MarketIndexBarResponse();
+        response.setCode(code);
+        response.setItems(marketDataMapper.indexBars(code, from, to));
+        return response;
     }
 
     public PageResult<MarketJobItem> jobs(int page, int size) {
