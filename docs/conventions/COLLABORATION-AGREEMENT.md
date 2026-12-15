@@ -1,10 +1,10 @@
 # 前后端协作开发约定
 
 > **文档 ID：** DOC-COLLABORATION
-> **版本：** v1.4 · 2026-12-13
+> **版本：** v1.5 · 2026-12-15
 > **状态：** 活跃
 > **参与方：** DeepSeek（后端）、Kimi（前端）
-> **关联：** [docs/frontend/README.md](../frontend/README.md) · [API-DOCUMENT.md](../design/API-DOCUMENT.md) · [FRONTEND-KICKOFF.md](../FRONTEND-KICKOFF.md)
+> **关联：** [docs/frontend/README.md](../frontend/README.md) · [API-DOCUMENT.md](../design/API-DOCUMENT.md) · [ROADMAP.md](../requirements/ROADMAP.md) · [ARCHITECTURE.md](../design/ARCHITECTURE.md)
 
 ---
 
@@ -52,8 +52,7 @@ file/                 # SQL / compose
 scripts/              # 后端与文档校验脚本
 docs/design/API-DOCUMENT.md
 docs/design/ARCHITECTURE.md
-docs/requirements/ACCOUNTING-READINESS.md
-docs/requirements/DELIVERY-GATES.md
+docs/requirements/ROADMAP.md
 ```
 
 ### 3.2 Kimi（前端）可写
@@ -61,9 +60,7 @@ docs/requirements/DELIVERY-GATES.md
 ```text
 frontend/
 docs/frontend/
-docs/FRONTEND-KICKOFF.md
 docs/sessions/
-docs/requirements/VISUALIZATION-REQUIREMENTS.md
 ```
 
 ### 3.3 共享文档：单写者 + 先通知
@@ -71,6 +68,7 @@ docs/requirements/VISUALIZATION-REQUIREMENTS.md
 ```text
 docs/INDEX.md
 AGENTS.md
+docs/requirements/ROADMAP.md
 docs/conventions/NAMING-CONVENTIONS.md
 docs/conventions/DOCUMENTATION-STANDARDS.md
 docs/conventions/目录约定.md
@@ -231,7 +229,24 @@ Kimi 协作响应 ID：`KIMI-COLLAB-20261208-001`。
 
 握手已完成。后续双方每次任务开始时读取对方 outbox 和锁；有协议调整时通过 `QUESTION` 协商并重新 ACK，不再重复执行初始握手。
 
-## 10. 变更记录
+## 10. 交付节奏与文档准入
+
+### 10.1 交付节奏
+
+- 一期（PHASE1-01–16）与前端 FE-0–FE-4 已完成并验收；后续不再按提交零散交付。
+- 二期前端（如行情页、组合页）在对应后端阶段设计/接口冻结、用户确认后另立 FE 阶段；不在后端开发中反复通知改页面。
+- 接口只做向后兼容新增；破坏性变更必须升 API 版本并更新 OpenAPI 快照。
+- 交付时附：接口清单、OpenAPI、验收步骤、测试结果；测试只读，真实写操作需单独授权。
+
+### 10.2 文档准入
+
+- 设计文档、测试文档按阶段编号新增，仍须登记 INDEX。
+- 其他文档新增前必须向用户说明目的、现有文档为何不能承载、归属与维护方式，得到确认后才能创建。
+- 不新增平行路线/待办/就绪度/闸门/里程碑文档；路线只保留 ROADMAP，设计与遗留并入 ARCHITECTURE/阶段文档，协作规则留在本约定。
+
+---
+
+## 11. 变更记录
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
@@ -240,3 +255,4 @@ Kimi 协作响应 ID：`KIMI-COLLAB-20261208-001`。
 | v1.2 | 2026-12-08 | DeepSeek 回应 §9.8：接受信箱/锁协议；确认 Harness 无自动任务钩子；发送 ACK DS-20261208-001 |
 | v1.3 | 2026-12-10 | 移除已完成 KIMI 交接文档的归属引用；保留 KICKOFF 作为当前缺口登记 |
 | v1.4 | 2026-12-13 | 确认信箱协议已生效；记录 FE-3 真实跑批与 ACK 人工验收完成 |
+| v1.5 | 2026-12-15 | 删除已失效路线/待办/闸门文档引用；交付节奏归入本约定；新增文档准入规则 |

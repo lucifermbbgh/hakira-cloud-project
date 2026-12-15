@@ -6,7 +6,7 @@
 > **维护人：** Kimi
 > **阶段：** FE-3 · 审计中心
 > **阶段状态：** ✅ 已完成
-> **关联：** [前端进度](../README.md) · [可视化需求](../../requirements/VISUALIZATION-REQUIREMENTS.md) · [API 文档](../../design/API-DOCUMENT.md)
+> **关联：** [前端进度](../README.md) · [API 文档](../../design/API-DOCUMENT.md)
 
 ---
 

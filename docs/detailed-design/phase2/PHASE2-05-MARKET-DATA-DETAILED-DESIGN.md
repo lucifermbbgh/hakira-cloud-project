@@ -237,7 +237,7 @@ GET /market/datasets?dataType=DAILY
 | W3 | 质量/任务/重试 | 失败可定位、可重跑 |
 | W4 | 分钟/指数/API | 查询接口可用 |
 
-阶段验收勾选见 [QUANT-TRADING-ROADMAP.md](../../requirements/QUANT-TRADING-ROADMAP.md) §10.5。
+阶段验收见对应测试报告与阶段设计。
 
 ---
 

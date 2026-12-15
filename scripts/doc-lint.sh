@@ -56,11 +56,10 @@ done
 
 # 4) 核心文档必须有版本头
 for f in docs/INDEX.md docs/design/ARCHITECTURE.md docs/design/API-DOCUMENT.md \
-         docs/requirements/ROADMAP.md docs/requirements/QUANT-TRADING-ROADMAP.md \
-         docs/requirements/PENDING-WORK-CHECKLIST.md docs/requirements/V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md \
-         docs/requirements/VISUALIZATION-REQUIREMENTS.md docs/FRONTEND-KICKOFF.md \
+         docs/requirements/ROADMAP.md \
          docs/conventions/NAMING-CONVENTIONS.md docs/conventions/DOCUMENTATION-STANDARDS.md \
-         docs/conventions/目录约定.md docs/conventions/ENVIRONMENT-STRATEGY.md docs/frontend/README.md; do
+         docs/conventions/目录约定.md docs/conventions/ENVIRONMENT-STRATEGY.md \
+         docs/conventions/COLLABORATION-AGREEMENT.md docs/frontend/README.md; do
   [ -f "$f" ] || { err "核心文档缺失: $f"; continue; }
   grep -q '\*\*版本：\*\*' "$f" || err "缺少版本头: $f"
 done

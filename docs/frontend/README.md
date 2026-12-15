@@ -4,7 +4,7 @@
 > **版本：** v2.0 · 2026-12-12
 > **状态：** 活跃
 > **维护人：** Kimi
-> **关联：** [../INDEX.md](../INDEX.md) · [../requirements/VISUALIZATION-REQUIREMENTS.md](../requirements/VISUALIZATION-REQUIREMENTS.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
+> **关联：** [../INDEX.md](../INDEX.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
 
 ---
 
@@ -12,9 +12,9 @@
 
 | 主题 | 唯一权威 |
 |---|---|
-| 页面与角色需求 | [可视化需求](../requirements/VISUALIZATION-REQUIREMENTS.md) |
+| 页面与角色实现 | 本目录 FE 阶段三件套 |
 | 接口契约 | [API 文档](../design/API-DOCUMENT.md) |
-| 当前缺口 | [前端分期与接口缺口](../FRONTEND-KICKOFF.md) 第 2 节 |
+| 当前缺口 | 记录在对应 FE 阶段设计与接口文档 |
 | 前端进度 | 本文档 |
 | 阶段设计与测试 | `design/`、`detailed-design/`、`test/` |
 | 历史会话 | `../sessions/`，仅作追溯 |

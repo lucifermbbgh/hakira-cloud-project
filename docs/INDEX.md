@@ -1,9 +1,9 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v3.7 · 2026-12-14
+> **版本：** v4.0 · 2026-12-15
 > **状态：** 活跃
-> **结构：** 需求 / 总体设计 / 详细设计 / 测试 + 约定；Kimi 交接区单独保留
+> **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
 
 ---
@@ -14,8 +14,8 @@
 |------|------|------|
 | 1 | [../README.md](../README.md) | 项目定位与模块总览 |
 | 2 | [conventions/](conventions/) | 先看规则：命名、编号、目录、文档规范 |
-| 3 | [requirements/](requirements/) | 需求、路线、待办 |
-| 4 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) · [design/API-DOCUMENT.md](design/API-DOCUMENT.md) | 总体设计与接口契约 |
+| 3 | [requirements/ROADMAP.md](requirements/ROADMAP.md) | 唯一阶段顺序/依赖图 |
+| 4 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) · [design/API-DOCUMENT.md](design/API-DOCUMENT.md) | 总体设计（含长期设计/遗留）与接口契约 |
 | 5 | [detailed-design/](detailed-design/) · [test/](test/) | 按阶段查阅详细设计与测试 |
 
 ---
@@ -25,14 +25,8 @@
 ```text
 docs/
 ├── INDEX.md                      本索引
-├── requirements/                 需求与规划（7）
-│   ├── ROADMAP.md                会计域 PHASE1-01–16
-│   ├── QUANT-TRADING-ROADMAP.md  交易域 PHASE2-01–06
-│   ├── PENDING-WORK-CHECKLIST.md 待办与优先级
-│   ├── V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md  长期需求（部分已取代）
-│   ├── VISUALIZATION-REQUIREMENTS.md        前端页面需求
-│   ├── DELIVERY-GATES.md                    交付闸门与前端节奏
-│   └── ACCOUNTING-READINESS.md              会计域就绪度
+├── requirements/                 路线（1）
+│   └── ROADMAP.md                唯一阶段顺序图与系统依赖图
 ├── design/                       总体设计（21）
 │   ├── ARCHITECTURE.md
 │   ├── API-DOCUMENT.md
@@ -51,35 +45,18 @@ docs/
 │   ├── design/                   FE 阶段总体设计
 │   ├── detailed-design/          FE 阶段详细设计
 │   └── test/                     FE 阶段测试报告
-├── FRONTEND-KICKOFF.md           当前前端分期与接口缺口
 └── sessions/                     Kimi 会话记录（勿动）
 ```
 
 ---
 
-## 三、需求文档（requirements/）
+## 三、路线文档（requirements/）
 
 | 文档 | 用途 | 状态 |
 |------|------|------|
-| [ROADMAP.md](requirements/ROADMAP.md) | 会计域 PHASE1-01–16 路线与状态 | 活跃 |
-| [QUANT-TRADING-ROADMAP.md](requirements/QUANT-TRADING-ROADMAP.md) | 交易域 PHASE2-01–06 路线 | 活跃 |
-| [PENDING-WORK-CHECKLIST.md](requirements/PENDING-WORK-CHECKLIST.md) | 唯一待办与优先级清单 | 活跃 |
-| [V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md](requirements/V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md) | 链上存证、长期治理、M0–M4 里程碑 | 部分已取代 |
-| [VISUALIZATION-REQUIREMENTS.md](requirements/VISUALIZATION-REQUIREMENTS.md) | 前端页面、角色、数据需求 | 活跃 |
-| [DELIVERY-GATES.md](requirements/DELIVERY-GATES.md) | 后端→前端交接闸门（Gate A–D） | 活跃 |
-| [ACCOUNTING-READINESS.md](requirements/ACCOUNTING-READINESS.md) | 会计域设计/开发/测试/上线就绪度 | 活跃 |
+| [ROADMAP.md](requirements/ROADMAP.md) | 唯一阶段顺序图与系统依赖图（不含进度/设计/排期） | 活跃 |
 
-> V3 需求中：前端页面以 VISUALIZATION 为准；量化路线以 QUANT 为准；原 V3 排期文档已删除。
-
-### 需求文档边界（按模块拆分，互不复制）
-
-| 范围 | 权威文档 | 说明 |
-|------|----------|------|
-| 会计/审计后端 | V3-REQ + PHASE 三件套 | 长期链/治理在 V3 需求；已交付细节在 PHASE 设计 |
-| 前端页面 | VISUALIZATION | 页面、角色、数据需求 |
-| 交易/量化 | QUANT | 记账 + 交易系统路线与验收 |
-| 执行台账 | PENDING | 只记剩余项、证据、优先级；不重复需求 |
-| 交接节奏 | DELIVERY-GATES | API 冻结版本与前端批次 |
+> 设计、进度、验收、长期设计、跨阶段遗留分别在阶段设计/测试与 [ARCHITECTURE.md](design/ARCHITECTURE.md)；前后端协作与交付节奏在 [COLLABORATION-AGREEMENT.md](conventions/COLLABORATION-AGREEMENT.md)。
 
 ---
 
@@ -115,9 +92,10 @@ docs/
 | PHASE2-01 | 交易模拟器 | 🚧 AkShare 待接 | [设计](design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
 | PHASE2-02 | 交易记账适配 | ✅ | [设计](design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ | [设计](design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
-| PHASE2-04 | 事件化 | ⬜ 设计待补 | — |
+| PHASE2-04 | 事件化 | ⬜ 未实施；设计见 ARCHITECTURE §6.2.2 | [总体设计](design/ARCHITECTURE.md) |
 | PHASE2-05 | 行情数据采集 | 🚧 日历/标的已真实入库，待验收 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
-| PHASE2-06 | 组合与风控 | ⬜ 设计待补 | — |
+| PHASE2-06 | 组合与风控 | ⬜ 设计见 ARCHITECTURE §6.2.4 | [总体设计](design/ARCHITECTURE.md) |
+| PHASE2-07 | 区块链存证 | ⬜ 长期设计见 ARCHITECTURE §6.2.3 | [总体设计](design/ARCHITECTURE.md) |
 
 ---
 
@@ -171,7 +149,7 @@ docs/
 | PHASE2-01 | 交易模拟器 | [测试报告](test/phase2/PHASE2-01-TRADE-SIMULATOR-TEST-REPORT.md) |
 | PHASE2-02 | 交易记账适配 | [测试报告](test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
 | PHASE2-03 | 审计规则 | [测试报告](test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
-| PHASE2-05 | 行情数据采集 | [测试计划](test/phase2/PHASE2-05-MARKET-DATA-TEST-REPORT.md)（未执行） |
+| PHASE2-05 | 行情数据采集 | [测试报告](test/phase2/PHASE2-05-MARKET-DATA-TEST-REPORT.md)（开发中） |
 
 ---
 
@@ -204,10 +182,9 @@ docs/
 | [FE-4 系统管理总体设计](frontend/design/FE-4-SYSTEM-GOVERNANCE-DESIGN.md) | 用户、角色权限和字典工作台 |
 | [FE-4 系统管理详细设计](frontend/detailed-design/FE-4-SYSTEM-GOVERNANCE-DETAILED-DESIGN.md) | RBAC、用户白名单和只读字典设计 |
 | [FE-4 系统管理测试报告](frontend/test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) | 系统管理真实验收与安全边界 |
-| [FRONTEND-KICKOFF.md](FRONTEND-KICKOFF.md) | 当前前端分期与接口/契约缺口 |
 | [sessions/](sessions/) | 前端历史对话记录；由 Kimi 管理 |
 
-> FRONTEND-KICKOFF 继续维护当前分期与接口缺口；前端工程进度以 `frontend/README.md` 为准。sessions 仅保留历史追溯。
+> 前端工程进度以 `frontend/README.md` 为准；sessions 仅保留历史追溯。
 
 ---
 
@@ -215,12 +192,18 @@ docs/
 
 | 文档 | 处理 | 说明 |
 |------|------|------|
-| V3-BLOCKCHAIN-QUANT-ROADMAP.md | **已删除**（2026-12-08） | M5 由 QUANT 取代；M0–M4 里程碑保留在 V3 需求 |
+| V3-BLOCKCHAIN-QUANT-ROADMAP.md | **已删除**（2026-12-08） | 历史排期，已不再维护 |
 | file/目录约定.md | **已删除**（2026-12-08） | 内容合并到 conventions/目录约定.md |
-| V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md | 部分已取代 | 前端/量化部分让位；链与治理仍有效 |
 | PHASE1-01–19 三件套 | 保留 | 历史交付资产，四类结构中的设计/详设/测试 |
 | KIMI-HANDOFF-2026-12-08.md | **已删除**（2026-12-10） | FE-0–FE-2 内容已由前端工程文档和 sessions 承接 |
-| BACKEND-TO-FRONTEND-HANDOFF-2026-12-10.md | **已删除**（2026-12-10） | 新增接口与限制已迁入 FE-2 报表运行三件套和当前缺口表 |
+| BACKEND-TO-FRONTEND-HANDOFF-2026-12-10.md | **已删除**（2026-12-10） | 新增接口与限制已迁入 FE-2 报表运行三件套 |
+| QUANT-TRADING-ROADMAP.md | **已删除**（2026-12-15） | 阶段顺序/依赖并入 ROADMAP；设计内容并入 ARCHITECTURE |
+| PENDING-WORK-CHECKLIST.md | **已删除**（2026-12-15） | 有效遗留并入 ARCHITECTURE §6.5；已完成项清理 |
+| ACCOUNTING-READINESS.md | **已删除**（2026-12-15） | 一期验收完成，状态不再单独维护 |
+| V3-BLOCKCHAIN-QUANT-REQUIREMENTS.md | **已删除**（2026-12-15） | 链/量化长期设计并入 ARCHITECTURE §6.2.3/§6.2.4 |
+| VISUALIZATION-REQUIREMENTS.md | **已删除**（2026-12-15） | 前端页面已交付，内容由 frontend 三件套承接 |
+| FRONTEND-KICKOFF.md | **已删除**（2026-12-15） | FE-0–FE-4 已完成，缺口表失效 |
+| DELIVERY-GATES.md | **已删除**（2026-12-15） | 协作/交付节奏并入 COLLABORATION-AGREEMENT |
 
 ---
 
@@ -229,11 +212,11 @@ docs/
 | 模块 | 状态 |
 |------|------|
 | 账簿核心（记账/结账/报表） | ✅ 可用；报表支持未结账回退 |
-| 交易域 | ⚠️ 二期部分：模拟器/记账/审计接口有，行情/事件化/组合未做 |
+| 交易域 | ⚠️ 二期部分：模拟器/记账/审计接口有；行情日历/标的真实入库；日线/事件化/组合未做 |
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | FE-0–FE-4 一期全部完成；五服务类型生成、36 项单测、构建、5 条 E2E 与 FE-3 人工写验收通过 |
-| 文档治理 | ✅ 四类结构 + 约定 + doc-lint + pre-commit |
+| 文档治理 | ✅ 单一路线图 + 设计/测试承载 + 约定 + doc-lint + pre-commit；新增非设计/测试文档需用户确认 |
 
 ---
 
@@ -258,6 +241,8 @@ docs/
 | v3.0 | 2026-12-08 | 四类目录重构；删除 V3 排期与 file 目录约定；Kimi 交接区隔离 |
 | v3.1 | 2026-12-08 | 新增前端工程文档入口与 FE-3 三件套；交接包转为历史追溯 |
 | v3.2 | 2026-12-08 | 记录 FE-3 代码与只读验收完成及真实写操作待验收状态 |
+| v3.3 | 2026-12-14 | 交易数据采集与 API UI 入口登记 |
+| v4.0 | 2026-12-15 | 文档收敛：唯一 ROADMAP 图；删除平行路线/待办/就绪/闸门/交接文档；新增文档审批规则 |
 | v3.3 | 2026-12-08 | 登记前后端协作约定及异步信箱、文件锁握手协议 |
 | v3.4 | 2026-12-10 | 新增 FE-2 报表运行三件套；清理已完成的前后交接文档 |
 | v3.5 | 2026-12-10 | 后端修复后 FE-2 类型生成与完整只读验收通过 |

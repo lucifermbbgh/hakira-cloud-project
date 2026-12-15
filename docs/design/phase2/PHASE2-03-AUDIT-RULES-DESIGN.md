@@ -3,7 +3,7 @@
 > **版本：** v1.0 · 2026-12-07
 > **阶段：** PHASE2-03
 > **状态：** ✅ 已完成（批处理 SQL 版）
-> **关联：** [路线图](../../requirements/QUANT-TRADING-ROADMAP.md) · [详细设计](../../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试报告](../../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md)
+> **关联：** [ROADMAP](../../requirements/ROADMAP.md) · [详细设计](../../detailed-design/phase2/PHASE2-03-AUDIT-RULES-DETAILED-DESIGN.md) · [测试报告](../../test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md)
 
 ---
 

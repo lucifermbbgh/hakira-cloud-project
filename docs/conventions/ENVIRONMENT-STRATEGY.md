@@ -2,7 +2,7 @@
 
 > **版本：** v1.0 · 2026-12-07
 > **决策：** 单 MySQL 实例多 schema；**不引入数据迁移工具**；环境后缀统一 dev/uat/prod，SIT 预留
-> **关联：** [待推进清单](../requirements/PENDING-WORK-CHECKLIST.md) · [命名约定](NAMING-CONVENTIONS.md)
+> **关联：** [ARCHITECTURE.md](../design/ARCHITECTURE.md) · [命名约定](NAMING-CONVENTIONS.md)
 
 ---
 

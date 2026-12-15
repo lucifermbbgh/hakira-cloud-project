@@ -1,7 +1,7 @@
 # 文档规范（DOCUMENTATION-STANDARDS）
 
 > **文档 ID：** DOC-STANDARDS
-> **版本：** v2.1 · 2026-12-08
+> **版本：** v3.0 · 2026-12-15
 > **状态：** 活跃
 > **适用：** `docs/` 下全部文档
 > **关联：** [NAMING-CONVENTIONS.md](NAMING-CONVENTIONS.md) · [目录约定.md](目录约定.md) · [INDEX.md](../INDEX.md)
@@ -15,13 +15,13 @@
 | 主题 | 唯一权威 | 禁止 |
 |------|----------|------|
 | 接口契约 | [API-DOCUMENT.md](../design/API-DOCUMENT.md) | 另写接口清单/盘点 |
-| 阶段交付 | `PHASE-{NN}-...` 三件套 | 阶段内容散落在路线图 |
-| 待办与优先级 | [PENDING-WORK-CHECKLIST.md](../requirements/PENDING-WORK-CHECKLIST.md) | 在多个文档各维护一份待办 |
-| 交易路线 | [QUANT-TRADING-ROADMAP.md](../requirements/QUANT-TRADING-ROADMAP.md) | 在 ROADMAP 重复交易阶段 |
-| 前端页面需求 | [VISUALIZATION-REQUIREMENTS.md](../requirements/VISUALIZATION-REQUIREMENTS.md) | 在 V3 需求里重复页面清单 |
+| 阶段设计 | `PHASE-{NN}-...-DESIGN.md` | 另写阶段设计汇总/报告 |
+| 阶段测试与验收 | `PHASE-{NN}-...-TEST-REPORT.md` | 另写平行验收表 |
+| 阶段顺序与依赖 | [ROADMAP.md](../requirements/ROADMAP.md)（只含图） | 另写第二份路线图/进度图 |
+| 架构、长期设计与跨阶段遗留 | [ARCHITECTURE.md](../design/ARCHITECTURE.md) | 在路线图写设计/进度 |
+| 前后端协作与交付节奏 | [COLLABORATION-AGREEMENT.md](COLLABORATION-AGREEMENT.md) | 另写闸门/交接文档 |
 | 命名 | [NAMING-CONVENTIONS.md](NAMING-CONVENTIONS.md) | 各文档自定义命名 |
 | 目录与文件放置 | [目录约定.md](目录约定.md) | 在 README/其他文档重复目录表 |
-| 架构与端口 | [ARCHITECTURE.md](../design/ARCHITECTURE.md) | 在路线图重复端口表 |
 
 ---
 
@@ -30,7 +30,7 @@
 | 类别 | 目录 | 命名 | 示例 |
 |------|------|------|------|
 | 索引 | `docs/` | `INDEX.md` | 固定 |
-| 需求 | `docs/requirements/` | `*-REQUIREMENTS.md`、路线/清单 | `VISUALIZATION-REQUIREMENTS.md` |
+| 路线 | `docs/requirements/` | `ROADMAP.md`（唯一） | `ROADMAP.md` |
 | 总体设计 | `docs/design/phase1|phase2/` | `PHASE1-{NN}` / `PHASE2-{NN}` 的 `-DESIGN.md` | `PHASE1-16-AUDIT-DESIGN.md`、`PHASE2-01-TRADE-SIMULATOR-DESIGN.md` |
 | 详细设计 | `docs/detailed-design/phase1|phase2/` | `PHASE1-{NN}` / `PHASE2-{NN}` 的 `-DETAILED-DESIGN.md` | `PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md` |
 | 测试 | `docs/test/phase1|phase2/` | `PHASE1-{NN}` / `PHASE2-{NN}` 的 `-TEST-REPORT.md` | `PHASE2-03-AUDIT-RULES-TEST-REPORT.md` |
@@ -39,14 +39,26 @@
 | 前端详细设计 | `docs/frontend/detailed-design/` | `FE-{N}-{TOPIC}-DETAILED-DESIGN.md` | `FE-3-AUDIT-DETAILED-DESIGN.md` |
 | 前端测试 | `docs/frontend/test/` | `FE-{N}-{TOPIC}-TEST-REPORT.md` | `FE-3-AUDIT-TEST-REPORT.md` |
 | 约定 | `docs/conventions/` | `*-CONVENTIONS.md`、`*-STANDARDS.md`、`目录约定.md` | `NAMING-CONVENTIONS.md` |
-| 交接 | `docs/` | `*-HANDOFF-{YYYY-MM-DD}.md` | `KIMI-HANDOFF-2026-12-08.md` |
+
 
 **硬规则**：
 1. 后端阶段编号两位（`PHASE1-01`…`PHASE2-06`），前端阶段使用 `FE-0`…`FE-4`，不得补零或混用，主题大写英文与连字符；
 2. `-DESIGN` 只能在 `design/`，`-DETAILED-DESIGN` 只能在 `detailed-design/`，`-TEST-REPORT` 只能在 `test/`；前端三件套按同样规则放在 `frontend/` 对应子目录；
-3. 需求、路线、待办只能在 `requirements/`；
+3. 路线只允许一份 `requirements/ROADMAP.md`，只放顺序图和依赖图；不在路线图写进度、设计、排期；
 4. 规范、编号、目录、环境策略只能在 `conventions/`；
-5. 交接文档与 `sessions/` 由 Kimi 管理，其他人不修改。
+5. `sessions/` 与 `docs/frontend/` 由 Kimi 管理，其他人不修改；
+6. 不使用临时子编号（如 M1/M2）代替阶段；正式阶段只用 `PHASE1-{NN}` / `PHASE2-{NN}`。
+
+### 2.1 新增文档审批（强制）
+
+- **设计文档、测试文档**按既定阶段编号可直接新增，但仍须登记 INDEX；
+- 除这两类外，**新增任何文档前必须先向用户说明**：
+  1. 要解决什么问题；
+  2. 现有文档为什么不能承载；
+  3. 归属/维护者、更新频率、生命周期；
+  4. 与现有文档的引用关系。
+- 用户确认后才能创建；未确认不得新建。
+- 禁止新建平行的路线、待办、就绪度、闸门、里程碑汇总文档；这些内容分别并入 ROADMAP、ARCHITECTURE、COLLABORATION-AGREEMENT 或阶段测试报告。
 
 ---
 
@@ -112,7 +124,7 @@
 | 优先级 | 阻断 / 高 / 中 / 低 |
 | 前端阶段 | `FE-0`–`FE-4` |
 | 排期 | `SPRINT-1`–`SPRINT-3`、`W01`–`W12` |
-| 里程碑 | `M0`–`M5` |
+
 
 **禁止**：`P1`–`P6` 表示阶段、`P0`–`P3` 表示优先级、`Phase N` 英文写法、`F0`–`F4` 前端阶段（应为 `FE-`）。
 
@@ -123,6 +135,7 @@
 - [ ] 头部元数据完整、状态正确；
 - [ ] 链接可打开（相对路径正确）；
 - [ ] 已在 INDEX 登记（新文档）；
+- [ ] 非设计/测试文档新增已获用户确认；
 - [ ] 没有复制其他文档的内容（改为链接）；
 - [ ] 没有遗留代号（`P0`–`P6`、`Phase N`、`F0`–`F4`、`S1`–`S3`）；
 - [ ] 变更记录已追加；
@@ -148,3 +161,4 @@
 | v1.0 | 2026-12-08 | 首版：SSOT、类型、头部、生命周期、编号、评审、自动化 |
 | v2.0 | 2026-12-08 | 四类目录重构：requirements/design/detailed-design/test + conventions |
 | v2.1 | 2026-12-08 | 新增前端工程索引及 FE 阶段三件套目录、命名和归属规则 |
+| v3.0 | 2026-12-15 | 收敛文档模型：ROADMAP 仅图；移除平行路线/待办/就绪/闸门文档；新增文档审批规则 |

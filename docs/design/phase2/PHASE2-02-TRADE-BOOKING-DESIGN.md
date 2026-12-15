@@ -3,7 +3,7 @@
 > **版本：** v1.0 · 2026-12-07
 > **阶段：** PHASE2-02
 > **状态：** ✅ 已完成（dev/uat 双库验证通过）
-> **前置：** [PHASE2-01 设计](PHASE2-01-TRADE-SIMULATOR-DESIGN.md) · [交易路线](../../requirements/QUANT-TRADING-ROADMAP.md)
+> **前置：** [PHASE2-01 设计](PHASE2-01-TRADE-SIMULATOR-DESIGN.md) · [ROADMAP](../../requirements/ROADMAP.md)
 
 ---
 

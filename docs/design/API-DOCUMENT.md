@@ -6,7 +6,7 @@
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
 > **Swagger UI（聚合）：** `http://localhost:9000/swagger-ui.html`
 > **OpenAPI JSON：** `http://localhost:9000/v3/api-docs`（网关自身）、`/docs/{entry|stock|trade}/v3/api-docs`（各服务）
-> **关联：** [可视化需求](../requirements/VISUALIZATION-REQUIREMENTS.md) · [命名约定](../conventions/NAMING-CONVENTIONS.md)
+> **关联：** [前端工程](../frontend/README.md) · [命名约定](../conventions/NAMING-CONVENTIONS.md)
 
 ---
 
