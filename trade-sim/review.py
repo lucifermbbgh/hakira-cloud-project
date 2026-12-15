@@ -1,8 +1,9 @@
 """模拟交易复核工具：汇总 / 成交流水 / 事件统计 / 按标的汇总。
 
 用法：
-    python3 review.py            # 默认展示首尾各 5 笔
+    python3 review.py            # 默认展示首尾各 5 笔（合成回放 out/）
     python3 review.py --n 10     # 展示首尾各 10 笔
+    python3 review.py --dir out-real   # 真实行情回放结果
 """
 from __future__ import annotations
 
@@ -59,21 +60,32 @@ def per_code(rows):
 
 
 def main():
+    global OUT
     parser = argparse.ArgumentParser()
     parser.add_argument("--n", type=int, default=5, help="展示首尾各 N 笔")
+    parser.add_argument("--dir", default="out", help="结果目录（out=合成回放；out-real=真实行情回放）")
     args = parser.parse_args()
+    OUT = args.dir if os.path.isabs(args.dir) else os.path.join(HERE, args.dir)
 
     summary = load_summary()
     rows = load_blotter()
     events = load_event_types()
 
+    orders = summary.get("orders")
+    trading_days = summary.get("trading_days") or summary.get("window", {}).get("trading_days")
+    rejected = summary.get("rejected_orders", (orders or {}).get("rejected", 0))
+    pending = summary.get("pending_orders", (orders or {}).get("pending", 0))
+
     print("=" * 72)
     print("模拟交易复核报告")
     print("=" * 72)
-    print(f"交易日数      : {summary['trading_days']}")
+    print(f"数据源        : {summary.get('data_source', '合成行情（随机游走）')}")
+    print(f"交易日数      : {trading_days}")
     print(f"成交笔数      : {summary['fills']}（买 {summary['buy_fills']} / 卖 {summary['sell_fills']}）")
-    print(f"被拒订单      : {summary['rejected_orders']}")
-    print(f"未处理订单    : {summary['pending_orders']}")
+    if orders:
+        print(f"订单统计      : 市价 {orders['market']} / 限价 {orders['limit']} / 已成交 {orders['filled']} / 部分成交 {orders['partially_filled']} / 撤单 {orders['cancelled']}")
+    print(f"被拒订单      : {rejected}")
+    print(f"未处理订单    : {pending}")
     print(f"初始资金      : {summary['initial_cash']}")
     print(f"期末现金      : {summary['cash']}")
     print(f"持仓市值      : {summary['market_value']}")

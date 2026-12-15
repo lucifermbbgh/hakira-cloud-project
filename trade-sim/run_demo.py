@@ -118,7 +118,7 @@ def main():
     sell_amount = sum((f.amount for f in sim.fills if f.side == "SELL"), D("0"))
     cash_expected = money(account.initial_cash - buy_amount + sell_amount - account.total_fee)
     cash_diff = money(cash - cash_expected)
-    pending = [o for o in sim.orders if o.status == "NEW"]
+    pending = [o for o in sim.orders if o.status in ("NEW", "PARTIALLY_FILLED")]
     rejected = [o for o in sim.orders if o.status == "REJECTED"]
 
     summary = {

@@ -41,6 +41,7 @@ build/
 logs/
 .m2repo/
 trade-sim/out/
+trade-sim/out-real*/
 
 
 ### maven ###

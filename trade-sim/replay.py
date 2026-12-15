@@ -4,6 +4,7 @@
     python3 replay.py                  # 回放 out/events.jsonl 中全部 ORDER_FILLED
     python3 replay.py --repeat 2       # 连发两遍，验证幂等
     python3 replay.py --limit 5        # 只回放前 5 笔
+    python3 replay.py --events out-real/events.jsonl   # 回放真实行情回放产出的事件
 """
 from __future__ import annotations
 
@@ -32,9 +33,12 @@ def main():
     parser.add_argument("--operator", default="sim-user")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--events", default="out/events.jsonl",
+                        help="事件文件（相对 trade-sim 目录；真实行情回放用 out-real/events.jsonl）")
     args = parser.parse_args()
 
-    with open(EVENTS, encoding="utf-8") as fh:
+    events_path = args.events if os.path.isabs(args.events) else os.path.join(BASE, args.events)
+    with open(events_path, encoding="utf-8") as fh:
         events = [json.loads(line) for line in fh if line.strip()]
     fills = [e["data"] for e in events if e["type"] == "ORDER_FILLED"]
     if args.limit:

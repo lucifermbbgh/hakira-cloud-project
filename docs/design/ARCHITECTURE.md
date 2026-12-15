@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.6 · 2026-12-15
+> **版本：** v1.7 · 2026-12-15
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -280,7 +280,7 @@ gateway 校验 JWT → 放行/401
 
 | 阶段 | 主题 | 状态 | 设计 |
 |------|------|------|------|
-| PHASE2-01 | 交易模拟器 | 🚧 合成行情完成；AkShare 待接 | [设计](phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
+| PHASE2-01 | 交易模拟器 | ✅ 真实行情回放、限价/部分成交完成（待验收） | [设计](phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
 | PHASE2-02 | 交易记账适配 | ✅ dev/uat 验证 | [设计](phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ 8 条规则 | [设计](phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
 | PHASE2-04 | 事件化 | ✅ outbox + Kafka + entry 幂等消费（待验收） | [设计](phase2/PHASE2-04-EVENTING-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-04-EVENTING-DETAILED-DESIGN.md) |
@@ -383,7 +383,7 @@ journal_entry / 对账 / 审计
 | 阶段 | 交付内容 | 开发 | 测试 | 验收 | 证据/状态 |
 |------|---------|:---:|:---:|:---:|-----------|
 | PHASE2-01 | 合成行情、撮合、T+1、费用 | [x] | [x] | [x] | 测试报告 |
-| PHASE2-01 | AkShare 真实行情、限价/部分成交 | [ ] | [ ] | [ ] | 待办 |
+| PHASE2-01 | AkShare 真实行情、限价/部分成交 | [x] | [x] | [ ] | 真实日线 7 日/5分钟 5 日/部分成交场景恒等式 0；测试报告；待验收 |
 | PHASE2-02 | 成交→凭证、幂等、四项对账 | [x] | [x] | [x] | 测试报告 |
 | PHASE2-03 | 8 条审计规则、异常/处置/跑批 | [x] | [x] | [x] | 测试报告 |
 | PHASE2-04 | outbox、事件重放、幂等消费 | [x] | [x] | [ ] | 端到端/重放 10 次/失败重试/对账 0；测试报告；待用户验收 |
@@ -505,3 +505,4 @@ hakira-cloud-project/
 | v1.4 | 2026-12-15 | PHASE2-05 日线/复权/质量规则进展：验收矩阵与批次说明更新 |
 | v1.5 | 2026-12-15 | PHASE2-05 分钟线/指数/每日调度完成；验收矩阵更新；接口 OpenAPI 说明补齐 |
 | v1.6 | 2026-12-15 | PHASE2-04 事件化完成：outbox → Kafka → entry 幂等消费；矩阵与 6.2.2/6.4 更新 |
+| v1.7 | 2026-12-15 | PHASE2-01 收尾完成：真实行情回放（日线/分钟线，默认 7 日）、限价/部分成交/撤单；矩阵更新 |
