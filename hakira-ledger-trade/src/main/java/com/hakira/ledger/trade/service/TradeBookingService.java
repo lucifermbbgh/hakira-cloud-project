@@ -45,6 +45,7 @@ public class TradeBookingService {
     private final TradeMapper tradeMapper;
     private final TradeEventMapper tradeEventMapper;
     private final ObjectMapper objectMapper;
+    private final PortfolioRiskService portfolioRiskService;
 
     /**
      * 受理成交（PHASE2-04 事件化）：同库事务写成交/持仓/现金 + trade_event_outbox。
@@ -160,6 +161,16 @@ public class TradeBookingService {
             tradeEventMapper.insertEvent(eventId, "ORDER_FILLED", objectMapper.writeValueAsString(envelope));
         } catch (Exception e) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "事件写入失败: " + e.getMessage());
+        }
+
+        // PHASE2-06：成交后触发组合风控评估（限额/止损/止盈 → risk_alert）；失败不影响成交受理
+        try {
+            int alerts = portfolioRiskService.onFill(accountId);
+            if (alerts > 0) {
+                log.info("成交后风控生成告警 {} 条: fillId={}", alerts, req.getFillId());
+            }
+        } catch (Exception e) {
+            log.warn("成交后风控评估失败（不影响受理）: fillId={}, error={}", req.getFillId(), e.getMessage());
         }
 
         log.info("交易受理（待记账）: fillId={}, side={}, code={}, qty={}, eventId={}",

@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.26 · 2026-12-15
+> **版本：** v3.27 · 2026-12-16
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -278,6 +278,18 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /trade/outbox/relay | 立即投递 outbox（NEW→Kafka；返回 scanned/sent/failed） |
 | GET | /trade/outbox?status=&limit= | 查询 outbox 事件（内部事件队列，status 仅支持 NEW/SENT/FAILED；不传=全部状态；非法值返回 1000） |
 | POST | /trade/outbox/replay/{eventId} | 按 eventId 重放（重置 NEW 并立即投递；entry 幂等不重复记账） |
+| GET | /trade/portfolio | 组合列表（账户、成分数量） |
+| POST | /trade/portfolio | 创建组合（名称/账户/成分/限额；同账户名称唯一） |
+| GET | /trade/portfolio/{portfolioId} | 组合详情（目标权重 vs 当前持仓、现金/持仓市值/权益、浮盈亏、止损止盈状态、违规项） |
+| PUT | /trade/portfolio/{portfolioId}/items | 设置组合成分（整体替换；权重合计≤总仓位上限、单标的≤单标的上限） |
+| GET | /trade/portfolio/{portfolioId}/rebalance | 再平衡建议（目标数量按手取整、买卖差额与金额、剩余现金） |
+| GET | /trade/portfolio/{portfolioId}/risk-limit | 查询风控限额 |
+| PUT | /trade/portfolio/{portfolioId}/risk-limit | 更新风控限额（单标的上限/总仓位上限/单笔金额/默认止损止盈） |
+| GET | /trade/portfolio/{portfolioId}/risk | 组合风控评估（只读；OK/WARN 与违规项） |
+| POST | /trade/portfolio/{portfolioId}/risk/check | 委托前风控试算（不落库；限额/单笔金额/现金/可卖数量） |
+| POST | /trade/risk/scan?portfolioId= | 风控扫描并生成告警（不传则全部组合；同组合+标的+规则去重） |
+| GET | /trade/risk/alerts?portfolioId=&status=&ruleType=&limit= | 风控告警列表（OPEN/ACKED） |
+| POST | /trade/risk/alerts/{alertId}/ack | 确认告警（OPEN→ACKED，记录 X-User-Name；已处理返回 1000） |
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
 | GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,name,adjust,items}） |
@@ -286,6 +298,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode 与 targetName） |
 | GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
+> 组合与风控说明（PHASE2-06，2026-12-16）：权重用 0~1 小数；当前价取最新日线收盘（无行情回退持仓最后价/成本价）；总权益 = 账户现金 + 持仓市值；止损/止盈按 (当前价−成本价)/成本价 与生效阈值比较（成分级优先，否则组合默认）；再平衡按 targetQty=floor(权益×目标权重/价格/每手)×每手；告警规则 MAX_SINGLE_WEIGHT(HIGH)/MAX_TOTAL_POSITION(MEDIUM)/STOP_LOSS(HIGH)/TAKE_PROFIT(LOW)，委托前试算另有 MAX_ORDER_AMOUNT/INSUFFICIENT_CASH/INSUFFICIENT_POSITION；成交后自动触发评估（只告警不阻断成交）；示例组合 PF-001 见 `file/phase26_portfolio_risk.sql`。
 > 交易事件说明（PHASE2-04，2026-12-15）：`POST /trade/fills` 响应新增 `status`（ACCEPTED/BOOKED）；凭证由 entry 消费 Kafka `trade-events` 异步生成（幂等键 eventId + fillId），可在 `trade_voucher_link` / 重复投递 / `/trade/reconcile` 获取结果；`/trade/outbox/**` 为运维接口（Knife4j 分组「交易事件」）。
 > 行情接口说明（PHASE2-05，2026-12-15）：`adjust=none` 返回未复权原值；`hfq` 股票按乘以后复权因子、ETF 按累计分红加；`qfq` 股票按 `f_t/f_latest`、ETF 按 `−(u_latest−u_t)`；非法 adjust 或日期返回 1000。响应项含 `preClose`/`turnoverRate`/`tradeStatus`，复权时附 `adjustFactor`（股票）或 `cumDividend`（ETF）。
 > 分钟线默认覆盖沪深 300 成分 + 10 只常用 ETF（新浪源，约最近 2000 根）；指数默认 8 个：000001/399001/399006/000300/000905/000852/000688/000016。以上接口均已加 OpenAPI 中文说明与响应字段 schema，可在 Knife4j 查看。
@@ -415,3 +428,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.24 | 2026-12-15 | PHASE2-04 事件化：/trade/fills 异步受理语义、/trade/outbox relay/query/replay 接口 |
 | v3.25 | 2026-12-15 | /trade/outbox 查询参数 status 校验（仅 NEW/SENT/FAILED 或省略）与说明完善 |
 | v3.26 | 2026-12-15 | 返回中文名称：日线/分钟线/指数响应加 name；采集任务加 targetName；成交流水/委托流水加 name；新增 market_index 名称字典表 |
+| v3.27 | 2026-12-16 | PHASE2-06 组合与风控：/trade/portfolio/**、/trade/risk/** 12 个接口与口径说明 |

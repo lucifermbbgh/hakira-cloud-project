@@ -122,6 +122,19 @@ def main():
     check("market instruments", lambda: data("/market/instruments?page=1&size=2"))
     check("market jobs", lambda: data("/market/jobs?page=1&size=2"))
 
+    def check_portfolio():
+        portfolios = data("/trade/portfolio")
+        assert portfolios, "no portfolio"
+        pid = portfolios[0]["portfolioId"]
+        detail = data("/trade/portfolio/" + pid)
+        assert detail.get("equity") is not None, detail
+        data("/trade/portfolio/" + pid + "/rebalance")
+        data("/trade/portfolio/" + pid + "/risk")
+        data("/trade/portfolio/" + pid + "/risk-limit")
+        data("/trade/risk/alerts?limit=5")
+
+    check("portfolio & risk", check_portfolio)
+
     if failures:
         print("SMOKE FAILED:", ", ".join(failures))
         return 1

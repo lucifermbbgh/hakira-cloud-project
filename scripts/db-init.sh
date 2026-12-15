@@ -77,6 +77,7 @@ run_sql phase10_report_export_log.sql
 run_sql phase23_market_data.sql
 run_sql phase24_trade_events.sql
 run_sql phase25_market_names.sql
+run_sql phase26_portfolio_risk.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "
