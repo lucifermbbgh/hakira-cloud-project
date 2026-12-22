@@ -43,6 +43,7 @@ public class TradeEventBookingService {
     private static final DateTimeFormatter VOUCHER_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final BigDecimal ZERO = new BigDecimal("0.00");
     private static final String EVENT_ORDER_FILLED = "ORDER_FILLED";
+    private static final String EVENT_ACCOUNT_OPENED = "ACCOUNT_OPENED";
 
     private final TradeEventConsumeMapper consumeMapper;
     private final JournalEntryMapper journalEntryMapper;
@@ -70,6 +71,9 @@ public class TradeEventBookingService {
         String fillId = text(data, "fillId");
         if (eventId == null || eventId.isBlank()) {
             throw new IllegalArgumentException("事件缺少 eventId");
+        }
+        if (EVENT_ACCOUNT_OPENED.equals(type)) {
+            return processAccountOpened(eventId, data);
         }
         if (!EVENT_ORDER_FILLED.equals(type)) {
             log.info("忽略非 ORDER_FILLED 事件: eventId={}, type={}", eventId, type);
@@ -118,6 +122,117 @@ public class TradeEventBookingService {
         }
     }
 
+    /** ACCOUNT_OPENED 事件（PHASE2-12）：开户凭证 借 1002 / 贷 4001（全部分录带 TRADE_ACCOUNT=accountId）。 */
+    private Map<String, Object> processAccountOpened(String eventId, JsonNode data) {
+        String accountId = text(data, "accountId");
+        if (accountId == null || accountId.isBlank()) {
+            throw new IllegalArgumentException("事件缺少 data.accountId");
+        }
+        Map<String, Object> logRow = consumeMapper.selectLog(eventId);
+        if (logRow == null) {
+            logRow = consumeMapper.selectByBizKey(EVENT_ACCOUNT_OPENED, accountId);
+        }
+        if (logRow != null && "SUCCESS".equals(String.valueOf(logRow.get("status")))) {
+            return result("DUPLICATE", eventId, null, str(logRow.get("entryId")), str(logRow.get("voucherNo")), null);
+        }
+        String logEventId;
+        int retryCount;
+        if (logRow == null) {
+            consumeMapper.insertLog(eventId, EVENT_ACCOUNT_OPENED, accountId);
+            logEventId = eventId;
+            retryCount = 0;
+        } else {
+            logEventId = str(logRow.get("eventId"));
+            retryCount = logRow.get("retryCount") == null ? 0 : ((Number) logRow.get("retryCount")).intValue();
+        }
+        try {
+            Map<String, Object> booked = transactionTemplate.execute(status -> bookAccountOpened(accountId, data));
+            String entryId = booked == null ? null : str(booked.get("entryId"));
+            String voucherNo = booked == null ? null : str(booked.get("voucherNo"));
+            consumeMapper.updateLog(logEventId, "SUCCESS", entryId, voucherNo, retryCount, null);
+            return result("BOOKED", eventId, null, entryId, voucherNo, null);
+        } catch (Exception e) {
+            String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            String safe = msg.length() > 500 ? msg.substring(0, 500) : msg;
+            consumeMapper.updateLog(logEventId, "FAILED", null, null, retryCount + 1, safe);
+            log.warn("开户事件记账失败: eventId={}, accountId={}, error={}", eventId, accountId, msg);
+            return result("FAILED", eventId, null, null, null, safe);
+        }
+    }
+
+    /** 开户凭证：借 1002 银行存款 / 贷 4001 实收资本；全部分录带 TRADE_ACCOUNT 辅助维度。 */
+    private Map<String, Object> bookAccountOpened(String accountId, JsonNode data) {
+        String name = text(data, "name");
+        LocalDate tradeDate;
+        try {
+            String dateStr = text(data, "tradeDate");
+            tradeDate = dateStr == null || dateStr.isBlank() ? LocalDate.now() : LocalDate.parse(dateStr);
+        } catch (Exception e) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "tradeDate 格式须为 yyyy-MM-dd");
+        }
+        BigDecimal amount = dec(data, "initialCash");
+        if (amount == null || amount.signum() <= 0) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "initialCash 必须为正");
+        }
+        amount = amount.setScale(2, RoundingMode.HALF_UP);
+        String period = tradeDate.format(PERIOD_FORMATTER);
+        AccountingPeriod ap = accountingPeriodMapper.selectByPeriod(period);
+        if (ap == null) {
+            accountingPeriodMapper.insertOpen(period);
+        } else if ("CLOSED".equals(ap.getStatus())) {
+            throw new BizException(BizErrorCode.PERIOD_CLOSED, period);
+        }
+        if (accountSubjectMapper.countActiveByCode("1002") == 0 || accountSubjectMapper.countActiveByCode("4001") == 0) {
+            throw new BizException(BizErrorCode.ACCOUNT_NOT_FOUND, "1002/4001");
+        }
+        String operator = text(data, "operator");
+        if (operator == null || operator.isBlank()) {
+            operator = "system";
+        }
+        String entryId = IdGeneratorUtil.getId();
+        String voucherNo = nextVoucherNo(tradeDate);
+        String description = "账户 " + accountId + " 期初资金" + (name == null || name.isBlank() ? "" : "（" + name + "）");
+        JournalEntry entry = new JournalEntry();
+        entry.setEntryId(entryId);
+        entry.setEntryDate(tradeDate);
+        entry.setVoucherNo(voucherNo);
+        entry.setDescription(description);
+        entry.setTotalDebit(amount);
+        entry.setTotalCredit(amount);
+        entry.setStatus("POSTED");
+        entry.setVersion(0);
+        journalEntryMapper.insert(entry);
+        String[] subjects = {"1002", "4001"};
+        String[] names = {"银行存款", "实收资本"};
+        BigDecimal[] debits = {amount, ZERO};
+        BigDecimal[] credits = {ZERO, amount};
+        for (int i = 0; i < 2; i++) {
+            JournalEntryLine row = new JournalEntryLine();
+            row.setEntryId(entryId);
+            row.setEntryDate(tradeDate);
+            row.setLineNo(i + 1);
+            row.setSubjectCode(subjects[i]);
+            row.setSubjectName(names[i]);
+            row.setDescription("期初资金 " + accountId);
+            row.setDebitAmount(debits[i]);
+            row.setCreditAmount(credits[i]);
+            journalEntryLineMapper.insert(row);
+            consumeMapper.insertTradeAccountAux(row.getLineId(), accountId);
+        }
+        UserContext.set(operator);
+        try {
+            auditService.record("TRADE_ACCOUNT_OPENED", "JOURNAL_ENTRY", entryId,
+                    description + "，金额 " + amount + "，账户 " + accountId);
+        } finally {
+            UserContext.clear();
+        }
+        log.info("开户凭证已生成: accountId={}, entryId={}, voucherNo={}", accountId, entryId, voucherNo);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("entryId", entryId);
+        out.put("voucherNo", voucherNo);
+        return out;
+    }
+
     /** 生成凭证（事务内执行；失败抛出 → 事务回滚）。 */
     private Map<String, Object> book(JsonNode data, String fillId) {
         String side = text(data, "side");
@@ -150,6 +265,10 @@ public class TradeEventBookingService {
         String operator = text(data, "operator");
         if (operator == null || operator.isBlank()) {
             operator = "system";
+        }
+        String accountId = text(data, "accountId");
+        if (accountId == null || accountId.isBlank()) {
+            accountId = "SIM-001";
         }
         String label = code + " " + text(data, "qty") + "股 @" + text(data, "price");
         String baseDesc = text(data, "description");
@@ -222,6 +341,7 @@ public class TradeEventBookingService {
             row.setDebitAmount(line.debit());
             row.setCreditAmount(line.credit());
             journalEntryLineMapper.insert(row);
+            consumeMapper.insertTradeAccountAux(row.getLineId(), accountId);
         }
         consumeMapper.tagInvestingCashFlow(entryId);
         consumeMapper.insertVoucherLink(fillId, entryId, voucherNo, operator);

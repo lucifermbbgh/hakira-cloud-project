@@ -39,6 +39,11 @@ public interface TradeEventConsumeMapper {
     int insertVoucherLink(@Param("fillId") String fillId, @Param("entryId") String entryId,
                           @Param("voucherNo") String voucherNo, @Param("operator") String operator);
 
+    /** PHASE2-12：交易账户辅助核算维度（每行分录一条；value_code=accountId） */
+    @Insert("INSERT INTO journal_entry_line_aux(line_id, dimension_code, value_code) " +
+            "VALUES(#{lineId}, 'TRADE_ACCOUNT', #{accountId})")
+    int insertTradeAccountAux(@Param("lineId") long lineId, @Param("accountId") String accountId);
+
     /** 现金行打 CASH_FLOW 辅助核算（投资活动 CF002），与交易记账口径一致 */
     @Insert("INSERT INTO journal_entry_line_aux(line_id, dimension_code, value_code) " +
             "SELECT l.line_id, 'CASH_FLOW', 'CF002' FROM journal_entry_line l " +

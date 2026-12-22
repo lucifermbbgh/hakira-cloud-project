@@ -45,10 +45,22 @@ public class TradeController {
         return Result.returnSuccess(tradeBookingService.book(request, operator == null ? "system" : operator));
     }
 
-    @Operation(summary = "当前持仓", description = "返回模拟账户当前持仓列表（含持仓数量、成本、市值与浮动盈亏；无行情时按成本价估值）。")
+    @Operation(summary = "当前持仓", description = "返回模拟账户当前持仓列表（含持仓数量、成本、市值与浮动盈亏；无行情时按成本价估值）。PHASE2-12：可传 accountId 只看该账户；不传=全部账户（兼容）。")
     @GetMapping("/positions")
-    public Result<List<Map<String, Object>>> positions() {
-        return Result.returnSuccess(tradeBookingService.positions());
+    public Result<List<Map<String, Object>>> positions(
+            @Parameter(description = "账户过滤（可选）", example = "SIM-001")
+            @RequestParam(value = "accountId", required = false) String accountId) {
+        return Result.returnSuccess(tradeBookingService.positions(accountId));
+    }
+
+    @Operation(summary = "T+1 日终解锁（PHASE2-12）", description = "交易日日终把 qty_available 置为 qty_total（T+1 可卖解锁）；可按 accountId；幂等，不产生凭证。交易日 15:05 另有自动解锁。")
+    @PostMapping("/positions/unlock")
+    public Result<Map<String, Object>> unlockPositions(
+            @Parameter(description = "解锁所属交易日 yyyy-MM-dd（默认今天）", example = "2026-12-22")
+            @RequestParam(value = "tradeDate", required = false) String tradeDate,
+            @Parameter(description = "账户过滤（可选）", example = "SIM-001")
+            @RequestParam(value = "accountId", required = false) String accountId) {
+        return Result.returnSuccess(tradeBookingService.unlock(tradeDate, accountId));
     }
 
     @Operation(summary = "账户总览", description = "返回指定账户的现金、持仓市值与总权益（现金 + 市值 = 总权益）。")
@@ -115,8 +127,10 @@ public class TradeController {
             @Parameter(description = "起始日期，yyyy-MM-dd", example = "2026-01-01")
             @RequestParam(value = "fromDate", defaultValue = "2000-01-01") String fromDate,
             @Parameter(description = "结束日期，yyyy-MM-dd", example = "2026-12-31")
-            @RequestParam(value = "toDate", defaultValue = "2100-01-01") String toDate) {
-        return Result.returnSuccess(tradeBookingService.pnlDaily(fromDate, toDate));
+            @RequestParam(value = "toDate", defaultValue = "2100-01-01") String toDate,
+            @Parameter(description = "账户过滤（可选）", example = "SIM-001")
+            @RequestParam(value = "accountId", required = false) String accountId) {
+        return Result.returnSuccess(tradeBookingService.pnlDaily(fromDate, toDate, accountId));
     }
 
     @Operation(summary = "标的字典（前端下拉）", description = "返回交易域可交易的标的列表（代码、名称等）。")

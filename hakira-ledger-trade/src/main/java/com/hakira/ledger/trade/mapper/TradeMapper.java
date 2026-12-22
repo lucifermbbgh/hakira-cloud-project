@@ -46,18 +46,34 @@ public interface TradeMapper {
     @Update("UPDATE trade_account SET cash_total = #{cash}, cash_available = #{cash} WHERE account_id = #{accountId}")
     int updateAccount(@Param("accountId") String accountId, @Param("cash") BigDecimal cash);
 
-    @Select("SELECT qty_total, cost_amount FROM trade_position WHERE account_id = #{accountId} AND code = #{code}")
+    @Select("SELECT qty_total, qty_available, cost_amount FROM trade_position WHERE account_id = #{accountId} AND code = #{code}")
     Map<String, Object> selectPosition(@Param("accountId") String accountId, @Param("code") String code);
 
+    /** 新建持仓：T+1 —— 当日买入 qty_available=0，日终 unlock 后才可卖（PHASE2-12） */
     @Insert("INSERT INTO trade_position(account_id, code, qty_total, qty_available, cost_amount, cost_price) " +
-            "VALUES(#{accountId}, #{code}, #{qty}, #{qty}, #{cost}, #{costPrice})")
+            "VALUES(#{accountId}, #{code}, #{qty}, 0, #{cost}, #{costPrice})")
     int insertPosition(@Param("accountId") String accountId, @Param("code") String code,
                        @Param("qty") int qty, @Param("cost") BigDecimal cost, @Param("costPrice") BigDecimal costPrice);
 
-    @Update("UPDATE trade_position SET qty_total = #{qty}, qty_available = #{qty}, cost_amount = #{cost}, " +
+    @Update("UPDATE trade_position SET qty_total = #{qty}, qty_available = #{available}, cost_amount = #{cost}, " +
             "cost_price = #{costPrice} WHERE account_id = #{accountId} AND code = #{code}")
     int updatePosition(@Param("accountId") String accountId, @Param("code") String code,
-                       @Param("qty") int qty, @Param("cost") BigDecimal cost, @Param("costPrice") BigDecimal costPrice);
+                       @Param("qty") int qty, @Param("available") int available,
+                       @Param("cost") BigDecimal cost, @Param("costPrice") BigDecimal costPrice);
+
+    /** T+1 日终解锁：qty_available = qty_total（可按账户过滤；幂等，PHASE2-12） */
+    @Update("<script>UPDATE trade_position SET qty_available = qty_total WHERE qty_total &gt; 0 " +
+            "<if test='accountId != null and accountId != \"\"'>AND account_id = #{accountId}</if></script>")
+    int unlockPositions(@Param("accountId") String accountId);
+
+    @Insert("INSERT INTO trade_account(account_id, name, initial_cash, cash_total, cash_available) " +
+            "VALUES(#{accountId}, #{name}, #{initialCash}, #{initialCash}, #{initialCash})")
+    int insertAccount(@Param("accountId") String accountId, @Param("name") String name,
+                      @Param("initialCash") BigDecimal initialCash);
+
+    @Insert("INSERT IGNORE INTO auxiliary_value(dimension_code, value_code, value_name, status) " +
+            "VALUES('TRADE_ACCOUNT', #{accountId}, #{name}, 'ACTIVE')")
+    int insertTradeAccountAuxValue(@Param("accountId") String accountId, @Param("name") String name);
 
     @Insert("INSERT IGNORE INTO trade_order(order_id, account_id, code, side, order_type, qty, filled_qty, status, trade_date) " +
             "VALUES(#{orderId}, #{accountId}, #{code}, #{side}, 'MARKET', #{qty}, #{qty}, 'FILLED', #{tradeDate})")
@@ -132,6 +148,43 @@ public interface TradeMapper {
             "LEFT JOIN market_instrument mi ON mi.code = p.code ORDER BY p.code")
     List<Map<String, Object>> listPositions();
 
+    @Select("SELECT p.account_id AS accountId, p.code AS code, COALESCE(mi.name, ti.name) AS name, p.qty_total AS quantity, " +
+            "p.qty_available AS qtyAvailable, p.cost_amount AS costAmount, p.cost_price AS costPrice, " +
+            "p.last_price AS lastPrice, " +
+            "ROUND(p.qty_total * COALESCE(p.last_price, p.cost_price), 2) AS marketValue, " +
+            "ROUND(p.qty_total * COALESCE(p.last_price, p.cost_price) - p.cost_amount, 2) AS unrealizedPnl " +
+            "FROM trade_position p " +
+            "LEFT JOIN trade_instrument ti ON ti.code = p.code " +
+            "LEFT JOIN market_instrument mi ON mi.code = p.code " +
+            "WHERE p.account_id = #{accountId} ORDER BY p.code")
+    List<Map<String, Object>> listPositionsByAccount(@Param("accountId") String accountId);
+
+    /** 账户级科目余额（PHASE2-12）：带 TRADE_ACCOUNT 辅助维度；历史无维度分录归属默认户 SIM-001。 */
+    @Select("SELECT COALESCE(SUM(l.debit_amount - l.credit_amount), 0) FROM journal_entry_line l " +
+            "WHERE l.subject_code = #{subject} AND l.entry_date >= #{from} AND l.entry_date < #{to} " +
+            "AND (EXISTS (SELECT 1 FROM journal_entry_line_aux a WHERE a.line_id = l.line_id " +
+            "             AND a.dimension_code = 'TRADE_ACCOUNT' AND a.value_code = #{accountId}) " +
+            " OR (#{accountId} = 'SIM-001' AND NOT EXISTS (SELECT 1 FROM journal_entry_line_aux a " +
+            "             WHERE a.line_id = l.line_id AND a.dimension_code = 'TRADE_ACCOUNT')))")
+    BigDecimal subjectBalanceByAccount(@Param("subject") String subject, @Param("accountId") String accountId,
+                                       @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Select("SELECT COALESCE(SUM(cost_amount), 0) FROM trade_position WHERE account_id = #{accountId}")
+    BigDecimal totalPositionCostByAccount(@Param("accountId") String accountId);
+
+    @Select("SELECT COALESCE(SUM(amount - cost_basis), 0) FROM trade_fill WHERE side = 'SELL' AND account_id = #{accountId}")
+    BigDecimal realizedGrossByAccount(@Param("accountId") String accountId);
+
+    @Select("SELECT COALESCE(SUM(commission + stamp_duty + transfer_fee), 0) FROM trade_fill WHERE account_id = #{accountId}")
+    BigDecimal totalFeeByAccount(@Param("accountId") String accountId);
+
+    @Select("SELECT f.code AS code, COALESCE(SUM(l.debit_amount - l.credit_amount), 0) AS ledgerCost " +
+            "FROM journal_entry_line l " +
+            "JOIN trade_voucher_link vl ON vl.entry_id = l.entry_id " +
+            "JOIN trade_fill f ON f.fill_id = vl.fill_id " +
+            "WHERE l.subject_code = '1101' AND f.account_id = #{accountId} GROUP BY f.code")
+    List<Map<String, Object>> ledgerCostByCodeByAccount(@Param("accountId") String accountId);
+
     @Select("SELECT account_id AS accountId, name, initial_cash AS initialCash, " +
             "cash_total AS cashTotal, cash_available AS cashAvailable " +
             "FROM trade_account WHERE account_id = #{accountId}")
@@ -195,10 +248,12 @@ public interface TradeMapper {
             "ORDER BY o.trade_date DESC, o.order_id DESC LIMIT #{offset}, #{size}")
     List<Map<String, Object>> pageOrders(@Param("offset") int offset, @Param("size") int size);
 
-    @Select("SELECT trade_date AS tradeDate, " +
+    @Select("<script>SELECT trade_date AS tradeDate, " +
             "COALESCE(SUM(CASE WHEN side = 'SELL' THEN amount - cost_basis ELSE 0 END), 0) AS realizedGross, " +
             "COALESCE(SUM(commission + stamp_duty + transfer_fee), 0) AS fees " +
-            "FROM trade_fill WHERE trade_date >= #{fromDate} AND trade_date <= #{toDate} " +
-            "GROUP BY trade_date ORDER BY trade_date")
-    List<Map<String, Object>> pnlDaily(@Param("fromDate") String fromDate, @Param("toDate") String toDate);
+            "FROM trade_fill WHERE trade_date &gt;= #{fromDate} AND trade_date &lt;= #{toDate} " +
+            "<if test='accountId != null and accountId != \"\"'>AND account_id = #{accountId}</if> " +
+            "GROUP BY trade_date ORDER BY trade_date</script>")
+    List<Map<String, Object>> pnlDaily(@Param("fromDate") String fromDate, @Param("toDate") String toDate,
+                                       @Param("accountId") String accountId);
 }

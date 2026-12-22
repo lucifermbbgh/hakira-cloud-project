@@ -6,6 +6,7 @@ import com.hakira.common.pojo.common.PageResult;
 import com.hakira.common.util.IdGeneratorUtil;
 import com.hakira.ledger.trade.dto.FillEventRequest;
 import com.hakira.ledger.trade.dto.order.OrderCreateRequest;
+import com.hakira.ledger.trade.dto.order.OrderAmendRequest;
 import com.hakira.ledger.trade.dto.portfolio.RiskCheckRequest;
 import com.hakira.ledger.trade.dto.portfolio.RiskCheckResponse;
 import com.hakira.ledger.trade.dto.portfolio.Violation;
@@ -156,28 +157,72 @@ public class TradeOrderService {
         return row;
     }
 
-    /** 撤单：仅 NEW 可撤 → CANCELLED。 */
+    /** 撤单：NEW / PARTIALLY_FILLED 可撤剩余 → CANCELLED（保留已成交部分，PHASE2-12）。 */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> cancel(String orderId, String operator) {
         Map<String, Object> row = orderMapper.selectOrder(orderId);
         if (row == null) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "委托不存在: " + orderId);
         }
-        if (!"NEW".equals(String.valueOf(row.get("status")))) {
-            throw new BizException(BizErrorCode.BIZ_ERROR, "仅待成交（NEW）委托可撤单，当前状态: " + row.get("status"));
+        String status = String.valueOf(row.get("status"));
+        if (!"NEW".equals(status) && !"PARTIALLY_FILLED".equals(status)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "仅待成交或部分成交（NEW/PARTIALLY_FILLED）委托可撤单，当前状态: " + status);
         }
         int filledQty = row.get("filledQty") == null ? 0 : ((Number) row.get("filledQty")).intValue();
         orderMapper.updateOrderState(orderId, filledQty, "CANCELLED", "已撤单（" + (operator == null ? "system" : operator) + "）");
-        log.info("委托已撤单: orderId={}, operator={}", orderId, operator);
+        log.info("委托已撤单: orderId={}, operator={}, filledQty={}", orderId, operator, filledQty);
+        return detail(orderId);
+    }
+
+    /** 改单（PHASE2-12）：仅 NEW / PARTIALLY_FILLED，可改 LIMIT price 与 qty（qty 必须 > filled_qty）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> amend(String orderId, OrderAmendRequest req, String operator) {
+        Map<String, Object> row = orderMapper.selectOrder(orderId);
+        if (row == null) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "委托不存在: " + orderId);
+        }
+        String status = String.valueOf(row.get("status"));
+        if (!"NEW".equals(status) && !"PARTIALLY_FILLED".equals(status)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "仅 NEW/PARTIALLY_FILLED 委托可改单，当前状态: " + status);
+        }
+        boolean changePrice = req != null && req.getPrice() != null;
+        boolean changeQty = req != null && req.getQty() != null;
+        if (!changePrice && !changeQty) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "改单需至少提供 price 或 qty 之一");
+        }
+        if (changePrice) {
+            if (!"LIMIT".equals(String.valueOf(row.get("orderType")))) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "仅限价委托可改价（MARKET 市价单不支持）");
+            }
+            if (req.getPrice().signum() <= 0) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "改单价格必须为正");
+            }
+            orderMapper.updateOrderPrice(orderId, req.getPrice().setScale(4, RoundingMode.HALF_UP));
+        }
+        if (changeQty) {
+            int filledQty = row.get("filledQty") == null ? 0 : ((Number) row.get("filledQty")).intValue();
+            Map<String, Object> inst = orderMapper.selectInstrument(String.valueOf(row.get("code")));
+            int lot = number(inst == null ? null : inst.get("lotSize"), 100);
+            if (req.getQty() <= filledQty) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "改单数量必须大于已成交数量: " + filledQty);
+            }
+            if (req.getQty() % lot != 0) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "数量必须是 " + lot + " 的整数倍");
+            }
+            orderMapper.updateOrderQty(orderId, req.getQty());
+        }
+        log.info("委托已改单: orderId={}, operator={}, price={}, qty={}", orderId, operator, req.getPrice(), req.getQty());
         return detail(orderId);
     }
 
     /**
-     * 按交易日撮合执行 NEW 委托（status=NEW 且 trade_date ≤ tradeDate）。
-     * 市价单按当日开盘价；限价单按触达（买 low≤限价，卖 high≥限价）；DAY 当日未成交 → EXPIRED。
+     * 按交易日撮合（PHASE2-12）：支持部分成交。
+     * 市价单按当日开盘价；限价单按触达（买 low≤限价，卖 high≥限价）。
+     * 单日成交量上限 = floor(volume × participationRate / lot) × lot；fillQty = min(剩余量, 上限)。
+     * 未成交完：GTC 保持 NEW/PARTIALLY_FILLED 后续再撮；DAY → EXPIRED。
      */
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> execute(String tradeDateStr, String accountId, String operator) {
+    public Map<String, Object> execute(String tradeDateStr, String accountId, String operator, BigDecimal participationRate) {
         LocalDate date;
         try {
             date = tradeDateStr == null || tradeDateStr.isBlank() ? LocalDate.now() : LocalDate.parse(tradeDateStr.trim());
@@ -187,6 +232,10 @@ public class TradeOrderService {
         Integer calOpen = orderMapper.selectCalendarIsOpen(date);
         if (calOpen == null || calOpen == 0) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "非交易日（或不在交易日历内）: " + date);
+        }
+        BigDecimal rate = participationRate == null ? new BigDecimal("0.10") : participationRate;
+        if (rate.signum() <= 0 || rate.compareTo(BigDecimal.ONE) > 0) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "participationRate 需在 (0,1] 之间");
         }
         String acc = trim(accountId);
         List<Map<String, Object>> open = orderMapper.selectOpenOrders(date, acc);
@@ -199,6 +248,11 @@ public class TradeOrderService {
             String code = String.valueOf(o.get("code"));
             String side = String.valueOf(o.get("side"));
             int qty = ((Number) o.get("qty")).intValue();
+            int filledQty = o.get("filledQty") == null ? 0 : ((Number) o.get("filledQty")).intValue();
+            int remaining = qty - filledQty;
+            if (remaining <= 0) {
+                continue;
+            }
             String accountId2 = String.valueOf(o.get("accountId"));
             String orderType = String.valueOf(o.get("orderType"));
             BigDecimal limit = o.get("price") == null ? null : decimal(o.get("price"));
@@ -230,7 +284,17 @@ public class TradeOrderService {
                 continue;
             }
             Map<String, Object> inst = orderMapper.selectInstrument(code);
-            BigDecimal amount = fillPrice.multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP);
+            int lot = number(inst == null ? null : inst.get("lotSize"), 100);
+            long vol = bar.get("volume") == null ? 0L : ((Number) bar.get("volume")).longValue();
+            BigDecimal capBd = BigDecimal.valueOf(vol).multiply(rate)
+                    .divide(BigDecimal.valueOf(lot), 0, RoundingMode.DOWN)
+                    .multiply(BigDecimal.valueOf(lot));
+            int fillQty = (int) Math.min((long) remaining, capBd.longValue());
+            if (fillQty <= 0) {
+                skipped.add(skip(o, "成交量参与率限额为 0（volume=" + vol + ", rate=" + rate + "）"));
+                continue;
+            }
+            BigDecimal amount = fillPrice.multiply(BigDecimal.valueOf(fillQty)).setScale(2, RoundingMode.HALF_UP);
             BigDecimal commission = amount.multiply(decimal(inst.get("commissionRate"))).setScale(2, RoundingMode.HALF_UP);
             BigDecimal minComm = decimal(inst.get("commissionMin"));
             if (commission.compareTo(minComm) < 0) {
@@ -243,25 +307,22 @@ public class TradeOrderService {
 
             Map<String, Object> acct = tradeMapper.selectAccount(accountId2);
             if (acct == null) {
-                reject(rejected, o, "账户不存在: " + accountId2);
-                orderMapper.updateOrderState(orderId, 0, "REJECTED", "账户不存在");
+                markRejected(orderId, o, filledQty, "账户不存在: " + accountId2, rejected);
                 continue;
             }
             if ("BUY".equals(side)) {
                 BigDecimal cash = decimal(acct.get("cash_total"));
                 if (cash.compareTo(amount.add(fees)) < 0) {
-                    String msg = "可用资金不足: 需 " + amount.add(fees) + "，可用 " + cash;
-                    reject(rejected, o, msg);
-                    orderMapper.updateOrderState(orderId, 0, "REJECTED", truncate(msg));
+                    markRejected(orderId, o, filledQty,
+                            "可用资金不足: 需 " + amount.add(fees) + "，可用 " + cash, rejected);
                     continue;
                 }
             } else {
                 Map<String, Object> pos = tradeMapper.selectPosition(accountId2, code);
-                int posQty = pos == null ? 0 : ((Number) pos.get("qty_total")).intValue();
-                if (posQty < qty) {
-                    String msg = "持仓不足: 可用 " + posQty + "，卖出 " + qty;
-                    reject(rejected, o, msg);
-                    orderMapper.updateOrderState(orderId, 0, "REJECTED", truncate(msg));
+                int posAvail = pos == null ? 0 : ((Number) pos.get("qty_available")).intValue();
+                if (posAvail < fillQty) {
+                    markRejected(orderId, o, filledQty,
+                            "可用数量不足（T+1）: 可卖 " + posAvail + "，卖出 " + fillQty, rejected);
                     continue;
                 }
             }
@@ -270,32 +331,41 @@ public class TradeOrderService {
                 RiskCheckRequest checkReq = new RiskCheckRequest();
                 checkReq.setCode(code);
                 checkReq.setSide(side);
-                checkReq.setQty(qty);
+                checkReq.setQty(fillQty);
                 checkReq.setPrice(fillPrice);
                 RiskCheckResponse check = portfolioRiskService.check(portfolioId, checkReq);
                 if (!Boolean.TRUE.equals(check.getAllowed())) {
-                    String msg = "执行前风控未通过: " + violations(check.getViolations());
-                    reject(rejected, o, msg);
-                    orderMapper.updateOrderState(orderId, 0, "REJECTED", truncate(msg));
+                    markRejected(orderId, o, filledQty, "执行前风控未通过: " + violations(check.getViolations()), rejected);
                     continue;
                 }
             }
+            int seq = orderMapper.countOrderFills(orderId) + 1;
             FillEventRequest fill = new FillEventRequest();
-            fill.setFillId("FILL-" + orderId);
+            fill.setFillId("FILL-" + orderId + "-" + seq);
             fill.setOrderId(orderId);
             fill.setAccountId(accountId2);
             fill.setCode(code);
             fill.setSide(side);
             fill.setPrice(fillPrice);
-            fill.setQty(qty);
+            fill.setQty(fillQty);
             fill.setAmount(amount);
             fill.setCommission(commission);
             fill.setStampDuty(stampDuty);
             fill.setTransferFee(transferFee);
             fill.setTradeDate(date.toString());
             Map<String, Object> bookResult = tradeBookingService.book(fill, op);
-            orderMapper.updateOrderState(orderId, qty, "FILLED", null);
+            int newFilledQty = filledQty + fillQty;
+            BigDecimal prevFilledAmount = o.get("filledAmount") == null ? ZERO : decimal(o.get("filledAmount"));
+            BigDecimal newFilledAmount = prevFilledAmount.add(amount);
+            BigDecimal avg = newFilledAmount.divide(BigDecimal.valueOf(newFilledQty), 6, RoundingMode.HALF_UP);
+            String newStatus = newFilledQty >= qty ? "FILLED" : "PARTIALLY_FILLED";
+            orderMapper.updateOrderFill(orderId, newFilledQty, newFilledAmount, avg, newStatus, null);
             Map<String, Object> rec = new LinkedHashMap<>(o);
+            rec.put("filledQty", newFilledQty);
+            rec.put("filledAmount", newFilledAmount);
+            rec.put("avgFillPrice", avg);
+            rec.put("status", newStatus);
+            rec.put("fillQty", fillQty);
             rec.put("fillPrice", fillPrice);
             rec.put("amount", amount);
             rec.put("commission", commission);
@@ -305,13 +375,15 @@ public class TradeOrderService {
             rec.put("entryId", bookResult.get("entryId"));
             rec.put("voucherNo", bookResult.get("voucherNo"));
             filled.add(rec);
-            log.info("委托已成交: orderId={}, fillId={}, {} {} @{}", orderId, fill.getFillId(), side, qty, fillPrice);
+            log.info("委托成交: orderId={}, fillId={}, {} {} @{} → filledQty={}/{} status={}",
+                    orderId, fill.getFillId(), side, fillQty, fillPrice, newFilledQty, qty, newStatus);
         }
         List<Map<String, Object>> expired = orderMapper.selectDayOrdersToExpire(date, acc);
         orderMapper.expireDayOrders(date, "当日有效未成交（DAY）");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tradeDate", date.toString());
         result.put("accountId", acc);
+        result.put("participationRate", rate);
         result.put("scanned", open.size());
         result.put("filled", filled);
         result.put("rejected", rejected);
@@ -322,6 +394,14 @@ public class TradeOrderService {
         result.put("skippedCount", skipped.size());
         result.put("expiredCount", expired.size());
         return result;
+    }
+
+    /** 拒绝一笔：已有部分成交则保留 PARTIALLY_FILLED 并记录原因，否则整笔 REJECTED。 */
+    private void markRejected(String orderId, Map<String, Object> o, int filledQty, String msg,
+                              List<Map<String, Object>> rejected) {
+        orderMapper.updateOrderState(orderId, filledQty,
+                filledQty == 0 ? "REJECTED" : "PARTIALLY_FILLED", truncate(msg));
+        reject(rejected, o, msg);
     }
 
     private Map<String, Object> skip(Map<String, Object> o, String reason) {

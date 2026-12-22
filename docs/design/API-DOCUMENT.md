@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.30 · 2026-12-22
+> **版本：** v3.31 · 2026-12-22
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -266,7 +266,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /trade/fills | 成交受理（PHASE2-04 起异步记账：写 outbox，返回 status=ACCEPTED；幂等重复投递已记账时返回 duplicate=true + 原凭证） |
-| GET | /trade/positions | 持仓列表（含名称/市值/浮动盈亏；无行情时按成本价估值） |
+| GET | /trade/positions?accountId= | 持仓列表（含名称/市值/浮动盈亏；qtyAvailable 为 T+1 当日可卖数；PHASE2-12 可传 accountId 只看该账户，不传仍全量兼容） |
 | GET | /trade/account?accountId= | 账户总览（现金+市值=总权益） |
 | GET | /trade/instruments | 标的字典（前端下拉） |
 | GET | /trade/accounts | 模拟账户字典 |
@@ -274,9 +274,12 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/orders?page=&size=&accountId=&status=&code=&side=&source=&fromDate=&toDate= | 委托流水（分页；PHASE2-10：返回 price/orderType/tif/source/strategy/portfolioId/createdBy/rejectReason/updatedAt 等；含 name） |
 | POST | /trade/orders | 创建委托（PHASE2-10）：body accountId/code/side/qty/orderType(MARKET/LIMIT)/price/tif(GTC/DAY)/portfolioId/strategy/tradeDate → 返回详情（status=NEW）；传 portfolioId 则先做委托前风控试算，不通过 1000 返回 violations |
 | GET | /trade/orders/{orderId} | 委托详情 + fills（fillId/price/amount/fee/voucherNo/entryId） |
-| POST | /trade/orders/{orderId}/cancel | 撤单：仅 NEW → CANCELLED；其他状态返回 1000 |
-| POST | /trade/orders/execute?tradeDate=&accountId= | 按日撮合 NEW 委托（trade_date≤tradeDate）：市价=开盘价、限价触达=min(开,限价)/max(开,限价)；成交走 book()→凭证；返回 scanned/filled/rejected/skipped/expired 及计数 |
-| GET | /trade/pnl/daily?fromDate=&toDate= | 已实现盈亏日序列 |
+| POST | /trade/orders/{orderId}/cancel | 撤单：PHASE2-12 起 NEW / PARTIALLY_FILLED 均可撤剩余 → CANCELLED（filled_qty/filled_amount 保留）；其他状态返回 1000 |
+| POST | /trade/orders/execute?tradeDate=&accountId=&participationRate=0.10 | 按日撮合（PHASE2-12：NEW/PARTIALLY_FILLED，支持部分成交）：按 volume×participationRate 按手取整为单日上限；市价=开盘价、限价触达=min(开,限价)/max(开,限价)；GTC 可续撮、DAY 未成完当日记 EXPIRED；成交走 book()→凭证 |
+| PATCH | /trade/orders/{orderId} | 改单（PHASE2-12）：NEW/PARTIALLY_FILLED 可改；body {price?,qty?}：price 仅 LIMIT 正数；qty 为 lot 倍数且须 > filled_qty |
+| POST | /trade/positions/unlock?tradeDate=&accountId= | T+1 日终解锁：qty_available=qty_total（幂等；不产生凭证；交易日 15:05 自动调度同名逻辑） |
+| POST | /trade/accounts | 交易账户开户（PHASE2-12）：body {accountId,name,initialCash} → trade_account + TRADE_ACCOUNT 辅助值 + ACCOUNT_OPENED outbox 事件 → entry 生成 1002/4001 开户凭证（带 TRADE_ACCOUNT 辅助维度） |
+| GET | /trade/pnl/daily?fromDate=&toDate=&accountId= | 已实现盈亏日序列（PHASE2-12 可传 accountId 过滤；不传全量兼容） |
 | GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
 | POST | /trade/outbox/relay | 立即投递 outbox（NEW→Kafka；返回 scanned/sent/failed） |
@@ -302,6 +305,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode 与 targetName） |
 | GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
+> 交易执行语义说明（PHASE2-12，2026-12-22）：T+1——买入当日 `qty_available` 不增加（新仓 0），卖出校验/扣减可用数量，交易日 15:05 自动解锁 + `POST /trade/positions/unlock`；委托新增状态 `PARTIALLY_FILLED`，`execute` 按 `floor(volume×participationRate/lot)×lot` 单日上限部分成交（默认 0.10），多次成交 fillId=`FILL-{orderId}-{n}`；`trade_order` 新增 `filled_amount`/`avg_fill_price`；多账户——`TRADE_ACCOUNT` 辅助维度写入全部交易凭证分录（旧无维度凭证按 SIM-001 兼容归属，不改 hash），`/trade/reconcile`、`/trade/account`、`/trade/positions`、`/trade/pnl/daily` 改为账户级；开户见 `POST /trade/accounts` + `ACCOUNT_OPENED` 事件。详见 `docs/design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md`。
 > 委托管理说明（PHASE2-10，2026-12-22）：`trade_order` 扩展 source(FILL/MANUAL/STRATEGY)/strategy/tif/portfolio_id/created_by/updated_at；状态 NEW→FILLED/CANCELLED/REJECTED/EXPIRED。execute 逐笔按 `market_daily_bar` 撮合（无行情/非 NORMAL 跳过；DAY 当日未成交→EXPIRED；资金/持仓不足→REJECTED）；成交 fillId=`FILL-`+orderId，复用 `TradeBookingService.book()` 生成凭证；带 portfolioId 的委托执行前再风控试算。字段口径详见 `docs/design/phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md`。
 > 组合与风控说明（PHASE2-06，2026-12-16）：权重用 0~1 小数；当前价取最新日线收盘（无行情回退持仓最后价/成本价）；总权益 = 账户现金 + 持仓市值；止损/止盈按 (当前价−成本价)/成本价 与生效阈值比较（成分级优先，否则组合默认）；再平衡按 targetQty=floor(权益×目标权重/价格/每手)×每手；告警规则 MAX_SINGLE_WEIGHT(HIGH)/MAX_TOTAL_POSITION(MEDIUM)/STOP_LOSS(HIGH)/TAKE_PROFIT(LOW)，委托前试算另有 MAX_ORDER_AMOUNT/INSUFFICIENT_CASH/INSUFFICIENT_POSITION；成交后自动触发评估（只告警不阻断成交）；示例组合 PF-001 见 `file/phase26_portfolio_risk.sql`。
 > 交易事件说明（PHASE2-04，2026-12-15）：`POST /trade/fills` 响应新增 `status`（ACCEPTED/BOOKED）；凭证由 entry 消费 Kafka `trade-events` 异步生成（幂等键 eventId + fillId），可在 `trade_voucher_link` / 重复投递 / `/trade/reconcile` 获取结果；`/trade/outbox/**` 为运维接口（Knife4j 分组「交易事件」）。
@@ -339,7 +343,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /chain/reconcile | 链上/链下对账并写入 chain_reconcile（PASS/FAIL） |
 | GET | /chain/reconciles?limit= | 对账历史（默认 50，最多 200） |
 
-> 区块链存证说明（PHASE2-07，2026-12-22；PHASE2-10 补充期间快照版本化）：`POST /chain/anchor {period}` 若该期间已有快照且 `periodPayloadHash` 与当前重算不一致（期间内新增凭证/状态变化），会追加新的快照 bizKey `period@status#N`（旧快照保留、旧区块不变）；`GET /chain/verify` 以最新快照（按 block_height 取最新）判断 matchedPeriods；因此期间新增凭证后需再调用一次 `anchor {period}`（或由 `run_paper.py finalize()` 自动处理 PERIOD_MISMATCH）。过渡方案（本地哈希账本 + Merkle 锚定，后续接 FISCO BCOS）：链上（chain_block/chain_record）只存哈希（载荷哈希/叶子哈希/Merkle 根/区块哈希），**业务明细（分录/金额/日期）不写进链上**，原文仍从 `GET /entry/{entryId}` 或账簿表读取；`GET /chain/records/VOUCHER/{entryId}` 用 `proofValid`（Merkle 证明）+ `currentMatches`（当前账簿重算比对）核对"当前原文与存证时一致"；`GET /chain/verify` 全量校验、`POST /chain/reconcile` 批量对账并留痕（新表 `chain_reconcile`）；`POST /chain/anchor` 只出块盖章，不生成凭证/不改余额。凭证哈希覆盖 entryId/entryDate/voucherNo/description/借贷合计/全部分录与辅助核算，**不含 status**（冲销/作废等合法状态流转不误报）；仅对 `status != DRAFT` 凭证、审计事件、期间当前状态快照（period@status）存证；每类记录唯一键 `(record_type, biz_key)` 防重复；`valid = chainValid 且已存证数据无哈希不一致`（未存证项只提示）。概念与还原/核对流程、全量校验与 Merkle 证明说明、数据模型说明、国内联盟链选型论证见 `docs/design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md` §3.1~3.3、§四、§十。网关路由 `/chain/**` → entry 服务。
+> 区块链存证说明（PHASE2-07，2026-12-22；PHASE2-10 补充期间快照版本化；PHASE2-12：新凭证分录带 TRADE_ACCOUNT 辅助维度并参与 aux 哈希；旧凭证无维度、hash 不变）：`POST /chain/anchor {period}` 若该期间已有快照且 `periodPayloadHash` 与当前重算不一致（期间内新增凭证/状态变化），会追加新的快照 bizKey `period@status#N`（旧快照保留、旧区块不变）；`GET /chain/verify` 以最新快照（按 block_height 取最新）判断 matchedPeriods；因此期间新增凭证后需再调用一次 `anchor {period}`（或由 `run_paper.py finalize()` 自动处理 PERIOD_MISMATCH）。过渡方案（本地哈希账本 + Merkle 锚定，后续接 FISCO BCOS）：链上（chain_block/chain_record）只存哈希（载荷哈希/叶子哈希/Merkle 根/区块哈希），**业务明细（分录/金额/日期）不写进链上**，原文仍从 `GET /entry/{entryId}` 或账簿表读取；`GET /chain/records/VOUCHER/{entryId}` 用 `proofValid`（Merkle 证明）+ `currentMatches`（当前账簿重算比对）核对"当前原文与存证时一致"；`GET /chain/verify` 全量校验、`POST /chain/reconcile` 批量对账并留痕（新表 `chain_reconcile`）；`POST /chain/anchor` 只出块盖章，不生成凭证/不改余额。凭证哈希覆盖 entryId/entryDate/voucherNo/description/借贷合计/全部分录与辅助核算，**不含 status**（冲销/作废等合法状态流转不误报）；仅对 `status != DRAFT` 凭证、审计事件、期间当前状态快照（period@status）存证；每类记录唯一键 `(record_type, biz_key)` 防重复；`valid = chainValid 且已存证数据无哈希不一致`（未存证项只提示）。概念与还原/核对流程、全量校验与 Merkle 证明说明、数据模型说明、国内联盟链选型论证见 `docs/design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md` §3.1~3.3、§四、§十。网关路由 `/chain/**` → entry 服务。
 
 ### 3.6 workflow / task
 
@@ -373,6 +377,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | ✅ | GET /trade/fills | 成交查询（分页） |
 | ✅ | GET /trade/orders | 委托查询（分页，PHASE2-10 扩展过滤/字段） |
 | ✅ | POST /trade/orders + cancel + detail + execute | 委托下单/撤单/详情/按日撮合（PHASE2-10） |
+| ✅ | PATCH /trade/orders/{id}、POST /trade/positions/unlock、POST /trade/accounts | 改单 / T+1 解锁 / 开户（PHASE2-12） |
 | ✅ | GET /trade/pnl/daily | 盈亏日序列 |
 | ✅ | GET /trade/reconcile/detail | 对账差异明细 |
 | ✅ | GET /trade/account | 账户总览 |
@@ -452,3 +457,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.28 | 2026-12-22 | PHASE2-07 区块链存证：/chain/** 7 个接口（出块/区块/证明/校验/对账）与口径说明 |
 | v3.29 | 2026-12-22 | 存证说明补充：原文读取与核对流程、凭证哈希不含 status（v1.1）、数据模型与链选型文档指引 |
 | v3.30 | 2026-12-22 | PHASE2-10 委托管理：POST /trade/orders、/{orderId}、/{orderId}/cancel、/execute；GET /trade/orders 过滤扩展；期间快照版本化（period@status#N）说明 |
+| v3.31 | 2026-12-22 | PHASE2-12 交易执行语义：T+1 可卖冻结/解锁、部分成交/撤单余量/改单、TRADE_ACCOUNT 账户维度与账户级对账、POST /trade/accounts |

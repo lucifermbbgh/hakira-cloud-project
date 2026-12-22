@@ -111,6 +111,14 @@ class PaperApi:
             raise ApiError(f"链上对账失败: {r.get('errorInfo')}")
         return r["data"]
 
+    def unlock_positions(self, trade_date) -> dict:
+        """PHASE2-12 T+1 日终解锁（当日买入 → 次日可卖）。"""
+        ds = trade_date.isoformat() if hasattr(trade_date, "isoformat") else str(trade_date)
+        r = _http_json("POST", f"{self.trade_url}/trade/positions/unlock?tradeDate={ds}&accountId={self.account_id}")
+        if r.get("resultCode") != 0:
+            raise ApiError(f"T+1 解锁失败: {r.get('errorInfo')}")
+        return r["data"]
+
 
 # ==================== 账户/模拟器适配器 ====================
 
@@ -567,6 +575,9 @@ def run_backfill(args):
                             "benchmark_close": str(bench_close_map.get(day, ""))})
         if args.dry_run:
             shadow.end_of_day(prices)
+        else:
+            # PHASE2-12：日终解锁 T+1 可卖数量（否则次日卖单被 qty_available=0 挡住）
+            api.unlock_positions(day)
         executed = len([r for r in day_results if r.get("status") in ("ACCEPTED", "FILLED")])
         if executed or plan:
             print(f"  {day} 成交 {executed} 笔；下一日计划 {[(o['side'], o['code'], o['qty']) for o in plan][:6]}")
@@ -629,6 +640,8 @@ def run_daily(args):
         decisions.append(d)
     new_plan = ps.orders
     eq = local_equity(account, daily, day, cash_override=D(str(detail.get("cash") or "0")))
+    if not args.dry_run:
+        api.unlock_positions(day)  # PHASE2-12 T+1 日终解锁
     finalize_out = {}
     if fills and not args.no_finalize:
         print("[daily] 等待 entry 记账并完成对账/存证 ...")

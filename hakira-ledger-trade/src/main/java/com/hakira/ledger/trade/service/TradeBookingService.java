@@ -92,9 +92,12 @@ public class TradeBookingService {
 
         Map<String, Object> position = tradeMapper.selectPosition(accountId, req.getCode());
         int posQty = position == null ? 0 : ((Number) position.get("qty_total")).intValue();
+        // PHASE2-12：T+1 可卖数量（买入当日不增加，日终 unlock 后 = qty_total）
+        int posAvail = position == null ? 0 : ((Number) position.get("qty_available")).intValue();
         BigDecimal posCost = position == null ? ZERO : decimal(position.get("cost_amount"));
 
         int newQty;
+        int newAvail;
         BigDecimal newCost;
         BigDecimal newCash;
         BigDecimal costBasis = null;
@@ -103,15 +106,17 @@ public class TradeBookingService {
 
         if ("BUY".equals(req.getSide())) {
             newQty = posQty + req.getQty();
+            newAvail = posAvail;  // T+1：当日买入不增加可卖
             newCost = posCost.add(amount);
             newCash = cash.subtract(amount).subtract(fees);
         } else {
-            if (posQty < req.getQty()) {
-                throw new BizException(BizErrorCode.BIZ_ERROR, "持仓不足: 可用 " + posQty + ", 卖出 " + req.getQty());
+            if (posAvail < req.getQty()) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "可用数量不足（T+1）: 可卖 " + posAvail + ", 卖出 " + req.getQty());
             }
             costBasis = posCost.multiply(BigDecimal.valueOf(req.getQty()))
                     .divide(BigDecimal.valueOf(posQty), 2, RoundingMode.HALF_UP);
             newQty = posQty - req.getQty();
+            newAvail = posAvail - req.getQty();
             newCost = posCost.subtract(costBasis);
             newCash = cash.add(amount).subtract(fees);
         }
@@ -126,7 +131,7 @@ public class TradeBookingService {
         if (position == null) {
             tradeMapper.insertPosition(accountId, code, newQty, newCost, costPrice);
         } else {
-            tradeMapper.updatePosition(accountId, code, newQty, newCost, costPrice);
+            tradeMapper.updatePosition(accountId, code, newQty, newAvail, newCost, costPrice);
         }
         tradeMapper.updateAccount(accountId, newCash);
 
@@ -182,13 +187,20 @@ public class TradeBookingService {
         return tradeMapper.listPositions();
     }
 
+    public List<Map<String, Object>> positions(String accountId) {
+        if (accountId == null || accountId.isBlank()) {
+            return tradeMapper.listPositions();
+        }
+        return tradeMapper.listPositionsByAccount(accountId.trim());
+    }
+
     /** 账户总览：现金 + 持仓市值 = 总权益 */
     public Map<String, Object> accountSummary(String accountId) {
         Map<String, Object> account = tradeMapper.selectAccountSummary(accountId);
         if (account == null) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "账户不存在: " + accountId);
         }
-        List<Map<String, Object>> positions = tradeMapper.listPositions();
+        List<Map<String, Object>> positions = tradeMapper.listPositionsByAccount(accountId);
         BigDecimal marketValue = ZERO;
         BigDecimal positionCost = ZERO;
         BigDecimal unrealized = ZERO;
@@ -215,12 +227,12 @@ public class TradeBookingService {
     public Map<String, Object> reconcileDetail(String accountId) {
         Map<String, Object> summary = reconcile(accountId);
         Map<String, BigDecimal> ledgerByCode = new LinkedHashMap<>();
-        for (Map<String, Object> row : tradeMapper.ledgerCostByCode()) {
+        for (Map<String, Object> row : tradeMapper.ledgerCostByCodeByAccount(accountId)) {
             ledgerByCode.put(String.valueOf(row.get("code")), decimal(row.get("ledgerCost")));
         }
         List<Map<String, Object>> rows = new ArrayList<>();
         boolean allMatch = true;
-        for (Map<String, Object> p : tradeMapper.listPositions()) {
+        for (Map<String, Object> p : tradeMapper.listPositionsByAccount(accountId)) {
             String code = String.valueOf(p.get("code"));
             BigDecimal positionCost = decimal(p.get("costAmount"));
             BigDecimal ledgerCost = ledgerByCode.getOrDefault(code, ZERO);
@@ -282,7 +294,11 @@ public class TradeBookingService {
 
     /** 已实现盈亏日序列（含费用） */
     public List<Map<String, Object>> pnlDaily(String fromDate, String toDate) {
-        List<Map<String, Object>> rows = tradeMapper.pnlDaily(fromDate, toDate);
+        return pnlDaily(fromDate, toDate, null);
+    }
+
+    public List<Map<String, Object>> pnlDaily(String fromDate, String toDate, String accountId) {
+        List<Map<String, Object>> rows = tradeMapper.pnlDaily(fromDate, toDate, accountId);
         for (Map<String, Object> row : rows) {
             BigDecimal realized = new BigDecimal(String.valueOf(row.get("realizedGross")));
             BigDecimal fees = new BigDecimal(String.valueOf(row.get("fees")));
@@ -299,11 +315,11 @@ public class TradeBookingService {
             throw new BizException(BizErrorCode.BIZ_ERROR, "账户不存在: " + accountId);
         }
         BigDecimal cashAccount = decimal(account.get("cash_total"));
-        BigDecimal cashLedger = tradeMapper.subjectBalance("1002", from, to);
-        BigDecimal costLedger = tradeMapper.subjectBalance("1101", from, to);
-        BigDecimal pnlLedger = tradeMapper.subjectBalance("6111", from, to).negate();
-        BigDecimal posCost = tradeMapper.totalPositionCost();
-        BigDecimal realized = tradeMapper.realizedGross().subtract(tradeMapper.totalFee());
+        BigDecimal cashLedger = tradeMapper.subjectBalanceByAccount("1002", accountId, from, to);
+        BigDecimal costLedger = tradeMapper.subjectBalanceByAccount("1101", accountId, from, to);
+        BigDecimal pnlLedger = tradeMapper.subjectBalanceByAccount("6111", accountId, from, to).negate();
+        BigDecimal posCost = tradeMapper.totalPositionCostByAccount(accountId);
+        BigDecimal realized = tradeMapper.realizedGrossByAccount(accountId).subtract(tradeMapper.totalFeeByAccount(accountId));
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("accountId", accountId);
@@ -316,8 +332,43 @@ public class TradeBookingService {
         result.put("realizedPnl", realized);
         result.put("pnlLedger", pnlLedger);
         result.put("diffPnl", realized.subtract(pnlLedger));
-        result.put("positions", tradeMapper.listPositions());
+        result.put("positions", tradeMapper.listPositionsByAccount(accountId));
         return result;
+    }
+
+    /**
+     * T+1 日终解锁：把 qty_available 置为 qty_total（可选按账户）。幂等，不产生凭证。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> unlock(String tradeDateStr, String accountId) {
+        LocalDate tradeDate;
+        try {
+            tradeDate = tradeDateStr == null || tradeDateStr.isBlank()
+                    ? LocalDate.now() : LocalDate.parse(tradeDateStr.trim());
+        } catch (Exception e) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "tradeDate 格式应为 yyyy-MM-dd");
+        }
+        String acc = accountId == null || accountId.isBlank() ? null : accountId.trim();
+        int rows = tradeMapper.unlockPositions(acc);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("tradeDate", tradeDate.toString());
+        result.put("accountId", acc == null ? "*" : acc);
+        result.put("unlockedRows", rows);
+        log.info("T+1 日终解锁: tradeDate={}, accountId={}, rows={}", tradeDate, acc, rows);
+        return result;
+    }
+
+    /** 每交易日 15:05（Asia/Shanghai）自动解锁当日买入（幂等）。 */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 5 15 * * MON-FRI", zone = "Asia/Shanghai")
+    public void autoUnlock() {
+        try {
+            int rows = tradeMapper.unlockPositions(null);
+            if (rows > 0) {
+                log.info("T+1 自动解锁: rows={}", rows);
+            }
+        } catch (Exception e) {
+            log.warn("T+1 自动解锁失败: {}", e.getMessage());
+        }
     }
 
     private void checkPeriod(LocalDate date) {

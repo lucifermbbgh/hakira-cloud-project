@@ -2,7 +2,7 @@
 
 > **版本：** v1.0 · 2026-12-22
 > **阶段：** PHASE2-12（交易域：T+1 可卖冻结 / 部分成交·改单 / 多账户分账）
-> **状态：** 🟡 设计完成，待开发（设计先行；实现后补测试报告）
+> **状态：** ✅ 开发/测试完成（待验收）
 > **模块：** hakira-ledger-trade（TradeBookingService、TradeOrderService、TradeOrderController、TradeMapper、TradeOrderMapper）、hakira-ledger-entry（TradeEventBookingService、TradeEventConsumer、JournalEntryLineAux）、`file/phase30_trade_execution_semantics.sql`
 > **关联：** [PHASE2-10 委托管理](PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) · [PHASE2-09 模拟盘闭环](PHASE2-09-PAPER-EXECUTION-DESIGN.md) · [PHASE2-06 组合风控](PHASE2-06-PORTFOLIO-RISK-DESIGN.md)
 

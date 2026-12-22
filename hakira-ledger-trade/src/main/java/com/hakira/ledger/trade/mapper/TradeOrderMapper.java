@@ -22,7 +22,8 @@ public interface TradeOrderMapper {
             "o.price AS price, o.qty AS qty, o.filled_qty AS filledQty, o.status AS status, " +
             "o.reject_reason AS rejectReason, o.trade_date AS tradeDate, o.source AS source, " +
             "o.strategy AS strategy, o.tif AS tif, o.portfolio_id AS portfolioId, " +
-            "o.created_by AS createdBy, o.create_time AS createTime, o.updated_at AS updatedAt ";
+            "o.created_by AS createdBy, o.create_time AS createTime, o.updated_at AS updatedAt, " +
+            "o.filled_amount AS filledAmount, o.avg_fill_price AS avgFillPrice, (o.qty - o.filled_qty) AS remainingQty ";
 
     @Select("SELECT " + ORDER_COLUMNS + "FROM trade_order o " +
             "LEFT JOIN market_instrument mi ON mi.code = o.code " +
@@ -97,9 +98,10 @@ public interface TradeOrderMapper {
     @Select("" +
             "<script>" +
             "SELECT order_id AS orderId, account_id AS accountId, code, side, order_type AS orderType, price, qty, " +
-            "filled_qty AS filledQty, tif, portfolio_id AS portfolioId, strategy, created_by AS createdBy, " +
+            "filled_qty AS filledQty, filled_amount AS filledAmount, avg_fill_price AS avgFillPrice, " +
+            "tif, portfolio_id AS portfolioId, strategy, created_by AS createdBy, " +
             "trade_date AS tradeDate FROM trade_order " +
-            "WHERE status = 'NEW' AND trade_date &lt;= #{tradeDate} " +
+            "WHERE status IN ('NEW', 'PARTIALLY_FILLED') AND trade_date &lt;= #{tradeDate} " +
             "<if test=\"accountId != null and accountId != ''\">AND account_id = #{accountId}</if> " +
             "ORDER BY order_id" +
             "</script>")
@@ -109,7 +111,7 @@ public interface TradeOrderMapper {
     @Select("" +
             "<script>" +
             "SELECT order_id AS orderId, account_id AS accountId, code, side, qty, tif, trade_date AS tradeDate " +
-            "FROM trade_order WHERE status = 'NEW' AND tif = 'DAY' AND trade_date &lt;= #{tradeDate} " +
+            "FROM trade_order WHERE status IN ('NEW', 'PARTIALLY_FILLED') AND tif = 'DAY' AND trade_date &lt;= #{tradeDate} " +
             "<if test=\"accountId != null and accountId != ''\">AND account_id = #{accountId}</if> " +
             "ORDER BY order_id" +
             "</script>")
@@ -117,10 +119,26 @@ public interface TradeOrderMapper {
                                                      @Param("accountId") String accountId);
 
     @Update("UPDATE trade_order SET status = 'EXPIRED', reject_reason = #{reason} " +
-            "WHERE status = 'NEW' AND tif = 'DAY' AND trade_date <= #{tradeDate}")
+            "WHERE status IN ('NEW', 'PARTIALLY_FILLED') AND tif = 'DAY' AND trade_date <= #{tradeDate}")
     int expireDayOrders(@Param("tradeDate") LocalDate tradeDate, @Param("reason") String reason);
 
-    @Select("SELECT open, high, low, close, pre_close AS preClose, trade_status AS tradeStatus " +
+    @Update("UPDATE trade_order SET filled_qty = #{filledQty}, filled_amount = #{filledAmount}, " +
+            "avg_fill_price = #{avgFillPrice}, status = #{status}, reject_reason = #{rejectReason} " +
+            "WHERE order_id = #{orderId}")
+    int updateOrderFill(@Param("orderId") String orderId, @Param("filledQty") int filledQty,
+                        @Param("filledAmount") BigDecimal filledAmount, @Param("avgFillPrice") BigDecimal avgFillPrice,
+                        @Param("status") String status, @Param("rejectReason") String rejectReason);
+
+    @Select("SELECT COUNT(*) FROM trade_fill WHERE order_id = #{orderId}")
+    int countOrderFills(@Param("orderId") String orderId);
+
+    @Update("UPDATE trade_order SET price = #{price} WHERE order_id = #{orderId}")
+    int updateOrderPrice(@Param("orderId") String orderId, @Param("price") BigDecimal price);
+
+    @Update("UPDATE trade_order SET qty = #{qty} WHERE order_id = #{orderId}")
+    int updateOrderQty(@Param("orderId") String orderId, @Param("qty") int qty);
+
+    @Select("SELECT open, high, low, close, pre_close AS preClose, trade_status AS tradeStatus, volume " +
             "FROM market_daily_bar WHERE code = #{code} AND trade_date = #{tradeDate}")
     Map<String, Object> selectDailyBar(@Param("code") String code, @Param("tradeDate") LocalDate tradeDate);
 

@@ -2,6 +2,7 @@ package com.hakira.ledger.trade.controller;
 
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.order.OrderCreateRequest;
+import com.hakira.ledger.trade.dto.order.OrderAmendRequest;
 import com.hakira.ledger.trade.service.TradeOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -9,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.util.Map;
 
 /**
@@ -55,7 +58,17 @@ public class TradeOrderController {
         return Result.returnSuccess(tradeOrderService.cancel(orderId, operator == null ? "system" : operator));
     }
 
-    @Operation(summary = "按交易日撮合执行委托",
+    @Operation(summary = "改单（PHASE2-12）", description = "仅 NEW / PARTIALLY_FILLED 可改；可改 LIMIT price 与 qty（qty 须为 lot 倍数且 > filled_qty）。")
+    @PatchMapping("/{orderId}")
+    public Result<Map<String, Object>> amend(
+            @Parameter(description = "委托 ID") @PathVariable("orderId") String orderId,
+            @RequestBody OrderAmendRequest request,
+            @Parameter(description = "操作人（X-User-Name）")
+            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+        return Result.returnSuccess(tradeOrderService.amend(orderId, request, operator == null ? "system" : operator));
+    }
+
+    @Operation(summary = "按交易日撮合执行委托（PHASE2-12 部分成交）",
             description = "对 status=NEW 且 trade_date≤tradeDate 的委托按该日行情撮合：市价单=开盘价；限价买 low≤限价→min(开,限价)，限价卖 high≥限价→max(开,限价)；成交后复用成交入账（凭证异步）；无行情/非 NORMAL 跳过；DAY 当日未成交→EXPIRED；资金不足/持仓不足→REJECTED。")
     @PostMapping("/execute")
     public Result<Map<String, Object>> execute(
@@ -63,8 +76,10 @@ public class TradeOrderController {
             @RequestParam(value = "tradeDate", required = false) String tradeDate,
             @Parameter(description = "限定账户（可选）", example = "SIM-001")
             @RequestParam(value = "accountId", required = false) String accountId,
+            @Parameter(description = "成交量参与率 (0,1]，默认 0.10", example = "0.10")
+            @RequestParam(value = "participationRate", defaultValue = "0.10") BigDecimal participationRate,
             @Parameter(description = "操作人（X-User-Name）")
             @RequestHeader(value = "X-User-Name", required = false) String operator) {
-        return Result.returnSuccess(tradeOrderService.execute(tradeDate, accountId, operator == null ? "system" : operator));
+        return Result.returnSuccess(tradeOrderService.execute(tradeDate, accountId, operator == null ? "system" : operator, participationRate));
     }
 }
