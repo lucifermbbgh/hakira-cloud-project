@@ -63,7 +63,7 @@ public final class ChainHasher {
         m.put("entryDate", str(header.get("entryDate")));
         m.put("voucherNo", str(header.get("voucherNo")));
         m.put("description", str(header.get("description")));
-        m.put("status", str(header.get("status")));
+        // status 不参与哈希：POSTED→REVERSED/VOID 等属于合法状态流转，不能误报为篡改
         m.put("totalDebit", amount(header.get("totalDebit")));
         m.put("totalCredit", amount(header.get("totalCredit")));
         List<Map<String, Object>> ls = new ArrayList<>();

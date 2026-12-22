@@ -1,8 +1,8 @@
 # PHASE2-07 区块链存证 — 详细设计
 
-> **版本：** v1.0 · 2026-12-22
+> **版本：** v1.1 · 2026-12-22
 > **阶段：** PHASE2-07
-> **状态：** ✅ 开发/测试完成（待验收）
+> **状态：** ✅ 开发/测试完成（待验收；v1.1 凭证哈希剔除 status）
 > **上游：** [设计文档](../../design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md)
 
 ---
@@ -35,6 +35,8 @@
 ### 3.1 哈希口径
 
 - 金额 `amount()`：BigDecimal 保留 2 位 HALF_UP 的 plainString；日期/时间取字符串（`entryDate` 为 yyyy-MM-dd；`createdAt`/`createTime`/`closedAt` 为 yyyy-MM-dd HH:mm:ss）；
+- **VOUCHER 载荷不包含 `status`**（v1.1）：POSTED→REVERSED/VOID 等属于合法业务状态流转（冲销会新增反向凭证并把原凭证置 REVERSED），不能误报为篡改；也不包含 `version`、`create_time`、`update_time`、`workflow_instance_id`；
+- 仅对 `status != DRAFT` 的凭证出块（草稿可编辑，不进入哈希）；
 - 载荷 JSON：用 `LinkedHashMap` 固定插入顺序（Jackson 输出顺序即插入顺序），列表按业务顺序（分录按 line_no，aux 按 line_no/dimension/value）；
 - 叶子：`sha256(recordType + "|" + bizKey + "|" + payloadHash)`；
 - 区块：`sha256(height + "|" + prevHash + "|" + merkleRoot + "|" + createdAt + "|" + anchorType + "|" + (period or "") + "|" + itemCount + "|" + (note or ""))`。
@@ -104,3 +106,4 @@
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | v1.0 | 2026-12-22 | 首版：表、哈希/Merkle 算法、出块/证明/校验/对账流程与接口 |
+| v1.1 | 2026-12-22 | 凭证载荷哈希剔除 status（只存证非草稿凭证）；补充概念说明引用设计文档 §3.1~3.3、链选型论证引用设计文档 §十 |

@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.9 · 2026-12-22
+> **版本：** v1.10 · 2026-12-22
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -354,6 +354,8 @@ journal_entry / 对账 / 审计
 
 **暂不做：** 公链、发币、实盘自动交易、完整多租户。
 
+**链选型（待定，不开发）：** 国内联盟链对比与推荐（FISCO BCOS / 长安链 / 蚂蚁链 / 腾讯至信链 / 趣链 / 超级链 / 星火链网 / BSN）见 [PHASE2-07 设计文档 §十](phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md)；本地哈希账本已把锚定接口收敛为 `chain_block.block_hash`，后续选链不返工。
+
 **v1.0 已实现（2026-12-22）：** `chain_block`（高度/前驱哈希/Merkle 根/区块哈希）、`chain_record`（VOUCHER/AUDIT_EVENT/PERIOD 记录与叶子哈希；唯一键防重复存证）、`chain_reconcile`（链上链下对账）；接口 `/chain/anchor`、`/chain/blocks`、`/chain/records/{recordType}/{bizKey}`（Merkle 证明 + 当前重算）、`/chain/verify`（全链与数据哈希校验）、`/chain/reconcile`、`/chain/reconciles`；网关 `/chain/**` → entry。详见 [设计](phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md) 与 [详设](../detailed-design/phase2/PHASE2-07-BLOCKCHAIN-DETAILED-DESIGN.md)。
 
 ### 6.2.4 量化平台长期设计
@@ -513,3 +515,4 @@ hakira-cloud-project/
 | v1.7 | 2026-12-15 | PHASE2-01 收尾完成：真实行情回放（日线/分钟线，默认 7 日）、限价/部分成交/撤单；矩阵更新 |
 | v1.8 | 2026-12-16 | PHASE2-06 组合与风控完成：组合/仓位/限额/止损/告警与成交触发；矩阵与 6.2.4 更新 |
 | v1.9 | 2026-12-22 | PHASE2-07 v1.0 区块链存证完成：哈希账本/Merkle 锚定、证明/校验/对账；6.2.3 与矩阵更新 |
+| v1.10 | 2026-12-22 | PHASE2-07 设计补充概念说明/还原流程/链选型论证（待定）；凭证哈希剔除 status 并重建基线；6.2.3 增加链选型指引 |

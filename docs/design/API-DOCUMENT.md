@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.28 · 2026-12-22
+> **版本：** v3.29 · 2026-12-22
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -334,7 +334,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /chain/reconcile | 链上/链下对账并写入 chain_reconcile（PASS/FAIL） |
 | GET | /chain/reconciles?limit= | 对账历史（默认 50，最多 200） |
 
-> 区块链存证说明（PHASE2-07，2026-12-22）：v1.0 为过渡方案（本地哈希账本 + Merkle 锚定，后续接 FISCO BCOS）：链上（chain_block/chain_record）只存哈希（载荷哈希/叶子哈希/Merkle 根/区块哈希），业务明细仍在账务表；仅对非草稿凭证（status != DRAFT）、审计事件、期间当前状态快照（period@status）存证；每类记录唯一键 `(record_type, biz_key)` 防重复；`valid = chainValid 且已存证数据无哈希不一致`（未存证项只提示）；设计见 `docs/design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md`。网关路由 `/chain/**` → entry 服务。
+> 区块链存证说明（PHASE2-07，2026-12-22）：过渡方案（本地哈希账本 + Merkle 锚定，后续接 FISCO BCOS）：链上（chain_block/chain_record）只存哈希（载荷哈希/叶子哈希/Merkle 根/区块哈希），**业务明细（分录/金额/日期）不写进链上**，原文仍从 `GET /entry/{entryId}` 或账簿表读取；`GET /chain/records/VOUCHER/{entryId}` 用 `proofValid`（Merkle 证明）+ `currentMatches`（当前账簿重算比对）核对"当前原文与存证时一致"；`GET /chain/verify` 全量校验、`POST /chain/reconcile` 批量对账并留痕（新表 `chain_reconcile`）；`POST /chain/anchor` 只出块盖章，不生成凭证/不改余额。凭证哈希覆盖 entryId/entryDate/voucherNo/description/借贷合计/全部分录与辅助核算，**不含 status**（冲销/作废等合法状态流转不误报）；仅对 `status != DRAFT` 凭证、审计事件、期间当前状态快照（period@status）存证；每类记录唯一键 `(record_type, biz_key)` 防重复；`valid = chainValid 且已存证数据无哈希不一致`（未存证项只提示）。概念与还原/核对流程、全量校验与 Merkle 证明说明、数据模型说明、国内联盟链选型论证见 `docs/design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md` §3.1~3.3、§四、§十。网关路由 `/chain/**` → entry 服务。
 
 ### 3.6 workflow / task
 
@@ -444,3 +444,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.26 | 2026-12-15 | 返回中文名称：日线/分钟线/指数响应加 name；采集任务加 targetName；成交流水/委托流水加 name；新增 market_index 名称字典表 |
 | v3.27 | 2026-12-16 | PHASE2-06 组合与风控：/trade/portfolio/**、/trade/risk/** 12 个接口与口径说明 |
 | v3.28 | 2026-12-22 | PHASE2-07 区块链存证：/chain/** 7 个接口（出块/区块/证明/校验/对账）与口径说明 |
+| v3.29 | 2026-12-22 | 存证说明补充：原文读取与核对流程、凭证哈希不含 status（v1.1）、数据模型与链选型文档指引 |
