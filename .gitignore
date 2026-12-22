@@ -43,6 +43,7 @@ logs/
 trade-sim/out/
 trade-sim/out-real*/
 trade-sim/out-strategy*/
+trade-sim/out-paper*/
 
 
 ### maven ###

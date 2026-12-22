@@ -17,7 +17,9 @@
 | `run_strategy.py` | 策略回测入口（真实行情；默认最近 120 个交易日） |
 | `render_chart.py` | 净值曲线 PNG 渲染（可选，需要 Pillow；回测引擎本身纯标准库） |
 | `test_signals.py` | 指标/回测口径/防未来函数单测（4 组） |
-| `out/`、`out-real/`、`out-strategy*/` | 运行产物（已 gitignore） |
+| `run_paper.py` | PHASE2-09 模拟盘执行闭环：策略→风控试算→成交入账→凭证/对账→存证（backfill / daily） |
+| `test_paper.py` | 模拟盘执行闭环单测（3 组） |
+| `out/`、`out-real/`、`out-strategy*/`、`out-paper*/` | 运行产物（已 gitignore） |
 
 ## 运行
 
@@ -35,6 +37,11 @@ python3 test_signals.py                          # 指标/回测口径单测
 python3 run_strategy.py                          # 默认 ETF 动量轮动，最近 120 个交易日 → out-strategy/
 python3 run_strategy.py --strategy all --days 120 # 三个策略 + 沪深300 基准对比
 python3 run_strategy.py --strategy all --days 500 --out out-strategy-500d
+# 模拟盘执行闭环（PHASE2-09，需 trade 9040 / entry 9020 在线）
+python3 run_paper.py backfill --days 120            # 历史窗口逐日执行 → 真实 Java 入账/对账/存证
+python3 run_paper.py backfill --days 120 --dry-run  # 影子账户干跑（不写 Java）
+python3 run_paper.py daily                           # 每日运行（state.json 幂等）
+python3 test_paper.py
 ```
 
 真实行情回放/回测前需先启动 trade 服务（9040）且行情已采集（`scripts/market-collect-daily.sh`），默认直连 `http://localhost:9040`（dev 免 JWT）。
@@ -59,6 +66,21 @@ python3 run_strategy.py --strategy all --days 500 --out out-strategy-500d
 
 > 说明：回测为研究用途，不构成投资建议；策略结果受参数选择/样本期影响，存在过拟合与幸存者偏差（当前 10 只 ETF 列表）、未复权价格不含分红、无滑点/model 简化等限制。
 
+## 模拟盘执行闭环（PHASE2-09）
+
+`run_paper.py` 把 PHASE2-08 策略从「本地回测」接到真实 Java 账务：
+
+1. 交易日 T 收盘后，用 ≤T 的日线运行策略 → 生成 T+1 开盘执行的计划（`pending_orders`）；
+2. T+1 开盘：先卖后买；每笔先 `POST /trade/portfolio/PF-PAPER/risk/check`，通过后 `POST /trade/fills`（fillId `PAPER-YYYYMMDD-NNNN`，幂等）→ trade 更新持仓/现金 → outbox → Kafka → entry 生成凭证；
+3. 收尾：轮询 `/trade/reconcile?accountId=SIM-001` 至三项差额为 0 → `/chain/anchor`（新凭证 + 审计）→ 期间快照 → `/chain/reconcile` / `/chain/verify`；
+4. `daily` 用 `out-paper/state.json` 保存 pending 计划与策略步进；同一交易日重跑被拒绝。
+
+每日脚本：`bash scripts/paper-trade-daily.sh`（行情增量采集 → `run_paper.py daily`；可 `SKIP_COLLECT=1`；crontab 示例在脚本注释）。
+
+实测（2026-12-22，dev，120 交易日回填）：15 笔成交（6 买 / 9 卖），初始 199,037.81 → 184,253.93（−7.43%，基准 −20.98%），对账现金/成本/损益差额均为 0，凭证 119→134，存证区块 4→7 / 记录 259→291，链校验全匹配。详见 [PHASE2-09 测试报告](../docs/test/phase2/PHASE2-09-PAPER-EXECUTION-TEST-REPORT.md)。
+
+**注意**：模拟盘复用单一交易账户 SIM-001（账簿未按账户分账），新增组合 PF-PAPER（风控限额 0.50/1.00/150000/−6%/+20%）；执行后 SIM-001 的旧基线（118 成交 / 119 凭证）已变为 133 / 134。
+
 ## 如何复核
 
 > 以下命令默认在 `trade-sim/` 目录执行。
@@ -70,6 +92,7 @@ python3 run_strategy.py --strategy all --days 500 --out out-strategy-500d
 | 策略每日决策 | `out-strategy/etf_momentum/decisions.csv` |
 | 逐笔成交/卖出盈亏 | `out-strategy/etf_momentum/fills.csv`、`realized_trades.csv` |
 | 净值曲线 | `out-strategy/equity_curve.png`（Pillow 渲染，可选） |
+| 模拟盘执行结果 | `out-paper/backfill_summary.json`、`out-paper/fills.json`、`out-paper/decisions.csv`、`out-paper/equity.csv` |
 
 **注意**：模拟器/回测本身只产出文件，不写数据库；经 `replay.py` 回放到 trade 记账服务（`POST /trade/fills`）后才写入 trade_* 并生成凭证（PHASE2-02/04）。
 
