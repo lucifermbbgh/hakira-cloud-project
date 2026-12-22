@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.17 · 2026-12-22
+> **版本：** v1.18 · 2026-12-22
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -296,6 +296,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-10 | 委托管理（订单生命周期） | ✅ v1.0：下单/撤单/详情/查询/按日撮合 + 期间快照版本化（待验收） | [设计](phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-10-ORDER-MANAGEMENT-DETAILED-DESIGN.md) |
 | PHASE2-11 | 行情每日采集与 Docker 部署 | ✅ v1.0：行情补到 12-22、collector 容器、7 服务 Docker 化（待验收） | [设计](phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DETAILED-DESIGN.md) |
 | PHASE2-12 | 交易执行语义补全 | ✅ v1.0：T+1 可卖冻结 / 部分成交·改单 / 多账户分账（待验收） | [设计](phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DETAILED-DESIGN.md) |
+| PHASE2-13 | 策略运行结果持久化与查询 API | ✅ v1.0：strategy_run + 7 run + 6 个查询端点（待验收） | [设计](phase2/PHASE2-13-STRATEGY-RESULT-API-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-13-STRATEGY-RESULT-API-DETAILED-DESIGN.md) |
 
 各阶段验收勾选见阶段三件套与测试报告。
 
@@ -438,7 +439,8 @@ journal_entry / 对账 / 审计
 - **PHASE2-09 模拟盘执行闭环**：v1.0 已完成（策略信号→PF-PAPER 风控试算→POST /trade/fills→凭证→对账→存证；backfill/daily；120 日回填 15 笔）；Java 委托/撤单 API、多账户分账、cron 安装留后续，待验收；
 - **PHASE2-10 委托管理**：v1.0 已完成（Java trade 委托 API：下单/撤单/详情/查询/按日撮合；trade_order 扩展列；期间快照版本化）；部分成交/T+1 冻结/前端接入留后续，待验收；
 - **PHASE2-11 行情每日采集与 Docker 部署**：v1.0 已完成（行情补到 12-22；collector 容器每日 17:35；7 个应用服务 Docker 化；Nacos/gateway/task 配置修复）；`run_paper daily` 容器调度留后续，待验收；
-- **PHASE2-12 交易执行语义补全**：✅ v1.0 已完成（T+1 可卖冻结、部分成交/撤单余量/改单、TRADE_ACCOUNT 辅助维度与账户级对账、开户 API），待验收；第二项 PHASE2-13 策略结果 API 待开发；
+- **PHASE2-12 交易执行语义补全**：✅ v1.0 已完成（T+1 可卖冻结、部分成交/撤单余量/改单、TRADE_ACCOUNT 辅助维度与账户级对账、开户 API），待验收；
+- **PHASE2-13 策略运行结果持久化与查询 API**：✅ v1.0 已完成（strategy_run 表、发布/列表/详情/equity/fills/decisions，7 个 run），待验收；下一项 PHASE2-14 交易操作权限与可观测性；
 - **多租户 / 生产硬化 / 多准则**：不进当前交易主线，按需另立阶段。
 
 > 前端另开 `hakira-ledger-web` 项目实现，不在本路线内。
@@ -541,3 +543,4 @@ hakira-cloud-project/
 | v1.15 | 2026-12-22 | PHASE2-11 v1.1：docker-healthcheck、AGENTS 运维约束、Nacos 403 登录循环修复、Compose 项目分组说明 |
 | v1.16 | 2026-12-22 | PHASE2-12 交易执行语义补全设计三件套（设计完成，待开发） |
 | v1.17 | 2026-12-22 | PHASE2-12 已实现并测试通过（T+1、部分成交/改单、多账户分账、TRADE_ACCOUNT 维度） |
+| v1.18 | 2026-12-22 | PHASE2-13 策略运行结果持久化与查询 API（strategy_run、7 run、6 个查询端点）完成 |
