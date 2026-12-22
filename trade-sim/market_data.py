@@ -122,6 +122,22 @@ def fetch_minute_bars(base_url: str, code: str, trade_date: date, interval: int 
     return bars
 
 
+def fetch_index_bars(base_url: str, code: str, start: date, end: date) -> List[Bar]:
+    """真实指数日线（/market/index/bars）：仅用于基准（benchmark）与趋势过滤。"""
+    data = _get(base_url, "/market/index/bars", {
+        "code": code, "start": start.isoformat(), "end": end.isoformat()})
+    bars: List[Bar] = []
+    for row in (data or {}).get("items", []):
+        bars.append(Bar(
+            trade_date=date.fromisoformat(row["tradeDate"]),
+            time="15:00",
+            open=D(str(row["open"])), high=D(str(row["high"])),
+            low=D(str(row["low"])), close=D(str(row["close"])),
+            volume=int(row.get("volume") or 0),
+        ))
+    return bars
+
+
 def last_n_trading_days(bars_by_code: Dict[str, List[Bar]], n: int) -> List[date]:
     """从已取到的行情日期里取最近 n 个交易日（升序）。"""
     days = sorted({b.trade_date for bars in bars_by_code.values() for b in bars})
