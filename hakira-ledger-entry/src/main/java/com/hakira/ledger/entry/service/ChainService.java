@@ -88,10 +88,18 @@ public class ChainService {
         if (period != null) {
             Map<String, Object> p = chainMapper.periodRow(period);
             String bizKey = period + "@" + str(p.get("status"));
-            if (chainMapper.recordByBiz(TYPE_PERIOD, bizKey) == null) {
-                Map<String, Object> sum = chainMapper.periodSummary(period);
-                drafts.add(new Draft(TYPE_PERIOD, bizKey, ChainHasher.periodPayloadHash(p, sum),
+            Map<String, Object> sum = chainMapper.periodSummary(period);
+            String payload = ChainHasher.periodPayloadHash(p, sum);
+            ChainRecordView latest = chainMapper.latestPeriodRecord(bizKey);
+            if (latest == null) {
+                drafts.add(new Draft(TYPE_PERIOD, bizKey, payload,
                         "期间 " + period + " 状态 " + str(p.get("status")) + "，凭证 " + safe(sum.get("cnt")) + " 张"));
+            } else if (!payload.equals(latest.getPayloadHash())) {
+                // 期间内新增凭证/状态变化后，按快照序号追加新快照：202612@OPEN#2、#3...
+                int seq = chainMapper.periodSnapshotCount(bizKey) + 1;
+                drafts.add(new Draft(TYPE_PERIOD, bizKey + "#" + seq, payload,
+                        "期间 " + period + " 状态 " + str(p.get("status")) + " 快照#" + seq
+                                + "，凭证 " + safe(sum.get("cnt")) + " 张"));
             }
         }
         if (drafts.isEmpty()) {
@@ -292,7 +300,7 @@ public class ChainService {
         List<String> unanchoredPeriods = new ArrayList<>();
         for (Map<String, Object> p : chainMapper.allPeriods()) {
             String bizKey = str(p.get("period")) + "@" + str(p.get("status"));
-            ChainRecordView rec = chainMapper.recordByBiz(TYPE_PERIOD, bizKey);
+            ChainRecordView rec = chainMapper.latestPeriodRecord(bizKey);
             if (rec == null) {
                 unanchoredPeriods.add(bizKey);
                 continue;

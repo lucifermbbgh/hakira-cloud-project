@@ -3,6 +3,7 @@ package com.hakira.ledger.trade.controller;
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.FillEventRequest;
 import com.hakira.ledger.trade.service.TradeBookingService;
+import com.hakira.ledger.trade.service.TradeOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
@@ -30,6 +31,7 @@ import java.util.Map;
 public class TradeController {
 
     private final TradeBookingService tradeBookingService;
+    private final TradeOrderService tradeOrderService;
 
     @Operation(summary = "成交事件记账（幂等）",
             description = "提交一笔成交并生成借贷凭证。幂等键为 fillId：重复投递返回原凭证；请求头 X-User-Name 由网关从 JWT 注入并写入凭证操作人（直连缺省为 system）。")
@@ -83,14 +85,28 @@ public class TradeController {
         return Result.returnSuccess(tradeBookingService.fills(code, side, fromDate, toDate, page, size));
     }
 
-    @Operation(summary = "委托流水（分页）", description = "分页查询委托记录，按时间倒序。")
+    @Operation(summary = "委托流水（分页）", description = "分页查询委托记录（PHASE2-10：含手工/策略委托的 NEW/FILLED/CANCELLED/REJECTED/EXPIRED；含 orderType/price/tif/source 等）。可按账户/状态/标的/方向/来源/日期过滤，按交易日期倒序。")
     @GetMapping("/orders")
     public Result<com.hakira.common.pojo.common.PageResult<Map<String, Object>>> orders(
+            @Parameter(description = "账户 ID 过滤", example = "SIM-001")
+            @RequestParam(value = "accountId", required = false) String accountId,
+            @Parameter(description = "状态过滤：NEW / FILLED / CANCELLED / REJECTED / EXPIRED", example = "NEW")
+            @RequestParam(value = "status", required = false) String status,
+            @Parameter(description = "标的代码过滤", example = "510300")
+            @RequestParam(value = "code", required = false) String code,
+            @Parameter(description = "方向过滤：BUY / SELL", example = "BUY")
+            @RequestParam(value = "side", required = false) String side,
+            @Parameter(description = "来源过滤：FILL / MANUAL / STRATEGY", example = "MANUAL")
+            @RequestParam(value = "source", required = false) String source,
+            @Parameter(description = "起始交易日（含），yyyy-MM-dd", example = "2026-01-01")
+            @RequestParam(value = "fromDate", required = false) String fromDate,
+            @Parameter(description = "结束交易日（含），yyyy-MM-dd", example = "2026-12-31")
+            @RequestParam(value = "toDate", required = false) String toDate,
             @Parameter(description = "页码，从 1 开始", example = "1")
             @RequestParam(value = "page", defaultValue = "1") int page,
             @Parameter(description = "每页条数，1-200", example = "20")
             @RequestParam(value = "size", defaultValue = "20") int size) {
-        return Result.returnSuccess(tradeBookingService.orders(page, size));
+        return Result.returnSuccess(tradeOrderService.list(accountId, status, code, side, source, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "已实现盈亏日序列", description = "返回指定日期区间内每个交易日的已实现盈亏汇总。")

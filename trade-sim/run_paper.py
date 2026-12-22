@@ -424,14 +424,17 @@ def finalize(api: PaperApi, include_anchor=True):
             raise ApiError(f"存证出块失败: {r}")
         data = r["data"]
         blocks.append({k: data.get(k) for k in ("height", "blockHash", "merkleRoot", "anchorType", "itemCount", "voucherCount", "auditCount", "periodCount")})
-    # 3) 补齐尚未存证的期间当前状态（period@status）
+    # 3) 补齐尚未存证的期间当前状态，以及因期间内新增凭证而变化的期间快照（PERIOD_MISMATCH → 追加 #N 快照）
     period_blocks = []
     for _ in range(12):
         v = api.chain_verify()
-        missing = v.get("unanchoredPeriods") or []
-        if not missing:
+        pending = list(v.get("unanchoredPeriods") or [])
+        for issue in (v.get("issues") or []):
+            if issue.get("type") == "PERIOD_MISMATCH" and issue.get("bizKey"):
+                pending.append(issue["bizKey"])
+        if not pending:
             break
-        periods = sorted({m.split("@")[0] for m in missing})
+        periods = sorted({m.split("@")[0] for m in pending})
         progressed = False
         for p in periods:
             r = api.chain_anchor(period=p)

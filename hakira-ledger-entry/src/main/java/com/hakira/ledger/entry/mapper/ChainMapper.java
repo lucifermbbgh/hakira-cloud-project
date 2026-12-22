@@ -92,6 +92,18 @@ public interface ChainMapper {
             "FROM chain_record WHERE record_type = 'PERIOD' ORDER BY record_id")
     List<ChainRecordView> periodRecords();
 
+    /** 期间最新快照：首次为 period@status，后续变化追加 period@status#2、#3…（按区块高度取最新）。 */
+    @Select("SELECT record_id AS recordId, block_height AS blockHeight, record_index AS recordIndex, " +
+            "record_type AS recordType, biz_key AS bizKey, payload_hash AS payloadHash, leaf_hash AS leafHash, " +
+            "summary AS summary, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS createdAt " +
+            "FROM chain_record WHERE record_type = 'PERIOD' AND (biz_key = #{baseBizKey} OR biz_key LIKE CONCAT(#{baseBizKey}, '#%')) " +
+            "ORDER BY block_height DESC, record_index DESC LIMIT 1")
+    ChainRecordView latestPeriodRecord(@Param("baseBizKey") String baseBizKey);
+
+    @Select("SELECT COUNT(*) FROM chain_record WHERE record_type = 'PERIOD' AND " +
+            "(biz_key = #{baseBizKey} OR biz_key LIKE CONCAT(#{baseBizKey}, '#%'))")
+    int periodSnapshotCount(@Param("baseBizKey") String baseBizKey);
+
     // ==================== 待存证数据（凭证 / 审计 / 期间） ====================
 
     @Select("<script>SELECT e.entry_id AS entryId, e.entry_date AS entryDate, e.voucher_no AS voucherNo, " +

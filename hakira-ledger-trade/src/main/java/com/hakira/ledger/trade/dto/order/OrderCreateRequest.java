@@ -1,0 +1,44 @@
+package com.hakira.ledger.trade.dto.order;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.math.BigDecimal;
+
+/**
+ * 创建委托请求（PHASE2-10）
+ */
+@Schema(description = "创建委托请求（PHASE2-10 委托管理）")
+@Data
+public class OrderCreateRequest {
+
+    @Schema(description = "模拟账户 ID（默认 SIM-001）", example = "SIM-001")
+    private String accountId;
+
+    @Schema(description = "风控组合 ID（可选；传入则在创建前做委托前风控试算，不通过拒绝创建）", example = "PF-PAPER")
+    private String portfolioId;
+
+    @Schema(description = "标的代码", example = "510300", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String code;
+
+    @Schema(description = "方向：BUY / SELL", example = "BUY", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String side;
+
+    @Schema(description = "数量（须为正且是最小交易单位整数倍）", example = "100", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Integer qty;
+
+    @Schema(description = "委托类型：MARKET 市价单（默认）/ LIMIT 限价单；市价单按执行日开盘价成交", example = "MARKET")
+    private String orderType;
+
+    @Schema(description = "限价（orderType=LIMIT 时必填）", example = "4.00")
+    private BigDecimal price;
+
+    @Schema(description = "有效期：GTC 撤销前有效（默认）/ DAY 当日有效", example = "GTC")
+    private String tif;
+
+    @Schema(description = "策略名称（可选；非空时来源记为 STRATEGY）", example = "etf_momentum")
+    private String strategy;
+
+    @Schema(description = "委托交易日 yyyy-MM-dd（默认今天；撮合按该日开盘/限价触达）", example = "2026-12-14")
+    private String tradeDate;
+}
