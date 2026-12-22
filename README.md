@@ -134,6 +134,8 @@ docker logs -f hakira_ledger_collector   # 每交易日 17:35 自动采集 calen
 - `hakira_ledger_collector`：`data-collector/daily_scheduler.py`（`COLLECT_TIME=17:35`, `COLLECT_ON_START=1`）；
 - 原 `.venv` 方式可继续用 `scripts/start-service.sh <name> <jar>` 在本机运行（gateway 本地路由默认 localhost 仍可用）；
 - Docker 下 gateway 通过环境变量 `HAKIRA_GATEWAY_URI_*` 指向 compose 服务名，Nacos 需有 DNS 别名 `nacos`（`file/docker-compose-infra.yml` 已配）；
+- `python3 scripts/docker-healthcheck.py`：一键部署健康检查（容器/近期 ERROR 日志/gateway 接口/行情新鲜度/collector 调度），退出码 0=通过；
+- Docker Desktop 中 **file** 分组 = `file/docker-compose-infra.yml` 的 Compose project（mysql/nacos/kafka/redis/sentinel）；**hakira-cloud-project** 分组 = 根 compose 的 7 应用 + collector（不是重复容器）。
 - 说明详见 `docs/design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md`。
 
 ---

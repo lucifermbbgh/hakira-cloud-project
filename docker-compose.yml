@@ -37,6 +37,9 @@ services:
     environment:
       TZ: Asia/Shanghai
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
+      # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
+      HAKIRA_NACOS_USERNAME: ""
+      HAKIRA_NACOS_PASSWORD: ""
     ports:
       - "9010:9010"
     networks:
@@ -53,6 +56,9 @@ services:
     environment:
       TZ: Asia/Shanghai
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
+      # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
+      HAKIRA_NACOS_USERNAME: ""
+      HAKIRA_NACOS_PASSWORD: ""
       WORKFLOW_ENABLED: "true"
       WORKFLOW_URL: http://workflow:8085
       WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
@@ -96,6 +102,9 @@ services:
     environment:
       TZ: Asia/Shanghai
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
+      # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
+      HAKIRA_NACOS_USERNAME: ""
+      HAKIRA_NACOS_PASSWORD: ""
     ports:
       - "9030:9030"
     networks:

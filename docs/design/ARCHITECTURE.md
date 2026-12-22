@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.14 · 2026-12-22
+> **版本：** v1.15 · 2026-12-22
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -536,3 +536,4 @@ hakira-cloud-project/
 | v1.12 | 2026-12-22 | 新增 PHASE2-09 模拟盘执行闭环：策略→风控试算→成交入账→凭证/对账→存证；120 日回填 15 笔，账实一致；6.2/6.2.4/6.2.5 更新 |
 | v1.13 | 2026-12-22 | 新增 PHASE2-10 委托管理：Java 委托 API（下单/撤单/详情/查询/按日撮合）、trade_order 扩展列、期间快照版本化；6.2/6.2.4/6.2.5 更新 |
 | v1.14 | 2026-12-22 | 新增 PHASE2-11 行情每日采集与 Docker 部署：collector 容器、7 服务 Docker 化、Nacos/gateway/task 配置修复 |
+| v1.15 | 2026-12-22 | PHASE2-11 v1.1：docker-healthcheck、AGENTS 运维约束、Nacos 403 登录循环修复、Compose 项目分组说明 |

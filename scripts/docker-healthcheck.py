@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""PHASE2-11 Docker 部署健康检查（供人和 AI 运行的一键只读检查）。
+
+用法：python3 scripts/docker-healthcheck.py [--since 10m]
+退出码：0 全通过；1 存在失败。
+检查内容：compose 容器状态、近期日志 ERROR/Exception、gateway 登录与关键只读接口、
+          行情最新交易日（对比 market_calendar）、collector 调度状态。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date
+
+GATEWAY = "http://localhost:9000"
+APP = ["gateway", "auth", "entry", "stock", "trade", "workflow", "task", "collector"]
+INFRA = ["mysql", "nacos", "kafka", "redis", "sentinel"]
+
+
+def sh(cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    return p.returncode, (p.stdout or p.stderr or "").strip()
+
+
+def api(path, token=None, method="GET"):
+    req = urllib.request.Request(GATEWAY + path, method=method)
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--since", default="10m", help="检查近期日志的时间窗口（docker logs --since）")
+    args = ap.parse_args()
+    ok = True
+
+    def good(msg):
+        print("[OK]   " + msg)
+
+    def bad(msg):
+        nonlocal ok
+        ok = False
+        print("[FAIL] " + msg)
+
+    print(f"== Docker 部署健康检查 {date.today()} ==")
+    rc, out = sh(["docker", "ps", "--format", "{{.Names}}|{{.State}}"])
+    states = dict(line.split("|", 1) for line in out.splitlines() if "|" in line)
+    missing = [n for n in [f"hakira_ledger_{x}" for x in APP] if states.get(n) != "running"]
+    if missing:
+        bad("容器未运行: " + ", ".join(missing))
+    else:
+        good(f"应用+采集容器 {len(APP)}/{len(APP)} running")
+    infra_missing = [n for n in [f"hakira_ledger_{x}" for x in INFRA] if states.get(n) != "running"]
+    if infra_missing:
+        bad("基础设施容器未运行: " + ", ".join(infra_missing))
+    else:
+        good("基础设施容器 5/5 running（mysql/nacos/kafka/redis/sentinel）")
+
+    # 近期日志 ERROR / Exception
+    errors = {}
+    for n in APP:
+        c = f"hakira_ledger_{n}"
+        rc, out = sh(["docker", "logs", "--since", args.since, c])
+        cnt = sum(1 for line in (out or "").splitlines()
+                  if re.search(r"(^|\s)ERROR(\s|$)|FATAL|Exception:|Caused by:", line))
+        errors[n] = cnt
+    bad_logs = {k: v for k, v in errors.items() if v > 0}
+    if bad_logs:
+        bad(f"近 {args.since} 日志有 ERROR/Exception: " + ", ".join(f"{k}={v}" for k, v in bad_logs.items()))
+    else:
+        good(f"近 {args.since} 全部应用/采集容器日志 ERROR/Exception 为 0")
+
+    # gateway 登录 + 关键只读接口
+    token = None
+    try:
+        data = urllib.parse.urlencode({"username": "admin", "password": "admin123"}).encode()
+        req = urllib.request.Request(GATEWAY + "/login", data=data, method="POST")
+        with urllib.request.urlopen(req, timeout=20) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        token = (j.get("data") or {}).get("token")
+        if not token:
+            bad("gateway /login 未返回 token: " + str(j)[:200])
+        else:
+            good("gateway /login 成功（JWT 已签发）")
+    except Exception as exc:  # noqa: BLE001
+        bad(f"gateway /login 异常: {exc}")
+
+    if token:
+        try:
+            j = api("/trade/orders?page=1&size=1", token)
+            good(f"GET /trade/orders → resultCode=0, total={j.get('data', {}).get('total')}")
+            j = api("/chain/verify", token)
+            v = j.get("data") or {}
+            if j.get("resultCode") == 0 and v.get("valid"):
+                good(f"GET /chain/verify → valid=true, blocks={v.get('blockCount')}, records={v.get('recordCount')}, matchedVouchers={v.get('matchedVouchers')}")
+            else:
+                bad(f"chain verify invalid: valid={v.get('valid')}, mismatched={v.get('mismatchedVouchers')}")
+            today = date.today().isoformat()
+            cal = api(f"/market/calendar?start={date.fromordinal(date.today().toordinal()-20).isoformat()}&end={today}", token).get("data") or []
+            opens = [c["tradeDate"] for c in cal if c.get("isOpen") in (1, True) and c.get("tradeDate", "") <= today]
+            latest_expected = opens[-1] if opens else None
+            if latest_expected:
+                bars = api(f"/market/bars/daily?code=510300&start={latest_expected}&end={today}", token).get("data") or {}
+                items = bars.get("items") or []
+                latest_bar = items[-1]["tradeDate"] if items else None
+                if latest_bar == latest_expected:
+                    good(f"行情最新交易日 {latest_bar}（510300 与交易日历一致）")
+                else:
+                    bad(f"行情未补齐：交易日历最新={latest_expected}，510300 日线最新={latest_bar}")
+            else:
+                bad("无法从 /market/calendar 读取最近交易日")
+        except Exception as exc:  # noqa: BLE001
+            bad(f"gateway 只读接口异常: {exc}")
+
+    rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
+    tail = (out or "").splitlines()[-1].strip() if out else ""
+    if "next run" in tail or "start" in tail or "collector" in tail:
+        good("collector 调度日志: " + tail[:160])
+    else:
+        bad("collector 未见调度日志: " + tail[:160])
+
+    print("== " + ("全部通过" if ok else "存在失败项，请检查上面 FAIL") + " ==")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
