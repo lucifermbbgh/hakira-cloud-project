@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.17 · 2026-12-22
+> **版本：** v4.18 · 2026-12-22
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -102,6 +102,7 @@ docs/
 | PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md) |
 | PHASE2-13 | 策略运行结果持久化与查询 API | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-13-STRATEGY-RESULT-API-DESIGN.md) |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) |
+| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0 已修复并复测（待验收） | [设计](design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) |
 
 ---
 
@@ -139,6 +140,7 @@ docs/
 | PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | [详细设计](detailed-design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DETAILED-DESIGN.md) |
 | PHASE2-13 | 策略运行结果持久化与查询 API | [详细设计](detailed-design/phase2/PHASE2-13-STRATEGY-RESULT-API-DETAILED-DESIGN.md) |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [详细设计](detailed-design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DETAILED-DESIGN.md) |
+| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [详细设计](detailed-design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DETAILED-DESIGN.md) |
 
 ---
 
@@ -176,6 +178,7 @@ docs/
 | PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | [测试报告](test/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-TEST-REPORT.md)（待验收） |
 | PHASE2-13 | 策略运行结果持久化与查询 API | [测试报告](test/phase2/PHASE2-13-STRATEGY-RESULT-API-TEST-REPORT.md)（待验收） |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [测试报告](test/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-TEST-REPORT.md)（待验收） |
+| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [测试报告](test/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-TEST-REPORT.md)（待验收） |
 
 ---
 
@@ -290,3 +293,4 @@ docs/
 | v3.5 | 2026-12-10 | 后端修复后 FE-2 类型生成与完整只读验收通过 |
 | v3.6 | 2026-12-13 | 登记 FE-1/FE-4 三件套；一期前端全部验收完成 |
 | v4.17 | 2026-12-22 | 二期交易前端进展；删除失效初始会话存档及索引 |
+| v4.18 | 2026-12-22 | PHASE2-15 task JDBC SSL 连接关闭异常修复（useSSL=false）；健康检查恢复全绿 |

@@ -141,7 +141,8 @@ services:
       # task 的 application.yml 未使用 hakira.nacos.host 占位符（Nacos 客户端默认 127.0.0.1）→ 用标准属性显式指定
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
-      HAKIRA_DB_URL: jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      # PHASE2-15：task 业务库也统一 useSSL=false（其余服务同口径）——否则 Connector/J 走 TLS，关闭连接时反复 SSLException: closing inbound before receiving peer's close_notify
+      HAKIRA_DB_URL: jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
       HAKIRA_DB_USER: root
       HAKIRA_DB_PASSWORD: root
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092

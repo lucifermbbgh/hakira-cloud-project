@@ -40,6 +40,6 @@ audit:
 hakira:
   business:
     datasource:
-      url: ${HAKIRA_DB_URL:jdbc:mysql://127.0.0.1:3307/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+      url: ${HAKIRA_DB_URL:jdbc:mysql://127.0.0.1:3307/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false}
       username: ${HAKIRA_DB_USER:root}
       password: ${HAKIRA_DB_PASSWORD:root}
