@@ -1,0 +1,102 @@
+# PHASE2-11 行情每日采集与 Docker 服务部署 — 设计文档
+
+> **版本：** v1.0 · 2026-12-22
+> **阶段：** PHASE2-11（行情运维 / Docker 化部署）
+> **状态：** ✅ 开发/测试完成（待验收）
+> **模块：** `docker-compose.yml`、`docker/Dockerfile.collector`、`data-collector/daily_scheduler.py`、`file/docker-compose-infra.yml`、`hakira-ledger-gateway/src/main/resources/application.yml`、`.dockerignore`
+
+---
+
+## 一、目标
+
+1. 补齐最新行情（至 2026-12-22：日历/日线/指数/5 分钟线）；
+2. 把每日行情采集做成常驻服务（每交易日 17:35），随应用一起部署；
+3. 应用服务从本机 `java -jar` 进程切换到 **Docker Compose** 部署（基础设施 + 7 个应用服务 + 新增 collector 容器）。
+
+## 二、Docker 拓扑（hakira_ledger_net）
+
+| 容器 | 镜像 | 作用 |
+|------|------|------|
+| hakira_ledger_mysql / nacos / kafka / redis / sentinel | 既有 infra compose | 基础设施（未改数据） |
+| hakira_ledger_gateway (9000) | hakira-cloud-project-gateway | 网关/JWT/路由 |
+| hakira_ledger_auth (9010) | ...-auth | 登录/用户 |
+| hakira_ledger_entry (9020) | ...-entry | 账簿/凭证/存证/事件消费 |
+| hakira_ledger_stock (9030) | ...-stock | 库存 |
+| hakira_ledger_trade (9040) | ...-trade | 交易/行情/组合风控/委托 |
+| hakira_ledger_workflow (8085)、hakira_ledger_task (8086) | ...-workflow / ...-task | 审批流程 / 定时任务 |
+| **hakira_ledger_collector**（无端口） | hakira-cloud-project-collector | **新增**：每交易日收盘后行情采集调度器 |
+
+七个 `hakira-cloud-project-*` 容器就是 `docker-compose.yml` 里的 gateway/auth/entry/stock/trade/workflow/task 应用模块（原来以本机 java 进程运行，现改成容器，一份模块一份容器，不是重复部署）。
+
+## 三、采集调度容器（PHASE2-11 新增）
+
+**镜像** `docker/Dockerfile.collector`：`python:3.12-slim`（不装 apt/tzdata，`ENV TZ=CST-8` 用 POSIX 时区）→ `pip install -r data-collector/requirements.txt`（akshare 1.20.88、pymysql 2.2.8）→ COPY `data-collector/` → `CMD python -u daily_scheduler.py`。
+
+**调度器** `data-collector/daily_scheduler.py`：
+
+- 环境变量：`COLLECT_TIME=17:35`（固定 UTC+8）、`COLLECT_ON_START=1`（容器启动立即补采一次）、`SKIP_DAILY/SKIP_INDEX/SKIP_MINUTE=1`；
+- 每个工作日到点顺序执行（子进程 `python -m market_collector …`）：`sync-calendar` → `sync-daily --incremental --workers 4 --sleep 0.05 --retries 3` → `sync-index --retries 3` → `sync-minute --interval 5 --workers 3 --sleep 0.03 --retries 3`；
+- 流程与宿主机 `scripts/market-collect-daily.sh` 一致（该脚本仍保留）；仅按周一至周五定时，节假日照跑但采集器按交易日历判定无新交易日 → 幂等；
+- 时间计算用 `datetime.timezone(timedelta(hours=8))`，不依赖 `zoneinfo/tzdata`；
+- 日志 stdout：`docker logs hakira_ledger_collector`。
+
+**compose 服务**：
+
+```yaml
+  collector:
+    build: { context: ., dockerfile: docker/Dockerfile.collector }
+    container_name: hakira_ledger_collector
+    environment:
+      TZ: CST-8
+      MARKET_DB_HOST: hakira_ledger_mysql
+      MARKET_DB_PORT: "3306"
+      MARKET_DB_NAME: hakira_ledger_dev
+      MARKET_DB_USER: root
+      MARKET_DB_PASSWORD: root
+      COLLECT_TIME: "17:35"
+      COLLECT_ON_START: "1"
+    networks: [hakira_ledger_net]
+    restart: unless-stopped
+```
+
+## 四、切到 Docker 部署时的必要修复
+
+| # | 问题（原 compose 配置） | 处理 |
+|---|------------------------|------|
+| 1 | 7 个服务 `SPRING_APPLICATION_JSON` 里 Nacos 主机 `hakira_ledger_nacos` 含下划线 → Java Nacos gRPC 客户端 URI 解析失败（`Invalid host or port: hakira_ledger_nacos 9848`）→ gateway/auth/entry/stock/task 启动失败重启 | 给 Nacos 容器增加合法 DNS 别名 **nacos**（已 `docker network connect --alias nacos`，并在 `file/docker-compose-infra.yml` 的 nacos 服务 `networks.aliases: [nacos]` 持久化）；compose 中 Nacos host 改为 `nacos:8848` |
+| 2 | gateway 有静态 localhost 路由（`http://localhost:9010/9020/9030/9040/8085/8086`，如 trade-api、market-api、docs-*） | `application.yml` 参数化为 `${HAKIRA_GATEWAY_URI_<NAME>:http://localhost:<port>}`（本地默认不变），compose 对 gateway 设置 `HAKIRA_GATEWAY_URI_*` 为 `http://<service>:<port>` |
+| 3 | gateway 的 nacos-config starter 在 bootstrap 阶段连 `127.0.0.1:9848` 持续报错（`_config-0 Fail to connect server … after trying N times`） | gateway 环境增加 `SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=nacos:8848`、`SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=nacos:8848` |
+| 4 | **task** `application.yml` 没配置 `spring.cloud.nacos.discovery.server-addr`（也未用 `hakira.nacos.host` 占位符）→ Nacos 客户端默认 127.0.0.1:8848 → 注册失败 → `NacosException: Client not connected, current status:STARTING` → 容器 `Restarting (1)` | task 环境增加 `SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=nacos:8848`、`SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=nacos:8848` |
+| 5 | trade 的 outbox relay 需要 Kafka 但 compose 未给 trade 传 `KAFKA_BOOTSTRAP_SERVERS`（默认 localhost:29092） | trade 环境增加 `KAFKA_BOOTSTRAP_SERVERS: kafka:9092` |
+| 6 | Docker 构建上下文过大（.venv 242M、raw 413M、out-* 等） | `.dockerignore` 追加 `data-collector/.venv`、`data-collector/raw`、`**/__pycache__`、`trade-sim/out*` |
+| 7 | Python 基础镜像 + apt-get tzdata 在构建时超时 | collector 镜像不装 apt，用 `TZ=CST-8`；`python:3.12-slim` 先 `docker pull` 再 build |
+
+> 本次运行环境（DSH 沙箱）中 docker CLI 不能在 `~/.docker` 写 buildx 活动文件：用 `DOCKER_CONFIG=$PWD/.runtime/docker`（已复制 `cli-plugins`、`config.json`、`contexts`）。这是本机执行环境的处理，不影响仓库/其它机器。
+
+## 五、操作命令
+
+```bash
+# 基础设施（已起则跳过）
+docker compose -f file/docker-compose-infra.yml up -d
+# 建镜像（需先 mvn package 生成各服务 jar；本次已建）
+docker compose build
+# 启动全部应用 + collector
+docker compose up -d
+docker compose ps
+docker logs -f hakira_ledger_collector
+# 如需重启某服务
+docker compose up -d --force-recreate gateway
+```
+
+## 六、范围外 / 后续
+
+- 没有为「每日模拟盘 run_paper daily」加容器定时（仍是宿主机/手动；可后续加 paper-scheduler 容器）；
+- 无采集告警/失败重试之外的通知；无 K8s/外部监控；
+- 采集器的节假日只依赖周一–周五 + 交易日历无数据判定（不做中国节假日判断）；
+- Nacos 别名依赖 infra compose 的 alias（运行中的容器已手动 connect；重建议务必带新配置）。
+
+## 七、变更记录
+
+| 版本 | 日期 | 变更 |
+|------|------|------|
+| v1.0 | 2026-12-22 | 首版：行情补采至 12-22、每日采集容器、7 个应用服务 Docker 化及必要修复 |

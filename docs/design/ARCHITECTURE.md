@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.13 · 2026-12-22
+> **版本：** v1.14 · 2026-12-22
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -280,6 +280,7 @@ gateway 校验 JWT → 放行/401
 6. PHASE2-08 信号与策略回测（v1.0，已完成待验收）
 7. PHASE2-09 模拟盘执行闭环（v1.0，已完成待验收）
 8. PHASE2-10 委托管理（v1.0，已完成待验收）
+9. PHASE2-11 行情每日采集与 Docker 部署（v1.0，已完成待验收）
 
 | 阶段 | 主题 | 状态 | 设计 |
 |------|------|------|------|
@@ -293,6 +294,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-08 | 信号与策略回测 | ✅ v1.0：3 策略真实行情回测（ETF 动量轮动/均线/RSI）（待验收） | [设计](phase2/PHASE2-08-SIGNAL-BACKTEST-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-08-SIGNAL-BACKTEST-DETAILED-DESIGN.md) |
 | PHASE2-09 | 模拟盘执行闭环 | ✅ v1.0：策略→风控试算→成交入账→凭证/对账→存证（待验收） | [设计](phase2/PHASE2-09-PAPER-EXECUTION-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-09-PAPER-EXECUTION-DETAILED-DESIGN.md) |
 | PHASE2-10 | 委托管理（订单生命周期） | ✅ v1.0：下单/撤单/详情/查询/按日撮合 + 期间快照版本化（待验收） | [设计](phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-10-ORDER-MANAGEMENT-DETAILED-DESIGN.md) |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | ✅ v1.0：行情补到 12-22、collector 容器、7 服务 Docker 化（待验收） | [设计](phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DETAILED-DESIGN.md) |
 
 各阶段验收勾选见阶段三件套与测试报告。
 
@@ -409,6 +411,7 @@ journal_entry / 对账 / 审计
 | PHASE2-08 | 信号、策略与真实行情回测 | [x] | [x] | [ ] | 3 策略 × 120/500 交易日真实日线回测；单测 4/4；现金恒等式 0；决策/成交/净值产物；测试报告；待验收 |
 | PHASE2-09 | 模拟盘执行闭环 | [x] | [x] | [ ] | 120 日回填 15 笔（6 买 9 卖）；风控试算 0 拒绝；凭证 119→134；对账三项 0；链 7 区块 291 记录全匹配；daily 幂等；单测 3/3；待验收 |
 | PHASE2-10 | 委托管理（订单生命周期） | [x] | [x] | [ ] | 5 个接口；7 笔手工委托（2 FILLED/4 CANCELLED/1 EXPIRED）；2 笔成交入账；对账 0；期间快照 #2 后 verify 全绿；chain reconcile PASS |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | [x] | [x] | [ ] | 行情补到 12-22；collector 容器 17:35 调度（next run 12-23）；7 服务 Docker 化；gateway 路由/Nacos 修复；测试报告 |
 
 ### 6.3 业务能力清单
 
@@ -433,6 +436,7 @@ journal_entry / 对账 / 审计
 - **PHASE2-08 信号与策略回测**：v1.0 已完成（ETF 动量轮动 / 双均线 / RSI 反转 + 真实日线回测、绩效、决策日志与净值曲线），分钟级/多因子/滑点留后续，待验收；
 - **PHASE2-09 模拟盘执行闭环**：v1.0 已完成（策略信号→PF-PAPER 风控试算→POST /trade/fills→凭证→对账→存证；backfill/daily；120 日回填 15 笔）；Java 委托/撤单 API、多账户分账、cron 安装留后续，待验收；
 - **PHASE2-10 委托管理**：v1.0 已完成（Java trade 委托 API：下单/撤单/详情/查询/按日撮合；trade_order 扩展列；期间快照版本化）；部分成交/T+1 冻结/前端接入留后续，待验收；
+- **PHASE2-11 行情每日采集与 Docker 部署**：v1.0 已完成（行情补到 12-22；collector 容器每日 17:35；7 个应用服务 Docker 化；Nacos/gateway/task 配置修复）；`run_paper daily` 容器调度留后续，待验收；
 - **多租户 / 生产硬化 / 多准则**：不进当前交易主线，按需另立阶段。
 
 > 前端另开 `hakira-ledger-web` 项目实现，不在本路线内。
@@ -531,3 +535,4 @@ hakira-cloud-project/
 | v1.11 | 2026-12-22 | 新增 PHASE2-08 信号与策略回测（交易域决策层）：3 策略真实行情回测、绩效与决策日志；6.2/6.2.4/6.2.5 更新 |
 | v1.12 | 2026-12-22 | 新增 PHASE2-09 模拟盘执行闭环：策略→风控试算→成交入账→凭证/对账→存证；120 日回填 15 笔，账实一致；6.2/6.2.4/6.2.5 更新 |
 | v1.13 | 2026-12-22 | 新增 PHASE2-10 委托管理：Java 委托 API（下单/撤单/详情/查询/按日撮合）、trade_order 扩展列、期间快照版本化；6.2/6.2.4/6.2.5 更新 |
+| v1.14 | 2026-12-22 | 新增 PHASE2-11 行情每日采集与 Docker 部署：collector 容器、7 服务 Docker 化、Nacos/gateway/task 配置修复 |

@@ -118,11 +118,23 @@ hakira-cloud-project/
 
 ## 部署
 
+Docker 部署（PHASE2-11）：基础设施（MySQL/Nacos/Kafka/Redis/Sentinel）+ 7 个应用服务 + 行情每日采集容器，全部在 `hakira_ledger_net`。
+
 ```bash
-# 基础设施
-docker-compose -f file/docker-compose.yml up -d
-# 启动：MySQL + Nacos + Nginx
+# 1. 基础设施（MySQL 3307 / Nacos 8848 / Kafka 29092 …）
+docker compose -f file/docker-compose-infra.yml up -d
+# 2. 生成各服务 jar（改动后）
+mvn -DskipTests package
+# 3. 构建镜像并启动应用 + collector（gateway 9000 / auth 9010 / entry 9020 / stock 9030 / trade 9040 / workflow 8085 / task 8086）
+docker compose up -d --build
+docker compose ps
+docker logs -f hakira_ledger_collector   # 每交易日 17:35 自动采集 calendar→daily→index→minute
 ```
+
+- `hakira_ledger_collector`：`data-collector/daily_scheduler.py`（`COLLECT_TIME=17:35`, `COLLECT_ON_START=1`）；
+- 原 `.venv` 方式可继续用 `scripts/start-service.sh <name> <jar>` 在本机运行（gateway 本地路由默认 localhost 仍可用）；
+- Docker 下 gateway 通过环境变量 `HAKIRA_GATEWAY_URI_*` 指向 compose 服务名，Nacos 需有 DNS 别名 `nacos`（`file/docker-compose-infra.yml` 已配）；
+- 说明详见 `docs/design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md`。
 
 ---
 

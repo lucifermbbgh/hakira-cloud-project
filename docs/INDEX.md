@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.10 · 2026-12-22
+> **版本：** v4.11 · 2026-12-22
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -99,6 +99,7 @@ docs/
 | PHASE2-08 | 信号与策略回测 | ✅ v1.0：3 策略真实行情回测（待验收） | [设计](design/phase2/PHASE2-08-SIGNAL-BACKTEST-DESIGN.md) |
 | PHASE2-09 | 模拟盘执行闭环 | ✅ v1.0：策略→风控试算→入账→对账→存证（待验收） | [设计](design/phase2/PHASE2-09-PAPER-EXECUTION-DESIGN.md) |
 | PHASE2-10 | 委托管理（订单生命周期） | ✅ v1.0：下单/撤单/按日撮合 + 期间快照版本化（待验收） | [设计](design/phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | ✅ v1.0：行情补到 12-22、collector 容器、7 服务 Docker 化（待验收） | [设计](design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md) |
 
 ---
 
@@ -132,6 +133,7 @@ docs/
 | PHASE2-08 | 信号与策略回测 | [详细设计](detailed-design/phase2/PHASE2-08-SIGNAL-BACKTEST-DETAILED-DESIGN.md) |
 | PHASE2-09 | 模拟盘执行闭环 | [详细设计](detailed-design/phase2/PHASE2-09-PAPER-EXECUTION-DETAILED-DESIGN.md) |
 | PHASE2-10 | 委托管理（订单生命周期） | [详细设计](detailed-design/phase2/PHASE2-10-ORDER-MANAGEMENT-DETAILED-DESIGN.md) |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | [详细设计](detailed-design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DETAILED-DESIGN.md) |
 
 ---
 
@@ -165,6 +167,7 @@ docs/
 | PHASE2-08 | 信号与策略回测 | [测试报告](test/phase2/PHASE2-08-SIGNAL-BACKTEST-TEST-REPORT.md)（待验收） |
 | PHASE2-09 | 模拟盘执行闭环 | [测试报告](test/phase2/PHASE2-09-PAPER-EXECUTION-TEST-REPORT.md)（待验收） |
 | PHASE2-10 | 委托管理（订单生命周期） | [测试报告](test/phase2/PHASE2-10-ORDER-MANAGEMENT-TEST-REPORT.md)（待验收） |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | [测试报告](test/phase2/PHASE2-11-MARKET-DAILY-DOCKER-TEST-REPORT.md)（待验收） |
 
 ---
 
@@ -227,7 +230,7 @@ docs/
 | 模块 | 状态 |
 |------|------|
 | 账簿核心（记账/结账/报表） | ✅ 可用；报表支持未结账回退 |
-| 交易域 | ⚠️ 二期部分：模拟器（含真实行情/限价/部分成交）/记账/审计/事件化/组合与风控/区块链存证 v1.0/信号与策略回测 v1.0/模拟盘执行闭环 v1.0/委托管理 v1.0 完成；行情日历/标的/日线/复权/分钟/指数真实入库；FISCO BCOS 接入留后续 |
+| 交易域 | ⚠️ 二期部分：模拟器（含真实行情/限价/部分成交）/记账/审计/事件化/组合与风控/区块链存证 v1.0/信号与策略回测 v1.0/模拟盘执行闭环 v1.0/委托管理 v1.0 完成；行情日历/标的/日线/复权/分钟/指数真实入库（补到 2026-12-22）；每日采集容器 + 7 服务 Docker 部署完成；FISCO BCOS 接入留后续 |
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | FE-0–FE-4 一期全部完成；五服务类型生成、36 项单测、构建、5 条 E2E 与 FE-3 人工写验收通过 |
@@ -268,6 +271,7 @@ docs/
 | v4.8 | 2026-12-22 | 新增 PHASE2-08 信号与策略回测三件套并登记；状态更新为待验收 |
 | v4.9 | 2026-12-22 | 新增 PHASE2-09 模拟盘执行闭环三件套并登记；状态更新为待验收 |
 | v4.10 | 2026-12-22 | 新增 PHASE2-10 委托管理三件套并登记；状态更新为待验收 |
+| v4.11 | 2026-12-22 | 新增 PHASE2-11 行情每日采集与 Docker 部署设计/测试报告并登记 |
 | v3.3 | 2026-12-08 | 登记前后端协作约定及异步信箱、文件锁握手协议 |
 | v3.4 | 2026-12-10 | 新增 FE-2 报表运行三件套；清理已完成的前后交接文档 |
 | v3.5 | 2026-12-10 | 后端修复后 FE-2 类型生成与完整只读验收通过 |

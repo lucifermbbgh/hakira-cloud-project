@@ -9,3 +9,8 @@ logs
 **/target/generated-test-sources
 **/target/surefire-reports
 **/target/test-classes
+
+data-collector/.venv
+data-collector/raw
+**/__pycache__
+trade-sim/out*
