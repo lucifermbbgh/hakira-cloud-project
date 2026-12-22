@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.5 · 2026-12-16
+> **版本：** v4.6 · 2026-12-22
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -95,7 +95,7 @@ docs/
 | PHASE2-04 | 事件化 | ✅ outbox + Kafka + entry 幂等消费（待验收） | [设计](design/phase2/PHASE2-04-EVENTING-DESIGN.md) |
 | PHASE2-05 | 行情数据采集 | 🚧 开发/测试项全部完成（标的/日历/日线/复权/分钟/指数/每日调度），待验收 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | ✅ 组合/仓位/限额/止损/告警（待验收） | [设计](design/phase2/PHASE2-06-PORTFOLIO-RISK-DESIGN.md) |
-| PHASE2-07 | 区块链存证 | ⬜ 长期设计见 ARCHITECTURE §6.2.3 | [总体设计](design/ARCHITECTURE.md) |
+| PHASE2-07 | 区块链存证 | ✅ v1.0 哈希账本 + Merkle 锚定（待验收） | [设计](design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md) |
 
 ---
 
@@ -125,6 +125,7 @@ docs/
 | PHASE2-04 | 事件化 | [详细设计](detailed-design/phase2/PHASE2-04-EVENTING-DETAILED-DESIGN.md) |
 | PHASE2-05 | 行情数据采集 | [详细设计](detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | [详细设计](detailed-design/phase2/PHASE2-06-PORTFOLIO-RISK-DETAILED-DESIGN.md) |
+| PHASE2-07 | 区块链存证 | [详细设计](detailed-design/phase2/PHASE2-07-BLOCKCHAIN-DETAILED-DESIGN.md) |
 
 ---
 
@@ -154,6 +155,7 @@ docs/
 | PHASE2-04 | 事件化 | [测试报告](test/phase2/PHASE2-04-EVENTING-TEST-REPORT.md) |
 | PHASE2-05 | 行情数据采集 | [测试报告](test/phase2/PHASE2-05-MARKET-DATA-TEST-REPORT.md)（待验收） |
 | PHASE2-06 | 组合与风控 | [测试报告](test/phase2/PHASE2-06-PORTFOLIO-RISK-TEST-REPORT.md)（待验收） |
+| PHASE2-07 | 区块链存证 | [测试报告](test/phase2/PHASE2-07-BLOCKCHAIN-TEST-REPORT.md)（待验收） |
 
 ---
 
@@ -216,7 +218,7 @@ docs/
 | 模块 | 状态 |
 |------|------|
 | 账簿核心（记账/结账/报表） | ✅ 可用；报表支持未结账回退 |
-| 交易域 | ⚠️ 二期部分：模拟器（含真实行情/限价/部分成交）/记账/审计/事件化/组合与风控完成；行情日历/标的/日线/复权/分钟/指数真实入库；信号/区块链未做 |
+| 交易域 | ⚠️ 二期部分：模拟器（含真实行情/限价/部分成交）/记账/审计/事件化/组合与风控/区块链存证 v1.0 完成；行情日历/标的/日线/复权/分钟/指数真实入库；信号未做；FISCO BCOS 接入留后续 |
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | FE-0–FE-4 一期全部完成；五服务类型生成、36 项单测、构建、5 条 E2E 与 FE-3 人工写验收通过 |
@@ -252,6 +254,7 @@ docs/
 | v4.3 | 2026-12-15 | 新增 PHASE2-04 事件化三件套并登记；PHASE2-05 状态更新为待验收 |
 | v4.4 | 2026-12-15 | PHASE2-01 真实行情/限价/部分成交完成，状态更新为待验收；三件套版本更新 |
 | v4.5 | 2026-12-16 | 新增 PHASE2-06 组合与风控三件套并登记；状态更新为待验收 |
+| v4.6 | 2026-12-22 | 新增 PHASE2-07 区块链存证三件套并登记；状态更新为待验收 |
 | v3.3 | 2026-12-08 | 登记前后端协作约定及异步信箱、文件锁握手协议 |
 | v3.4 | 2026-12-10 | 新增 FE-2 报表运行三件套；清理已完成的前后交接文档 |
 | v3.5 | 2026-12-10 | 后端修复后 FE-2 类型生成与完整只读验收通过 |

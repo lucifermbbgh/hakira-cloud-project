@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.8 · 2026-12-16
+> **版本：** v1.9 · 2026-12-22
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -286,7 +286,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-04 | 事件化 | ✅ outbox + Kafka + entry 幂等消费（待验收） | [设计](phase2/PHASE2-04-EVENTING-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-04-EVENTING-DETAILED-DESIGN.md) |
 | PHASE2-05 | 行情数据采集 | 🚧 开发/测试项全部完成（含分钟/指数/调度），待验收 | [设计](phase2/PHASE2-05-MARKET-DATA-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-05-MARKET-DATA-DETAILED-DESIGN.md) |
 | PHASE2-06 | 组合与风控 | ✅ 组合/仓位/限额/止损告警（待验收） | [设计](phase2/PHASE2-06-PORTFOLIO-RISK-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-06-PORTFOLIO-RISK-DETAILED-DESIGN.md) |
-| PHASE2-07 | 区块链存证 | ⬜ 长期设计见 §6.2.3 | — |
+| PHASE2-07 | 区块链存证 | ✅ v1.0 过渡方案：哈希账本 + Merkle 锚定（待验收） | [设计](phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-07-BLOCKCHAIN-DETAILED-DESIGN.md) |
 
 各阶段验收勾选见阶段三件套与测试报告。
 
@@ -327,9 +327,9 @@ journal_entry / 对账 / 审计
 
 **验收：** 事件重放 10 次账簿无重复；失败可重试；对账结果不变。
 
-### 6.2.3 PHASE2-07 区块链设计（长期）
+### 6.2.3 PHASE2-07 区块链设计
 
-**状态：** 设计方向保留，尚未实施；先交易数据与模拟闭环，后上链。
+**状态：** v1.0 过渡方案已实施（2026-12-22）：本地哈希账本 + Merkle 锚定（凭证/审计/期间快照），FISCO BCOS 接入与链码留后续；待验收。
 
 **已定决策：**
 
@@ -354,6 +354,8 @@ journal_entry / 对账 / 审计
 
 **暂不做：** 公链、发币、实盘自动交易、完整多租户。
 
+**v1.0 已实现（2026-12-22）：** `chain_block`（高度/前驱哈希/Merkle 根/区块哈希）、`chain_record`（VOUCHER/AUDIT_EVENT/PERIOD 记录与叶子哈希；唯一键防重复存证）、`chain_reconcile`（链上链下对账）；接口 `/chain/anchor`、`/chain/blocks`、`/chain/records/{recordType}/{bizKey}`（Merkle 证明 + 当前重算）、`/chain/verify`（全链与数据哈希校验）、`/chain/reconcile`、`/chain/reconciles`；网关 `/chain/**` → entry。详见 [设计](phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md) 与 [详设](../detailed-design/phase2/PHASE2-07-BLOCKCHAIN-DETAILED-DESIGN.md)。
+
 ### 6.2.4 量化平台长期设计
 
 当前交易主线是 A 股/ETF、MySQL 单库；以下为长期能力边界，不改变 PHASE2-05 当前范围。
@@ -362,7 +364,7 @@ journal_entry / 对账 / 审计
 |--------|------|-----------|
 | 市场域 | K 线、指数、成交量、停牌/复权 | PHASE2-05 当前 |
 | 账务域 | 科目余额、报表、预算、账龄 | 现有 MySQL |
-| 链上域 | 凭证/审计事件 | PHASE2-07 后 |
+| 链上域 | 凭证/审计事件 | PHASE2-07 v1.0 哈希账本已实现；FISCO 合约后接 |
 | 宏观/另类 | 利率、公告、情绪等 | 后续，需数据授权 |
 | 可信度域 | 审计完整性、异常事件统计 | 后续特征 |
 
@@ -395,7 +397,7 @@ journal_entry / 对账 / 审计
 | PHASE2-05 | 每日调度（定时增量） | [x] | [x] | [ ] | 增量窗口/结算日口径/脚本锁已验；待用户验收 |
 | PHASE2-05 | 分钟线/指数 | [x] | [x] | [ ] | 分钟 310 只/610,700 行（5 分钟，HS300+ETF）；指数 8 只/16,881 行；查询 API 已验；待用户验收 |
 | PHASE2-06 | 多标的组合、仓位、限额/止损 | [x] | [x] | [ ] | 组合详情/再平衡/试算/限额校验/扫描去重/成交触发；测试报告；待验收 |
-| PHASE2-07 | 区块链存证 | [ ] | [ ] | [ ] | 设计见 §6.2.3 |
+| PHASE2-07 | 区块链存证 | [x] | [x] | [ ] | 4 区块/259 记录；证明/校验/篡改检测/对账 PASS；测试报告；待验收 |
 
 ### 6.3 业务能力清单
 
@@ -416,6 +418,7 @@ journal_entry / 对账 / 审计
 - **PHASE2-05 行情数据采集**：日历/标的/日线/复权/分钟/指数/每日调度已完成，待验收；
 - **PHASE2-04 事件化**：已完成（outbox + Kafka + entry 幂等消费 + 重放/死信），待验收；
 - **PHASE2-06 组合与风控**：已完成（组合/仓位/限额/止损/告警 + 成交触发），待验收；
+- **PHASE2-07 区块链存证**：v1.0 过渡方案已完成（本地哈希账本 + Merkle 锚定 + 证明/校验/对账），FISCO BCOS 接入留后续，待验收；
 - **多租户 / 生产硬化 / 多准则**：不进当前交易主线，按需另立阶段。
 
 > 前端另开 `hakira-ledger-web` 项目实现，不在本路线内。
@@ -432,7 +435,7 @@ journal_entry / 对账 / 审计
 | 治理 | 多租户、UAT 只读账号、密钥外置 | 生产硬化前处理 |
 | 质量 | 业务模块集成测试、可观测性、日志脱敏 | 持续 |
 | 环境 | Nacos 客户端 403 噪音、环境防呆 | 低优先 |
-| 二期 | PHASE2-07 区块链（PHASE2-01/04/05/06 已实现待验收） | 按 ROADMAP 顺序 |
+| 二期 | FISCO BCOS 接入与定时出块/对账（PHASE2-01/04/05/06/07 已有实现待验收） | 按 ROADMAP 顺序 |
 
 > 已完成项不再保留；新增跨阶段事项先并入本节，确需独立文档时按文档规范先询问。
 
@@ -509,3 +512,4 @@ hakira-cloud-project/
 | v1.6 | 2026-12-15 | PHASE2-04 事件化完成：outbox → Kafka → entry 幂等消费；矩阵与 6.2.2/6.4 更新 |
 | v1.7 | 2026-12-15 | PHASE2-01 收尾完成：真实行情回放（日线/分钟线，默认 7 日）、限价/部分成交/撤单；矩阵更新 |
 | v1.8 | 2026-12-16 | PHASE2-06 组合与风控完成：组合/仓位/限额/止损/告警与成交触发；矩阵与 6.2.4 更新 |
+| v1.9 | 2026-12-22 | PHASE2-07 v1.0 区块链存证完成：哈希账本/Merkle 锚定、证明/校验/对账；6.2.3 与矩阵更新 |

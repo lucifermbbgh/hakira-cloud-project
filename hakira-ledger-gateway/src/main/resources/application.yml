@@ -161,6 +161,13 @@ spring:
             - Path=/market/**
           filters:
             - JwtAuth
+        # 区块链存证（PHASE2-07）：entry 服务
+        - id: chain-api
+          uri: lb://hakira-ledger-entry
+          predicates:
+            - Path=/chain/**
+          filters:
+            - JwtAuth
         # ---- OpenAPI 文档聚合（公开，不鉴权）----
         - id: docs-auth
           uri: http://localhost:9010

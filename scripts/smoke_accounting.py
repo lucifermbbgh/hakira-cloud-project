@@ -135,6 +135,21 @@ def main():
 
     check("portfolio & risk", check_portfolio)
 
+    def check_chain():
+        v = data("/chain/verify")
+        assert v.get("chainValid") is True, v
+        assert v.get("valid") is True, v
+        blocks = data("/chain/blocks?page=1&size=1")
+        assert "total" in blocks, blocks
+        items = blocks.get("items") or []
+        if items:
+            detail = data("/chain/blocks/" + str(items[0]["height"]))
+            rec = detail["records"][0]
+            proof = data("/chain/records/" + rec["recordType"] + "/" + rec["bizKey"])
+            assert proof.get("proofValid") is True and proof.get("currentMatches") is True, proof
+
+    check("chain verify & proof", check_chain)
+
     if failures:
         print("SMOKE FAILED:", ", ".join(failures))
         return 1

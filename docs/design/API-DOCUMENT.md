@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.27 · 2026-12-16
+> **版本：** v3.28 · 2026-12-22
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -322,7 +322,21 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 }
 ```
 
-### 3.5 workflow / task
+### 3.5 区块链存证（PHASE2-07）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /chain/anchor | 出块锚定（请求体可空：`period`、`includeAudit`、`limit`）；返回新区块与块内记录；无可锚定记录返回 1000 |
+| GET | /chain/blocks?page=&size= | 区块列表（高度倒序分页） |
+| GET | /chain/blocks/{height} | 区块详情 + 块内记录（按 recordIndex 升序） |
+| GET | /chain/records/{recordType}/{bizKey} | 存证记录 + Merkle 证明（proofValid）+ 当前账簿重算比对（currentMatches）；recordType：VOUCHER / AUDIT_EVENT / PERIOD；bizKey：entry_id / log_id / 期间@状态 |
+| GET | /chain/verify | 全量校验（只读）：链完整性 + 已存证数据哈希比对 + 未存证统计 + issues |
+| POST | /chain/reconcile | 链上/链下对账并写入 chain_reconcile（PASS/FAIL） |
+| GET | /chain/reconciles?limit= | 对账历史（默认 50，最多 200） |
+
+> 区块链存证说明（PHASE2-07，2026-12-22）：v1.0 为过渡方案（本地哈希账本 + Merkle 锚定，后续接 FISCO BCOS）：链上（chain_block/chain_record）只存哈希（载荷哈希/叶子哈希/Merkle 根/区块哈希），业务明细仍在账务表；仅对非草稿凭证（status != DRAFT）、审计事件、期间当前状态快照（period@status）存证；每类记录唯一键 `(record_type, biz_key)` 防重复；`valid = chainValid 且已存证数据无哈希不一致`（未存证项只提示）；设计见 `docs/design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md`。网关路由 `/chain/**` → entry 服务。
+
+### 3.6 workflow / task
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -336,7 +350,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > OpenAPI 网关入口：entry `/docs/entry/v3/api-docs`、task `/docs/task/v3/api-docs`；均返回标准 OpenAPI JSON，供前端 typegen。
 
-### 3.6 建议下线的 Demo 接口
+### 3.7 建议下线的 Demo 接口
 
 `/sentinel/**`、`/config/info`、`/test/**` 共 17 个端点，不对前端暴露，建议后续删除。
 
@@ -429,3 +443,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.25 | 2026-12-15 | /trade/outbox 查询参数 status 校验（仅 NEW/SENT/FAILED 或省略）与说明完善 |
 | v3.26 | 2026-12-15 | 返回中文名称：日线/分钟线/指数响应加 name；采集任务加 targetName；成交流水/委托流水加 name；新增 market_index 名称字典表 |
 | v3.27 | 2026-12-16 | PHASE2-06 组合与风控：/trade/portfolio/**、/trade/risk/** 12 个接口与口径说明 |
+| v3.28 | 2026-12-22 | PHASE2-07 区块链存证：/chain/** 7 个接口（出块/区块/证明/校验/对账）与口径说明 |
