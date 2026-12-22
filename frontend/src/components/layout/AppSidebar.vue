@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import {
   DataAnalysis,
-  Document,
   Files,
   Odometer,
-  PieChart,
   Setting,
-  Tickets,
   Warning,
 } from '@element-plus/icons-vue'
 import { computed } from 'vue'
@@ -32,6 +29,7 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
       :default-active="activePath"
       :collapse="app.sidebarCollapsed"
       :collapse-transition="false"
+      unique-opened
       router
       class="app-menu"
     >
@@ -44,19 +42,14 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
           <el-icon><DataAnalysis /></el-icon>
           <span>交易管理</span>
         </template>
-        <el-menu-item index="/trade/positions">
-          <el-icon><PieChart /></el-icon>
-          <template #title>持仓与估值</template>
-        </el-menu-item>
-        <el-menu-item index="/trade/fills">
-          <el-icon><Tickets /></el-icon>
-          <template #title>成交记录</template>
-        </el-menu-item>
-        <el-menu-item index="/trade/orders">委托记录</el-menu-item>
-        <el-menu-item index="/trade/reconcile">
-          <el-icon><Document /></el-icon>
-          <template #title>每日对账</template>
-        </el-menu-item>
+        <el-menu-item index="/trade/positions">持仓与估值</el-menu-item>
+        <el-menu-item index="/trade/fills">成交记录</el-menu-item>
+        <el-menu-item index="/trade/orders">委托与执行</el-menu-item>
+        <el-menu-item index="/trade/market">行情研究</el-menu-item>
+        <el-menu-item index="/trade/strategies">策略运行</el-menu-item>
+        <el-menu-item index="/trade/portfolios">组合与风控</el-menu-item>
+        <el-menu-item index="/trade/operations">交易运营</el-menu-item>
+        <el-menu-item index="/trade/reconcile">每日对账</el-menu-item>
       </el-sub-menu>
       <el-sub-menu index="audit">
         <template #title>
@@ -68,6 +61,7 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         <el-menu-item index="/audit/rules">规则目录</el-menu-item>
         <el-menu-item index="/audit/runs">跑批历史</el-menu-item>
         <el-menu-item index="/audit/logs">操作日志</el-menu-item>
+        <el-menu-item index="/audit/chain">链上存证</el-menu-item>
       </el-sub-menu>
       <el-sub-menu index="accounting">
         <template #title>

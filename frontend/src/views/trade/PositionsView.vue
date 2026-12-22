@@ -1,34 +1,38 @@
 <script setup lang="ts">
-import { Refresh } from '@element-plus/icons-vue'
-import { computed, onMounted } from 'vue'
+import dayjs from 'dayjs'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, onMounted, ref, watch } from 'vue'
 
-import { getTradePositions } from '@/api/trade'
+import { getTradePositions, unlockTradePositions } from '@/api/trade'
+import { getCurrentIdentity } from '@/api/system'
+import { getErrorMessage } from '@/api/result'
 import DataState from '@/components/common/DataState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import PositionTable from '@/components/trade/PositionTable.vue'
 import { usePolling } from '@/composables/usePolling'
 import { useRequest } from '@/composables/useRequest'
+import { useTradeAccountStore } from '@/stores/tradeAccount'
 
+const accountStore = useTradeAccountStore()
+const accountId = computed({ get: () => accountStore.selectedAccountId, set: (value: string) => accountStore.select(value) })
 const { data, loading, error, execute } = useRequest(getTradePositions)
 const positions = computed(() => data.value ?? [])
-
-async function load(): Promise<void> {
-  await execute()
+const canOrder = ref(false)
+const unlocking = ref(false)
+async function load(): Promise<void> { if (accountId.value) await execute(accountId.value) }
+async function unlock(): Promise<void> {
+  try { await ElMessageBox.confirm(`将 ${accountId.value} 的可用数量解锁为当前持仓总量？`, 'T+1 日终解锁', { type: 'warning' }) } catch { return }
+  unlocking.value = true
+  try { await unlockTradePositions({ tradeDate: dayjs().format('YYYY-MM-DD'), accountId: accountId.value }); ElMessage.success('解锁成功'); await load() } catch (error) { ElMessage.error(getErrorMessage(error)) } finally { unlocking.value = false }
 }
-
-onMounted(load)
+watch(accountId, () => { void load() })
+onMounted(async () => { await accountStore.load(); await load(); try { canOrder.value = (await getCurrentIdentity()).permissions.includes('TRADE_ORDER') } catch { canOrder.value = false } })
 usePolling(load).start()
 </script>
 
 <template>
-  <section>
-    <PageHeader title="持仓与估值" description="展示真实持仓名称、数量、成本、市值和浮动盈亏；每 10 秒检查一次最新数据">
-      <template #extra><el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button></template>
-    </PageHeader>
-    <el-card class="panel-card" shadow="never">
-      <DataState :loading="loading && !data" :error="error" :empty="!loading && positions.length === 0" @retry="load">
-        <PositionTable :positions="positions" :loading="loading" />
-      </DataState>
-    </el-card>
+  <section><PageHeader title="持仓与 T+1 可卖数量" description="按账户查看数量、当日可卖数量、成本、市值和浮动盈亏"><template #extra><el-button :disabled="!canOrder" :loading="unlocking" @click="unlock">日终解锁</el-button></template></PageHeader>
+    <el-card class="panel-card filter-card" shadow="never"><el-form inline><el-form-item label="交易账户"><el-select v-model="accountId" style="width: 280px"><el-option v-for="account in accountStore.accounts" :key="account.accountId" :label="`${account.name}（${account.accountId}）`" :value="account.accountId" /></el-select></el-form-item></el-form></el-card>
+    <el-card class="panel-card" shadow="never"><DataState :loading="loading && !data" :error="error" :empty="!loading && positions.length === 0" @retry="load"><PositionTable :positions="positions" :loading="loading" /></DataState></el-card>
   </section>
 </template>

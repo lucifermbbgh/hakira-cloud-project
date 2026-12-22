@@ -12,9 +12,12 @@ export interface TradeAccount {
 }
 
 export interface TradePosition {
+  accountId: string
   code: string
   name: string
   quantity: string | null
+  qtyAvailable: string | null
+  costPrice: string | null
   costAmount: string | null
   marketValue: string | null
   unrealizedPnl: string | null
@@ -46,9 +49,12 @@ function toAccount(record: UnknownRecord): TradeAccount {
 
 function toPosition(record: UnknownRecord): TradePosition {
   return {
+    accountId: readString(record, 'accountId', 'account_id'),
     code: readString(record, 'code', 'instrumentCode', 'instrument_code'),
     name: readString(record, 'name', 'instrumentName', 'instrument_name'),
     quantity: readAmount(record, 'quantity', 'qtyTotal', 'qty_total'),
+    qtyAvailable: readAmount(record, 'qtyAvailable', 'qty_available'),
+    costPrice: readAmount(record, 'costPrice', 'cost_price'),
     costAmount: readAmount(record, 'costAmount', 'cost_amount'),
     marketValue: readAmount(record, 'marketValue', 'market_value'),
     unrealizedPnl: readAmount(record, 'unrealizedPnl', 'unrealized_pnl'),
@@ -61,8 +67,8 @@ export async function getTradeAccounts(): Promise<TradeAccount[]> {
   return expectRecordArray(data, '账户列表').map(toAccount)
 }
 
-export async function getTradePositions(): Promise<TradePosition[]> {
-  const data = await request<unknown>({ url: '/trade/positions', method: 'GET' })
+export async function getTradePositions(accountId?: string): Promise<TradePosition[]> {
+  const data = await request<unknown>({ url: '/trade/positions', method: 'GET', params: { accountId } })
   return expectRecordArray(data, '持仓列表').map(toPosition)
 }
 
@@ -136,17 +142,41 @@ export interface TradeFill {
   tradeTime: string
 }
 
+export interface TradeOrderQuery {
+  page?: number
+  size?: number
+  accountId?: string
+  status?: string
+  code?: string
+  side?: string
+  source?: string
+  fromDate?: string
+  toDate?: string
+}
+
 export interface TradeOrder {
   orderId: string
   accountId: string
   code: string
+  name: string
   side: string
   orderType: string
+  price: string | null
   qty: string | null
   filledQty: string | null
+  filledAmount: string | null
+  avgFillPrice: string | null
+  remainingQty: string | null
   status: string
   tradeDate: string
+  tif: string
+  source: string
+  strategy: string
+  portfolioId: string
+  createdBy: string
+  rejectReason: string
   createTime: string
+  updatedAt: string
 }
 
 export interface ReconcileDetailRow {
@@ -201,8 +231,8 @@ export async function getTradeAccount(accountId?: string): Promise<TradeAccountO
   }
 }
 
-export async function getDailyPnl(fromDate?: string, toDate?: string): Promise<DailyPnl[]> {
-  const data = await request<unknown>({ url: '/trade/pnl/daily', method: 'GET', params: { fromDate, toDate } })
+export async function getDailyPnl(fromDate?: string, toDate?: string, accountId?: string): Promise<DailyPnl[]> {
+  const data = await request<unknown>({ url: '/trade/pnl/daily', method: 'GET', params: { fromDate, toDate, accountId } })
   return expectRecordArray(data, '每日盈亏').map((record) => ({
     tradeDate: readString(record, 'tradeDate', 'trade_date'),
     realizedGross: readAmount(record, 'realizedGross', 'realized_gross'),
@@ -233,21 +263,33 @@ export async function getTradeFills(params: TradeFillQuery = {}): Promise<PageRe
   }), page, size)
 }
 
-export async function getTradeOrders(params: { page?: number; size?: number } = {}): Promise<PageResult<TradeOrder>> {
+export async function getTradeOrders(params: TradeOrderQuery = {}): Promise<PageResult<TradeOrder>> {
   const page = params.page ?? 1
   const size = params.size ?? 20
-  const data = await request<unknown>({ url: '/trade/orders', method: 'GET', params: { page, size } })
+  const data = await request<unknown>({ url: '/trade/orders', method: 'GET', params: { ...params, page, size } })
   return toPage(data, '委托流水', (record) => ({
     orderId: readString(record, 'orderId', 'order_id'),
     accountId: readString(record, 'accountId', 'account_id'),
     code: readString(record, 'code'),
+    name: readString(record, 'name'),
     side: readString(record, 'side'),
     orderType: readString(record, 'orderType', 'order_type'),
+    price: readAmount(record, 'price'),
     qty: readAmount(record, 'qty'),
     filledQty: readAmount(record, 'filledQty', 'filled_qty'),
+    filledAmount: readAmount(record, 'filledAmount', 'filled_amount'),
+    avgFillPrice: readAmount(record, 'avgFillPrice', 'avg_fill_price'),
+    remainingQty: readAmount(record, 'remainingQty', 'remaining_qty'),
     status: readString(record, 'status'),
     tradeDate: readString(record, 'tradeDate', 'trade_date'),
+    tif: readString(record, 'tif'),
+    source: readString(record, 'source'),
+    strategy: readString(record, 'strategy'),
+    portfolioId: readString(record, 'portfolioId', 'portfolio_id'),
+    createdBy: readString(record, 'createdBy', 'created_by'),
+    rejectReason: readString(record, 'rejectReason', 'reject_reason'),
     createTime: readString(record, 'createTime', 'create_time'),
+    updatedAt: readString(record, 'updatedAt', 'updated_at'),
   }), page, size)
 }
 
@@ -284,4 +326,50 @@ export async function getTradeInstruments(): Promise<TradeInstrument[]> {
     code: readString(record, 'code', 'instrumentCode', 'instrument_code'),
     name: readString(record, 'name', 'instrumentName', 'instrument_name'),
   }))
+}
+
+export interface OrderCreatePayload {
+  accountId: string
+  code: string
+  side: 'BUY' | 'SELL'
+  qty: number
+  orderType: 'MARKET' | 'LIMIT'
+  price?: number
+  tif: 'GTC' | 'DAY'
+  tradeDate: string
+  portfolioId?: string
+  strategy?: string
+}
+
+export interface OrderEditPayload {
+  price?: number
+  qty?: number
+}
+
+export function createTradeOrder(payload: OrderCreatePayload): Promise<unknown> {
+  return request({ url: '/trade/orders', method: 'POST', data: payload })
+}
+
+export function updateTradeOrder(orderId: string, payload: OrderEditPayload): Promise<unknown> {
+  return request({ url: `/trade/orders/${encodeURIComponent(orderId)}`, method: 'PATCH', data: payload })
+}
+
+export function cancelTradeOrder(orderId: string): Promise<unknown> {
+  return request({ url: `/trade/orders/${encodeURIComponent(orderId)}/cancel`, method: 'POST' })
+}
+
+export function getTradeOrderDetail(orderId: string): Promise<unknown> {
+  return request({ url: `/trade/orders/${encodeURIComponent(orderId)}`, method: 'GET' })
+}
+
+export function executeTradeOrders(payload: { tradeDate: string; accountId?: string; participationRate: number }): Promise<unknown> {
+  return request({ url: '/trade/orders/execute', method: 'POST', params: payload })
+}
+
+export function unlockTradePositions(payload: { tradeDate: string; accountId?: string }): Promise<unknown> {
+  return request({ url: '/trade/positions/unlock', method: 'POST', params: payload })
+}
+
+export function createTradeAccount(payload: { accountId: string; name: string; initialCash: string }): Promise<unknown> {
+  return request({ url: '/trade/accounts', method: 'POST', data: payload })
 }

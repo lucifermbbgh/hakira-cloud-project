@@ -1,34 +1,43 @@
-# FE-1 交易工作台完善 — 详细设计
+# FE-1 交易工作台 — 详细设计
 
 > **文档 ID：** DOC-FE-1-TRADE-WORKSPACE-DETAILED-DESIGN
-> **版本：** v1.1 · 2026-12-12
+> **版本：** v2.0 · 2026-12-22
 > **状态：** 活跃
 > **维护人：** Kimi
-> **阶段：** FE-1 · 交易工作台完善
-> **阶段状态：** ✅ 已完成
+> **阶段：** FE-1 · 一期交易工作台与二期交易域扩展
+> **阶段状态：** ⚠️ 前端功能验收通过；部署健康检查待 task SSL 日志治理
 > **关联：** [总体设计](../design/FE-1-TRADE-WORKSPACE-DESIGN.md) · [测试报告](../test/FE-1-TRADE-WORKSPACE-TEST-REPORT.md)
 
 ---
 
-## 一、实现结构
+## 一、模块边界
 
-- 扩展 `api/trade.ts`：账户总览、每日盈亏、成交/委托分页和对账明细模型。
-- 将 `FillsPlaceholderView` 替换为真实 `TradeFillsView`，新增 `TradeOrdersView`。
-- 新增成交/委托共享分页表格与筛选区，筛选条件同步 URL。
-- 驾驶舱通过账户 ID 并发获取账户总览、持仓、对账和每日盈亏；总权益直接取 `totalEquity`。
-- 每日对账增加明细表，包含标的、数量、交易持仓成本、账簿成本、差额和匹配状态。
+- `api/trade.ts`：账户、持仓、订单、盈亏、对账及交易写操作。
+- `api/strategy.ts`：策略列表/详情/equity/fills/decisions 与运营概览/日志。
+- `api/market.ts`：行情标的、日线/分钟线、任务与数据集。
+- `api/portfolio.ts`：组合、限额、再平衡、风险评估和告警。
+- `api/chain.ts`：链验证、区块和对账历史。
+- `stores/tradeAccount.ts`：共享账户列表与 selectedAccountId。
 
-## 二、真实模型
+## 二、真实契约适配
 
-成交包含 fillId/orderId/accountId/code/side/price/qty/amount/commission/stampDuty/transferFee/tradeTime。委托包含 orderId/orderType/side/qty/filledQty/status/tradeDate/createTime。每日盈亏包含 tradeDate/realizedGross/fees/netPnl。对账明细包含 rows、allMatched、cash/diff 和标的成本差异。
+策略列表使用驼峰汇总列；详情 summary/window 内保留 snake_case 数据，通过显式读取映射为页面指标。equity 使用 date/strategyNav/benchmarkNav/exposure；fills 和 decisions 分接口按需加载。订单增加 filledAmount/avgFillPrice/remainingQty/price/tif/source/strategy/portfolioId/rejectReason/updatedAt。持仓增加 accountId/qtyAvailable/costPrice。
 
-## 三、测试
+## 三、写操作模型
 
-单测覆盖 Map 适配、分页参数、金额和状态；E2E 验证真实成交/委托分页、账户权益、盈亏序列及对账明细，不调用任何交易写入接口。
+订单创建 `{accountId,code,side,qty,orderType,price,tif,tradeDate}`；改单 `{price?,qty?}`；撮合 `{tradeDate,accountId,participationRate}`；解锁 `{tradeDate,accountId}`；开户 `{accountId,name,initialCash}`。所有请求走统一 request，权限不足 HTTP 200/resultCode=1 由 ApiError 展示。
 
-## 四、变更记录
+## 四、只读工作台
+
+行情页默认检索 510300 并查询近 120 日前复权日线；策略详情首屏绩效与净值，成交/决策 Tab 按需加载；组合页选择组合后并发详情/再平衡/风险，告警独立限量；链页首屏 verify 与区块分页，对账历史按 limit。
+
+## 五、测试
+
+单测覆盖策略/订单/账户参数、Map 适配和权限错误透传；E2E 验证真实 7 run、净值图、2 账户切换、部分成交字段、行情、组合、运营与链验证，写操作仅打开弹窗后取消。
+
+## 六、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
-| v1.0 | 2026-12-12 | 建立交易工作台详细设计 |
-| v1.1 | 2026-12-12 | 交易工作台真实网关验收完成 |
+| v1.0–v1.1 | 2026-12-12 | 一期交易工作台详设与验收 |
+| v2.0 | 2026-12-22 | 二期 API、共享账户、写权限与只读工作台详设 |

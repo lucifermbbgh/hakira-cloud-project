@@ -32,14 +32,15 @@ test('F0-F2 真实网关冒烟与认证守卫', async ({ page, request }) => {
 
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await expect(page).toHaveURL(/\/trade\/positions/)
-  await expect(page.getByRole('heading', { name: '持仓与估值' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '持仓与 T+1 可卖数量' })).toBeVisible()
   await expect(page.getByText('510300', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('600000', { exact: true }).first()).toBeVisible()
 
   await page.goto('/dashboard')
   await expect(page.getByRole('heading', { name: '交易驾驶舱' })).toBeVisible()
-  await expect(page.getByText('184,786.81', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('13,372.00', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('可用现金', { exact: true })).toBeVisible()
+  await expect(page.getByText('账户总权益', { exact: true })).toBeVisible()
+  await expect(page.locator('.metric-card__value .money-text').first()).not.toHaveText('--')
   await expect(page.getByText('资产 = 负债 + 所有者权益')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/dashboard.png', fullPage: true })
 

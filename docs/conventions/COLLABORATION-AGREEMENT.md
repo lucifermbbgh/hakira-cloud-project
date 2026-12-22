@@ -1,7 +1,7 @@
 # 前后端协作开发约定
 
 > **文档 ID：** DOC-COLLABORATION
-> **版本：** v1.5 · 2026-12-15
+> **版本：** v1.6 · 2026-12-22
 > **状态：** 活跃
 > **参与方：** DeepSeek（后端）、Kimi（前端）
 > **关联：** [docs/frontend/README.md](../frontend/README.md) · [API-DOCUMENT.md](../design/API-DOCUMENT.md) · [ROADMAP.md](../requirements/ROADMAP.md) · [ARCHITECTURE.md](../design/ARCHITECTURE.md)
@@ -60,7 +60,6 @@ docs/requirements/ROADMAP.md
 ```text
 frontend/
 docs/frontend/
-docs/sessions/
 ```
 
 ### 3.3 共享文档：单写者 + 先通知
@@ -85,7 +84,7 @@ docs/conventions/ENVIRONMENT-STRATEGY.md
 
 | 角色 | 只读 |
 |------|------|
-| DeepSeek | `frontend/`、`docs/frontend/`、`docs/FRONTEND-KICKOFF.md`、`docs/sessions/` |
+| DeepSeek | `frontend/`、`docs/frontend/` |
 | Kimi | 所有 `hakira-*/` 后端模块、`file/`、`scripts/`、API/架构文档 |
 
 ## 4. Git 与提交边界
@@ -256,3 +255,4 @@ Kimi 协作响应 ID：`KIMI-COLLAB-20261208-001`。
 | v1.3 | 2026-12-10 | 移除已完成 KIMI 交接文档的归属引用；保留 KICKOFF 作为当前缺口登记 |
 | v1.4 | 2026-12-13 | 确认信箱协议已生效；记录 FE-3 真实跑批与 ACK 人工验收完成 |
 | v1.5 | 2026-12-15 | 删除已失效路线/待办/闸门文档引用；交付节奏归入本约定；新增文档准入规则 |
+| v1.6 | 2026-12-22 | 清理初始会话存档归属；二期前端功能交付，task SSL 日志治理继续协作 |

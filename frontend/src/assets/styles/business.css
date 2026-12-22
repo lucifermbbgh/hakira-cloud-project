@@ -77,6 +77,16 @@
 .permission-grid .el-checkbox { height: auto; margin-right: 0; white-space: normal; }
 .permission-grid .el-checkbox small { display: block; margin-top: 3px; color: var(--app-muted); }
 .table-action-note { font-size: 10px; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.strategy-run-link { cursor: pointer; }
+.json-cell { max-width: 680px; margin: 0; white-space: pre-wrap; word-break: break-all; font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.json-panel { min-height: 180px; margin: 0; padding: 16px; overflow: auto; border-radius: 8px; background: #f6f8fd; white-space: pre-wrap; word-break: break-all; font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.strategy-json-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.strategy-json-grid h3 { font-size: 14px; }
+.ops-status-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.ops-status-list > div { display: flex; align-items: center; gap: 12px; min-width: 150px; padding: 12px 16px; border-radius: 8px; background: #f6f8fd; }
+.chain-time { font-size: 17px; }
+@media (max-width: 900px) { .form-grid-2, .strategy-json-grid { grid-template-columns: 1fr; } }
 
 @media (max-width: 1200px) {
   .balance-sections { grid-template-columns: 1fr; }

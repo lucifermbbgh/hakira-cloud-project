@@ -41,7 +41,37 @@ export const routes: RouteRecordRaw[] = [
         path: 'trade/orders',
         name: 'TradeOrders',
         component: () => import('@/views/trade/TradeOrdersView.vue'),
-        meta: { title: '委托记录', menuPath: '/trade/orders' },
+        meta: { title: '委托与执行管理', menuPath: '/trade/orders' },
+      },
+      {
+        path: 'trade/market',
+        name: 'MarketExplorer',
+        component: () => import('@/views/trade/MarketExplorerView.vue'),
+        meta: { title: '行情研究', menuPath: '/trade/market' },
+      },
+      {
+        path: 'trade/strategies',
+        name: 'StrategyRuns',
+        component: () => import('@/views/trade/StrategyRunsView.vue'),
+        meta: { title: '策略运行结果', menuPath: '/trade/strategies' },
+      },
+      {
+        path: 'trade/strategies/:runId',
+        name: 'StrategyRunDetail',
+        component: () => import('@/views/trade/StrategyRunDetailView.vue'),
+        meta: { title: '策略运行详情', menuPath: '/trade/strategies' },
+      },
+      {
+        path: 'trade/portfolios',
+        name: 'PortfolioRisk',
+        component: () => import('@/views/trade/PortfolioRiskView.vue'),
+        meta: { title: '组合与风控', menuPath: '/trade/portfolios' },
+      },
+      {
+        path: 'trade/operations',
+        name: 'TradeOperations',
+        component: () => import('@/views/trade/TradeOperationsView.vue'),
+        meta: { title: '交易运营', menuPath: '/trade/operations' },
       },
       {
         path: 'audit',
@@ -82,6 +112,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'AuditTrace',
         component: () => import('@/views/audit/AuditTraceView.vue'),
         meta: { title: '凭证全链路追溯', menuPath: '/audit/findings' },
+      },
+      {
+        path: 'audit/chain',
+        name: 'ChainVerification',
+        component: () => import('@/views/audit/ChainVerificationView.vue'),
+        meta: { title: '链上存证与校验', menuPath: '/audit/chain' },
       },
       {
         path: 'accounting/vouchers',

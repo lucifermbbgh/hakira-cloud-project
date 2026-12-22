@@ -14,7 +14,6 @@
 | `docs/conventions/COLLABORATION-AGREEMENT.md` | **前后端协作双方必读**：目录边界、接口协调、异步信箱、交付节奏 |
 | `docs/conventions/NAMING-CONVENTIONS.md` | 命名约定 |
 | `docs/conventions/DOCUMENTATION-STANDARDS.md` / `docs/conventions/目录约定.md` | 文档规范 / 目录与文件放置规则 |
-| `docs/sessions/dsh-session-f7113131-transcript.md` | 前端 FE-0–FE-2 的完整历史对话（含决策与排错过程） |
 
 ## 运行环境
 

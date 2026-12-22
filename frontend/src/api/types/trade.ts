@@ -4,6 +4,282 @@
  */
 
 export interface paths {
+    "/trade/portfolio/{portfolioId}/risk-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询风控限额
+         * @description 返回组合当前生效的限额（单标的上限/总仓位上限/单笔金额上限/默认止损止盈）。
+         */
+        get: operations["getLimit"];
+        /**
+         * 更新风控限额
+         * @description 整体更新限额：maxSingleWeight/maxTotalPosition 必填 (0,1]，且 maxSingleWeight ≤ maxTotalPosition；可选 maxOrderAmount（≥0，为空不限）、defaultStopLossPct（(-1,0)，为空不做止损检查）、defaultTakeProfitPct（>0）。校验现有成分：单标的权重 ≤ 新单标的上限、合计 ≤ 新总仓位上限。返回组合详情。
+         */
+        put: operations["updateLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/portfolio/{portfolioId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 设置组合成分
+         * @description 整体替换成分（目标权重 0~1，可选止盈/止损阈值；为空用组合默认）。校验：标的存在、代码不重复、单标的权重 ≤ maxSingleWeight、合计 ≤ maxTotalPosition、止损在 (-1,0)、止盈 >0。
+         */
+        put: operations["updateItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/strategy/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 策略运行列表
+         * @description 按窗口结束日期倒序；可按 strategy / mode（BACKTEST/PAPER）过滤；最多 100 条，默认 20。
+         */
+        get: operations["list"];
+        put?: never;
+        /**
+         * 发布策略运行结果（PHASE2-13）
+         * @description upsert 一条策略运行（runId 相同则覆盖）：summary 汇总 + equity/fills/decisions/latestSignal；由 publish_strategy.py 调用。
+         */
+        post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/risk/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 风控扫描并生成告警
+         * @description 扫描指定组合（不传 portfolioId 则全部组合）：评估限额/止损/止盈并写入 risk_alert；同一组合+标的+规则已有 OPEN 告警时不重复创建；返回 scanned/created 与新创建的告警。
+         */
+        post: operations["scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/risk/alerts/{alertId}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 确认告警
+         * @description 把 OPEN 告警置为 ACKED，记录确认时间与操作人（请求头 X-User-Name，缺省 system）。告警不存在或已处理返回 1000。
+         */
+        post: operations["ack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/positions/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T+1 日终解锁（PHASE2-12）
+         * @description 交易日日终把 qty_available 置为 qty_total（T+1 可卖解锁）；可按 accountId；幂等，不产生凭证。交易日 15:05 另有自动解锁。
+         */
+        post: operations["unlockPositions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 组合列表
+         * @description 列出全部投资组合（含账户名、成分数量），按组合 ID 升序。
+         */
+        get: operations["list_1"];
+        put?: never;
+        /**
+         * 创建组合
+         * @description 创建投资组合：名称同一账户下唯一；可同时设置成分（目标权重 0~1）与风控限额（缺省单标的 50%、总仓位 100%、单笔不限、不启用止盈止损）。校验：标的存在、权重 0~1、单标的权重 ≤ maxSingleWeight、合计 ≤ maxTotalPosition。返回组合详情。
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/portfolio/{portfolioId}/risk/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 委托前风控试算
+         * @description 提交一笔拟委托（code/side/qty/price；price 省略取最新收盘价）试算：单笔金额上限、买入后单标的权重/总仓位、可用现金、卖出 T+1 可卖数量、最小交易单位。不落库。allowed=false 时 violations 给出原因（规则类型见 Violation）。
+         */
+        post: operations["check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/outbox/replay/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 按 eventId 重放事件
+         * @description 把指定事件重置为 NEW 并立即重新投递 Kafka；entry 侧按 eventId + fillId 幂等，重复重放不会产生重复凭证。
+         */
+        post: operations["replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/outbox/relay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 立即投递 outbox
+         * @description 扫描待投递（NEW）事件并投递到 Kafka（topic 默认 trade-events），返回 {scanned, sent, failed}。后台定时任务默认每 2 秒自动投递一次。
+         */
+        post: operations["relayNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 委托流水（分页）
+         * @description 分页查询委托记录（PHASE2-10：含手工/策略委托的 NEW/FILLED/CANCELLED/REJECTED/EXPIRED；含 orderType/price/tif/source 等）。可按账户/状态/标的/方向/来源/日期过滤，按交易日期倒序。
+         */
+        get: operations["orders"];
+        put?: never;
+        /**
+         * 创建委托（PHASE2-10）
+         * @description 创建一笔模拟委托：市价单（next 执行日开盘价成交）或限价单（low≤限价/ high≥限价）；tif=GTC（默认）/DAY。传入 portfolioId 时先做委托前风控试算，不通过则拒绝创建。委托状态 NEW，用 POST /trade/orders/execute 撮合。
+         */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 撤单（仅 NEW）
+         * @description 将待成交（NEW）委托置为 CANCELLED；已成交/已撤/已过期返回 1000。
+         */
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/orders/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 按交易日撮合执行委托（PHASE2-12 部分成交）
+         * @description 对 status=NEW 且 trade_date≤tradeDate 的委托按该日行情撮合：市价单=开盘价；限价买 low≤限价→min(开,限价)，限价卖 high≥限价→max(开,限价)；成交后复用成交入账（凭证异步）；无行情/非 NORMAL 跳过；DAY 当日未成交→EXPIRED；资金不足/持仓不足→REJECTED。
+         */
+        post: operations["execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trade/fills": {
         parameters: {
             query?: never;
@@ -11,9 +287,165 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 成交流水（分页）
+         * @description 分页查询成交记录，可按标的、方向、日期区间过滤；按成交时间倒序。
+         */
+        get: operations["fills_1"];
+        put?: never;
+        /**
+         * 成交事件记账（幂等）
+         * @description 提交一笔成交并生成借贷凭证。幂等键为 fillId：重复投递返回原凭证；请求头 X-User-Name 由网关从 JWT 注入并写入凭证操作人（直连缺省为 system）。
+         */
+        post: operations["book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 模拟账户字典
+         * @description 返回模拟账户列表（账户 ID、名称等）。
+         */
+        get: operations["accounts"];
+        put?: never;
+        /**
+         * 交易账户开户（PHASE2-12）
+         * @description 创建 trade_account（initialCash 进现金）+ TRADE_ACCOUNT 辅助值 + 写 ACCOUNT_OPENED outbox 事件；entry 消费后生成开户凭证（借 1002 / 贷 4001，带账户辅助维度）。accountId 由请求给出，唯一。
+         */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 委托详情（含成交/凭证）
+         * @description 按 orderId 查询委托详情，附该委托的成交与凭证号。
+         */
+        get: operations["detail_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 改单（PHASE2-12）
+         * @description 仅 NEW / PARTIALLY_FILLED 可改；可改 LIMIT price 与 qty（qty 须为 lot 倍数且 > filled_qty）。
+         */
+        patch: operations["amend"];
+        trace?: never;
+    };
+    "/trade/strategy/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 策略运行详情
+         * @description 返回发布体全量：summary / params / equity / fills / decisions / latestSignal + createdAt。
+         */
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/strategy/runs/{runId}/fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 策略运行成交明细
+         * @description fills 数组（fillId/tradeDate/code/side/price/qty/amount/totalFee 等）
+         */
         get: operations["fills"];
         put?: never;
-        post: operations["book"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/strategy/runs/{runId}/equity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 策略运行净值序列
+         * @description equity 数组（date/equity/cash/strategyNav/benchmarkNav/benchmarkClose/exposure）
+         */
+        get: operations["equity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/strategy/runs/{runId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 策略运行决策明细
+         * @description decisions 数组（date/event/detail，含 rebalance_signal/buy/sell 等）
+         */
+        get: operations["decisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/risk/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 告警列表
+         * @description 按组合/状态/规则类型过滤，按创建时间倒序，最多 200 条（默认 50）。规则类型：STOP_LOSS / TAKE_PROFIT / MAX_SINGLE_WEIGHT / MAX_TOTAL_POSITION。
+         */
+        get: operations["alerts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -27,6 +459,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 交易域与账簿对账
+         * @description 汇总对比交易域数据与账簿账务数据（如证券市值、现金、持仓成本），用于一致性对账。
+         */
         get: operations["reconcile"];
         put?: never;
         post?: never;
@@ -43,6 +479,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 对账明细（按标的）
+         * @description 按标的对比交易域持仓成本与账簿 1101 科目余额，返回差异明细。
+         */
         get: operations["reconcileDetail"];
         put?: never;
         post?: never;
@@ -59,7 +499,71 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 当前持仓
+         * @description 返回模拟账户当前持仓列表（含持仓数量、成本、市值与浮动盈亏；无行情时按成本价估值）。PHASE2-12：可传 accountId 只看该账户；不传=全部账户（兼容）。
+         */
         get: operations["positions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/portfolio/{portfolioId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 组合详情
+         * @description 目标权重 vs 当前持仓：当前价优先取最新日线收盘价（其次持仓最后价、成本价）；总权益=账户现金+持仓市值；同时返回风控违规项（单标的超限/总仓位超限/止损/止盈触发）与组合外持仓。
+         */
+        get: operations["detail_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/portfolio/{portfolioId}/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 组合风控评估
+         * @description 按最新行情评估组合：单标的权重、总仓位与各持仓止损/止盈（口径同组合详情）；返回违规项与 OK/WARN 结论。只读，不落库（要落告警用 /trade/risk/scan）。
+         */
+        get: operations["risk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/portfolio/{portfolioId}/rebalance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 再平衡建议
+         * @description 按目标权重与最新价计算目标数量 = floor(总权益×目标权重/价格/每手)×每手，给出差额买卖建议（未计费用；卖出受 T+1 可卖数量限制）；返回合计买入/卖出金额与剩余现金（现金−买入金额，为负表示需减仓）。
+         */
+        get: operations["rebalance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -75,6 +579,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 已实现盈亏日序列
+         * @description 返回指定日期区间内每个交易日的已实现盈亏汇总。
+         */
         get: operations["pnlDaily"];
         put?: never;
         post?: never;
@@ -84,14 +592,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/trade/orders": {
+    "/trade/outbox": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["orders"];
+        /**
+         * 查询 outbox 事件（内部事件队列，正常为空）
+         * @description 查看交易事件发件箱 trade_event_outbox（成交受理时与业务同事务写入，relay 约 2 秒内投递 Kafka 后变为 SENT，属内部排障接口，不是业务数据）。status 只接受 NEW（待投递）/ SENT（已投递）/ FAILED（超过重试上限，死信）；不传则返回最近事件（所有状态）；传入其他值返回 1000。事件通常在数秒内变为 SENT，且排障后历史事件可能被清理，因此查询结果为空并不代表异常；按创建时间倒序，最多 200 条。
+         */
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/ops/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 交易运营概览
+         * @description ordersByStatus/orderTotal/fills/lastFillDate/accounts/strategyRuns/openRiskAlerts/generatedAt/recentOps（只读）。
+         */
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade/ops/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 交易操作流水
+         * @description 按时间倒序：operator/action/entityType/entityId/detail（ORDER_CREATED/ORDER_CANCELLED/ORDER_AMENDED/ORDER_EXECUTED/ACCOUNT_OPENED/STRATEGY_PUBLISHED 等）；可按 action 过滤，limit 1-200。
+         */
+        get: operations["logs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -107,23 +659,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 标的字典（前端下拉）
+         * @description 返回交易域可交易的标的列表（代码、名称等）。
+         */
         get: operations["instruments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trade/accounts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["accounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -139,7 +679,151 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 账户总览
+         * @description 返回指定账户的现金、持仓市值与总权益（现金 + 市值 = 总权益）。
+         */
         get: operations["account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 采集任务列表（分页）
+         * @description 按任务 ID 倒序返回行情采集任务（CALENDAR/INSTRUMENT/DAILY 等）。日线任务按标的各记一条：targetCode 为标的、dataDate 为数据截止交易日、status 为 SUCCESS/FAILED、errorMsg 为失败原因。
+         */
+        get: operations["jobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 行情标的列表（分页）
+         * @description 分页查询 A 股/ETF 标的元数据（当前为 6972 只在市标的）。可按市场、资产类型、状态、代码/名称关键词筛选；结果按 market、code 排序；data.total 为满足条件的总数。
+         */
+        get: operations["instruments_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/index/bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 指数日线查询
+         * @description 返回指定指数在日期区间内的日线（按交易日升序，不复权）。支持的常用指数：000001 上证指数、399001 深证成指、399006 创业板指、000300 沪深300、000905 中证500、000852 中证1000、000688 科创50、000016 上证50。参数非法返回错误码 1000。
+         */
+        get: operations["indexBars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 数据集版本列表
+         * @description 返回行情数据集批次（每次采集运行一条），可按 dataType 过滤（如 DAILY）。qualityStatus：PASS/WARN/FAIL；rowCount 为本次写入/覆盖行数；按 datasetId 倒序，最多返回 100 条。
+         */
+        get: operations["datasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 交易日历查询
+         * @description 按日期区间返回交易日历（每个交易日含上一/下一交易日）。start、end 必填，格式 yyyy-MM-dd；区间内无交易日时返回空数组。
+         */
+        get: operations["calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/bars/minute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分钟线查询
+         * @description 返回指定标的某交易日的分钟线（按时间升序）。interval 取 1/5/15/30/60（默认 5）；tradeDate 省略时取该标的该周期最近有数据的交易日；数据来自新浪分钟线（约最近 2000 根）；未传 tradeDate 且无数据时 tradeDate 为空、items 为空数组。
+         */
+        get: operations["minuteBars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market/bars/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 日线查询（支持复权）
+         * @description 按标的与日期区间返回日线，按交易日升序。adjust=none 未复权原值（默认）；hfq 后复权（股票：原价×复权因子；ETF：原价+累计分红）；qfq 前复权（股票：原价×f_t/f_latest；ETF：原价−(u_latest−u_t)）。参数非法或 start>end 返回错误码 1000；无数据时 items 为空数组。
+         */
+        get: operations["dailyBars"];
         put?: never;
         post?: never;
         delete?: never;
@@ -152,57 +836,1734 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        FillEventRequest: {
-            eventId?: string;
-            fillId?: string;
-            orderId?: string;
+        /** @description 组合风控限额（设置/更新） */
+        RiskLimitRequest: {
+            /**
+             * @description 单标的最大权重（0~1，如 0.5=50%）；任一成分目标权重不得超过该值
+             * @example 0.5
+             */
+            maxSingleWeight?: number;
+            /**
+             * @description 总仓位上限（0~1，持仓市值/总权益）；成分目标权重合计不得超过该值
+             * @example 0.9
+             */
+            maxTotalPosition?: number;
+            /**
+             * @description 单笔委托金额上限（元）；为空表示不限
+             * @example 50000
+             */
+            maxOrderAmount?: number;
+            /**
+             * @description 组合默认止损阈值（负值，如 -0.08=-8%）；为空表示不做止损检查
+             * @example -0.08
+             */
+            defaultStopLossPct?: number;
+            /**
+             * @description 组合默认止盈阈值（正值，如 0.15=15%）；为空表示不做止盈检查
+             * @example 0.15
+             */
+            defaultTakeProfitPct?: number;
+        };
+        /** @description 组合详情：目标权重、当前持仓、现金/权益与风控校验结果 */
+        PortfolioDetail: {
+            /**
+             * @description 组合ID
+             * @example PF-001
+             */
+            portfolioId?: string;
+            /**
+             * @description 组合名称
+             * @example 模拟组合-核心
+             */
+            name?: string;
+            /**
+             * @description 交易账户
+             * @example SIM-001
+             */
             accountId?: string;
+            /**
+             * @description 状态
+             * @example ACTIVE
+             */
+            status?: string;
+            /** @description 说明 */
+            description?: string;
+            /**
+             * @description 账户现金（cash_total）
+             * @example 184786.81
+             */
+            cash?: number;
+            /**
+             * @description 可用现金（cash_available）
+             * @example 184786.81
+             */
+            cashAvailable?: number;
+            /**
+             * @description 持仓市值合计
+             * @example 14690
+             */
+            positionValue?: number;
+            /**
+             * @description 总权益 = 现金 + 持仓市值
+             * @example 199476.81
+             */
+            equity?: number;
+            /**
+             * @description 当前总仓位（持仓市值/总权益）
+             * @example 0.0736
+             */
+            totalPositionRatio?: number;
+            /**
+             * @description 成分目标权重合计
+             * @example 0.9
+             */
+            totalTargetWeight?: number;
+            /** @description 成分（按目标权重/代码排序）：目标权重与当前持仓对照 */
+            items?: components["schemas"]["PortfolioItemView"][];
+            /** @description 组合外持仓（账户持有但不在成分中的标的） */
+            otherPositions?: components["schemas"]["PortfolioItemView"][];
+            riskLimit?: components["schemas"]["RiskLimitView"];
+            /** @description 当前风控违规项（单标的超限/总仓位超限/止损/止盈） */
+            violations?: components["schemas"]["Violation"][];
+        };
+        /** @description 组合成分视图：目标权重 vs 当前持仓与止盈止损状态 */
+        PortfolioItemView: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
             code?: string;
-            side?: string;
+            /**
+             * @description 标的名称
+             * @example 浦发银行
+             */
+            name?: string;
+            /**
+             * @description 目标权重（0~1；非成分持仓为空）
+             * @example 0.4
+             */
+            targetWeight?: number;
+            /**
+             * @description 当前权重（持仓市值/总权益，0~1）
+             * @example 0.0518
+             */
+            currentWeight?: number;
+            /**
+             * Format: int32
+             * @description 当前持仓数量
+             * @example 1000
+             */
+            quantity?: number;
+            /**
+             * Format: int32
+             * @description 当前可卖数量（T+1 可用，trade_position.qty_available）
+             * @example 1000
+             */
+            qtyAvailable?: number;
+            /**
+             * @description 持仓成本单价
+             * @example 9.215
+             */
+            costPrice?: number;
+            /**
+             * @description 当前价格：最新日线收盘价，无行情时取持仓最后价；无价格为空
+             * @example 10.31
+             */
             price?: number;
-            /** Format: int32 */
-            qty?: number;
-            amount?: number;
-            commission?: number;
-            stampDuty?: number;
-            transferFee?: number;
-            tradeDate?: string;
+            /**
+             * @description 持仓市值（数量×当前价格）
+             * @example 10310
+             */
+            marketValue?: number;
+            /**
+             * @description 浮动盈亏比例（(price-costPrice)/costPrice；无持仓为空）
+             * @example 0.1188
+             */
+            pnlPct?: number;
+            /**
+             * @description 生效止损阈值（成分优先，否则组合默认；负值）
+             * @example -0.08
+             */
+            stopLossPct?: number;
+            /**
+             * @description 生效止盈阈值（成分优先，否则组合默认；正值）
+             * @example 0.15
+             */
+            takeProfitPct?: number;
+            /**
+             * @description 是否触发止损（pnlPct ≤ 止损阈值）
+             * @example false
+             */
+            stopLossTriggered?: boolean;
+            /**
+             * @description 是否触发止盈（pnlPct ≥ 止盈阈值）
+             * @example false
+             */
+            takeProfitTriggered?: boolean;
+        };
+        ResultPortfolioDetail: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["PortfolioDetail"];
+        };
+        /** @description 组合风控限额（当前生效值） */
+        RiskLimitView: {
+            /**
+             * @description 单标的最大权重（0~1）
+             * @example 0.5
+             */
+            maxSingleWeight?: number;
+            /**
+             * @description 总仓位上限（0~1）
+             * @example 0.9
+             */
+            maxTotalPosition?: number;
+            /**
+             * @description 单笔委托金额上限（元）；为空表示不限
+             * @example 50000
+             */
+            maxOrderAmount?: number;
+            /**
+             * @description 组合默认止损阈值（负值）
+             * @example -0.08
+             */
+            defaultStopLossPct?: number;
+            /**
+             * @description 组合默认止盈阈值（正值）
+             * @example 0.15
+             */
+            defaultTakeProfitPct?: number;
+            /**
+             * @description 更新时间
+             * @example 2026-12-16T00:30:00
+             */
+            updatedAt?: string;
+        };
+        /** @description 风控违规项 */
+        Violation: {
+            /**
+             * @description 规则类型：MAX_SINGLE_WEIGHT 单标的超限 / MAX_TOTAL_POSITION 总仓位超限 / MAX_ORDER_AMOUNT 单笔委托超限 / STOP_LOSS 止损 / TAKE_PROFIT 止盈 / INSUFFICIENT_CASH 现金不足 / INSUFFICIENT_POSITION 持仓不足
+             * @example MAX_SINGLE_WEIGHT
+             */
+            ruleType?: string;
+            /**
+             * @description 严重级别：HIGH / MEDIUM / LOW
+             * @example HIGH
+             */
+            severity?: string;
+            /**
+             * @description 相关标的代码（组合级违规为空）
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 中文说明
+             * @example 单标的权重 52.30% 超过上限 50.00%
+             */
+            message?: string;
+            /**
+             * @description 指标值（比例 0~1，或金额）
+             * @example 0.523
+             */
+            metricValue?: number;
+            /**
+             * @description 阈值（比例或金额）
+             * @example 0.5
+             */
+            limitValue?: number;
+        };
+        /** @description 组合成分（目标权重与止损/止盈阈值） */
+        PortfolioItemRequest: {
+            /**
+             * @description 标的代码（须在行情标的或交易标的字典中存在）
+             * @example 600000
+             */
+            code: string;
+            /**
+             * @description 目标权重（0~1）；同一组合全部成分合计不得超过总仓位上限
+             * @example 0.4
+             */
+            targetWeight?: number;
+            /**
+             * @description 止损阈值（负值，-1~0）；为空则用组合默认值
+             * @example -0.08
+             */
+            stopLossPct?: number;
+            /**
+             * @description 止盈阈值（正值）；为空则用组合默认值
+             * @example 0.15
+             */
+            takeProfitPct?: number;
+        };
+        /** @description PHASE2-13 策略运行结果发布：汇总 + equity/fills/decisions/latestSignal */
+        StrategyRunPublishRequest: {
+            /**
+             * @description 运行 ID（可空；空则生成 SR-...）
+             * @example BT-etf_momentum-120-20261214
+             */
+            runId?: string;
+            /**
+             * @description 策略名
+             * @example etf_momentum
+             */
+            strategy?: string;
+            /**
+             * @description 显示名
+             * @example ETF 动量轮动
+             */
+            label?: string;
+            /** @description 模式：BACKTEST（默认）/ PAPER */
+            mode?: string;
+            /** @description 窗口 {start,end,trading_days} */
+            window?: {
+                [key: string]: Record<string, never>;
+            };
+            /**
+             * @description 基准指数代码
+             * @example 000300
+             */
+            benchmarkCode?: string;
+            /** @description 初始资金 */
+            initialCash?: number;
+            /** @description 策略参数（原样存 params_json） */
+            params?: {
+                [key: string]: Record<string, never>;
+            };
+            /** @description summary.json 原样内容（汇总指标） */
+            summary?: {
+                [key: string]: Record<string, never>;
+            };
+            /** @description 净值序列：[{date,equity,cash,strategyNav,benchmarkNav,benchmarkClose,exposure}] */
+            equity?: {
+                [key: string]: Record<string, never>;
+            }[];
+            /** @description 成交列表 */
+            fills?: {
+                [key: string]: Record<string, never>;
+            }[];
+            /** @description 决策列表（含 rebalance_signal/buy/sell 等） */
+            decisions?: {
+                [key: string]: Record<string, never>;
+            }[];
+            /** @description 最新信号 */
+            latestSignal?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ResultMapStringObject: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: {
                 [key: string]: Record<string, never>;
             };
         };
-        ResultListMapStringObject: {
-            /** Format: int32 */
+        ResultRiskScanResult: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            data?: components["schemas"]["RiskScanResult"];
+        };
+        /** @description 风控告警 */
+        RiskAlertView: {
+            /**
+             * @description 告警ID
+             * @example RA-20261216000123456789
+             */
+            alertId?: string;
+            /**
+             * @description 组合ID
+             * @example PF-001
+             */
+            portfolioId?: string;
+            /**
+             * @description 交易账户
+             * @example SIM-001
+             */
+            accountId?: string;
+            /**
+             * @description 相关标的（组合级违规为空）
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 标的名称
+             * @example 浦发银行
+             */
+            codeName?: string;
+            /**
+             * @description 规则类型
+             * @example STOP_LOSS
+             */
+            ruleType?: string;
+            /**
+             * @description 严重级别：HIGH / MEDIUM / LOW
+             * @example HIGH
+             */
+            severity?: string;
+            /**
+             * @description 状态：OPEN（待处置）/ ACKED（已确认）
+             * @example OPEN
+             */
+            status?: string;
+            /**
+             * @description 说明
+             * @example 600000 浮动亏损 -9.20% 触及止损阈值 -8.00%
+             */
+            message?: string;
+            /**
+             * @description 指标值
+             * @example -0.092
+             */
+            metricValue?: number;
+            /**
+             * @description 阈值
+             * @example -0.08
+             */
+            limitValue?: number;
+            /**
+             * @description 交易日
+             * @example 2026-12-15
+             */
+            tradeDate?: string;
+            /**
+             * @description 创建时间
+             * @example 2026-12-16T00:30:00
+             */
+            createdAt?: string;
+            /**
+             * @description 确认时间
+             * @example 2026-12-16T01:00:00
+             */
+            ackedAt?: string;
+            /**
+             * @description 确认人
+             * @example admin
+             */
+            ackedBy?: string;
+        };
+        /** @description 风控扫描结果 */
+        RiskScanResult: {
+            /**
+             * Format: int32
+             * @description 扫描的组合数
+             * @example 1
+             */
+            scanned?: number;
+            /**
+             * Format: int32
+             * @description 新创建的告警数（相同组合+标的+规则已存在 OPEN 告警时不重复创建）
+             * @example 0
+             */
+            created?: number;
+            /** @description 本次新创建的告警 */
+            alerts?: components["schemas"]["RiskAlertView"][];
+        };
+        ResultRiskAlertView: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["RiskAlertView"];
+        };
+        /** @description 创建组合请求（可同时设置成分与风控限额） */
+        PortfolioCreateRequest: {
+            /**
+             * @description 组合名称（同一账户下唯一）
+             * @example 模拟组合-核心
+             */
+            name: string;
+            /**
+             * @description 交易账户（默认 SIM-001；须已存在）
+             * @example SIM-001
+             */
+            accountId?: string;
+            /**
+             * @description 组合说明
+             * @example 600000 40% / 510300 30% / 000001 20%
+             */
+            description?: string;
+            /** @description 组合成分（可空，之后用 PUT /trade/portfolio/{portfolioId}/items 设置） */
+            items?: components["schemas"]["PortfolioItemRequest"][];
+            riskLimit?: components["schemas"]["RiskLimitRequest"];
+        };
+        /** @description 委托前风控检查请求（不落库，试算） */
+        RiskCheckRequest: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code: string;
+            /**
+             * @description 方向：BUY / SELL
+             * @example BUY
+             */
+            side: string;
+            /**
+             * Format: int32
+             * @description 数量（须为正，且为最小交易单位整数倍）
+             * @example 1000
+             */
+            qty: number;
+            /**
+             * @description 价格；为空时取最新收盘价
+             * @example 10.31
+             */
+            price?: number;
+        };
+        ResultRiskCheckResponse: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["RiskCheckResponse"];
+        };
+        /** @description 委托前风控检查结果（不落库） */
+        RiskCheckResponse: {
+            /**
+             * @description 是否允许通过：violations 为空即 true
+             * @example true
+             */
+            allowed?: boolean;
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 方向
+             * @example BUY
+             */
+            side?: string;
+            /**
+             * Format: int32
+             * @description 数量
+             * @example 1000
+             */
+            qty?: number;
+            /**
+             * @description 委托价格（未传时取最新收盘价）
+             * @example 10.31
+             */
+            price?: number;
+            /**
+             * @description 委托金额 = price × qty
+             * @example 10310
+             */
+            orderAmount?: number;
+            /**
+             * @description 委托后该标的权重（买入时估算）
+             * @example 0.1034
+             */
+            singleWeightAfter?: number;
+            /**
+             * @description 委托后总仓位（买入时估算）
+             * @example 0.0482
+             */
+            totalPositionAfter?: number;
+            /** @description 违规项（为空表示通过） */
+            violations?: components["schemas"]["Violation"][];
+        };
+        /** @description 创建委托请求（PHASE2-10 委托管理） */
+        OrderCreateRequest: {
+            /**
+             * @description 模拟账户 ID（默认 SIM-001）
+             * @example SIM-001
+             */
+            accountId?: string;
+            /**
+             * @description 风控组合 ID（可选；传入则在创建前做委托前风控试算，不通过拒绝创建）
+             * @example PF-PAPER
+             */
+            portfolioId?: string;
+            /**
+             * @description 标的代码
+             * @example 510300
+             */
+            code: string;
+            /**
+             * @description 方向：BUY / SELL
+             * @example BUY
+             */
+            side: string;
+            /**
+             * Format: int32
+             * @description 数量（须为正且是最小交易单位整数倍）
+             * @example 100
+             */
+            qty: number;
+            /**
+             * @description 委托类型：MARKET 市价单（默认）/ LIMIT 限价单；市价单按执行日开盘价成交
+             * @example MARKET
+             */
+            orderType?: string;
+            /**
+             * @description 限价（orderType=LIMIT 时必填）
+             * @example 4
+             */
+            price?: number;
+            /**
+             * @description 有效期：GTC 撤销前有效（默认）/ DAY 当日有效
+             * @example GTC
+             */
+            tif?: string;
+            /**
+             * @description 策略名称（可选；非空时来源记为 STRATEGY）
+             * @example etf_momentum
+             */
+            strategy?: string;
+            /**
+             * @description 委托交易日 yyyy-MM-dd（默认今天；撮合按该日开盘/限价触达）
+             * @example 2026-12-14
+             */
+            tradeDate?: string;
+        };
+        /** @description 成交事件请求体（POST /trade/fills） */
+        FillEventRequest: {
+            /**
+             * @description 事件 ID（事件化重放用，当前可为空）
+             * @example EVT-20260106-0001
+             */
+            eventId?: string;
+            /**
+             * @description 成交 ID（幂等键：重复投递返回原凭证）
+             * @example FILL-20260106-000001
+             */
+            fillId?: string;
+            /**
+             * @description 委托 ID
+             * @example ORD-20260105-000001
+             */
+            orderId?: string;
+            /**
+             * @description 账户 ID
+             * @example SIM-001
+             */
+            accountId?: string;
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 方向：BUY=买入 / SELL=卖出
+             * @example BUY
+             */
+            side?: string;
+            /**
+             * @description 成交价格（元）
+             * @example 9.9
+             */
+            price?: number;
+            /**
+             * Format: int32
+             * @description 成交数量（股，必须为正）
+             * @example 1000
+             */
+            qty?: number;
+            /**
+             * @description 成交金额（元）
+             * @example 9900
+             */
+            amount?: number;
+            /**
+             * @description 佣金（元）
+             * @example 5
+             */
+            commission?: number;
+            /**
+             * @description 印花税（元）
+             * @example 0
+             */
+            stampDuty?: number;
+            /**
+             * @description 过户费（元）
+             * @example 0.1
+             */
+            transferFee?: number;
+            /**
+             * @description 成交日期 yyyy-MM-dd
+             * @example 2026-01-06
+             */
+            tradeDate?: string;
+        };
+        /** @description 交易账户开户请求（PHASE2-12）：创建 trade_account 并写 ACCOUNT_OPENED 事件 → 开户凭证 借 1002 / 贷 4001 */
+        AccountCreateRequest: {
+            /**
+             * @description 账户 ID（3-32 位字母数字/下划线/连字符）
+             * @example SIM-STRAT-01
+             */
+            accountId: string;
+            /**
+             * @description 账户名称
+             * @example 策略模拟盘-动量一号
+             */
+            name: string;
+            /**
+             * @description 初始资金（>0，元）
+             * @example 100000
+             */
+            initialCash: number;
+        };
+        /** @description 改单请求（PHASE2-12） */
+        OrderAmendRequest: {
+            /**
+             * @description 新的限价（仅 LIMIT 可改），正数
+             * @example 4.01
+             */
+            price?: number;
+            /**
+             * Format: int32
+             * @description 新的委托数量（须为 lot 倍数且 > filled_qty）
+             * @example 200
+             */
+            qty?: number;
+        };
+        ResultListMapStringObject: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: {
                 [key: string]: Record<string, never>;
             }[];
         };
+        ResultListRiskAlertView: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
+            data?: components["schemas"]["RiskAlertView"][];
+        };
+        /** @description 组合列表项 */
+        PortfolioSummary: {
+            /**
+             * @description 组合ID
+             * @example PF-001
+             */
+            portfolioId?: string;
+            /**
+             * @description 组合名称
+             * @example 模拟组合-核心
+             */
+            name?: string;
+            /**
+             * @description 交易账户
+             * @example SIM-001
+             */
+            accountId?: string;
+            /**
+             * @description 账户名称
+             * @example 模拟账户
+             */
+            accountName?: string;
+            /**
+             * @description 状态：ACTIVE / INACTIVE
+             * @example ACTIVE
+             */
+            status?: string;
+            /**
+             * @description 说明
+             * @example 示例组合
+             */
+            description?: string;
+            /**
+             * Format: int32
+             * @description 成分数量
+             * @example 3
+             */
+            itemCount?: number;
+        };
+        ResultListPortfolioSummary: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
+            data?: components["schemas"]["PortfolioSummary"][];
+        };
+        ResultRiskEvaluation: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["RiskEvaluation"];
+        };
+        /** @description 组合当前风控评估（限额/止损/止盈） */
+        RiskEvaluation: {
+            /**
+             * @description 组合ID
+             * @example PF-001
+             */
+            portfolioId?: string;
+            /**
+             * @description 评估结论：OK（无违规）/ WARN（存在违规）
+             * @example OK
+             */
+            status?: string;
+            /**
+             * @description 总权益
+             * @example 199476.81
+             */
+            equity?: number;
+            /**
+             * @description 持仓市值
+             * @example 14690
+             */
+            positionValue?: number;
+            /**
+             * @description 总仓位（持仓市值/总权益）
+             * @example 0.0736
+             */
+            totalPositionRatio?: number;
+            /**
+             * @description 总仓位上限
+             * @example 0.9
+             */
+            maxTotalPosition?: number;
+            /**
+             * @description 单标的最大权重
+             * @example 0.5
+             */
+            maxSingleWeight?: number;
+            /** @description 违规项：MAX_SINGLE_WEIGHT / MAX_TOTAL_POSITION / STOP_LOSS / TAKE_PROFIT */
+            violations?: components["schemas"]["Violation"][];
+            /**
+             * @description 评估口径说明
+             * @example 权重 = 持仓市值/总权益；止损/止盈按 (最新收盘价-costPrice)/costPrice 与生效阈值比较
+             */
+            valuationNote?: string;
+        };
+        ResultRiskLimitView: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["RiskLimitView"];
+        };
+        /** @description 组合再平衡建议（按目标权重与最新价，按手取整） */
+        RebalanceResponse: {
+            /**
+             * @description 组合ID
+             * @example PF-001
+             */
+            portfolioId?: string;
+            /**
+             * @description 总权益（现金 + 持仓市值）
+             * @example 199476.81
+             */
+            equity?: number;
+            /**
+             * @description 账户现金
+             * @example 184786.81
+             */
+            cash?: number;
+            /**
+             * @description 成分目标权重合计
+             * @example 0.9
+             */
+            totalTargetWeight?: number;
+            /**
+             * @description 建议买入金额合计（估算，未计费用）
+             * @example 80000
+             */
+            buyAmount?: number;
+            /**
+             * @description 建议卖出金额合计（估算，未计费用）
+             * @example 0
+             */
+            sellAmount?: number;
+            /**
+             * @description 剩余现金（现金 − 买入金额；为负表示需减仓）
+             * @example 104786.81
+             */
+            remainingCash?: number;
+            /** @description 调仓建议（仅列 targetQty 与当前持仓不一致的标的；side：BUY/SELL） */
+            suggestions?: components["schemas"]["Suggestion"][];
+        };
+        ResultRebalanceResponse: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["RebalanceResponse"];
+        };
+        /** @description 单条调仓建议 */
+        Suggestion: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 标的名称
+             * @example 浦发银行
+             */
+            name?: string;
+            /**
+             * @description 最新价格
+             * @example 10.31
+             */
+            price?: number;
+            /**
+             * Format: int32
+             * @description 当前持仓数量
+             * @example 1000
+             */
+            currentQty?: number;
+            /**
+             * @description 目标权重（0~1）
+             * @example 0.4
+             */
+            targetWeight?: number;
+            /**
+             * Format: int32
+             * @description 目标持仓数量（按手取整）
+             * @example 7700
+             */
+            targetQty?: number;
+            /**
+             * Format: int32
+             * @description 建议调仓数量 = targetQty − currentQty（正买负卖）
+             * @example 6700
+             */
+            deltaQty?: number;
+            /**
+             * @description 方向：BUY / SELL
+             * @example BUY
+             */
+            side?: string;
+            /**
+             * @description 预计成交金额（|deltaQty|×price，未计费用）
+             * @example 69077
+             */
+            amount?: number;
+        };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         PageResultMapStringObject: {
+            /** @description 当前页数据列表 */
             items?: {
                 [key: string]: Record<string, never>;
             }[];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
             total?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
             page?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
             size?: number;
         };
         ResultPageResultMapStringObject: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["PageResultMapStringObject"];
+        };
+        /** @description 行情采集任务记录 */
+        MarketJobItem: {
+            /**
+             * Format: int64
+             * @description 任务 ID
+             * @example 6988
+             */
+            jobId?: number;
+            /**
+             * @description 任务类型：CALENDAR / INSTRUMENT / DAILY / MINUTE / INDEX
+             * @example DAILY
+             */
+            jobType?: string;
+            /**
+             * Format: date
+             * @description 数据截止交易日（日线按标的）
+             * @example 2026-12-15
+             */
+            dataDate?: string;
+            /**
+             * @description 任务状态：RUNNING / SUCCESS / FAILED
+             * @example SUCCESS
+             */
+            status?: string;
+            /**
+             * @description 批次号（对应原始快照与质量报告）
+             * @example DAY-20261215104629-600000
+             */
+            batchId?: string;
+            /**
+             * @description 按标的采集时的标的代码
+             * @example 600000
+             */
+            targetCode?: string;
+            /**
+             * @description 标的/指数中文名称（股票/ETF 取 market_instrument，指数取 market_index）
+             * @example 浦发银行
+             */
+            targetName?: string;
+            /**
+             * Format: int32
+             * @description 源返回行数
+             * @example 2191
+             */
+            fetchedRows?: number;
+            /**
+             * Format: int32
+             * @description 写入/覆盖行数
+             * @example 2171
+             */
+            insertedRows?: number;
+            /**
+             * Format: date-time
+             * @description 开始时间
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description 结束时间
+             */
+            finishedAt?: string;
+            /** @description 失败原因（成功时为空串） */
+            errorMsg?: string;
+        };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
+        PageResultMarketJobItem: {
+            /** @description 当前页数据列表 */
+            items?: components["schemas"]["MarketJobItem"][];
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
+            total?: number;
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
+            page?: number;
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
+            size?: number;
+        };
+        ResultPageResultMarketJobItem: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["PageResultMarketJobItem"];
+        };
+        /** @description 行情标的（A 股/ETF）元数据 */
+        MarketInstrumentItem: {
+            /**
+             * @description 标的代码（6 位数字）
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 标的简称
+             * @example 浦发银行
+             */
+            name?: string;
+            /**
+             * @description 市场：SSE=上交所 / SZSE=深交所
+             * @example SSE
+             */
+            market?: string;
+            /**
+             * @description 板块：主板 / 创业板 / 科创板 / ETF
+             * @example 主板
+             */
+            board?: string;
+            /**
+             * @description 资产类型：STOCK=股票 / ETF=交易型基金
+             * @example STOCK
+             */
+            assetType?: string;
+            /**
+             * Format: date
+             * @description 上市日期（数据源未提供时为空）
+             * @example 1999-11-10
+             */
+            listDate?: string;
+            /**
+             * Format: date
+             * @description 退市日期（未退市为空）
+             */
+            delistDate?: string;
+            /**
+             * Format: int32
+             * @description 每手数量（股）
+             * @example 100
+             */
+            lotSize?: number;
+            /**
+             * @description 最小价格变动单位（元）：股票 0.01，ETF 0.001
+             * @example 0.01
+             */
+            tickSize?: number;
+            /**
+             * @description 涨跌幅限制（百分比）：主板 10、创业板/科创板 20、主板 ST 5、ETF 10
+             * @example 10
+             */
+            priceLimitPct?: number;
+            /**
+             * @description 状态：ACTIVE=在市
+             * @example ACTIVE
+             */
+            status?: string;
+            /**
+             * Format: int32
+             * @description 交收制度 T+N（A 股为 T+1）
+             * @example 1
+             */
+            tPlus?: number;
+        };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
+        PageResultMarketInstrumentItem: {
+            /** @description 当前页数据列表 */
+            items?: components["schemas"]["MarketInstrumentItem"][];
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
+            total?: number;
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
+            page?: number;
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
+            size?: number;
+        };
+        ResultPageResultMarketInstrumentItem: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["PageResultMarketInstrumentItem"];
+        };
+        /** @description 指数日线条目（不复权） */
+        MarketIndexBarItem: {
+            /**
+             * @description 指数代码（6 位）：000001 上证指数、399001 深证成指、399006 创业板指、000300 沪深300、000905 中证500、000852 中证1000、000688 科创50、000016 上证50
+             * @example 000300
+             */
+            indexCode?: string;
+            /**
+             * Format: date
+             * @description 交易日
+             * @example 2024-12-02
+             */
+            tradeDate?: string;
+            /**
+             * @description 开盘点位
+             * @example 3909.7
+             */
+            open?: number;
+            /**
+             * @description 最高点位
+             * @example 3955.12
+             */
+            high?: number;
+            /**
+             * @description 最低点位
+             * @example 3902.17
+             */
+            low?: number;
+            /**
+             * @description 收盘点位
+             * @example 3947.63
+             */
+            close?: number;
+            /**
+             * Format: int64
+             * @description 成交量（沿用数据源口径）
+             * @example 19728978400
+             */
+            volume?: number;
+            /**
+             * @description 成交额（元）
+             * @example 368591200000
+             */
+            amount?: number;
+            /**
+             * @description 采集批次号
+             * @example IDX-20261215144549-000300
+             */
+            batchId?: string;
+        };
+        /** @description 指数日线查询结果 */
+        MarketIndexBarResponse: {
+            /**
+             * @description 指数代码
+             * @example 000300
+             */
+            code?: string;
+            /**
+             * @description 指数名称（来自 market_index；未知为空）
+             * @example 沪深300
+             */
+            name?: string;
+            /** @description 指数日线列表（按交易日升序） */
+            items?: components["schemas"]["MarketIndexBarItem"][];
+        };
+        ResultMarketIndexBarResponse: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["MarketIndexBarResponse"];
+        };
+        /** @description 行情数据集批次 */
+        MarketDatasetItem: {
+            /**
+             * Format: int64
+             * @description 数据集 ID
+             * @example 5
+             */
+            datasetId?: number;
+            /**
+             * @description 数据类型：DAILY / MINUTE / INDEX
+             * @example DAILY
+             */
+            dataType?: string;
+            /**
+             * Format: date
+             * @description 数据起始日
+             * @example 2018-01-02
+             */
+            dateFrom?: string;
+            /**
+             * Format: date
+             * @description 数据截止日
+             * @example 2026-12-15
+             */
+            dateTo?: string;
+            /**
+             * Format: int64
+             * @description 写入/覆盖行数
+             * @example 10869022
+             */
+            rowCount?: number;
+            /**
+             * @description 质量状态：PENDING / PASS / WARN / FAIL
+             * @example WARN
+             */
+            qualityStatus?: string;
+            /**
+             * @description 运行批次号（DAY-时间戳）
+             * @example DAY-20261215104629
+             */
+            batchId?: string;
+            /**
+             * Format: date-time
+             * @description 创建时间
+             */
+            createdAt?: string;
+        };
+        ResultListMarketDatasetItem: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
+            data?: components["schemas"]["MarketDatasetItem"][];
+        };
+        /** @description 交易日历条目 */
+        MarketCalendarItem: {
+            /**
+             * Format: date
+             * @description 交易日
+             * @example 2026-12-01
+             */
+            tradeDate?: string;
+            /**
+             * Format: date
+             * @description 上一交易日
+             * @example 2026-11-30
+             */
+            prevTradeDate?: string;
+            /**
+             * Format: date
+             * @description 下一交易日
+             * @example 2026-12-02
+             */
+            nextTradeDate?: string;
+            /**
+             * Format: int32
+             * @description 是否开市：1=交易日
+             * @example 1
+             */
+            isOpen?: number;
+        };
+        ResultListMarketCalendarItem: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
+            data?: components["schemas"]["MarketCalendarItem"][];
+        };
+        /**
+         * @description K 线结束时间（HH:MM:SS，5 分钟线为 09:35、09:40…15:00）
+         * @example 14:50:00
+         */
+        LocalTime: {
+            /** Format: int32 */
+            hour?: number;
+            /** Format: int32 */
+            minute?: number;
+            /** Format: int32 */
+            second?: number;
+            /** Format: int32 */
+            nano?: number;
+        };
+        /** @description 分钟线行情条目 */
+        MarketMinuteBarItem: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * Format: date
+             * @description 交易日
+             * @example 2026-12-15
+             */
+            tradeDate?: string;
+            barTime?: components["schemas"]["LocalTime"];
+            /**
+             * Format: int32
+             * @description 周期（分钟）：1/5/15/30/60
+             * @example 5
+             */
+            intervalMin?: number;
+            /**
+             * @description 开盘价（元）
+             * @example 10.36
+             */
+            open?: number;
+            /**
+             * @description 最高价（元）
+             * @example 10.36
+             */
+            high?: number;
+            /**
+             * @description 最低价（元）
+             * @example 10.33
+             */
+            low?: number;
+            /**
+             * @description 收盘价（元）
+             * @example 10.34
+             */
+            close?: number;
+            /**
+             * Format: int64
+             * @description 成交量（股）
+             * @example 548300
+             */
+            volume?: number;
+            /**
+             * @description 成交额（元）
+             * @example 5671886.01
+             */
+            amount?: number;
+            /**
+             * @description 采集批次号
+             * @example MIN-20261215144606-600000
+             */
+            batchId?: string;
+        };
+        /** @description 分钟线查询结果 */
+        MarketMinuteBarResponse: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 标的名称（来自 market_instrument；未知标的为空）
+             * @example 浦发银行
+             */
+            name?: string;
+            /**
+             * Format: date
+             * @description 实际查询的交易日（未传 tradeDate 时取该标的该周期最近有数据的交易日；无数据为空）
+             * @example 2026-12-15
+             */
+            tradeDate?: string;
+            /**
+             * Format: int32
+             * @description 周期（分钟）
+             * @example 5
+             */
+            interval?: number;
+            /** @description 分钟线列表（按 barTime 升序） */
+            items?: components["schemas"]["MarketMinuteBarItem"][];
+        };
+        ResultMarketMinuteBarResponse: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["MarketMinuteBarResponse"];
+        };
+        /** @description 日线行情条目（价格默认未复权；adjust=qfq/hfq 时为已复权价） */
+        MarketDailyBarItem: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * Format: date
+             * @description 交易日
+             * @example 2024-12-02
+             */
+            tradeDate?: string;
+            /**
+             * @description 开盘价（元）
+             * @example 9.45
+             */
+            open?: number;
+            /**
+             * @description 最高价（元）
+             * @example 9.5
+             */
+            high?: number;
+            /**
+             * @description 最低价（元）
+             * @example 9.37
+             */
+            low?: number;
+            /**
+             * @description 收盘价（元）
+             * @example 9.49
+             */
+            close?: number;
+            /**
+             * @description 前收盘价（元）：上一未复权收盘；除权除息日按复权因子折算
+             * @example 9.46
+             */
+            preClose?: number;
+            /**
+             * Format: int64
+             * @description 成交量（股）
+             * @example 46604260
+             */
+            volume?: number;
+            /**
+             * @description 成交额（元）
+             * @example 440070881
+             */
+            amount?: number;
+            /**
+             * @description 换手率（百分比）；ETF 或数据源未提供时为空
+             * @example 0.158776
+             */
+            turnoverRate?: number;
+            /**
+             * @description 交易状态：NORMAL / LIMIT_UP（涨停）/ LIMIT_DOWN（跌停）；停牌日无数据行
+             * @example NORMAL
+             */
+            tradeStatus?: string;
+            /**
+             * @description 本次查询生效的乘以后复权因子（仅股票、adjust≠none 时返回；按日期向前生效）
+             * @example 16.1182559331
+             */
+            adjustFactor?: number;
+            /**
+             * @description 截至查询日的累计分红（仅 ETF、adjust≠none 时返回；加法复权用）
+             * @example 0.669
+             */
+            cumDividend?: number;
+            /**
+             * @description 采集批次号（原始快照可追溯）
+             * @example DAY-20261215104356-600000
+             */
+            batchId?: string;
+        };
+        /** @description 日线查询结果 */
+        MarketDailyBarResponse: {
+            /**
+             * @description 标的代码
+             * @example 600000
+             */
+            code?: string;
+            /**
+             * @description 标的名称（来自 market_instrument；未知标的为空）
+             * @example 浦发银行
+             */
+            name?: string;
+            /**
+             * @description 复权方式：none=不复权 / qfq=前复权 / hfq=后复权
+             * @example hfq
+             */
+            adjust?: string;
+            /** @description 日线列表（按交易日升序） */
+            items?: components["schemas"]["MarketDailyBarItem"][];
+        };
+        ResultMarketDailyBarResponse: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["MarketDailyBarResponse"];
         };
     };
     responses: never;
@@ -213,14 +2574,564 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    fills: {
+    getLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultRiskLimitView"];
+                };
+            };
+        };
+    };
+    updateLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        /** @description 风控限额（整体替换） */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskLimitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPortfolioDetail"];
+                };
+            };
+        };
+    };
+    updateItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        /** @description 成分列表（整体替换） */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioItemRequest"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPortfolioDetail"];
+                };
+            };
+        };
+    };
+    list: {
         parameters: {
             query?: {
+                /**
+                 * @description 策略名过滤
+                 * @example etf_momentum
+                 */
+                strategy?: string;
+                /**
+                 * @description 模式过滤：BACKTEST / PAPER
+                 * @example BACKTEST
+                 */
+                mode?: string;
+                /**
+                 * @description 最多返回条数（1-100）
+                 * @example 20
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    publish: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyRunPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    scan: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 组合 ID；省略则扫描全部组合
+                 * @example PF-001
+                 */
+                portfolioId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultRiskScanResult"];
+                };
+            };
+        };
+    };
+    ack: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 操作人（由网关注入 X-User-Name，直连可省略） */
+                "X-User-Name"?: string;
+            };
+            path: {
+                /**
+                 * @description 告警 ID
+                 * @example RA-20261216000123456789
+                 */
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultRiskAlertView"];
+                };
+            };
+        };
+    };
+    unlockPositions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 解锁所属交易日 yyyy-MM-dd（默认今天）
+                 * @example 2026-12-22
+                 */
+                tradeDate?: string;
+                /**
+                 * @description 账户过滤（可选）
+                 * @example SIM-001
+                 */
+                accountId?: string;
+            };
+            header?: {
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListPortfolioSummary"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 组合名称、账户（默认 SIM-001）、说明、成分与限额 */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPortfolioDetail"];
+                };
+            };
+        };
+    };
+    check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        /** @description 拟委托：code、side（BUY/SELL）、qty、price（可空） */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultRiskCheckResponse"];
+                };
+            };
+        };
+    };
+    replay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 事件 ID
+                 * @example EVT-20261215153000123456
+                 */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    relayNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    orders: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 账户 ID 过滤
+                 * @example SIM-001
+                 */
+                accountId?: string;
+                /**
+                 * @description 状态过滤：NEW / FILLED / CANCELLED / REJECTED / EXPIRED
+                 * @example NEW
+                 */
+                status?: string;
+                /**
+                 * @description 标的代码过滤
+                 * @example 510300
+                 */
                 code?: string;
+                /**
+                 * @description 方向过滤：BUY / SELL
+                 * @example BUY
+                 */
                 side?: string;
+                /**
+                 * @description 来源过滤：FILL / MANUAL / STRATEGY
+                 * @example MANUAL
+                 */
+                source?: string;
+                /**
+                 * @description 起始交易日（含），yyyy-MM-dd
+                 * @example 2026-01-01
+                 */
                 fromDate?: string;
+                /**
+                 * @description 结束交易日（含），yyyy-MM-dd
+                 * @example 2026-12-31
+                 */
                 toDate?: string;
+                /**
+                 * @description 页码，从 1 开始
+                 * @example 1
+                 */
                 page?: number;
+                /**
+                 * @description 每页条数，1-200
+                 * @example 20
+                 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultMapStringObject"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 操作人（X-User-Name，直连可省略） */
+                "X-User-Name"?: string;
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 操作人（X-User-Name） */
+                "X-User-Name"?: string;
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path: {
+                /** @description 委托 ID */
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    execute: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 执行日 yyyy-MM-dd（默认今天）
+                 * @example 2026-12-14
+                 */
+                tradeDate?: string;
+                /**
+                 * @description 限定账户（可选）
+                 * @example SIM-001
+                 */
+                accountId?: string;
+                /**
+                 * @description 成交量参与率 (0,1]，默认 0.10
+                 * @example 0.1
+                 */
+                participationRate?: number;
+            };
+            header?: {
+                /** @description 操作人（X-User-Name） */
+                "X-User-Name"?: string;
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    fills_1: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 标的代码过滤
+                 * @example 600000
+                 */
+                code?: string;
+                /**
+                 * @description 方向过滤：BUY / SELL
+                 * @example BUY
+                 */
+                side?: string;
+                /**
+                 * @description 起始交易日（含），yyyy-MM-dd
+                 * @example 2026-01-01
+                 */
+                fromDate?: string;
+                /**
+                 * @description 结束交易日（含），yyyy-MM-dd
+                 * @example 2026-12-31
+                 */
+                toDate?: string;
+                /**
+                 * @description 页码，从 1 开始
+                 * @example 1
+                 */
+                page?: number;
+                /**
+                 * @description 每页条数，1-200
+                 * @example 20
+                 */
                 size?: number;
             };
             header?: never;
@@ -244,11 +3155,13 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description 操作人（由网关注入 X-User-Name，直连可省略） */
                 "X-User-Name"?: string;
             };
             path?: never;
             cookie?: never;
         };
+        /** @description 成交事件：fillId、side、code、price、qty、费用与交易日；fillId 必填且幂等 */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FillEventRequest"];
@@ -262,136 +3175,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultMapStringObject"];
-                };
-            };
-        };
-    };
-    reconcile: {
-        parameters: {
-            query?: {
-                accountId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultMapStringObject"];
-                };
-            };
-        };
-    };
-    reconcileDetail: {
-        parameters: {
-            query?: {
-                accountId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultMapStringObject"];
-                };
-            };
-        };
-    };
-    positions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultListMapStringObject"];
-                };
-            };
-        };
-    };
-    pnlDaily: {
-        parameters: {
-            query?: {
-                fromDate?: string;
-                toDate?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultListMapStringObject"];
-                };
-            };
-        };
-    };
-    orders: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultPageResultMapStringObject"];
-                };
-            };
-        };
-    };
-    instruments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultListMapStringObject"];
                 };
             };
         };
@@ -416,9 +3199,229 @@ export interface operations {
             };
         };
     };
-    account: {
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 操作人（X-User-Name） */
+                "X-User-Name"?: string;
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    detail_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 委托 ID
+                 * @example ORD-20261222180000000001
+                 */
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    amend: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 操作人（X-User-Name） */
+                "X-User-Name"?: string;
+                /** @description 权限码（网关 JWT 注入 X-User-Roles，PHASE2-14） */
+                "X-User-Roles"?: string;
+            };
+            path: {
+                /** @description 委托 ID */
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderAmendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    fills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    equity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    decisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    alerts: {
         parameters: {
             query?: {
+                /**
+                 * @description 组合 ID（省略查全部）
+                 * @example PF-001
+                 */
+                portfolioId?: string;
+                /**
+                 * @description 状态：OPEN=待处置 / ACKED=已确认；省略查全部
+                 * @example OPEN
+                 */
+                status?: string;
+                /**
+                 * @description 规则类型，如 STOP_LOSS
+                 * @example STOP_LOSS
+                 */
+                ruleType?: string;
+                /**
+                 * @description 最多返回条数（1-200）
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListRiskAlertView"];
+                };
+            };
+        };
+    };
+    reconcile: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 模拟账户 ID
+                 * @example SIM-001
+                 */
                 accountId?: string;
             };
             header?: never;
@@ -434,6 +3437,552 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    reconcileDetail: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 模拟账户 ID
+                 * @example SIM-001
+                 */
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    positions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 账户过滤（可选）
+                 * @example SIM-001
+                 */
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    detail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPortfolioDetail"];
+                };
+            };
+        };
+    };
+    risk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultRiskEvaluation"];
+                };
+            };
+        };
+    };
+    rebalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 组合 ID
+                 * @example PF-001
+                 */
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultRebalanceResponse"];
+                };
+            };
+        };
+    };
+    pnlDaily: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 起始日期，yyyy-MM-dd
+                 * @example 2026-01-01
+                 */
+                fromDate?: string;
+                /**
+                 * @description 结束日期，yyyy-MM-dd
+                 * @example 2026-12-31
+                 */
+                toDate?: string;
+                /**
+                 * @description 账户过滤（可选）
+                 * @example SIM-001
+                 */
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 状态过滤：NEW=待投递 / SENT=已投递 / FAILED=超过重试上限（死信）；不传=全部状态；其他值返回 1000
+                 * @example FAILED
+                 */
+                status?: string;
+                /**
+                 * @description 最多返回条数，取值 1-200
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    logs: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 动作过滤
+                 * @example ORDER_CREATED
+                 */
+                action?: string;
+                /**
+                 * @description 最多返回条数（1-200，默认 50）
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    instruments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMapStringObject"];
+                };
+            };
+        };
+    };
+    account: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 模拟账户 ID
+                 * @example SIM-001
+                 */
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMapStringObject"];
+                };
+            };
+        };
+    };
+    jobs: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 页码，从 1 开始
+                 * @example 1
+                 */
+                page?: number;
+                /**
+                 * @description 每页条数，取值 1-200
+                 * @example 20
+                 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultMarketJobItem"];
+                };
+            };
+        };
+    };
+    instruments_1: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 市场：SSE=上交所，SZSE=深交所
+                 * @example SSE
+                 */
+                market?: string;
+                /**
+                 * @description 资产类型：STOCK=股票，ETF=交易型基金
+                 * @example STOCK
+                 */
+                assetType?: string;
+                /**
+                 * @description 状态：ACTIVE=在市
+                 * @example ACTIVE
+                 */
+                status?: string;
+                /**
+                 * @description 代码或名称关键词（模糊匹配）
+                 * @example 600000
+                 */
+                keyword?: string;
+                /**
+                 * @description 页码，从 1 开始
+                 * @example 1
+                 */
+                page?: number;
+                /**
+                 * @description 每页条数，取值 1-200
+                 * @example 20
+                 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultMarketInstrumentItem"];
+                };
+            };
+        };
+    };
+    indexBars: {
+        parameters: {
+            query: {
+                /**
+                 * @description 指数代码（6 位）
+                 * @example 000300
+                 */
+                code: string;
+                /**
+                 * @description 起始日期（含），格式 yyyy-MM-dd
+                 * @example 2024-12-01
+                 */
+                start: string;
+                /**
+                 * @description 结束日期（含），格式 yyyy-MM-dd
+                 * @example 2024-12-31
+                 */
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMarketIndexBarResponse"];
+                };
+            };
+        };
+    };
+    datasets: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 数据类型过滤：DAILY / MINUTE / INDEX
+                 * @example DAILY
+                 */
+                dataType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMarketDatasetItem"];
+                };
+            };
+        };
+    };
+    calendar: {
+        parameters: {
+            query: {
+                /**
+                 * @description 起始日期（含），格式 yyyy-MM-dd
+                 * @example 2026-12-01
+                 */
+                start: string;
+                /**
+                 * @description 结束日期（含），格式 yyyy-MM-dd
+                 * @example 2026-12-31
+                 */
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListMarketCalendarItem"];
+                };
+            };
+        };
+    };
+    minuteBars: {
+        parameters: {
+            query: {
+                /**
+                 * @description 标的代码，如 600000 / 510300
+                 * @example 600000
+                 */
+                code: string;
+                /**
+                 * @description 交易日 yyyy-MM-dd；省略时取最近有数据的交易日
+                 * @example 2026-12-15
+                 */
+                tradeDate?: string;
+                /**
+                 * @description 周期（分钟）：1/5/15/30/60，默认 5
+                 * @example 5
+                 */
+                interval?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMarketMinuteBarResponse"];
+                };
+            };
+        };
+    };
+    dailyBars: {
+        parameters: {
+            query: {
+                /**
+                 * @description 标的代码，如 600000 / 510300
+                 * @example 600000
+                 */
+                code: string;
+                /**
+                 * @description 起始日期（含），格式 yyyy-MM-dd
+                 * @example 2024-12-02
+                 */
+                start: string;
+                /**
+                 * @description 结束日期（含），格式 yyyy-MM-dd
+                 * @example 2024-12-03
+                 */
+                end: string;
+                /**
+                 * @description 复权方式：none=不复权（默认），qfq=前复权，hfq=后复权
+                 * @example none
+                 */
+                adjust?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultMarketDailyBarResponse"];
                 };
             };
         };

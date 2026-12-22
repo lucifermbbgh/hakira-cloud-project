@@ -228,6 +228,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chain/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 链上/链下对账
+         * @description 执行全量校验并把结果记入 chain_reconcile：链完整性、存证凭证与当前账簿匹配数/不一致数、未存证凭证数；结论 PASS=哈希链完整且无任何哈希不一致（未存证项仅提示）；FAIL=链被改写或存在哈希不一致。
+         */
+        post: operations["reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chain/anchor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 出块锚定（存证）
+         * @description 把尚未存证的凭证（及可选审计事件、期间当前状态快照）打包，生成记录叶子与 Merkle 根，并追加一个哈希链区块。请求体可省略：缺省锚定全部未存证凭证；传 period（yyyyMM）则只锚定该期间凭证并追加该期间当前状态快照（PERIOD，bizKey=期间@状态）；includeAudit=true 同时锚定未存证审计事件；limit 为每类最多打包记录数（默认 500，最大 2000）。区块只存哈希（业务明细仍在账务表），后续接 FISCO BCOS 时区块哈希交由外部锚定。
+         */
+        post: operations["anchor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budget/set": {
         parameters: {
             query?: never;
@@ -772,6 +812,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chain/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 全量存证校验
+         * @description 校验整条哈希链（前驱哈希/区块哈希重算/Merkle 根/记录数），并逐条重算已存证凭证与审计事件的哈希、当前期间状态快照的哈希；返回 valid、chainValid、匹配/不一致数量、问题明细 issues（VOUCHER_MISMATCH 等）、未存证数量与尚未存证的期间。只读。
+         */
+        get: operations["verify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chain/records/{recordType}/{bizKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 存证记录与 Merkle 证明
+         * @description 按记录类型与业务键查询最新存证记录：返回区块/Merkle 根、Merkle 证明路径（重算根验证 proofValid），并重算当前账簿数据的载荷哈希与存证哈希比对（currentMatches）。VOUCHER=entry_id；AUDIT_EVENT=log_id；PERIOD=期间@状态（如 202612@OPEN，URL 中 @ 可直接使用）。
+         */
+        get: operations["proof"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chain/reconciles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 对账历史
+         * @description 按对账时间倒序返回链上链下对账记录（默认 50，最多 200）。
+         */
+        get: operations["reconciles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chain/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 区块列表
+         * @description 按高度倒序分页查询哈希链区块（高度、区块哈希、前块哈希、Merkle 根、类型、记录数、出块时间）。
+         */
+        get: operations["blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chain/blocks/{height}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 区块详情
+         * @description 返回区块头与该块的存证记录（按块内序号 / Merkle 叶序升序）。
+         */
+        get: operations["block"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budget/variance": {
         parameters: {
             query?: never;
@@ -1049,11 +1189,26 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         ResultInteger: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务数据（成功时为接口声明的数据类型）
+             */
             data?: number;
         };
         AuxItem: {
@@ -1068,6 +1223,7 @@ export interface components {
             creditAmount?: number;
             aux?: components["schemas"]["AuxItem"][];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         JournalEntryResponse: {
             entryId?: string;
             voucherNo?: string;
@@ -1079,9 +1235,21 @@ export interface components {
             entries?: components["schemas"]["EntryLineResponse"][];
         };
         ResultJournalEntryResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["JournalEntryResponse"];
         };
@@ -1095,19 +1263,45 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         PageResultJournalEntryResponse: {
+            /** @description 当前页数据列表 */
             items?: components["schemas"]["JournalEntryResponse"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
             total?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
             page?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
             size?: number;
         };
         ResultPageResultJournalEntryResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["PageResultJournalEntryResponse"];
         };
@@ -1130,18 +1324,32 @@ export interface components {
             entries?: components["schemas"]["EntryLine"][];
             draft?: boolean;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         CostAllocateResponse: {
             period?: string;
             allocatedAmount?: number;
             voucherNo?: string;
         };
         ResultCostAllocateResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["CostAllocateResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         ClosingResponse: {
             period?: string;
             status?: string;
@@ -1152,11 +1360,265 @@ export interface components {
             balanceCount?: number;
         };
         ResultClosingResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["ClosingResponse"];
+        };
+        /** @description 链上/链下对账记录 */
+        ChainReconcileView: {
+            /**
+             * @description 对账批次ID
+             * @example CR-20261222151000123456
+             */
+            runId?: string;
+            /**
+             * @description 对账时间
+             * @example 2026-12-22 15:10:00
+             */
+            runTime?: string;
+            /**
+             * @description 哈希链完整性
+             * @example true
+             */
+            chainValid?: boolean;
+            /**
+             * Format: int32
+             * @description 区块数
+             * @example 1
+             */
+            blockCount?: number;
+            /**
+             * Format: int32
+             * @description 记录数
+             * @example 256
+             */
+            recordCount?: number;
+            /**
+             * Format: int32
+             * @description 已存证凭证数
+             * @example 119
+             */
+            anchoredVouchers?: number;
+            /**
+             * Format: int32
+             * @description 存证哈希与当前凭证一致数
+             * @example 119
+             */
+            matchedVouchers?: number;
+            /**
+             * Format: int32
+             * @description 存证哈希与当前凭证不一致数
+             * @example 0
+             */
+            mismatchedVouchers?: number;
+            /**
+             * Format: int32
+             * @description 尚未存证的凭证数（提示项，不计入 FAIL）
+             * @example 0
+             */
+            unanchoredVouchers?: number;
+            /**
+             * @description 结论：PASS / FAIL（链不完整或存在哈希不一致为 FAIL）
+             * @example PASS
+             */
+            status?: string;
+            /**
+             * @description 对账说明
+             * @example 链完整性=OK；凭证存证 119 张，匹配 119，不一致 0，未存证 0；...
+             */
+            detail?: string;
+        };
+        ResultChainReconcileView: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["ChainReconcileView"];
+        };
+        /** @description 出块锚定请求（可为空对象；缺省锚定全部未存证凭证） */
+        ChainAnchorRequest: {
+            /**
+             * @description 期间（yyyyMM，可选）：只锚定该期间的凭证，并追加该期间当前状态快照（PERIOD 记录）
+             * @example 202612
+             */
+            period?: string;
+            /**
+             * @description 是否同时锚定未存证的审计事件（AUDIT_EVENT；默认 false）
+             * @example false
+             */
+            includeAudit?: boolean;
+            /**
+             * Format: int32
+             * @description 单块最多打包的记录数（每类分别限制，默认 500，最大 2000）
+             * @example 500
+             */
+            limit?: number;
+        };
+        /** @description 出块锚定结果（新区块 + 块内记录） */
+        ChainAnchorResponse: {
+            /**
+             * Format: int64
+             * @description 区块高度（从 1 起连续）
+             * @example 1
+             */
+            height?: number;
+            /**
+             * @description 区块哈希
+             * @example ...
+             */
+            blockHash?: string;
+            /**
+             * @description 前块哈希（创世块为 64 个 0）
+             * @example ...
+             */
+            prevHash?: string;
+            /**
+             * @description Merkle 根
+             * @example ...
+             */
+            merkleRoot?: string;
+            /**
+             * @description 区块类型：VOUCHER / AUDIT_EVENT / PERIOD / MIXED
+             * @example MIXED
+             */
+            anchorType?: string;
+            /**
+             * @description 请求指定的期间（未指定为空）
+             * @example 202612
+             */
+            period?: string;
+            /**
+             * Format: int32
+             * @description 本块记录总数
+             * @example 256
+             */
+            itemCount?: number;
+            /**
+             * @description 备注（记录类型计数）
+             * @example VOUCHER=119, AUDIT_EVENT=136, PERIOD=1
+             */
+            note?: string;
+            /**
+             * @description 出块时间
+             * @example 2026-12-22 15:10:00
+             */
+            createdAt?: string;
+            /**
+             * Format: int32
+             * @description 凭证记录数
+             * @example 119
+             */
+            voucherCount?: number;
+            /**
+             * Format: int32
+             * @description 审计事件记录数
+             * @example 136
+             */
+            auditCount?: number;
+            /**
+             * Format: int32
+             * @description 期间快照记录数
+             * @example 1
+             */
+            periodCount?: number;
+            /** @description 块内记录（按 recordIndex 升序） */
+            records?: components["schemas"]["ChainRecordView"][];
+        };
+        /** @description 存证记录（凭证/审计事件/期间快照） */
+        ChainRecordView: {
+            /**
+             * Format: int64
+             * @description 记录ID（自增）
+             * @example 1
+             */
+            recordId?: number;
+            /**
+             * Format: int64
+             * @description 所属区块高度
+             * @example 1
+             */
+            blockHeight?: number;
+            /**
+             * Format: int32
+             * @description 块内序号（Merkle 叶序，0 起）
+             * @example 0
+             */
+            recordIndex?: number;
+            /**
+             * @description 记录类型：VOUCHER=凭证 / AUDIT_EVENT=审计事件 / PERIOD=期间快照
+             * @example VOUCHER
+             */
+            recordType?: string;
+            /**
+             * @description 业务键：VOUCHER=entry_id；AUDIT_EVENT=log_id；PERIOD=期间@状态（如 202612@OPEN）
+             * @example 20261215145544602773
+             */
+            bizKey?: string;
+            /**
+             * @description 业务载荷哈希（规范化 JSON 的 SHA-256）
+             * @example ...
+             */
+            payloadHash?: string;
+            /**
+             * @description 叶子哈希 SHA-256(recordType|bizKey|payloadHash)
+             * @example ...
+             */
+            leafHash?: string;
+            /**
+             * @description 摘要说明
+             * @example 凭证 PZ-20261215-001（2026-12-15）买入 600000 ...
+             */
+            summary?: string;
+            /**
+             * @description 记录创建时间
+             * @example 2026-12-22 15:10:00
+             */
+            createdAt?: string;
+        };
+        ResultChainAnchorResponse: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["ChainAnchorResponse"];
         };
         BudgetSetRequest: {
             period?: string;
@@ -1164,24 +1626,50 @@ export interface components {
             budgetAmount?: number;
         };
         ResultVoid: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: Record<string, never>;
         };
         BadDebtRequest: {
             customerCode?: string;
             amount?: number;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         BadDebtResponse: {
             voucherNos?: string[];
             amount?: number;
         };
         ResultBadDebtResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["BadDebtResponse"];
         };
@@ -1191,6 +1679,7 @@ export interface components {
             rate?: number;
             provision?: number;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         BadDebtProvisionResponse: {
             asOfDate?: string;
             provisionAmount?: number;
@@ -1198,33 +1687,72 @@ export interface components {
             buckets?: components["schemas"]["AgeBucket"][];
         };
         ResultBadDebtProvisionResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["BadDebtProvisionResponse"];
         };
         ResultMapStringObject: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: {
                 [key: string]: Record<string, never>;
             };
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         DisposeResponse: {
             assetCode?: string;
             voucherNo?: string;
             netValue?: number;
         };
         ResultDisposeResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["DisposeResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         DepreciationResponse: {
             period?: string;
             /** Format: int32 */
@@ -1233,9 +1761,21 @@ export interface components {
             voucherNos?: string[];
         };
         ResultDepreciationResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["DepreciationResponse"];
         };
@@ -1251,6 +1791,7 @@ export interface components {
             /** Format: date */
             purchaseDate?: string;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         FixedAssetResponse: {
             assetCode?: string;
             assetName?: string;
@@ -1267,28 +1808,67 @@ export interface components {
             purchaseDate?: string;
         };
         ResultFixedAssetResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["FixedAssetResponse"];
         };
         ResultListMapStringObject: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: {
                 [key: string]: Record<string, never>;
             }[];
         };
         ResultString: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: string;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         LedgerAccountItem: {
             subjectCode?: string;
             subjectName?: string;
@@ -1308,19 +1888,46 @@ export interface components {
             creditAmount?: number;
         };
         ResultListLedgerAccountItem: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: components["schemas"]["LedgerAccountItem"][];
         };
         ResultListLedgerEntryItem: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: components["schemas"]["LedgerEntryItem"][];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         IncomeStatementResponse: {
             period?: string;
             operatingRevenue?: number;
@@ -1338,12 +1945,25 @@ export interface components {
             netProfit?: number;
         };
         ResultIncomeStatementResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["IncomeStatementResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         CashFlowResponse: {
             period?: string;
             operatingInflow?: number;
@@ -1358,12 +1978,25 @@ export interface components {
             netIncrease?: number;
         };
         ResultCashFlowResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["CashFlowResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         BalanceSheetResponse: {
             period?: string;
             assets?: components["schemas"]["Item"][];
@@ -1380,23 +2013,50 @@ export interface components {
             amount?: number;
         };
         ResultBalanceSheetResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["BalanceSheetResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         PartnerResponse: {
             valueCode?: string;
             valueName?: string;
         };
         ResultListPartnerResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: components["schemas"]["PartnerResponse"][];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         CostSheetResponse: {
             period?: string;
             directMaterial?: number;
@@ -1405,9 +2065,21 @@ export interface components {
             totalCost?: number;
         };
         ResultCostSheetResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["CostSheetResponse"];
         };
@@ -1422,12 +2094,25 @@ export interface components {
             closingCredit?: number;
         };
         ResultTrialBalanceResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["TrialBalanceResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         TrialBalanceResponse: {
             balanced?: boolean;
             totalDebit?: number;
@@ -1436,11 +2121,434 @@ export interface components {
             details?: components["schemas"]["AccountBalanceResponse"][];
         };
         ResultListAccountBalanceResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: components["schemas"]["AccountBalanceResponse"][];
+        };
+        /** @description 存证校验问题项（哈希链或数据不一致） */
+        ChainIssue: {
+            /**
+             * @description 问题类型：PREV_HASH / BLOCK_HASH / MERKLE_ROOT / ITEM_COUNT / VOUCHER_MISMATCH / VOUCHER_MISSING / AUDIT_MISMATCH / AUDIT_MISSING / PERIOD_MISMATCH
+             * @example VOUCHER_MISMATCH
+             */
+            type?: string;
+            /**
+             * Format: int64
+             * @description 相关区块高度（若有）
+             * @example 1
+             */
+            blockHeight?: number;
+            /**
+             * @description 记录类型（若有）
+             * @example VOUCHER
+             */
+            recordType?: string;
+            /**
+             * @description 业务键（若有）
+             * @example 20261215145544602773
+             */
+            bizKey?: string;
+            /**
+             * @description 问题说明
+             * @example 凭证数据与存证哈希不一致（可能被修改）
+             */
+            message?: string;
+            /**
+             * @description 存证哈希/期望值
+             * @example ...
+             */
+            anchoredHash?: string;
+            /**
+             * @description 当前重算值/实际值
+             * @example ...
+             */
+            currentHash?: string;
+        };
+        /** @description 全量存证校验结果 */
+        ChainVerifyResult: {
+            /**
+             * @description 总体是否有效：哈希链完整且无哈希不一致（未存证项不算失效）
+             * @example true
+             */
+            valid?: boolean;
+            /**
+             * @description 哈希链完整性：区块哈希/前驱哈希/Merkle 根/记录数
+             * @example true
+             */
+            chainValid?: boolean;
+            /**
+             * Format: int32
+             * @description 区块数
+             * @example 1
+             */
+            blockCount?: number;
+            /**
+             * Format: int32
+             * @description 存证记录总数
+             * @example 256
+             */
+            recordCount?: number;
+            /**
+             * Format: int32
+             * @description 已存证凭证数
+             * @example 119
+             */
+            voucherRecords?: number;
+            /**
+             * Format: int32
+             * @description 凭证哈希匹配数
+             * @example 119
+             */
+            matchedVouchers?: number;
+            /**
+             * Format: int32
+             * @description 凭证哈希不一致数
+             * @example 0
+             */
+            mismatchedVouchers?: number;
+            /**
+             * Format: int32
+             * @description 已存证审计事件数
+             * @example 136
+             */
+            auditRecords?: number;
+            /**
+             * Format: int32
+             * @description 审计事件哈希匹配数
+             * @example 136
+             */
+            matchedAudit?: number;
+            /**
+             * Format: int32
+             * @description 审计事件哈希不一致数
+             * @example 0
+             */
+            mismatchedAudit?: number;
+            /**
+             * Format: int32
+             * @description 期间快照记录数
+             * @example 1
+             */
+            periodRecords?: number;
+            /**
+             * Format: int32
+             * @description 当前期间状态已存证数
+             * @example 1
+             */
+            periodsAnchoredCurrent?: number;
+            /**
+             * Format: int32
+             * @description 期间快照哈希匹配数
+             * @example 1
+             */
+            matchedPeriods?: number;
+            /**
+             * Format: int32
+             * @description 期间快照哈希不一致数
+             * @example 0
+             */
+            mismatchedPeriods?: number;
+            /**
+             * @description 当前状态尚未存证的期间（period@status）
+             * @example [
+             *       "202612@OPEN"
+             *     ]
+             */
+            unanchoredPeriods?: string[];
+            /**
+             * Format: int64
+             * @description 尚未存证的凭证数
+             * @example 0
+             */
+            unanchoredVouchers?: number;
+            /**
+             * Format: int64
+             * @description 尚未存证的审计事件数
+             * @example 0
+             */
+            unanchoredAuditEvents?: number;
+            /** @description 不一致/损坏问题明细（为空表示全部匹配） */
+            issues?: components["schemas"]["ChainIssue"][];
+            /**
+             * @description 校验时间
+             * @example 2026-12-22 15:10:05
+             */
+            checkedAt?: string;
+        };
+        ResultChainVerifyResult: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["ChainVerifyResult"];
+        };
+        /** @description 存证记录证明与当前校验（Merkle 证明 + 当前账簿重算） */
+        ChainRecordProof: {
+            /**
+             * @description 记录类型
+             * @example VOUCHER
+             */
+            recordType?: string;
+            /**
+             * @description 业务键
+             * @example 20261215145544602773
+             */
+            bizKey?: string;
+            /**
+             * Format: int64
+             * @description 所属区块高度
+             * @example 1
+             */
+            blockHeight?: number;
+            /**
+             * @description 区块哈希
+             * @example ...
+             */
+            blockHash?: string;
+            /**
+             * @description Merkle 根
+             * @example ...
+             */
+            merkleRoot?: string;
+            /**
+             * Format: int32
+             * @description 块内序号（叶序）
+             * @example 0
+             */
+            recordIndex?: number;
+            /**
+             * @description 存证载荷哈希
+             * @example ...
+             */
+            payloadHash?: string;
+            /**
+             * @description 叶子哈希
+             * @example ...
+             */
+            leafHash?: string;
+            /**
+             * @description 存证时间
+             * @example 2026-12-22 15:10:00
+             */
+            anchoredAt?: string;
+            /** @description Merkle 证明路径（兄弟节点：位置+哈希） */
+            proof?: components["schemas"]["MerkleStep"][];
+            /**
+             * @description Merkle 证明是否可由叶子重算到区块 Merkle 根
+             * @example true
+             */
+            proofValid?: boolean;
+            /**
+             * @description 当前账簿数据重算的载荷哈希（业务对象不存在为空）
+             * @example ...
+             */
+            currentPayloadHash?: string;
+            /**
+             * @description 当前重算哈希是否与存证哈希一致
+             * @example true
+             */
+            currentMatches?: boolean;
+            /**
+             * @description 校验说明
+             * @example 存证哈希与当前账簿一致
+             */
+            message?: string;
+        };
+        /** @description Merkle 证明步骤 */
+        MerkleStep: {
+            /**
+             * @description 兄弟节点位置：LEFT=兄弟在左（当前在右）/ RIGHT=兄弟在右（当前在左）
+             * @example RIGHT
+             */
+            position?: string;
+            /**
+             * @description 兄弟节点哈希（SHA-256 hex）
+             * @example 3f1a...
+             */
+            hash?: string;
+        };
+        ResultChainRecordProof: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["ChainRecordProof"];
+        };
+        ResultListChainReconcileView: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
+            data?: components["schemas"]["ChainReconcileView"][];
+        };
+        /** @description 存证区块（哈希链节点） */
+        ChainBlockView: {
+            /**
+             * Format: int64
+             * @description 区块高度
+             * @example 1
+             */
+            height?: number;
+            /**
+             * @description 区块哈希
+             * @example ...
+             */
+            blockHash?: string;
+            /**
+             * @description 前块哈希
+             * @example 0000...
+             */
+            prevHash?: string;
+            /**
+             * @description Merkle 根
+             * @example ...
+             */
+            merkleRoot?: string;
+            /**
+             * @description 区块类型：VOUCHER / AUDIT_EVENT / PERIOD / MIXED
+             * @example MIXED
+             */
+            anchorType?: string;
+            /**
+             * @description 期间（可选）
+             * @example 202612
+             */
+            period?: string;
+            /**
+             * Format: int32
+             * @description 记录数
+             * @example 256
+             */
+            itemCount?: number;
+            /**
+             * @description 备注
+             * @example VOUCHER=119, AUDIT_EVENT=136, PERIOD=1
+             */
+            note?: string;
+            /**
+             * @description 出块时间
+             * @example 2026-12-22 15:10:00
+             */
+            createdAt?: string;
+        };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
+        PageResultChainBlockView: {
+            /** @description 当前页数据列表 */
+            items?: components["schemas"]["ChainBlockView"][];
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
+            total?: number;
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
+            page?: number;
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
+            size?: number;
+        };
+        ResultPageResultChainBlockView: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["PageResultChainBlockView"];
+        };
+        /** @description 区块详情（区块头 + 块内记录） */
+        ChainBlockDetail: {
+            block?: components["schemas"]["ChainBlockView"];
+            /** @description 块内记录（按 recordIndex 升序） */
+            records?: components["schemas"]["ChainRecordView"][];
+        };
+        ResultChainBlockDetail: {
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
+            resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
+            errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
+            errorInfo?: string;
+            data?: components["schemas"]["ChainBlockDetail"];
         };
         BudgetItem: {
             subjectCode?: string;
@@ -1450,6 +2558,7 @@ export interface components {
             variance?: number;
             overBudget?: boolean;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         BudgetResponse: {
             period?: string;
             items?: components["schemas"]["BudgetItem"][];
@@ -1458,12 +2567,25 @@ export interface components {
             totalVariance?: number;
         };
         ResultBudgetResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["BudgetResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         BudgetPageResponse: {
             period?: string;
             /** Format: int32 */
@@ -1478,12 +2600,25 @@ export interface components {
             items?: components["schemas"]["BudgetItem"][];
         };
         ResultBudgetPageResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["BudgetPageResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         AuditTraceResponse: {
             entryId?: string;
             voucherNo?: string;
@@ -1516,12 +2651,25 @@ export interface components {
             itemName?: string;
         };
         ResultAuditTraceResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["AuditTraceResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         AuditLogResponse: {
             /** Format: int64 */
             logId?: number;
@@ -1533,49 +2681,127 @@ export interface components {
             createTime?: string;
         };
         ResultListAuditLogResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: components["schemas"]["AuditLogResponse"][];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         PageResultAuditLogResponse: {
+            /** @description 当前页数据列表 */
             items?: components["schemas"]["AuditLogResponse"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
             total?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
             page?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
             size?: number;
         };
         ResultPageResultAuditLogResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["PageResultAuditLogResponse"];
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         PageResultFixedAssetResponse: {
+            /** @description 当前页数据列表 */
             items?: components["schemas"]["FixedAssetResponse"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 满足条件的总条数
+             * @example 6972
+             */
             total?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 当前页码（从 1 开始）
+             * @example 1
+             */
             page?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 每页条数
+             * @example 20
+             */
             size?: number;
         };
         ResultPageResultFixedAssetResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["PageResultFixedAssetResponse"];
         };
         ResultListFixedAssetResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: components["schemas"]["FixedAssetResponse"][];
         };
         AgingItem: {
@@ -1588,6 +2814,7 @@ export interface components {
             agingOver90?: number;
             overdue?: boolean;
         };
+        /** @description 业务数据（成功时为接口声明的数据类型） */
         AgingResponse: {
             asOfDate?: string;
             type?: string;
@@ -1596,9 +2823,21 @@ export interface components {
             totalOverdue?: number;
         };
         ResultAgingResponse: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
             data?: components["schemas"]["AgingResponse"];
         };
@@ -1960,6 +3199,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultClosingResponse"];
+                };
+            };
+        };
+    };
+    reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultChainReconcileView"];
+                };
+            };
+        };
+    };
+    anchor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 可选：{period, includeAudit, limit}；省略则锚定全部未存证凭证 */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ChainAnchorRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultChainAnchorResponse"];
                 };
             };
         };
@@ -2716,6 +4000,140 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultListAccountBalanceResponse"];
+                };
+            };
+        };
+    };
+    verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultChainVerifyResult"];
+                };
+            };
+        };
+    };
+    proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 记录类型：VOUCHER / AUDIT_EVENT / PERIOD
+                 * @example VOUCHER
+                 */
+                recordType: string;
+                /**
+                 * @description 业务键：entry_id / log_id / 期间@状态
+                 * @example 20261215145544600000
+                 */
+                bizKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultChainRecordProof"];
+                };
+            };
+        };
+    };
+    reconciles: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 最多返回条数（1-200）
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListChainReconcileView"];
+                };
+            };
+        };
+    };
+    blocks: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 页码（从 1 开始）
+                 * @example 1
+                 */
+                page?: number;
+                /**
+                 * @description 每页条数（1-200）
+                 * @example 20
+                 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPageResultChainBlockView"];
+                };
+            };
+        };
+    };
+    block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 区块高度
+                 * @example 1
+                 */
+                height: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultChainBlockDetail"];
                 };
             };
         };

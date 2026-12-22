@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Refresh } from '@element-plus/icons-vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 
-import { getTradeAccounts, getTradeReconcile, getTradeReconcileDetail } from '@/api/trade'
+import { getTradeReconcile, getTradeReconcileDetail } from '@/api/trade'
 import DataState from '@/components/common/DataState.vue'
 import MoneyText from '@/components/common/MoneyText.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -11,12 +11,13 @@ import PositionTable from '@/components/trade/PositionTable.vue'
 import ReconcileSummary from '@/components/trade/ReconcileSummary.vue'
 import { usePolling } from '@/composables/usePolling'
 import { useRequest } from '@/composables/useRequest'
+import { useTradeAccountStore } from '@/stores/tradeAccount'
 
-const accountId = ref('')
-const accountsRequest = useRequest(getTradeAccounts)
+const accountStore = useTradeAccountStore()
+const accountId = computed({ get: () => accountStore.selectedAccountId, set: (value: string) => accountStore.select(value) })
 const reconcileRequest = useRequest(getTradeReconcile)
 const detailRequest = useRequest(getTradeReconcileDetail)
-const accounts = computed(() => accountsRequest.data.value ?? [])
+const accounts = computed(() => accountStore.accounts)
 const reconcile = computed(() => reconcileRequest.data.value)
 const detail = computed(() => detailRequest.data.value)
 
@@ -28,8 +29,7 @@ async function loadReconcile(): Promise<void> {
 }
 
 async function load(): Promise<void> {
-  const accountData = await accountsRequest.execute()
-  if (accountData?.length && !accountData.some((item) => item.accountId === accountId.value)) accountId.value = accountData[0]?.accountId ?? ''
+  await accountStore.load()
   await loadReconcile()
 }
 
@@ -45,10 +45,9 @@ usePolling(loadReconcile).start()
     <el-card class="panel-card filter-card" shadow="never">
       <div class="reconcile-toolbar">
         <span>模拟账户</span>
-        <el-select v-model="accountId" :loading="accountsRequest.loading.value" placeholder="选择账户" style="width: 260px" @change="loadReconcile">
+        <el-select v-model="accountId" :loading="accountStore.loading" placeholder="选择账户" style="width: 260px" @change="loadReconcile">
           <el-option v-for="account in accounts" :key="account.accountId" :label="account.name + '（' + account.accountId + '）'" :value="account.accountId" />
         </el-select>
-        <span v-if="accountsRequest.error.value" class="text-danger">{{ accountsRequest.error.value }}</span>
       </div>
     </el-card>
     <el-card class="panel-card" shadow="never">

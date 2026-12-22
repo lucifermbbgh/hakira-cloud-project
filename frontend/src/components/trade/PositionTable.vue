@@ -18,8 +18,11 @@ const hasPnl = computed(() => props.positions.some((item) => item.unrealizedPnl 
     <el-table-column prop="name" label="标的名称" min-width="130">
       <template #default="{ row }">{{ row.name || '--' }}</template>
     </el-table-column>
-    <el-table-column label="持仓数量" min-width="140" align="right">
+    <el-table-column label="持仓数量" min-width="130" align="right">
       <template #default="{ row }"><span class="quantity-text">{{ row.quantity ?? '--' }}</span></template>
+    </el-table-column>
+    <el-table-column label="T+1 可卖" min-width="130" align="right">
+      <template #default="{ row }"><span class="quantity-text">{{ row.qtyAvailable ?? '--' }}</span></template>
     </el-table-column>
     <el-table-column label="持仓成本" min-width="150" align="right">
       <template #default="{ row }"><MoneyText :value="row.costAmount" /></template>
