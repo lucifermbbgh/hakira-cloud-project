@@ -45,6 +45,7 @@ public class TradeOrderService {
     private final TradeMapper tradeMapper;
     private final TradeBookingService tradeBookingService;
     private final PortfolioRiskService portfolioRiskService;
+    private final TradeOpsService tradeOpsService;
 
     public PageResult<Map<String, Object>> list(String accountId, String status, String code, String side,
                                                 String source, String fromDate, String toDate,
@@ -144,6 +145,9 @@ public class TradeOrderService {
         orderMapper.insertNewOrder(orderId, accountId, code, side, orderType, price, req.getQty(), tradeDate, source,
                 strategy, tif, portfolioId, operator == null ? "system" : operator);
         log.info("委托已创建: orderId={}, {} {} {} {} {}", orderId, side, code, req.getQty(), orderType, tradeDate);
+        tradeOpsService.log(operator == null ? "system" : operator, "ORDER_CREATED", "TRADE_ORDER", orderId,
+                side + " " + code + " qty=" + req.getQty() + " type=" + orderType + " price=" + price
+                        + " tif=" + tif + " strategy=" + strategy + " portfolio=" + portfolioId);
         return detail(orderId);
     }
 
@@ -171,6 +175,8 @@ public class TradeOrderService {
         int filledQty = row.get("filledQty") == null ? 0 : ((Number) row.get("filledQty")).intValue();
         orderMapper.updateOrderState(orderId, filledQty, "CANCELLED", "已撤单（" + (operator == null ? "system" : operator) + "）");
         log.info("委托已撤单: orderId={}, operator={}, filledQty={}", orderId, operator, filledQty);
+        tradeOpsService.log(operator == null ? "system" : operator, "ORDER_CANCELLED", "TRADE_ORDER", orderId,
+                "prevStatus=" + status + " filledQty=" + filledQty);
         return detail(orderId);
     }
 
@@ -212,6 +218,8 @@ public class TradeOrderService {
             orderMapper.updateOrderQty(orderId, req.getQty());
         }
         log.info("委托已改单: orderId={}, operator={}, price={}, qty={}", orderId, operator, req.getPrice(), req.getQty());
+        tradeOpsService.log(operator == null ? "system" : operator, "ORDER_AMENDED", "TRADE_ORDER", orderId,
+                "price=" + req.getPrice() + " qty=" + req.getQty());
         return detail(orderId);
     }
 
@@ -393,6 +401,10 @@ public class TradeOrderService {
         result.put("rejectedCount", rejected.size());
         result.put("skippedCount", skipped.size());
         result.put("expiredCount", expired.size());
+        tradeOpsService.log(op, "ORDER_EXECUTED", "TRADE_ORDER", date.toString(),
+                "accountId=" + acc + " scanned=" + open.size() + " filled=" + filled.size()
+                        + " rejected=" + rejected.size() + " skipped=" + skipped.size() + " expired=" + expired.size()
+                        + " rate=" + rate);
         return result;
     }
 

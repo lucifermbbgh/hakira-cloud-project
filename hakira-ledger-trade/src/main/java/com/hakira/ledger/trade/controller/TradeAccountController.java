@@ -3,6 +3,7 @@ package com.hakira.ledger.trade.controller;
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.account.AccountCreateRequest;
 import com.hakira.ledger.trade.service.TradeAccountService;
+import com.hakira.ledger.trade.security.TradePermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,7 +31,10 @@ public class TradeAccountController {
     public Result<Map<String, Object>> create(
             @RequestBody AccountCreateRequest request,
             @Parameter(description = "操作人（X-User-Name）")
-            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+            @RequestHeader(value = "X-User-Name", required = false) String operator,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ACCOUNT");
         return Result.returnSuccess(tradeAccountService.createAccount(request, operator == null ? "system" : operator));
     }
 }

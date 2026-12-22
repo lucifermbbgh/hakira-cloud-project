@@ -3,6 +3,7 @@ package com.hakira.ledger.trade.controller;
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.strategy.StrategyRunPublishRequest;
 import com.hakira.ledger.trade.service.StrategyRunService;
+import com.hakira.ledger.trade.security.TradePermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,7 +31,10 @@ public class StrategyRunController {
 
     @Operation(summary = "发布策略运行结果（PHASE2-13）", description = "upsert 一条策略运行（runId 相同则覆盖）：summary 汇总 + equity/fills/decisions/latestSignal；由 publish_strategy.py 调用。")
     @PostMapping("/runs")
-    public Result<Map<String, Object>> publish(@RequestBody StrategyRunPublishRequest request) {
+    public Result<Map<String, Object>> publish(@RequestBody StrategyRunPublishRequest request,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_STRATEGY");
         return Result.returnSuccess(strategyRunService.publish(request));
     }
 

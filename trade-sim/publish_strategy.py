@@ -92,7 +92,8 @@ def _load(dir_path):
 def _post(base_url, payload):
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(base_url.rstrip("/") + "/trade/strategy/runs", data=data, method="POST",
-                                 headers={"Content-Type": "application/json", "X-User-Name": "strategy-publisher"})
+                                 headers={"Content-Type": "application/json", "X-User-Name": "strategy-publisher",
+                                          "X-User-Roles": "TRADE_STRATEGY"})
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read().decode("utf-8"))

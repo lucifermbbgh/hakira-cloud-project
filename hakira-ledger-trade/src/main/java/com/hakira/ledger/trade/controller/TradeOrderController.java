@@ -2,6 +2,7 @@ package com.hakira.ledger.trade.controller;
 
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.order.OrderCreateRequest;
+import com.hakira.ledger.trade.security.TradePermission;
 import com.hakira.ledger.trade.dto.order.OrderAmendRequest;
 import com.hakira.ledger.trade.service.TradeOrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,7 +39,10 @@ public class TradeOrderController {
     public Result<Map<String, Object>> create(
             @RequestBody OrderCreateRequest request,
             @Parameter(description = "操作人（X-User-Name，直连可省略）")
-            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+            @RequestHeader(value = "X-User-Name", required = false) String operator,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ORDER");
         return Result.returnSuccess(tradeOrderService.create(request, operator == null ? "system" : operator));
     }
 
@@ -54,7 +58,10 @@ public class TradeOrderController {
     public Result<Map<String, Object>> cancel(
             @Parameter(description = "委托 ID") @PathVariable("orderId") String orderId,
             @Parameter(description = "操作人（X-User-Name）")
-            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+            @RequestHeader(value = "X-User-Name", required = false) String operator,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ORDER");
         return Result.returnSuccess(tradeOrderService.cancel(orderId, operator == null ? "system" : operator));
     }
 
@@ -64,7 +71,10 @@ public class TradeOrderController {
             @Parameter(description = "委托 ID") @PathVariable("orderId") String orderId,
             @RequestBody OrderAmendRequest request,
             @Parameter(description = "操作人（X-User-Name）")
-            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+            @RequestHeader(value = "X-User-Name", required = false) String operator,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ORDER");
         return Result.returnSuccess(tradeOrderService.amend(orderId, request, operator == null ? "system" : operator));
     }
 
@@ -79,7 +89,10 @@ public class TradeOrderController {
             @Parameter(description = "成交量参与率 (0,1]，默认 0.10", example = "0.10")
             @RequestParam(value = "participationRate", defaultValue = "0.10") BigDecimal participationRate,
             @Parameter(description = "操作人（X-User-Name）")
-            @RequestHeader(value = "X-User-Name", required = false) String operator) {
+            @RequestHeader(value = "X-User-Name", required = false) String operator,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ORDER");
         return Result.returnSuccess(tradeOrderService.execute(tradeDate, accountId, operator == null ? "system" : operator, participationRate));
     }
 }

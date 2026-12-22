@@ -30,6 +30,7 @@ public class TradeAccountService {
     private final TradeMapper tradeMapper;
     private final TradeEventMapper tradeEventMapper;
     private final ObjectMapper objectMapper;
+    private final TradeOpsService tradeOpsService;
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> createAccount(AccountCreateRequest req, String operator) {
@@ -76,6 +77,8 @@ public class TradeAccountService {
         }
         log.info("交易账户已开户（待 entry 出开户凭证）: accountId={}, name={}, initialCash={}, eventId={}",
                 accountId, name, initialCash, eventId);
+        tradeOpsService.log(op, "ACCOUNT_OPENED", "TRADE_ACCOUNT", accountId,
+                "name=" + name + " initialCash=" + initialCash + " eventId=" + eventId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("accountId", accountId);
         out.put("name", name);

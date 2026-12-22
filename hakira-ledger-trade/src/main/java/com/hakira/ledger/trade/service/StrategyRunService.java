@@ -28,6 +28,7 @@ public class StrategyRunService {
 
     private final StrategyRunMapper strategyRunMapper;
     private final ObjectMapper objectMapper;
+    private final TradeOpsService tradeOpsService;
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> publish(StrategyRunPublishRequest req) {
@@ -107,6 +108,9 @@ public class StrategyRunService {
                 req.getEquity() == null ? 0 : req.getEquity().size(),
                 req.getFills() == null ? 0 : req.getFills().size(),
                 req.getDecisions() == null ? 0 : req.getDecisions().size());
+        tradeOpsService.log("strategy-publisher", "STRATEGY_PUBLISHED", "STRATEGY_RUN", runId,
+                "strategy=" + strategy + " mode=" + mode + " window=" + ws + "~" + we
+                        + " equity=" + (req.getEquity() == null ? 0 : req.getEquity().size()));
         return detail(runId);
     }
 

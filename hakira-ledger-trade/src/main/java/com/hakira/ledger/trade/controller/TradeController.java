@@ -3,6 +3,7 @@ package com.hakira.ledger.trade.controller;
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.FillEventRequest;
 import com.hakira.ledger.trade.service.TradeBookingService;
+import com.hakira.ledger.trade.security.TradePermission;
 import com.hakira.ledger.trade.service.TradeOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -59,7 +60,10 @@ public class TradeController {
             @Parameter(description = "解锁所属交易日 yyyy-MM-dd（默认今天）", example = "2026-12-22")
             @RequestParam(value = "tradeDate", required = false) String tradeDate,
             @Parameter(description = "账户过滤（可选）", example = "SIM-001")
-            @RequestParam(value = "accountId", required = false) String accountId) {
+            @RequestParam(value = "accountId", required = false) String accountId,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ORDER");
         return Result.returnSuccess(tradeBookingService.unlock(tradeDate, accountId));
     }
 

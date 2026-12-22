@@ -114,7 +114,8 @@ class PaperApi:
     def unlock_positions(self, trade_date) -> dict:
         """PHASE2-12 T+1 日终解锁（当日买入 → 次日可卖）。"""
         ds = trade_date.isoformat() if hasattr(trade_date, "isoformat") else str(trade_date)
-        r = _http_json("POST", f"{self.trade_url}/trade/positions/unlock?tradeDate={ds}&accountId={self.account_id}")
+        r = _http_json("POST", f"{self.trade_url}/trade/positions/unlock?tradeDate={ds}&accountId={self.account_id}",
+                        headers={"X-User-Name": self.operator, "X-User-Roles": "TRADE_ORDER"})
         if r.get("resultCode") != 0:
             raise ApiError(f"T+1 解锁失败: {r.get('errorInfo')}")
         return r["data"]

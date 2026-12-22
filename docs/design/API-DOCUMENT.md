@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.32 · 2026-12-22
+> **版本：** v3.33 · 2026-12-22
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -303,6 +303,8 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/strategy/runs/{runId}/equity | 净值序列 |
 | GET | /trade/strategy/runs/{runId}/fills | 成交明细 |
 | GET | /trade/strategy/runs/{runId}/decisions | 决策明细 |
+| GET | /trade/ops/logs?action=&limit=50 | 交易操作流水（PHASE2-14）：operator/action/entityType/entityId/detail；action 过滤；limit 1-200 |
+| GET | /trade/ops/overview | 交易运营概览：ordersByStatus/orderTotal/fills/lastFillDate/accounts/strategyRuns/openRiskAlerts/generatedAt/recentOps |
 | GET | /market/instruments?market=&assetType=&status=&keyword=&page=&size= | 行情标的（分页） |
 | GET | /market/calendar?start=&end= | 交易日历 |
 | GET | /market/bars/daily?code=&start=&end=&adjust=none\|qfq\|hfq | 日线（复权可选；返回 {code,name,adjust,items}） |
@@ -311,6 +313,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode 与 targetName） |
 | GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
+> 交易操作权限说明（PHASE2-14，2026-12-22）：写操作需网关 JWT 的 `roles` 声明携带权限码（网关以 `X-User-Roles` 传给 trade，缺失即拒绝）：`POST /trade/orders`、`POST /trade/orders/{id}/cancel`、`PATCH /trade/orders/{id}`、`POST /trade/orders/execute`、`POST /trade/positions/unlock` 需 **TRADE_ORDER**；`POST /trade/accounts` 需 **TRADE_ACCOUNT**；`POST /trade/strategy/runs` 需 **TRADE_STRATEGY**。角色默认：ADMIN 全有；TRADER 只有 TRADE_ORDER。权限变更后需重新登录（JWT 权限声明登录时生成）。读接口仍为登录即可；`POST /trade/fills` 内部记账入口未加权限码。可观测性：`GET /trade/ops/logs`、`/trade/ops/overview`。
 > 策略运行结果说明（PHASE2-13，2026-12-22）：`strategy_run` 表（汇总列 + payload_json）；7 个 run 已发布：6 个 BACKTEST（3 策略×120/500 交易日）+ 1 个 PAPER（PHASE2-09 模拟盘）；`equity` 行含 date/equity/cash/strategyNav/benchmarkNav/benchmarkClose/exposure，`fills` 行含 fillId/orderId/tradeDate/time/code/side/price/qty/amount/totalFee，`decisions` 为 [{date,event,detail}]；列表无分页 total（limit≤100）。发布脚本 `trade-sim/publish_strategy.py`。
 > 交易执行语义说明（PHASE2-12，2026-12-22）：T+1——买入当日 `qty_available` 不增加（新仓 0），卖出校验/扣减可用数量，交易日 15:05 自动解锁 + `POST /trade/positions/unlock`；委托新增状态 `PARTIALLY_FILLED`，`execute` 按 `floor(volume×participationRate/lot)×lot` 单日上限部分成交（默认 0.10），多次成交 fillId=`FILL-{orderId}-{n}`；`trade_order` 新增 `filled_amount`/`avg_fill_price`；多账户——`TRADE_ACCOUNT` 辅助维度写入全部交易凭证分录（旧无维度凭证按 SIM-001 兼容归属，不改 hash），`/trade/reconcile`、`/trade/account`、`/trade/positions`、`/trade/pnl/daily` 改为账户级；开户见 `POST /trade/accounts` + `ACCOUNT_OPENED` 事件。详见 `docs/design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md`。
 > 委托管理说明（PHASE2-10，2026-12-22）：`trade_order` 扩展 source(FILL/MANUAL/STRATEGY)/strategy/tif/portfolio_id/created_by/updated_at；状态 NEW→FILLED/CANCELLED/REJECTED/EXPIRED。execute 逐笔按 `market_daily_bar` 撮合（无行情/非 NORMAL 跳过；DAY 当日未成交→EXPIRED；资金/持仓不足→REJECTED）；成交 fillId=`FILL-`+orderId，复用 `TradeBookingService.book()` 生成凭证；带 portfolioId 的委托执行前再风控试算。字段口径详见 `docs/design/phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md`。
@@ -466,3 +469,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.30 | 2026-12-22 | PHASE2-10 委托管理：POST /trade/orders、/{orderId}、/{orderId}/cancel、/execute；GET /trade/orders 过滤扩展；期间快照版本化（period@status#N）说明 |
 | v3.31 | 2026-12-22 | PHASE2-12 交易执行语义：T+1 可卖冻结/解锁、部分成交/撤单余量/改单、TRADE_ACCOUNT 账户维度与账户级对账、POST /trade/accounts |
 | v3.32 | 2026-12-22 | PHASE2-13 策略运行结果：POST/GET /trade/strategy/runs 及 equity/fills/decisions 查询，strategy_run 表 |
+| v3.33 | 2026-12-22 | PHASE2-14 RBAC（TRADE_ORDER/TRADE_ACCOUNT/TRADE_STRATEGY 写操作权限校验）+ 可观测性 GET /trade/ops/logs、/trade/ops/overview |
