@@ -1,6 +1,6 @@
 # 财务账簿会计审计一体化系统前端
 
-前端已覆盖一期 FE-0–FE-4，并在 FE-1 扩展二期行情研究、策略运行、多账户执行、组合风控、运营与链上存证。设计、详细设计、测试报告和进度统一维护在 `../docs/frontend/`。
+前端已覆盖一期 FE-0–FE-4，并在 FE-1 扩展二期行情研究、策略运行、多账户执行、组合风控、运营与链上存证，以及量化研究的行业/指标、规则、运行和决策复盘。设计、详细设计、测试报告和进度统一维护在 `../docs/frontend/`。
 
 ## 环境与启动
 
@@ -16,7 +16,7 @@ npm run typegen
 npm run dev
 ```
 
-登录账号：`admin / admin123`。
+登录账号：`admin / admin123`。`.env.development` 为本地开发配置，已在 `.gitignore` 排除，不提交环境覆盖或凭据。
 
 ## 验证命令
 
@@ -48,7 +48,7 @@ docker compose up -d --build --no-deps frontend
 | FE-2 | 凭证、账簿、三大报表、CSV/XLSX、模板覆盖与导出记录、预算执行/差异、批处理对账 |
 | FE-3 | 审计看板、规则、命中处置、跑批、日志、凭证追溯 |
 | FE-4 | 用户角色、角色权限、科目/辅助核算/标的/账户字典 |
-| 量化研究 | 行业树/成员、指标目录/单股指标值、TRIGGER/SCORE 规则编辑器、运行看板与逐项明细 |
+| 量化研究 | 行业树/成员、指标目录/单股指标值、TRIGGER/SCORE 规则编辑器、运行看板与逐项明细、决策与复盘 |
 
 正式报表模板由后端 `quant-cas-v1` 管理，旧 `/accounting/report-templates` 仅保留重定向，不提供旧行编辑。
 
@@ -65,9 +65,9 @@ docker compose up -d --build --no-deps frontend
 
 - 类型生成：auth/entry/stock/trade/task 全部通过。
 - 类型检查：通过。
-- Vitest：15 个文件、47/47 用例通过。
-- 生产构建：通过，仅有主包和 BaseChart 分包体积提示。
-- Playwright：10/10 真实网关 E2E 在 Docker Nginx 前端上通过（含量化研究专项）。
+- Vitest：16 个文件、51/51 用例通过。
+- 生产构建：通过，2381 个模块，仅有主包和 BaseChart 分包体积提示。
+- Playwright：11/11 真实网关 E2E 在 Docker Nginx 前端上通过（含量化研究、决策与复盘专项）。
 - FE-3 人工写验收：跑批 DONE，真实命中 ACK=1，处置留痕复核通过。
 - 文档校验：0 错误、0 警告。
 - Docker healthcheck：全部通过；task JDBC SSL 与行情盘前时间窗口问题均已修复。

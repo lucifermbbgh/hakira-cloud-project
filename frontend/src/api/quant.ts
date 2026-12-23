@@ -226,3 +226,215 @@ export async function getQuantRun(runId: string): Promise<QuantRunDetail> {
   const data = await request<unknown>({ url: `/quant/runs/${encodeURIComponent(runId)}`, method: 'GET' })
   return toRunDetail(data)
 }
+
+export interface QuantDecision {
+  decisionId: string
+  decisionDate: string
+  ruleId: string
+  ruleVersion: number
+  runId: string
+  accountId: string
+  totalBudget: number
+  maxItems: number
+  status: string
+  dataCutoff: string
+  note: string
+  exitPolicy: Record<string, unknown>
+  createdAt: string
+  updatedAt: string
+}
+
+export interface QuantDecisionItem {
+  rankNo: number
+  code: string
+  name: string
+  score?: number
+  triggered: boolean
+  targetWeight: number
+  plannedQty: number
+  referencePrice: number
+  estimatedAmount: number
+}
+
+export interface QuantReviewItem {
+  code: string
+  name: string
+  buyQty: number
+  sellQty: number
+  buyAvgPrice: number
+  sellAvgPrice: number
+  buyAmount: number
+  sellAmount: number
+  buyFees: number
+  sellFees: number
+  netPnl: number
+  netReturn: number
+  mae: number
+  mfe: number
+  openGapPct: number
+}
+
+export interface QuantDecisionReview {
+  reviewId: string
+  reviewDate: string
+  buyAmount: number
+  sellAmount: number
+  fees: number
+  grossPnl: number
+  netPnl: number
+  netReturn: number
+  benchmarkReturn: number
+  excessReturn: number
+  mae: number
+  mfe: number
+  openGapPct: number
+  win: boolean
+  exitReason: string
+  followUp: string
+  followUpNote: string
+  createdAt: string
+  items: QuantReviewItem[]
+  orderCount: number
+  fillCount: number
+}
+
+export interface QuantDecisionDetail {
+  decision: QuantDecision
+  items: QuantDecisionItem[]
+  review: QuantDecisionReview | null
+}
+
+export interface QuantPreviewItem {
+  code: string
+  name: string
+  plannedQty: number
+  referencePrice: number
+  available: boolean
+  openGapPct?: number
+  hypoNetReturnOpen?: number
+  hypoNetReturnClose?: number
+  openStopTriggered: boolean
+  intradayStopTouched: boolean
+  takeProfitTouched: boolean
+}
+
+export interface QuantDecisionPreview {
+  decisionId: string
+  tradeDate: string
+  exitPolicy: Record<string, unknown>
+  items: QuantPreviewItem[]
+  summary: {
+    openGapPct: number
+    avgHypoNetReturnOpen: number
+    avgHypoNetReturnClose: number
+    openStopCount: number
+    intradayStopCount: number
+    takeProfitCount: number
+    allBarsAvailable: boolean
+  }
+  feeModel: string
+}
+
+export interface QuantDecisionStats {
+  decisions: number
+  reviewed: number
+  winRate: number
+  cumulativeNetPnl: number
+  cumulativeFees: number
+  avgNetReturn: number
+  avgExcessReturn: number
+  profitFactor?: number
+  maxDrawdownPct: number
+}
+
+function toDecision(value: unknown): QuantDecision {
+  const record = expectRecord(value, '量化决策')
+  return {
+    decisionId: readString(record, 'decisionId'), decisionDate: readString(record, 'decisionDate'), ruleId: readString(record, 'ruleId'),
+    ruleVersion: numberValue(record, 'ruleVersion'), runId: readString(record, 'runId'), accountId: readString(record, 'accountId'),
+    totalBudget: numberValue(record, 'totalBudget'), maxItems: numberValue(record, 'maxItems'), status: readString(record, 'status'),
+    dataCutoff: readString(record, 'dataCutoff'), note: readString(record, 'note'), exitPolicy: expectRecord(readField(record, 'exitPolicy') ?? {}, '退出策略'),
+    createdAt: readString(record, 'createdAt'), updatedAt: readString(record, 'updatedAt'),
+  }
+}
+
+function toDecisionDetail(value: unknown): QuantDecisionDetail {
+  const record = expectRecord(value, '决策详情')
+  const reviewValue = readField(record, 'review')
+  let review: QuantDecisionReview | null = null
+  if (reviewValue) {
+    const item = expectRecord(reviewValue, '复盘报告')
+    const detail = expectRecord(readField(item, 'detail') ?? {}, '复盘明细')
+    review = {
+      reviewId: readString(item, 'reviewId'), reviewDate: readString(item, 'reviewDate'), buyAmount: numberValue(item, 'buyAmount'), sellAmount: numberValue(item, 'sellAmount'),
+      fees: numberValue(item, 'fees'), grossPnl: numberValue(item, 'grossPnl'), netPnl: numberValue(item, 'netPnl'), netReturn: numberValue(item, 'netReturn'),
+      benchmarkReturn: numberValue(item, 'benchmarkReturn'), excessReturn: numberValue(item, 'excessReturn'), mae: numberValue(item, 'mae'), mfe: numberValue(item, 'mfe'),
+      openGapPct: numberValue(item, 'openGapPct'), win: readField(item, 'win') === true, exitReason: readString(item, 'exitReason'), followUp: readString(item, 'followUp'),
+      followUpNote: readString(item, 'followUpNote'), createdAt: readString(item, 'createdAt'), orderCount: numberValue(detail, 'orderCount'), fillCount: numberValue(detail, 'fillCount'),
+      items: expectRecordArray(readField(detail, 'items') ?? [], '逐股复盘').map((row) => ({
+        code: readString(row, 'code'), name: readString(row, 'name'), buyQty: numberValue(row, 'buyQty'), sellQty: numberValue(row, 'sellQty'),
+        buyAvgPrice: numberValue(row, 'buyAvgPrice'), sellAvgPrice: numberValue(row, 'sellAvgPrice'), buyAmount: numberValue(row, 'buyAmount'), sellAmount: numberValue(row, 'sellAmount'),
+        buyFees: numberValue(row, 'buyFees'), sellFees: numberValue(row, 'sellFees'), netPnl: numberValue(row, 'netPnl'), netReturn: numberValue(row, 'netReturn'),
+        mae: numberValue(row, 'mae'), mfe: numberValue(row, 'mfe'), openGapPct: numberValue(row, 'openGapPct'),
+      })),
+    }
+  }
+  return {
+    decision: toDecision(readField(record, 'decision')), review,
+    items: expectRecordArray(readField(record, 'items') ?? [], '买前决策项').map((item) => ({
+      rankNo: numberValue(item, 'rankNo'), code: readString(item, 'code'), name: readString(item, 'name'), score: optionalNumber(item, 'score'),
+      triggered: readField(item, 'triggered') === true, targetWeight: numberValue(item, 'targetWeight'), plannedQty: numberValue(item, 'plannedQty'),
+      referencePrice: numberValue(item, 'referencePrice'), estimatedAmount: numberValue(item, 'estimatedAmount'),
+    })),
+  }
+}
+
+export async function getQuantDecisions(params: { accountId?: string; date?: string; status?: string; limit?: number } = {}): Promise<QuantDecision[]> {
+  const data = await request<unknown>({ url: '/quant/decisions', method: 'GET', params: { ...params, limit: params.limit ?? 20 } })
+  return expectRecordArray(data, '决策列表').map(toDecision)
+}
+
+export async function getQuantDecision(decisionId: string): Promise<QuantDecisionDetail> {
+  const data = await request<unknown>({ url: `/quant/decisions/${encodeURIComponent(decisionId)}`, method: 'GET' })
+  return toDecisionDetail(data)
+}
+
+export function createQuantDecision(payload: { runId: string; accountId: string; totalBudget: number; maxItems?: number; exitPolicy?: Record<string, unknown>; note?: string }): Promise<unknown> {
+  return request({ url: '/quant/decisions', method: 'POST', data: payload })
+}
+
+export function confirmQuantDecision(decisionId: string): Promise<unknown> {
+  return request({ url: `/quant/decisions/${encodeURIComponent(decisionId)}/confirm`, method: 'POST' })
+}
+
+export function cancelQuantDecision(decisionId: string): Promise<unknown> {
+  return request({ url: `/quant/decisions/${encodeURIComponent(decisionId)}/cancel`, method: 'POST' })
+}
+
+export async function previewQuantDecision(decisionId: string, tradeDate: string): Promise<QuantDecisionPreview> {
+  const record = expectRecord(await request<unknown>({ url: `/quant/decisions/${encodeURIComponent(decisionId)}/preview`, method: 'GET', params: { tradeDate } }), 'T+1 预览')
+  const summary = expectRecord(readField(record, 'summary') ?? {}, '预览汇总')
+  return {
+    decisionId: readString(record, 'decisionId'), tradeDate: readString(record, 'tradeDate'), exitPolicy: expectRecord(readField(record, 'exitPolicy') ?? {}, '退出策略'),
+    summary: { openGapPct: numberValue(summary, 'openGapPct'), avgHypoNetReturnOpen: numberValue(summary, 'avgHypoNetReturnOpen'), avgHypoNetReturnClose: numberValue(summary, 'avgHypoNetReturnClose'), openStopCount: numberValue(summary, 'openStopCount'), intradayStopCount: numberValue(summary, 'intradayStopCount'), takeProfitCount: numberValue(summary, 'takeProfitCount'), allBarsAvailable: readField(summary, 'allBarsAvailable') === true },
+    feeModel: readString(record, 'feeModel'),
+    items: expectRecordArray(readField(record, 'items') ?? [], '预览明细').map((item) => ({
+      code: readString(item, 'code'), name: readString(item, 'name'), plannedQty: numberValue(item, 'plannedQty'), referencePrice: numberValue(item, 'referencePrice'), available: readField(item, 'available') === true,
+      openGapPct: optionalNumber(item, 'openGapPct'), hypoNetReturnOpen: optionalNumber(item, 'hypoNetReturnOpen'), hypoNetReturnClose: optionalNumber(item, 'hypoNetReturnClose'),
+      openStopTriggered: readField(item, 'openStopTriggered') === true, intradayStopTouched: readField(item, 'intradayStopTouched') === true, takeProfitTouched: readField(item, 'takeProfitTouched') === true,
+    })),
+  }
+}
+
+export function reviewQuantDecision(decisionId: string, payload: { reviewDate?: string; exitReason?: string; followUp?: string; followUpNote?: string }): Promise<unknown> {
+  return request({ url: `/quant/decisions/${encodeURIComponent(decisionId)}/review`, method: 'POST', data: payload })
+}
+
+export async function getQuantDecisionStats(params: { accountId?: string; from?: string; to?: string } = {}): Promise<QuantDecisionStats> {
+  const record = expectRecord(await request<unknown>({ url: '/quant/decisions/stats', method: 'GET', params }), '决策统计')
+  return {
+    decisions: numberValue(record, 'decisions'), reviewed: numberValue(record, 'reviewed'), winRate: numberValue(record, 'winRate'), cumulativeNetPnl: numberValue(record, 'cumulativeNetPnl'),
+    cumulativeFees: numberValue(record, 'cumulativeFees'), avgNetReturn: numberValue(record, 'avgNetReturn'), avgExcessReturn: numberValue(record, 'avgExcessReturn'),
+    profitFactor: optionalNumber(record, 'profitFactor'), maxDrawdownPct: numberValue(record, 'maxDrawdownPct'),
+  }
+}

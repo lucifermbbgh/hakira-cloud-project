@@ -2,6 +2,8 @@ export type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
+  CONFIRMED: '已确认',
+  CLOSED: '已关闭',
   PENDING: '待审核',
   POSTED: '已入账',
   REVERSED: '已冲销',
@@ -42,6 +44,8 @@ const statusLabels: Record<string, string> = {
 
 const statusTypes: Record<string, TagType> = {
   DRAFT: 'info',
+  CONFIRMED: 'success',
+  CLOSED: 'info',
   PENDING: 'warning',
   POSTED: 'success',
   REVERSED: 'warning',

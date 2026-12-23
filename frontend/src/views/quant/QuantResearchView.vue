@@ -7,6 +7,7 @@ import { getCurrentIdentity } from '@/api/system'
 import DataState from '@/components/common/DataState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import QuantCatalog from '@/components/quant/QuantCatalog.vue'
+import QuantDecisionReview from '@/components/quant/QuantDecisionReview.vue'
 import QuantRuleEditor from '@/components/quant/QuantRuleEditor.vue'
 import QuantRunDashboard from '@/components/quant/QuantRunDashboard.vue'
 import { useRequest } from '@/composables/useRequest'
@@ -49,6 +50,9 @@ onMounted(async () => {
           <el-tab-pane label="行业与指标目录" name="catalog"><QuantCatalog v-if="activeTab === 'catalog'" /></el-tab-pane>
           <el-tab-pane label="规则编辑器" name="rules"><QuantRuleEditor :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :selected-rule-id="selectedRuleId" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" /></el-tab-pane>
           <el-tab-pane label="运行结果看板" name="runs"><QuantRunDashboard v-if="selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" /></el-tab-pane>
+          <el-tab-pane label="决策与复盘" name="decisions">
+            <QuantDecisionReview v-if="activeTab === 'decisions'" :can-manage="canManage" />
+          </el-tab-pane>
         </el-tabs>
       </template>
     </DataState>

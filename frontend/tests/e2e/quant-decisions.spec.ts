@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+import type { Page, Response } from '@playwright/test'
+
+async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Response> {
+  const pending = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.origin === 'http://localhost:9000' && url.pathname === path && response.request().method() !== 'OPTIONS'
+  })
+  await action()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  const body = await response.json()
+  expect(body.resultCode ?? body.code).toBe(0)
+  return response
+}
+
+test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ page }) => {
+  const errors: string[] = []
+  const writes: string[] = []
+  const downstream: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('request', (request) => {
+    if (/localhost:(9010|9020|9030|9040|9045|8085|8086)/.test(request.url())) downstream.push(request.url())
+    if (!['GET', 'OPTIONS'].includes(request.method()) && !request.url().endsWith('/login')) writes.push(`${request.method()} ${request.url()}`)
+  })
+
+  await page.goto('/quant/research')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
+  await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
+  await waitForApi(page, '/quant/rules', () => page.goto('/quant/research'))
+  await expect(page.getByRole('heading', { name: '量化研究工作台' })).toBeVisible()
+  await waitForApi(page, '/quant/decisions', () => page.getByRole('tab', { name: '决策与复盘', exact: true }).click())
+
+  const list = page.locator('.decision-list-card')
+  const detail = page.locator('.decision-detail-card')
+  await expect(list.locator('.el-table__body tbody tr')).toHaveCount(2)
+  await expect(page.locator('.decision-stats-grid .metric-card')).toHaveCount(8)
+  await expect(page.locator('.decision-stats-grid .metric-card').filter({ hasText: '决策 / 已复盘' })).toContainText('2 / 1')
+  await expect(page.locator('.decision-stats-grid .metric-card').filter({ hasText: '累计净盈亏' })).toContainText('74.30')
+  await expect(page.locator('.decision-stats-grid .metric-card').filter({ hasText: '累计费用' })).toContainText('87.70')
+  await expect(detail).toContainText('QD-20261223225038781576')
+  await expect(detail).toContainText('SIM-QTEST-01')
+  await expect(detail.getByRole('tabpanel', { name: '买前决策报告' }).locator('.el-table__body tbody tr')).toHaveCount(10)
+
+  await detail.getByRole('tab', { name: '复盘报告', exact: true }).click()
+  const reviewPanel = detail.getByRole('tabpanel', { name: '复盘报告' })
+  await expect(reviewPanel).toContainText('53,123.00')
+  await expect(reviewPanel).toContainText('53,285.00')
+  await expect(reviewPanel).toContainText('74.30')
+  await expect(reviewPanel).toContainText('0.14%')
+  await expect(reviewPanel).toContainText('1.00%')
+  await expect(reviewPanel.locator('.el-table__body tbody tr')).toHaveCount(6)
+  await page.screenshot({ path: 'test-results/quant-decisions.png' })
+
+  await waitForApi(page, '/quant/decisions/QD-20261223224905901357', () => list.locator('.el-table__body tbody tr').filter({ hasText: 'QD-20261223224905901357' }).click())
+  await expect(detail).toContainText('SIM-001')
+  await expect(detail).toContainText('已确认')
+  await detail.getByRole('tab', { name: 'T+1 预览', exact: true }).click()
+  const previewPanel = detail.getByRole('tabpanel', { name: 'T+1 预览' })
+  await expect(previewPanel.getByLabel('预览交易日')).toHaveValue('2026-12-23')
+  await waitForApi(page, '/quant/decisions/QD-20261223224905901357/preview', () => previewPanel.getByRole('button', { name: '生成只读预览' }).click())
+  await expect(previewPanel.locator('.el-descriptions__label').filter({ hasText: '开盘止损' }).locator('+ td')).toHaveText('0')
+  await expect(previewPanel.locator('.el-descriptions__label').filter({ hasText: '盘中止损' }).locator('+ td')).toHaveText('0')
+  await expect(previewPanel.locator('.el-descriptions__label').filter({ hasText: '止盈' }).locator('+ td')).toHaveText('3')
+  await expect(previewPanel.locator('.el-table__body tbody tr')).toHaveCount(10)
+
+  await page.getByRole('button', { name: '从运行创建决策', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '从运行创建决策' })).toBeVisible()
+  await page.getByRole('dialog', { name: '从运行创建决策' }).getByRole('button', { name: '取消', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '从运行创建决策' })).toBeHidden()
+
+  expect(writes).toEqual([])
+  expect(downstream).toEqual([])
+  expect(errors).toEqual([])
+})
