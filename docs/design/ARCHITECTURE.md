@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.20 · 2026-12-22
+> **版本：** v1.21 · 2026-12-23
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -299,6 +299,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-13 | 策略运行结果持久化与查询 API | ✅ v1.0：strategy_run + 7 run + 6 个查询端点（待验收） | [设计](phase2/PHASE2-13-STRATEGY-RESULT-API-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-13-STRATEGY-RESULT-API-DETAILED-DESIGN.md) |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0：TRADE_ORDER/ACCOUNT/STRATEGY 权限 + trade_ops_log + ops API（待验收） | [设计](phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DETAILED-DESIGN.md) |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0：task URL 补 useSSL=false（待验收） | [设计](phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DETAILED-DESIGN.md) |
+| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0：8 只样例持仓，权重 29.12%→3.50%；healthcheck 17:35 前按上一已结算交易日（待验收） | [设计](phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DETAILED-DESIGN.md) |
 
 各阶段验收勾选见阶段三件套与测试报告。
 
@@ -445,6 +446,7 @@ journal_entry / 对账 / 审计
 - **PHASE2-13 策略运行结果持久化与查询 API**：✅ v1.0 已完成（strategy_run 表、发布/列表/详情/equity/fills/decisions，7 个 run），待验收；
 - **PHASE2-14 交易操作权限（RBAC）与可观测性**：✅ v1.0 已完成（TRADE_ORDER/TRADE_ACCOUNT/TRADE_STRATEGY 强制校验、trade_ops_log 操作流水、/trade/ops/logs 与 overview），待验收；三点缺口全部完成；
 - **PHASE2-15 task JDBC SSL 连接关闭异常修复**：✅ 已修复并复测（task 的 HAKIRA_DB_URL / 默认 URL 补 useSSL=false，与其余服务一致；修复前可复现、修复后 23 次对账调用零 SSLException，healthcheck 全绿）；
+- **PHASE2-16 SIM-001 多品类持仓样例与 healthcheck 盘前判定**：✅ 已完成并验证（SIM-001 通过真实委托/撮合买入 8 只、权重 29.12%→3.50%，新增 6 只可交易 ETF 词典；healthcheck 在交易日 17:35 采集前按上一已结算交易日比对行情；数据 10 条中 8 条有市值、2 条 0 股残留）；
 - **多租户 / 生产硬化 / 多准则**：不进当前交易主线，按需另立阶段。
 
 > 前端另开 `hakira-ledger-web` 项目实现，不在本路线内。
@@ -550,3 +552,4 @@ hakira-cloud-project/
 | v1.18 | 2026-12-22 | PHASE2-13 策略运行结果持久化与查询 API（strategy_run、7 run、6 个查询端点）完成 |
 | v1.19 | 2026-12-22 | PHASE2-14 交易操作 RBAC + 可观测性（trade_ops_log、ops 接口、3 权限码）完成 |
 | v1.20 | 2026-12-22 | PHASE2-15 task JDBC SSL 连接关闭异常修复（useSSL=false，健康检查恢复全绿） |
+| v1.21 | 2026-12-23 | PHASE2-16 SIM-001 多品类样例持仓 + trade_instrument 补 6 只 + healthcheck 盘前判定 |

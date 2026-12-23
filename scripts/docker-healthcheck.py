@@ -16,7 +16,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import date, datetime, time
 
 GATEWAY = "http://localhost:9000"
 APP = ["gateway", "auth", "entry", "stock", "trade", "workflow", "task", "collector"]
@@ -103,16 +103,23 @@ def main():
                 good(f"GET /chain/verify → valid=true, blocks={v.get('blockCount')}, records={v.get('recordCount')}, matchedVouchers={v.get('matchedVouchers')}")
             else:
                 bad(f"chain verify invalid: valid={v.get('valid')}, mismatched={v.get('mismatchedVouchers')}")
-            today = date.today().isoformat()
-            cal = api(f"/market/calendar?start={date.fromordinal(date.today().toordinal()-20).isoformat()}&end={today}", token).get("data") or []
+            today_date = date.today()
+            today = today_date.isoformat()
+            cal = api(f"/market/calendar?start={date.fromordinal(today_date.toordinal()-20).isoformat()}&end={today}", token).get("data") or []
             opens = [c["tradeDate"] for c in cal if c.get("isOpen") in (1, True) and c.get("tradeDate", "") <= today]
+            # PHASE2-16：collector 每交易日 17:35 才采当日行情；在此之前应比对上一已结算交易日，不能把当日算作缺失。
+            pre_collect = False
+            if opens and opens[-1] == today and datetime.now().time() < time(17, 35) and len(opens) > 1:
+                pre_collect = True
+                opens = opens[:-1]
             latest_expected = opens[-1] if opens else None
             if latest_expected:
                 bars = api(f"/market/bars/daily?code=510300&start={latest_expected}&end={today}", token).get("data") or {}
                 items = bars.get("items") or []
                 latest_bar = items[-1]["tradeDate"] if items else None
                 if latest_bar == latest_expected:
-                    good(f"行情最新交易日 {latest_bar}（510300 与交易日历一致）")
+                    note = "；今日 17:35 采集前，按上一已结算交易日" if pre_collect else ""
+                    good(f"行情最新交易日 {latest_bar}（510300 与交易日历一致{note}）")
                 else:
                     bad(f"行情未补齐：交易日历最新={latest_expected}，510300 日线最新={latest_bar}")
             else:

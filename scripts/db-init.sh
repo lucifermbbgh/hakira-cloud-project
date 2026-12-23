@@ -84,6 +84,7 @@ run_sql phase29_order_management.sql
 run_sql phase30_trade_execution_semantics.sql
 run_sql phase31_strategy_results.sql
 run_sql phase33_trade_ops_log.sql
+run_sql phase34_sim001_diversified_instruments.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "

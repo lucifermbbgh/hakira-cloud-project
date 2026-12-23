@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.18 · 2026-12-22
+> **版本：** v4.20 · 2026-12-23
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -103,6 +103,7 @@ docs/
 | PHASE2-13 | 策略运行结果持久化与查询 API | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-13-STRATEGY-RESULT-API-DESIGN.md) |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0 已修复并复测（待验收） | [设计](design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) |
+| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) |
 
 ---
 
@@ -141,6 +142,7 @@ docs/
 | PHASE2-13 | 策略运行结果持久化与查询 API | [详细设计](detailed-design/phase2/PHASE2-13-STRATEGY-RESULT-API-DETAILED-DESIGN.md) |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [详细设计](detailed-design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DETAILED-DESIGN.md) |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [详细设计](detailed-design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DETAILED-DESIGN.md) |
+| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [详细设计](detailed-design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DETAILED-DESIGN.md) |
 
 ---
 
@@ -179,6 +181,7 @@ docs/
 | PHASE2-13 | 策略运行结果持久化与查询 API | [测试报告](test/phase2/PHASE2-13-STRATEGY-RESULT-API-TEST-REPORT.md)（待验收） |
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [测试报告](test/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-TEST-REPORT.md)（待验收） |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [测试报告](test/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-TEST-REPORT.md)（待验收） |
+| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [测试报告](test/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-TEST-REPORT.md)（待验收） |
 
 ---
 
@@ -244,7 +247,7 @@ docs/
 | 交易域 | ⚠️ 二期部分：模拟器（含真实行情/限价/部分成交）/记账/审计/事件化/组合与风控/区块链存证 v1.0/信号与策略回测 v1.0/模拟盘执行闭环 v1.0/委托管理 v1.0 完成；行情日历/标的/日线/复权/分钟/指数真实入库（补到 2026-12-22）；每日采集容器 + 7 服务 Docker 部署完成；FISCO BCOS 接入留后续 |
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
-| 前端 | 一期完成；二期交易域功能已接入，43 项单测与 8 条 E2E 通过；task SSL 日志治理后再完成部署健康验收 |
+| 前端 | 一期完成；二期交易域功能已接入，43 项单测与 8 条 E2E 通过；task SSL 已修复；healthcheck 盘前判定已修正（PHASE2-16），当前全绿 |
 | 文档治理 | ✅ 单一路线图 + 设计/测试承载 + 约定 + doc-lint + pre-commit；新增非设计/测试文档需用户确认 |
 
 ---
@@ -293,4 +296,6 @@ docs/
 | v3.5 | 2026-12-10 | 后端修复后 FE-2 类型生成与完整只读验收通过 |
 | v3.6 | 2026-12-13 | 登记 FE-1/FE-4 三件套；一期前端全部验收完成 |
 | v4.17 | 2026-12-22 | 二期交易前端进展；删除失效初始会话存档及索引 |
+| v4.19 | 2026-12-23 | task SSL 修复复核通过；记录健康检查行情盘前时间窗口问题 |
 | v4.18 | 2026-12-22 | PHASE2-15 task JDBC SSL 连接关闭异常修复（useSSL=false）；健康检查恢复全绿 |
+| v4.20 | 2026-12-23 | PHASE2-16 SIM-001 多品类样例持仓（8 只）+ trade_instrument 补 6 只 + healthcheck 17:35 采集前判定修正 |
