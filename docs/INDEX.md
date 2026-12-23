@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.23 · 2026-12-23
+> **版本：** v4.24 · 2026-12-23
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -106,7 +106,7 @@ docs/
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) |
 | PHASE2-17 | Docker Compose 单项目统一 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DESIGN.md) |
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | ✅ v1.0 后端已完成（可视化 UI 待接入；待验收） | [设计](design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) |
-| PHASE2-19 | 量化决策记录与 T+1 复盘 | 🟡 设计完成，待开发 | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
+| PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
 
 ---
 
@@ -190,7 +190,7 @@ docs/
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [测试报告](test/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-TEST-REPORT.md)（待验收） |
 | PHASE2-17 | Docker Compose 单项目统一 | [测试报告](test/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-TEST-REPORT.md)（待验收） |
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [测试报告](test/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-TEST-REPORT.md)（待验收） |
-| PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（占位，待开发） |
+| PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（待验收） |
 
 ---
 
@@ -311,3 +311,4 @@ docs/
 | v4.21 | 2026-12-23 | PHASE2-17 Docker Compose 单项目统一（根 compose include infra，hakira-cloud-project 13 容器） |
 | v4.22 | 2026-12-23 | PHASE2-18 量化研究域：申万2021医药二级 79 股、9 指标、TRIGGER/SCORE 规则、/quant/** 12 接口、quant 服务（14 容器） |
 | v4.23 | 2026-12-23 | PHASE2-19 量化决策记录与 T+1 复盘设计三件套（设计完成，待开发） |
+| v4.24 | 2026-12-23 | PHASE2-19 已实现并测试：决策卡/confirm/preview/review/stats，真实 T+1 联调净 +74.30 元 |

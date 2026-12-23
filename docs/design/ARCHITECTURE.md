@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.24 · 2026-12-23
+> **版本：** v1.25 · 2026-12-23
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -302,7 +302,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0：8 只样例持仓，权重 29.12%→3.50%；healthcheck 17:35 前按上一已结算交易日（待验收） | [设计](phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DETAILED-DESIGN.md) |
 | PHASE2-17 | Docker Compose 单项目统一 | ✅ v1.0：根 compose include infra，hakira-cloud-project 13 容器（待验收） | [设计](phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DETAILED-DESIGN.md) |
 | PHASE2-18 | 量化研究域：行业分类/指标/规则配置 | ✅ v1.0 后端：独立 quant 服务（9045，/quant/**），申万2021医药二级、9指标、TRIGGER/SCORE规则（可视化 UI 待接入；待验收） | [设计](phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DETAILED-DESIGN.md) |
-| PHASE2-19 | 量化决策记录与 T+1 复盘 | 🟡 设计完成，待开发：decision/decision_item/review、preview、累计 stats | [设计](phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DETAILED-DESIGN.md) |
+| PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0：decision/decision_item/review、preview、累计 stats（待验收） | [设计](phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DETAILED-DESIGN.md) |
 
 各阶段验收勾选见阶段三件套与测试报告。
 
@@ -451,7 +451,7 @@ journal_entry / 对账 / 审计
 - **PHASE2-15 task JDBC SSL 连接关闭异常修复**：✅ 已修复并复测（task 的 HAKIRA_DB_URL / 默认 URL 补 useSSL=false，与其余服务一致；修复前可复现、修复后 23 次对账调用零 SSLException，healthcheck 全绿）；
 - **PHASE2-16 SIM-001 多品类持仓样例与 healthcheck 盘前判定**：✅ 已完成并验证（SIM-001 通过真实委托/撮合买入 8 只、权重 29.12%→3.50%，新增 6 只可交易 ETF 词典；healthcheck 在交易日 17:35 采集前按上一已结算交易日比对行情；数据 10 条中 8 条有市值、2 条 0 股残留）；
 - **PHASE2-18 量化研究域**：✅ v1.0 后端已完成（独立 `hakira-ledger-quant` 服务 9045、`/quant/**` 12 端点；申万2021 医药 L1+6 L2，79 只人工种子，9 指标，TRIGGER/SCORE 规则与 runs；`QUANT_MANAGE` 权限；compose 14 容器；可视化 UI 待 Kimi 接入）；待验收；
-- **PHASE2-19 量化决策记录与 T+1 复盘**：🟡 设计完成，待开发（quant_decision / quant_decision_item / quant_decision_review；规则 run → 决策卡 → trade_order.strategy=decision_id → preview/review → stats）；
+- **PHASE2-19 量化决策记录与 T+1 复盘**：✅ v1.0 已完成并验证（quant_decision/quant_decision_item/quant_decision_review；规则 run → 决策卡 → trade_order.strategy=decision_id → preview/review → stats；真实 T+1 联调 6 只成交、净 +74.30 元）；待验收；
 - **多租户 / 生产硬化 / 多准则**：不进当前交易主线，按需另立阶段。
 
 > 前端另开 `hakira-ledger-web` 项目实现，不在本路线内。
@@ -561,3 +561,4 @@ hakira-cloud-project/
 | v1.22 | 2026-12-23 | PHASE2-17 Docker Compose 单项目统一（root include infra，13 容器） |
 | v1.23 | 2026-12-23 | PHASE2-18 量化研究域上线（quant 服务 9045、14 容器、申万2021医药、9指标、TRIGGER/SCORE 规则） |
 | v1.24 | 2026-12-23 | PHASE2-19 量化决策记录与 T+1 复盘设计三件套（设计完成，待开发） |
+| v1.25 | 2026-12-23 | PHASE2-19 已实现并测试（决策卡/confirm/preview/review/stats，真实 T+1 联调） |

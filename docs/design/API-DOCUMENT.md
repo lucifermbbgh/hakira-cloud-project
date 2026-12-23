@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.34 · 2026-12-23
+> **版本：** v3.35 · 2026-12-23
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -394,6 +394,21 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > 量化规则请求 body：`{ruleId?, ruleName, ruleType:"TRIGGER"|"SCORE", logicOp?("AND"|"OR"), industryCode?, description?, topN?, status?, items:[{metricCode, operator?, threshold1?, threshold2?, weight?}]}`；TRIGGER 用 operator/threshold1(threshold2)，SCORE 用 weight。规则示例：`QR-MED-TRIGGER-V1`（RSI14<70 且趋势>0 且 VOL20<0.60 且 AMT20≥5000万）、`QR-MED-SCORE-V1`（趋势30+动量25+低波20+流动性15+RSI健康10，TopN=10）。写接口需 `X-User-Roles` 含 `QUANT_MANAGE`（ADMIN 已授）；读接口 JWT 即可。详见 PHASE2-18 设计。
 
+### 3.9 量化决策与复盘（PHASE2-19）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /quant/decisions | 从 runId 生成 DRAFT 决策卡：body {runId, accountId, totalBudget, maxItems?, exitPolicy?, note?}；取 run 中 triggered=1 的最多 maxItems；target_weight=min(0.95/N,0.10)；需 QUANT_MANAGE |
+| GET | /quant/decisions?accountId=&date=&status=&limit=20 | 决策列表（DRAFT/CONFIRMED/CLOSED/CANCELLED） |
+| GET | /quant/decisions/{decisionId} | {decision, items, review(可空)}；decision 含 exitPolicy 对象 |
+| POST | /quant/decisions/{decisionId}/confirm | DRAFT→CONFIRMED（冻结）；需 QUANT_MANAGE |
+| POST | /quant/decisions/{decisionId}/cancel | DRAFT→CANCELLED；需 QUANT_MANAGE |
+| GET | /quant/decisions/{decisionId}/preview?tradeDate= | T+1 预览（不落库）：openGapPct / hypoNetReturn(open,close,high) / openStop / intradayStop / takeProfit；按标准股票费率估算 |
+| POST | /quant/decisions/{decisionId}/review | 用 trade_order.strategy=decisionId 的成交做复盘（要求 BUY/SELL 总股数相等）：body {reviewDate?, exitReason?, followUp?, followUpNote?}；写 quant_decision_review，decision→CLOSED；需 QUANT_MANAGE |
+| GET | /quant/decisions/stats?accountId=&from=&to= | 累计：decisions/reviewed/winRate/cumulativeNetPnl/cumulativeFees/avgNetReturn/avgExcessReturn/profitFactor/maxDrawdownPct |
+
+> 决策→交易关联约定：下单时把 `trade_order.strategy` 设为 `decision_id`（不新增关联表）；review 仅按该 strategy 查成交，不猜。exitReason：TAKE_PROFIT_NET / STOP_LOSS / TIME_EXIT / MANUAL；followUp：BULLISH/HOLD/BEARISH/NO_ACTION（只是观点，不做空）。2026-12-23 实测：12-18 决策→12-21 买→12-22 卖，6 只成交，净 +74.30 元、费后 +0.14%、超额 +1.00%。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -490,3 +505,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.32 | 2026-12-22 | PHASE2-13 策略运行结果：POST/GET /trade/strategy/runs 及 equity/fills/decisions 查询，strategy_run 表 |
 | v3.33 | 2026-12-22 | PHASE2-14 RBAC（TRADE_ORDER/TRADE_ACCOUNT/TRADE_STRATEGY 写操作权限校验）+ 可观测性 GET /trade/ops/logs、/trade/ops/overview |
 | v3.34 | 2026-12-23 | PHASE2-18 量化研究域：/quant/**（行业/指标/规则/运行）12 接口；TRIGGER/SCORE；quant_* 表 |
+| v3.35 | 2026-12-23 | PHASE2-19 决策记录与 T+1 复盘：/quant/decisions/** 8 接口；quant_decision* 表；strategy=decision_id 关联；preview/review/stats |
