@@ -161,6 +161,13 @@ spring:
             - Path=/market/**
           filters:
             - JwtAuth
+        # 量化研究域（PHASE2-18）：独立 quant 服务
+        - id: quant-api
+          uri: ${HAKIRA_GATEWAY_URI_QUANT:http://localhost:9045}
+          predicates:
+            - Path=/quant/**
+          filters:
+            - JwtAuth
         # 区块链存证（PHASE2-07）：entry 服务
         - id: chain-api
           uri: lb://hakira-ledger-entry

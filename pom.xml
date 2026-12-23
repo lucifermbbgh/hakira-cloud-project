@@ -24,6 +24,7 @@
         <module>hakira-ledger-spark</module>
         <module>hakira-ledger-task</module>
         <module>hakira-ledger-trade</module>
+        <module>hakira-ledger-quant</module>
     </modules>
 
     <properties>

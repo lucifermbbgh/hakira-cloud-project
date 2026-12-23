@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.33 · 2026-12-22
+> **版本：** v3.34 · 2026-12-23
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -104,7 +104,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 ---
 
-## 2. 网关路由（16 组）
+## 2. 网关路由（17 组）
 
 | 路由 ID | 路径 | 目标 |
 |---------|------|------|
@@ -375,6 +375,25 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 ---
 
+### 3.8 量化研究域（PHASE2-18，独立 domain `hakira-ledger-quant` 9045）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/industries | 申万2021 行业节点（SW21-MED + 6 个 L2），含 memberCount |
+| GET | /quant/industry/members?industryCode= | 行业成员快照（不传=全部医药；L1 含全部二级；可传某二级） |
+| GET | /quant/metrics | 指标字典（9 个 v0.1：TREND_STRENGTH/ROC20/VOL20/AMT20/RSI14/MA20/MA60/CLOSE_MA20_DIST/MA20_SLOPE） |
+| POST | /quant/metrics/compute?tradeDate=&industryCode= | 计算并 upsert 该行业当日指标快照（需 QUANT_MANAGE） |
+| GET | /quant/metrics/values?tradeDate=&code= | 单只股票当日 9 个指标值 |
+| GET | /quant/rules | 规则列表（含 items） |
+| GET | /quant/rules/{ruleId} | 规则详情（含 items） |
+| POST | /quant/rules | 新建规则（TRIGGER/SCORE）；需 QUANT_MANAGE；body 见下 |
+| PUT | /quant/rules/{ruleId} | 更新规则（version+1、整体替换 items，旧 run 保留 rule_version）；需 QUANT_MANAGE |
+| POST | /quant/rules/{ruleId}/run?tradeDate= | 运行规则；TRIGGER 命中列表 / SCORE 0–100 分排名 + TopN(triggered=1) + detail；需 QUANT_MANAGE |
+| GET | /quant/rules/{ruleId}/runs?limit=20 | 该规则运行历史 |
+| GET | /quant/runs/{runId} | 运行详情 {run, results[]} |
+
+> 量化规则请求 body：`{ruleId?, ruleName, ruleType:"TRIGGER"|"SCORE", logicOp?("AND"|"OR"), industryCode?, description?, topN?, status?, items:[{metricCode, operator?, threshold1?, threshold2?, weight?}]}`；TRIGGER 用 operator/threshold1(threshold2)，SCORE 用 weight。规则示例：`QR-MED-TRIGGER-V1`（RSI14<70 且趋势>0 且 VOL20<0.60 且 AMT20≥5000万）、`QR-MED-SCORE-V1`（趋势30+动量25+低波20+流动性15+RSI健康10，TopN=10）。写接口需 `X-User-Roles` 含 `QUANT_MANAGE`（ADMIN 已授）；读接口 JWT 即可。详见 PHASE2-18 设计。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -470,3 +489,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.31 | 2026-12-22 | PHASE2-12 交易执行语义：T+1 可卖冻结/解锁、部分成交/撤单余量/改单、TRADE_ACCOUNT 账户维度与账户级对账、POST /trade/accounts |
 | v3.32 | 2026-12-22 | PHASE2-13 策略运行结果：POST/GET /trade/strategy/runs 及 equity/fills/decisions 查询，strategy_run 表 |
 | v3.33 | 2026-12-22 | PHASE2-14 RBAC（TRADE_ORDER/TRADE_ACCOUNT/TRADE_STRATEGY 写操作权限校验）+ 可观测性 GET /trade/ops/logs、/trade/ops/overview |
+| v3.34 | 2026-12-23 | PHASE2-18 量化研究域：/quant/**（行业/指标/规则/运行）12 接口；TRIGGER/SCORE；quant_* 表 |

@@ -25,6 +25,7 @@ services:
       HAKIRA_GATEWAY_URI_ENTRY: http://entry:9020
       HAKIRA_GATEWAY_URI_STOCK: http://stock:9030
       HAKIRA_GATEWAY_URI_TRADE: http://trade:9040
+      HAKIRA_GATEWAY_URI_QUANT: http://quant:9045
       HAKIRA_GATEWAY_URI_TASK: http://task:8086
       HAKIRA_GATEWAY_URI_WORKFLOW: http://workflow:8085
     ports:
@@ -130,6 +131,22 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
       - "9040:9040"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  quant:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+      args:
+        JAR_FILE: hakira-ledger-quant/target/hakira-ledger-quant-3.0.0-SNAPSHOT.jar
+    container_name: hakira_ledger_quant
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
+    ports:
+      - "9045:9045"
     networks:
       - hakira_ledger_net
     restart: unless-stopped

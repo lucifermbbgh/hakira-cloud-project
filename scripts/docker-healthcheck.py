@@ -19,7 +19,7 @@ import urllib.request
 from datetime import date, datetime, time
 
 GATEWAY = "http://localhost:9000"
-APP = ["gateway", "auth", "entry", "stock", "trade", "workflow", "task", "collector"]
+APP = ["gateway", "auth", "entry", "stock", "trade", "quant", "workflow", "task", "collector"]
 INFRA = ["mysql", "nacos", "kafka", "redis", "sentinel"]
 
 
@@ -97,6 +97,12 @@ def main():
         try:
             j = api("/trade/orders?page=1&size=1", token)
             good(f"GET /trade/orders → resultCode=0, total={j.get('data', {}).get('total')}")
+            j = api("/quant/industries", token)
+            qd = j.get("data") or []
+            if j.get("resultCode") == 0 and qd:
+                good(f"GET /quant/industries → resultCode=0, nodes={len(qd)}")
+            else:
+                bad(f"GET /quant/industries 异常: {str(j)[:200]}")
             j = api("/chain/verify", token)
             v = j.get("data") or {}
             if j.get("resultCode") == 0 and v.get("valid"):
