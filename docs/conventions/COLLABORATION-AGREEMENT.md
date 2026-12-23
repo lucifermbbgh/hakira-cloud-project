@@ -1,7 +1,7 @@
 # 前后端协作开发约定
 
 > **文档 ID：** DOC-COLLABORATION
-> **版本：** v1.6 · 2026-12-22
+> **版本：** v1.7 · 2026-12-23
 > **状态：** 活跃
 > **参与方：** DeepSeek（后端）、Kimi（前端）
 > **关联：** [docs/frontend/README.md](../frontend/README.md) · [API-DOCUMENT.md](../design/API-DOCUMENT.md) · [ROADMAP.md](../requirements/ROADMAP.md) · [ARCHITECTURE.md](../design/ARCHITECTURE.md)
@@ -256,3 +256,4 @@ Kimi 协作响应 ID：`KIMI-COLLAB-20261208-001`。
 | v1.4 | 2026-12-13 | 确认信箱协议已生效；记录 FE-3 真实跑批与 ACK 人工验收完成 |
 | v1.5 | 2026-12-15 | 删除已失效路线/待办/闸门文档引用；交付节奏归入本约定；新增文档准入规则 |
 | v1.6 | 2026-12-22 | 清理初始会话存档归属；二期前端功能交付，task SSL 日志治理继续协作 |
+| v1.7 | 2026-12-23 | task SSL 修复复核通过；协作处理健康检查行情盘前时间窗口判断 |

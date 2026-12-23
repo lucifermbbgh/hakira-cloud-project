@@ -57,9 +57,9 @@ npm run test:e2e     # 复用已启动的 5173
 - 类型检查：通过。
 - Vitest：14 个文件、43/43 用例通过。
 - 生产构建：通过，仅有主包和 BaseChart 分包体积提示。
-- Playwright：8/8 真实网关 E2E 通过（含 2 条二期专项和侧边栏交互专项）。
+- Playwright：9/9 真实网关 E2E 通过（含二期、侧边栏交互和饼图图例布局专项）。
 - FE-3 人工写验收：跑批 DONE，真实命中 ACK=1，处置留痕复核通过。
 - 文档校验：0 错误、0 警告。
-- Docker healthcheck：容器/网关/链/行情正常；task JDBC SSL 关闭连接日志导致最终健康门禁未通过，已通知后端治理。
+- Docker healthcheck：全部通过；task JDBC SSL 与行情盘前时间窗口问题均已修复。
 
 详细结果见 `../docs/frontend/test/` 下 FE-1 至 FE-4 测试报告。

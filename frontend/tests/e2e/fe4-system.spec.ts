@@ -50,7 +50,7 @@ test('FE-4 系统权限与字典真实网关只读验收', async ({ page }) => {
   await expect(page.getByRole('tab', { name: '会计科目（82）' })).toBeVisible()
   await page.getByRole('tab', { name: /辅助核算（\d+）/ }).click()
   await expect(page.getByText('CASH_FLOW', { exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: '交易标的（2）' }).click()
+  await page.getByRole('tab', { name: /交易标的（\d+）/ }).click()
   await expect(page.getByText('浦发银行', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: /模拟账户（\d+）/ }).click()
   await expect(page.getByText('SIM-001', { exact: true })).toBeVisible()

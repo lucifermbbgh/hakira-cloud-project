@@ -1,11 +1,11 @@
 # FE-1 交易工作台 — 测试报告
 
 > **文档 ID：** DOC-FE-1-TRADE-WORKSPACE-TEST-REPORT
-> **版本：** v3.0 · 2026-12-22
+> **版本：** v3.2 · 2026-12-23
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-1 · 一期交易工作台与二期交易域扩展
-> **阶段状态：** ⚠️ 前端功能验收通过；部署健康检查存在 task JDBC SSL 日志阻塞
+> **阶段状态：** ✅ 二期交易前端与部署健康检查全部通过
 > **关联：** [总体设计](../design/FE-1-TRADE-WORKSPACE-DESIGN.md) · [详细设计](../detailed-design/FE-1-TRADE-WORKSPACE-DETAILED-DESIGN.md)
 
 ---
@@ -29,26 +29,27 @@
 - `typecheck`：通过。
 - Vitest：14 个文件、43/43 用例通过。
 - 生产构建：通过，2370 模块，仅主包/BaseChart 体积提示。
-- Playwright：8/8 真实网关 E2E 通过；含 2 条二期专项和 1 条侧边栏排他展开/滚动专项。
+- Playwright：9/9 真实网关 E2E 通过；含 2 条二期专项、侧边栏排他展开/滚动和饼图图例不重叠专项。
 - 自动化业务写操作、下游端口直连、控制台/page error：均为 0。
 - `doc-lint` 与 `git diff --check`：通过。
 
 当前 dev 没有 NEW/PARTIALLY_FILLED 委托，部分成交字段和下单/改单/撤单/撮合/解锁/开户由单测验证；E2E 仅打开并取消写弹窗，不宣称真实写链路已执行。
 
-## 三、部署健康检查阻塞
+## 三、部署健康检查复核（2026-12-23）
 
-最终 `python3 scripts/docker-healthcheck.py` 未通过：8 应用/采集容器和 5 基础设施容器均 running，网关、链校验、行情和 collector 正常，但 task 近 10 分钟有 10 条 Exception。
+### 3.1 task JDBC SSL 阻塞已解除
 
-日志均为 JDBC 连接关闭时的：
+DeepSeek 在 PHASE2-15 / commit `63dd77c0` 为 task JDBC URL 补充 `useSSL=false` 并重建容器。Kimi 独立复跑确认：近 10 分钟应用/采集日志 ERROR/Exception 为 0，网关登录、订单查询、链校验和 collector 调度正常。原 `closing inbound before receiving peer's close_notify` 阻塞已关闭，不再作为当前问题。
 
-```text
-javax.net.ssl.SSLException: closing inbound before receiving peer's close_notify
-  at com.mysql.cj.protocol.a.NativeProtocol.quit
-  at org.springframework.jdbc.datasource.DataSourceUtils.releaseConnection
-  at com.hakira.ledger.task.service.ReconciliationService.runs(ReconciliationService.java:129)
-```
+### 3.2 行情盘前时间窗口已修复
 
-这不是前端请求或业务结果错误，但按项目健康门禁必须治理。已通知 DeepSeek；不通过等待日志离开时间窗规避。
+DeepSeek 已调整健康检查：17:35 采集前按上一已结算交易日，采集后按当天。Kimi 最终复跑全部通过：8 应用/采集容器、5 基础设施容器、近 10 分钟日志、网关、订单、链校验、行情与 collector 均为 OK；行情明确显示 2026-12-22 且符合采集前口径。
+
+前端完整回归再次执行：43/43 单测、构建、9/9 E2E 全部通过。
+
+### 3.3 持仓饼图数据口径复核
+
+SIM-001 返回 10 行，饼图和图例仅使用 8 行正市值数据，159949 与 588000 两条零市值记录被排除。圆心总市值 181,260.70，图例包含名称/市值/占比，扇区与图例复用同一百分比；日期来自 DAILY 数据集最大 dateTo=2026-12-22。全零数组直接显示既有空态，不再绘制等分饼图。截图：`test-results/position-distribution.png`。
 
 ## 四、变更记录
 
@@ -56,3 +57,5 @@ javax.net.ssl.SSLException: closing inbound before receiving peer's close_notify
 |---|---|---|
 | v1.0–v2.0 | 2026-12-12 | 一期交易工作台计划、实现与验收 |
 | v3.0 | 2026-12-22 | 二期功能与 7 条 E2E 通过；记录 task SSL 健康检查阻塞 |
+| v3.1 | 2026-12-23 | task SSL 修复独立复核通过；记录健康检查盘前行情时间窗口问题 |
+| v3.2 | 2026-12-23 | 健康检查全绿；饼图正市值过滤、数字与行情日期验收通过 |
