@@ -4,6 +4,7 @@ import {
   Files,
   Odometer,
   Setting,
+  TrendCharts,
   Warning,
 } from '@element-plus/icons-vue'
 import { computed } from 'vue'
@@ -75,6 +76,10 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         <el-menu-item index="/accounting/budget">预算执行</el-menu-item>
         <el-menu-item index="/accounting/reconciliation-runs">批处理对账</el-menu-item>
       </el-sub-menu>
+      <el-menu-item index="/quant/research">
+        <el-icon><TrendCharts /></el-icon>
+        <template #title>量化研究</template>
+      </el-menu-item>
       <el-sub-menu index="system">
         <template #title>
           <el-icon><Setting /></el-icon>

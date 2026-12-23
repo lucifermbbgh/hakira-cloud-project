@@ -16,6 +16,7 @@
     "typegen:stock": "openapi-typescript http://localhost:9000/docs/stock/v3/api-docs -o src/api/types/stock.ts",
     "typegen:trade": "openapi-typescript http://localhost:9000/docs/trade/v3/api-docs -o src/api/types/trade.ts",
     "typegen:task": "openapi-typescript http://localhost:9000/docs/task/v3/api-docs -o src/api/types/task.ts",
+    "typegen:quant": "openapi-typescript http://localhost:9000/docs/quant/v3/api-docs -o src/api/types/quant.ts",
     "typegen": "npm run typegen:auth && npm run typegen:entry && npm run typegen:stock && npm run typegen:trade && npm run typegen:task",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"

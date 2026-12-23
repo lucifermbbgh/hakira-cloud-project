@@ -21,7 +21,7 @@ npm run dev
 ## 验证命令
 
 ```bash
-npm run typegen      # auth/entry/stock/trade/task
+npm run typegen      # auth/entry/stock/trade/task；quant 文档路由恢复后可运行 typegen:quant
 npm run typecheck
 npm run test:unit
 npm run build
@@ -29,6 +29,15 @@ npm run test:e2e     # 复用已启动的 5173
 ```
 
 首次 E2E 执行 `npx playwright install chromium`。自动化全程只读；`POST /entry/search` 是查询，不属于写操作。
+
+## Docker 部署
+
+```bash
+cd ..
+docker compose up -d --build --no-deps frontend
+```
+
+容器 `hakira_ledger_frontend` 使用 Node 22 构建、Nginx 托管生产文件，映射 `5173:80`，支持 SPA 路由回退。构建参数 `VITE_API_BASE` 默认 `http://localhost:9000`；远程部署应在构建时改为浏览器可访问的网关地址。
 
 ## 页面地图
 
@@ -39,6 +48,7 @@ npm run test:e2e     # 复用已启动的 5173
 | FE-2 | 凭证、账簿、三大报表、CSV/XLSX、模板覆盖与导出记录、预算执行/差异、批处理对账 |
 | FE-3 | 审计看板、规则、命中处置、跑批、日志、凭证追溯 |
 | FE-4 | 用户角色、角色权限、科目/辅助核算/标的/账户字典 |
+| 量化研究 | 行业树/成员、指标目录/单股指标值、TRIGGER/SCORE 规则编辑器、运行看板与逐项明细 |
 
 正式报表模板由后端 `quant-cas-v1` 管理，旧 `/accounting/report-templates` 仅保留重定向，不提供旧行编辑。
 
@@ -55,9 +65,9 @@ npm run test:e2e     # 复用已启动的 5173
 
 - 类型生成：auth/entry/stock/trade/task 全部通过。
 - 类型检查：通过。
-- Vitest：14 个文件、43/43 用例通过。
+- Vitest：15 个文件、47/47 用例通过。
 - 生产构建：通过，仅有主包和 BaseChart 分包体积提示。
-- Playwright：9/9 真实网关 E2E 通过（含二期、侧边栏交互和饼图图例布局专项）。
+- Playwright：10/10 真实网关 E2E 在 Docker Nginx 前端上通过（含量化研究专项）。
 - FE-3 人工写验收：跑批 DONE，真实命中 ACK=1，处置留痕复核通过。
 - 文档校验：0 错误、0 警告。
 - Docker healthcheck：全部通过；task JDBC SSL 与行情盘前时间窗口问题均已修复。

@@ -32,6 +32,8 @@ test('FE-3 审计真实网关只读冒烟', async ({ page }) => {
 
   await page.goto('/audit/dashboard')
   await expect(page).toHaveURL(/\/login\?redirect=/)
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await expect(page).toHaveURL(/\/audit\/dashboard/)
   await expect(page.getByRole('heading', { name: '审计看板' })).toBeVisible()

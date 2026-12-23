@@ -26,6 +26,8 @@ test('FE-2 报表交付、预算与批处理对账只读验收', async ({ page }
     if (!['GET', 'OPTIONS'].includes(request.method()) && !request.url().endsWith('/login') && !readOnlyPost) writes.push(request.url())
   })
   await page.goto('/accounting/reports')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await expect(page.getByRole('heading', { name: '报表中心' })).toBeVisible()
 

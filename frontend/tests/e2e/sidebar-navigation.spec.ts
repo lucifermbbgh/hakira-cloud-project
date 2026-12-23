@@ -6,6 +6,8 @@ test('侧边栏排他展开、独立滚动与子菜单风格一致', async ({ pa
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
   await page.setViewportSize({ width: 1440, height: 520 })
   await page.goto('/login')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await page.getByRole('button', { name: '登 录' }).click()
   await expect(page).toHaveURL(/\/dashboard/)
 

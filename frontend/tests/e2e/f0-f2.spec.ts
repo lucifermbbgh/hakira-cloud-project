@@ -30,6 +30,8 @@ test('F0-F2 真实网关冒烟与认证守卫', async ({ page, request }) => {
   await expect(page).toHaveURL(/\/login\?redirect=/)
   await expect(page.getByRole('heading', { name: '欢迎登录' })).toBeVisible()
 
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await expect(page).toHaveURL(/\/trade\/positions/)
   await expect(page.getByRole('heading', { name: '持仓与 T+1 可卖数量' })).toBeVisible()

@@ -29,6 +29,8 @@ function monitor(page: Page): { writes: string[]; errors: string[]; downstream: 
 test('二期策略、多账户与委托执行只读验收', async ({ page }) => {
   const state = monitor(page)
   await page.goto('/trade/strategies')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await page.goto('/trade/strategies')
   await expect(page.locator('.el-table__body tbody tr')).toHaveCount(7)
@@ -50,7 +52,7 @@ test('二期策略、多账户与委托执行只读验收', async ({ page }) => 
   })
   await page.locator('.el-select-dropdown__item:visible').filter({ hasText: 'SIM-ACCT-02' }).click()
   expect((await accountResponse).status()).toBe(200)
-  await expect(page.getByText('19400', { exact: true })).toBeVisible()
+  await expect(page.getByText('19400', { exact: true }).first()).toBeVisible()
   await expect(page.locator('.el-table__body tbody tr')).toHaveCount(1)
 
   await waitForApi(page, '/trade/orders', () => page.goto('/trade/orders'))
@@ -73,6 +75,8 @@ test('二期策略、多账户与委托执行只读验收', async ({ page }) => 
 test('二期行情、组合、运营与存证只读验收', async ({ page }) => {
   const state = monitor(page)
   await page.goto('/trade/market')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await waitForApi(page, '/market/bars/daily', () => page.goto('/trade/market'))
   await expect(page.getByRole('heading', { name: '行情研究与数据批次' })).toBeVisible()

@@ -176,6 +176,21 @@ services:
       - hakira_ledger_net
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: http://localhost:9000
+    container_name: hakira_ledger_frontend
+    depends_on:
+      - gateway
+    ports:
+      - "5173:80"
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
   collector:
     build:
       context: .

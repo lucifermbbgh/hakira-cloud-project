@@ -1,7 +1,7 @@
 # FE-1 交易工作台 — 详细设计
 
 > **文档 ID：** DOC-FE-1-TRADE-WORKSPACE-DETAILED-DESIGN
-> **版本：** v2.0 · 2026-12-22
+> **版本：** v3.0 · 2026-12-23
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-1 · 一期交易工作台与二期交易域扩展
@@ -18,6 +18,8 @@
 - `api/portfolio.ts`：组合、限额、再平衡、风险评估和告警。
 - `api/chain.ts`：链验证、区块和对账历史。
 - `stores/tradeAccount.ts`：共享账户列表与 selectedAccountId。
+- `api/quant.ts`：行业/指标/规则/运行模型；quant OpenAPI 网关入口暂缺，按真实响应运行时适配。
+- `components/quant/`：QuantCatalog、QuantRuleEditor、QuantRunDashboard；保存/运行需 QUANT_MANAGE，自动化只读。
 
 ## 二、真实契约适配
 

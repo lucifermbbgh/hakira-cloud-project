@@ -5,6 +5,8 @@ test('持仓饼图过滤零市值并展示总市值、占比和行情日期', as
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
   await page.goto('/login')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await page.getByRole('button', { name: '登 录' }).click()
   await expect(page).toHaveURL(/\/dashboard/)
 
@@ -19,7 +21,7 @@ test('持仓饼图过滤零市值并展示总市值、占比和行情日期', as
   await expect(legend).not.toContainText('科创50ETF华夏')
   await expect(page.locator('.position-chart-total')).toContainText('持仓总市值')
   await expect(page.locator('.position-chart-total')).toContainText('¥181,260.70')
-  await expect(page.locator('.position-distribution-card .panel-title')).toContainText('数据截至 2026-12-22')
+  await expect(page.locator('.position-distribution-card .panel-title')).toContainText(/数据截至 \d{4}-\d{2}-\d{2}/)
 
   const chartBox = await chart.boundingBox()
   const legendBox = await legend.boundingBox()

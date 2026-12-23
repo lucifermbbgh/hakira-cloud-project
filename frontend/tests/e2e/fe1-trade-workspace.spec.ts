@@ -25,6 +25,8 @@ test('FE-1 交易工作台真实网关只读验收', async ({ page }) => {
     if (!['GET', 'OPTIONS'].includes(request.method()) && !request.url().endsWith('/login')) writes.push(request.url())
   })
   await page.goto('/dashboard')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   const account = await waitForApi(page, '/trade/account', () => page.reload())
   const rawAccount = await account.text()

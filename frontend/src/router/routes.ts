@@ -166,6 +166,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '批处理对账', menuPath: '/accounting/reconciliation-runs' },
       },
       {
+        path: 'quant/research',
+        name: 'QuantResearch',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '量化研究工作台', menuPath: '/quant/research' },
+      },
+      {
         path: 'system',
         redirect: { name: 'SystemUsers' },
       },

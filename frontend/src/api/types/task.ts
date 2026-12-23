@@ -57,19 +57,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         ResultMapStringObject: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: {
                 [key: string]: Record<string, never>;
             };
         };
         ResultListMapStringObject: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 业务返回码：0=成功，1=业务失败，-1=系统异常
+             * @example 0
+             */
             resultCode?: number;
+            /**
+             * @description 业务错误码（失败时有值，如 1000/1001）
+             * @example 1000
+             */
             errorCode?: string;
+            /**
+             * @description 错误信息（失败时有值）
+             * @example 业务处理失败：adjust 只支持 none/qfq/hfq
+             */
             errorInfo?: string;
+            /** @description 业务数据（成功时为接口声明的数据类型） */
             data?: {
                 [key: string]: Record<string, never>;
             }[];
