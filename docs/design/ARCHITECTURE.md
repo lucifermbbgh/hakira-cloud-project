@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.21 · 2026-12-23
+> **版本：** v1.22 · 2026-12-23
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -300,6 +300,7 @@ gateway 校验 JWT → 放行/401
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0：TRADE_ORDER/ACCOUNT/STRATEGY 权限 + trade_ops_log + ops API（待验收） | [设计](phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DETAILED-DESIGN.md) |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0：task URL 补 useSSL=false（待验收） | [设计](phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DETAILED-DESIGN.md) |
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0：8 只样例持仓，权重 29.12%→3.50%；healthcheck 17:35 前按上一已结算交易日（待验收） | [设计](phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DETAILED-DESIGN.md) |
+| PHASE2-17 | Docker Compose 单项目统一 | ✅ v1.0：根 compose include infra，hakira-cloud-project 13 容器（待验收） | [设计](phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DESIGN.md) · [详设](../detailed-design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DETAILED-DESIGN.md) |
 
 各阶段验收勾选见阶段三件套与测试报告。
 
@@ -496,7 +497,7 @@ journal_entry / 对账 / 审计
 
 ### 7.3 部署方式
 
-- 基础设施：`file/docker-compose-infra.yml`（Docker Compose）
+- 基础设施：`file/docker-compose-infra.yml`（由根 `docker-compose.yml` include 并入同一 hakira-cloud-project，PHASE2-17）
 - 应用服务：根目录 `docker-compose.yml` + `docker/Dockerfile.app`，先 `mvn clean package -DskipTests` 再 `docker compose up -d --build`（**必须 clean**，避免增量 fat jar 的 Tomcat 嵌套类残留）
 - 本地开发仍可 `java -jar` 启动；容器与本地共用 `hakira_ledger_net` 网络
 - 服务不设 context-path，由 gateway 统一路由
@@ -553,3 +554,4 @@ hakira-cloud-project/
 | v1.19 | 2026-12-22 | PHASE2-14 交易操作 RBAC + 可观测性（trade_ops_log、ops 接口、3 权限码）完成 |
 | v1.20 | 2026-12-22 | PHASE2-15 task JDBC SSL 连接关闭异常修复（useSSL=false，健康检查恢复全绿） |
 | v1.21 | 2026-12-23 | PHASE2-16 SIM-001 多品类样例持仓 + trade_instrument 补 6 只 + healthcheck 盘前判定 |
+| v1.22 | 2026-12-23 | PHASE2-17 Docker Compose 单项目统一（root include infra，13 容器） |

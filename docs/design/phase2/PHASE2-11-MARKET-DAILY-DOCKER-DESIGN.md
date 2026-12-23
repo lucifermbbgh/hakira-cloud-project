@@ -97,7 +97,7 @@ docker compose up -d --force-recreate gateway
 
 ## 七、部署规范化补充（v1.1）
 
-- **Compose 项目命名**：`docker compose ls` 显示两个 project：`file`（来自 `file/docker-compose-infra.yml`，5 个基础设施容器）与 `hakira-cloud-project`（根 `docker-compose.yml`，7 应用 + collector）。Docker Desktop 的 “file” 是 **Compose 项目分组**（不是容器，也不是额外的文件服务）；CLI `docker ps -a` 里看到的是 hakira_ledger_mysql/nacos/kafka/redis/sentinel。重命名 project 会重建容器，本次不动；后续维护窗口可给两个 compose 加 `name:` 统一命名。
+- **Compose 项目命名**：`docker compose ls` 显示两个 project：`file`（来自 `file/docker-compose-infra.yml`，5 个基础设施容器）与 `hakira-cloud-project`（根 `docker-compose.yml`，7 应用 + collector）。Docker Desktop 的 “file” 是 **Compose 项目分组**（不是容器，也不是额外的文件服务）；CLI `docker ps -a` 里看到的是 hakira_ledger_mysql/nacos/kafka/redis/sentinel。重命名 project 会重建容器，本次不动；后续维护窗口可给两个 compose 加 `name:` 统一命名。 **PHASE2-17 已统一：根 compose include infra，hakira-cloud-project running(13)，`file` 组消失。**
 - **一键健康检查** `scripts/docker-healthcheck.py`（只读，退出码 0/1）：容器运行状态（8 应用/采集 + 5 基础设施）、近 10 分钟日志 ERROR/Exception 计数、gateway 登录、/trade/orders、/chain/verify、交易日历 vs 510300 最新日线、collector 下一调度时间。
 - **AI 运维约束**（写入 `AGENTS.md`）：每次服务/配置变更后必须运行健康检查；任何容器 Restarting 或日志持续 ERROR 必须定位首因（不得视为“只是刷屏”）；健康检查失败前不得宣称完成。
 - **补修 Nacos 403 登录循环**：健康检查暴露 auth/entry/stock 近 10 分钟 ERROR 240/120/120 条，`naming.security HttpLoginProcessor login failed 403` 每 5s 一次。原因：这三个服务的 yml 有 `username: ${hakira.nacos.username}` / `password: ${hakira.nacos.password}` 占位符，而 Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）且 compose 未提供值 → 客户端仍尝试登录被拒。处置：compose 给 auth/entry/stock 注入 `HAKIRA_NACOS_USERNAME: ""`、`HAKIRA_NACOS_PASSWORD: ""`（空 → 客户端跳过 login），重建后近 25s ERROR=0，健康检查通过。

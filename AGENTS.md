@@ -54,7 +54,7 @@
 
 ## 运维与可观测性（PHASE2-11 起，必须遵守）
 
-- 服务用 Docker Compose 运行：`docker-compose.yml`（7 应用 + collector）、`file/docker-compose-infra.yml`（MySQL/Nacos/Kafka/Redis/Sentinel）。Docker Desktop 的 **file** 分组是 infra compose 的 project 名（来自 file/ 目录），**不是容器**；`docker compose ls` 可核对。
+- 服务用 Docker Compose 运行：根 `docker-compose.yml`（`name: hakira-cloud-project`，`include: file/docker-compose-infra.yml`）是一个 project，共 **13** 容器（7 应用 + collector + MySQL/Nacos/Kafka/Redis/Sentinel）。统一用根目录 `docker compose ...`（ps/logs/up/down/build）；`docker compose ls` 应只显示 `hakira-cloud-project running(13)`（另有无关的 mba-kb）。**不要**单独 `docker compose -f file/docker-compose-infra.yml up`。网络 `hakira_ledger_net` 是 external、MySQL 卷 `hakira_ledger_mysql_data` 固定名。若单独重建 Nacos（无卷，IP 会变），Nacos 就绪后必须 `docker compose up -d --force-recreate --no-deps gateway auth entry stock trade workflow task` 刷新 JVM DNS 缓存，否则 9848 connection refused；迁移时可用 `COLLECT_ON_START=0` 临时防盘中采集。
 - 任何影响服务/配置的改动后，必须运行 `python3 scripts/docker-healthcheck.py`（只读，退出码 0=通过）：容器状态、近 10 分钟 ERROR 日志、gateway 登录与关键接口、行情新鲜度、collector 调度；**健康检查不通过或容器 Restarting 时不得宣称完成**。
 - 日志中持续出现的 ERROR/Exception 必须查根因，**不得视为「只是刷屏」**。常用：`docker logs --since 5m hakira_ledger_<svc> | grep -E "(^| )ERROR|Exception:|Caused by:"`。
 - 配置坑：task 的 `HAKIRA_DB_URL` 必须与其他服务一样带 `useSSL=false`（否则 Connector/J 8 走 TLS，每次 `JdbcTemplate` 关连接会报 `SSLException: closing inbound before receiving peer's close_notify`，健康检查失败；PHASE2-15）；Nacos host 用 `nacos:8848`（别名，不能用带下划线的容器名）；gateway 静态路由走 `HAKIRA_GATEWAY_URI_*`；gateway/task 的 Nacos 地址用 `SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR` 等环境变量；auth/entry/stock 的 `${hakira.nacos.username}` 占位符要注入空串（Nacos 鉴权关闭时不要传用户名）；trade 需 `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`。

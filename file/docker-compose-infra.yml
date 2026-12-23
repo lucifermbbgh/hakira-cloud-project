@@ -3,6 +3,8 @@
 # MySQL (账本专用) + Nacos (注册中心/配置中心，内置存储)
 # ============================================================
 
+name: hakira-cloud-project
+
 services:
   # ==================== MySQL ====================
   hakira_ledger_mysql:
@@ -109,6 +111,7 @@ services:
 networks:
   hakira_ledger_net:
     name: hakira_ledger_net
+    external: true   # 统一项目后由宿主机共享（原 file 项目创建）；不随 down 删除
 
 volumes:
   hakira_ledger_mysql_data:

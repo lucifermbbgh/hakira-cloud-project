@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.20 · 2026-12-23
+> **版本：** v4.21 · 2026-12-23
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -104,6 +104,7 @@ docs/
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0 已修复并复测（待验收） | [设计](design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) |
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) |
+| PHASE2-17 | Docker Compose 单项目统一 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DESIGN.md) |
 
 ---
 
@@ -143,6 +144,7 @@ docs/
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [详细设计](detailed-design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DETAILED-DESIGN.md) |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [详细设计](detailed-design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DETAILED-DESIGN.md) |
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [详细设计](detailed-design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DETAILED-DESIGN.md) |
+| PHASE2-17 | Docker Compose 单项目统一 | [详细设计](detailed-design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DETAILED-DESIGN.md) |
 
 ---
 
@@ -182,6 +184,7 @@ docs/
 | PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [测试报告](test/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-TEST-REPORT.md)（待验收） |
 | PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [测试报告](test/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-TEST-REPORT.md)（待验收） |
 | PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [测试报告](test/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-TEST-REPORT.md)（待验收） |
+| PHASE2-17 | Docker Compose 单项目统一 | [测试报告](test/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-TEST-REPORT.md)（待验收） |
 
 ---
 
@@ -299,3 +302,4 @@ docs/
 | v4.19 | 2026-12-23 | task SSL 修复复核通过；记录健康检查行情盘前时间窗口问题 |
 | v4.18 | 2026-12-22 | PHASE2-15 task JDBC SSL 连接关闭异常修复（useSSL=false）；健康检查恢复全绿 |
 | v4.20 | 2026-12-23 | PHASE2-16 SIM-001 多品类样例持仓（8 只）+ trade_instrument 补 6 只 + healthcheck 17:35 采集前判定修正 |
+| v4.21 | 2026-12-23 | PHASE2-17 Docker Compose 单项目统一（根 compose include infra，hakira-cloud-project 13 容器） |

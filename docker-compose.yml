@@ -1,6 +1,12 @@
-# 应用服务 Docker Compose（依赖 file/docker-compose-infra.yml 创建的网络）
+# 统一 Docker Compose 项目 hakira-cloud-project（应用 + 基础设施，2026-12-23 PHASE2-17）
+# 基础设施在 file/docker-compose-infra.yml，通过 include 并入同一 project；不再有第二个 file 组。
 # 使用前先执行：mvn -DskipTests package
 # 启动：docker compose up -d --build
+name: hakira-cloud-project
+
+include:
+  - file/docker-compose-infra.yml
+
 services:
   gateway:
     build:
@@ -166,7 +172,7 @@ services:
       MARKET_DB_USER: root
       MARKET_DB_PASSWORD: root
       COLLECT_TIME: "17:35"
-      COLLECT_ON_START: "1"
+      COLLECT_ON_START: "${COLLECT_ON_START:-1}"
     networks:
       - hakira_ledger_net
     restart: unless-stopped

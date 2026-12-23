@@ -84,7 +84,7 @@
 
 ## 六、补记（v1.1）：部署规范化与健康检查
 
-- `docker compose ls`：`file` running(5)（`file/docker-compose-infra.yml`）与 `hakira-cloud-project` running(8)（`docker-compose.yml`）——Docker Desktop 的 “file” 分组就是基础设施 compose 的 project 名，不是容器；
+- `docker compose ls`：`file` running(5)（`file/docker-compose-infra.yml`）与 `hakira-cloud-project` running(8)（`docker-compose.yml`）——Docker Desktop 的 “file” 分组就是基础设施 compose 的 project 名，不是容器；（PHASE2-17 已统一为 hakira-cloud-project running(13)）
 - 新增 `scripts/docker-healthcheck.py`（只读）：首跑发现 `auth/entry/stock` 近 10 分钟 ERROR 240/120/120 条（Nacos `HttpLoginProcessor login failed 403`，每 5s）→ 原因：`${hakira.nacos.username}` 占位符 + NACOS_AUTH_ENABLE=false → compose 对这三个服务注入空 `HAKIRA_NACOS_USERNAME`/`HAKIRA_NACOS_PASSWORD` → 重建 → 近 25s ERROR 0；
 - healthcheck 初版用宽泛 “Exception” 匹配，把 INFO 行类名（ExceptionTranslationFilter 等）误计 → 已改为 `(^|\s)ERROR(\s|$)|FATAL|Exception:|Caused by:`；
 - 最终健康检查：8/8 应用+采集容器 running、5/5 基础设施 running、近 10 分钟 ERROR 0、login OK、/trade/orders total=140、/chain/verify valid=true（block 9 / record 296 / 136 凭证）、行情最新 12-22、collector next run 2026-12-23T17:35；
