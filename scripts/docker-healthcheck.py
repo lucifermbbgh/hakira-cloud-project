@@ -123,7 +123,9 @@ def main():
                 bars = api(f"/market/bars/daily?code=510300&start={latest_expected}&end={today}", token).get("data") or {}
                 items = bars.get("items") or []
                 latest_bar = items[-1]["tradeDate"] if items else None
-                if latest_bar == latest_expected:
+                if pre_collect and latest_bar == today:
+                    good(f"行情最新交易日 {latest_bar}（今日日线已提前到位，尚未到 17:35 定时采集）")
+                elif latest_bar == latest_expected:
                     note = "；今日 17:35 采集前，按上一已结算交易日" if pre_collect else ""
                     good(f"行情最新交易日 {latest_bar}（510300 与交易日历一致{note}）")
                 else:
