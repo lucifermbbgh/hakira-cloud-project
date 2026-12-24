@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.24 · 2026-12-23
+> **版本：** v4.25 · 2026-12-24
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -88,25 +88,26 @@ docs/
 | PHASE1-14 | 存货计价 | ✅ | [设计](design/phase1/PHASE1-14-INVENTORY-DESIGN.md) |
 | PHASE1-15 | 预算管理 | ✅ 分页完成 | [设计](design/phase1/PHASE1-15-BUDGET-DESIGN.md) |
 | PHASE1-16 | 审计合规 | ✅ | [设计](design/phase1/PHASE1-16-AUDIT-DESIGN.md) |
-| PHASE2-01 | 交易模拟器 | ✅ 真实行情/限价/部分成交完成（待验收） | [设计](design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
+| PHASE2-01 | 交易模拟器 | ✅ 真实行情/限价/部分成交完成（已验收） | [设计](design/phase2/PHASE2-01-TRADE-SIMULATOR-DESIGN.md) |
 | PHASE2-02 | 交易记账适配 | ✅ | [设计](design/phase2/PHASE2-02-TRADE-BOOKING-DESIGN.md) |
 | PHASE2-03 | 审计规则 | ✅ | [设计](design/phase2/PHASE2-03-AUDIT-RULES-DESIGN.md) |
-| PHASE2-04 | 事件化 | ✅ outbox + Kafka + entry 幂等消费（待验收） | [设计](design/phase2/PHASE2-04-EVENTING-DESIGN.md) |
-| PHASE2-05 | 行情数据采集 | 🚧 开发/测试项全部完成（标的/日历/日线/复权/分钟/指数/每日调度），待验收 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
-| PHASE2-06 | 组合与风控 | ✅ 组合/仓位/限额/止损/告警（待验收） | [设计](design/phase2/PHASE2-06-PORTFOLIO-RISK-DESIGN.md) |
-| PHASE2-07 | 区块链存证 | ✅ v1.0 哈希账本 + Merkle 锚定（待验收） | [设计](design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md) |
-| PHASE2-08 | 信号与策略回测 | ✅ v1.0：3 策略真实行情回测（待验收） | [设计](design/phase2/PHASE2-08-SIGNAL-BACKTEST-DESIGN.md) |
-| PHASE2-09 | 模拟盘执行闭环 | ✅ v1.0：策略→风控试算→入账→对账→存证（待验收） | [设计](design/phase2/PHASE2-09-PAPER-EXECUTION-DESIGN.md) |
-| PHASE2-10 | 委托管理（订单生命周期） | ✅ v1.0：下单/撤单/按日撮合 + 期间快照版本化（待验收） | [设计](design/phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) |
-| PHASE2-11 | 行情每日采集与 Docker 部署 | ✅ v1.0：行情补到 12-22、collector 容器、7 服务 Docker 化（待验收） | [设计](design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md) |
-| PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md) |
-| PHASE2-13 | 策略运行结果持久化与查询 API | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-13-STRATEGY-RESULT-API-DESIGN.md) |
-| PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0 已完成（待验收） | [设计](design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) |
-| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0 已修复并复测（待验收） | [设计](design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) |
-| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) |
-| PHASE2-17 | Docker Compose 单项目统一 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DESIGN.md) |
-| PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | ✅ v1.0 后端已完成（可视化 UI 待接入；待验收） | [设计](design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) |
-| PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0 已完成并验证（待验收） | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
+| PHASE2-04 | 事件化 | ✅ outbox + Kafka + entry 幂等消费（已验收） | [设计](design/phase2/PHASE2-04-EVENTING-DESIGN.md) |
+| PHASE2-05 | 行情数据采集 | ✅ 开发/测试项全部完成（标的/日历/日线/复权/分钟/指数/每日调度），已验收 | [设计](design/phase2/PHASE2-05-MARKET-DATA-DESIGN.md) |
+| PHASE2-06 | 组合与风控 | ✅ 组合/仓位/限额/止损/告警（已验收） | [设计](design/phase2/PHASE2-06-PORTFOLIO-RISK-DESIGN.md) |
+| PHASE2-07 | 区块链存证 | ✅ v1.0 哈希账本 + Merkle 锚定（已验收） | [设计](design/phase2/PHASE2-07-BLOCKCHAIN-DESIGN.md) |
+| PHASE2-08 | 信号与策略回测 | ✅ v1.0：3 策略真实行情回测（已验收） | [设计](design/phase2/PHASE2-08-SIGNAL-BACKTEST-DESIGN.md) |
+| PHASE2-09 | 模拟盘执行闭环 | ✅ v1.0：策略→风控试算→入账→对账→存证（已验收） | [设计](design/phase2/PHASE2-09-PAPER-EXECUTION-DESIGN.md) |
+| PHASE2-10 | 委托管理（订单生命周期） | ✅ v1.0：下单/撤单/按日撮合 + 期间快照版本化（已验收） | [设计](design/phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | ✅ v1.0：行情补到 12-22、collector 容器、7 服务 Docker 化（已验收） | [设计](design/phase2/PHASE2-11-MARKET-DAILY-DOCKER-DESIGN.md) |
+| PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | ✅ v1.0 已完成（已验收） | [设计](design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md) |
+| PHASE2-13 | 策略运行结果持久化与查询 API | ✅ v1.0 已完成（已验收） | [设计](design/phase2/PHASE2-13-STRATEGY-RESULT-API-DESIGN.md) |
+| PHASE2-14 | 交易操作权限（RBAC）与可观测性 | ✅ v1.0 已完成（已验收） | [设计](design/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-DESIGN.md) |
+| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | ✅ v1.0 已修复并复测（已验收） | [设计](design/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-DESIGN.md) |
+| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | ✅ v1.0 已完成并验证（已验收） | [设计](design/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-DESIGN.md) |
+| PHASE2-17 | Docker Compose 单项目统一 | ✅ v1.0 已完成并验证（已验收） | [设计](design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DESIGN.md) |
+| PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | ✅ v1.0 后端已完成（后端 + 量化研究/决策复盘前端已验收） | [设计](design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) |
+| PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0 已完成并验证（已验收） | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
+| PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
 
 ---
 
@@ -149,6 +150,7 @@ docs/
 | PHASE2-17 | Docker Compose 单项目统一 | [详细设计](detailed-design/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-DETAILED-DESIGN.md) |
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [详细设计](detailed-design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DETAILED-DESIGN.md) |
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | [详细设计](detailed-design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DETAILED-DESIGN.md) |
+| PHASE2-20 | 二期验收与收口 | [详细设计](detailed-design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DETAILED-DESIGN.md) |
 
 ---
 
@@ -176,21 +178,22 @@ docs/
 | PHASE2-02 | 交易记账适配 | [测试报告](test/phase2/PHASE2-02-TRADE-BOOKING-TEST-REPORT.md) |
 | PHASE2-03 | 审计规则 | [测试报告](test/phase2/PHASE2-03-AUDIT-RULES-TEST-REPORT.md) |
 | PHASE2-04 | 事件化 | [测试报告](test/phase2/PHASE2-04-EVENTING-TEST-REPORT.md) |
-| PHASE2-05 | 行情数据采集 | [测试报告](test/phase2/PHASE2-05-MARKET-DATA-TEST-REPORT.md)（待验收） |
-| PHASE2-06 | 组合与风控 | [测试报告](test/phase2/PHASE2-06-PORTFOLIO-RISK-TEST-REPORT.md)（待验收） |
-| PHASE2-07 | 区块链存证 | [测试报告](test/phase2/PHASE2-07-BLOCKCHAIN-TEST-REPORT.md)（待验收） |
-| PHASE2-08 | 信号与策略回测 | [测试报告](test/phase2/PHASE2-08-SIGNAL-BACKTEST-TEST-REPORT.md)（待验收） |
-| PHASE2-09 | 模拟盘执行闭环 | [测试报告](test/phase2/PHASE2-09-PAPER-EXECUTION-TEST-REPORT.md)（待验收） |
-| PHASE2-10 | 委托管理（订单生命周期） | [测试报告](test/phase2/PHASE2-10-ORDER-MANAGEMENT-TEST-REPORT.md)（待验收） |
-| PHASE2-11 | 行情每日采集与 Docker 部署 | [测试报告](test/phase2/PHASE2-11-MARKET-DAILY-DOCKER-TEST-REPORT.md)（待验收） |
-| PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | [测试报告](test/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-TEST-REPORT.md)（待验收） |
-| PHASE2-13 | 策略运行结果持久化与查询 API | [测试报告](test/phase2/PHASE2-13-STRATEGY-RESULT-API-TEST-REPORT.md)（待验收） |
-| PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [测试报告](test/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-TEST-REPORT.md)（待验收） |
-| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [测试报告](test/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-TEST-REPORT.md)（待验收） |
-| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [测试报告](test/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-TEST-REPORT.md)（待验收） |
-| PHASE2-17 | Docker Compose 单项目统一 | [测试报告](test/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-TEST-REPORT.md)（待验收） |
-| PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [测试报告](test/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-TEST-REPORT.md)（待验收） |
-| PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（待验收） |
+| PHASE2-05 | 行情数据采集 | [测试报告](test/phase2/PHASE2-05-MARKET-DATA-TEST-REPORT.md)（已验收） |
+| PHASE2-06 | 组合与风控 | [测试报告](test/phase2/PHASE2-06-PORTFOLIO-RISK-TEST-REPORT.md)（已验收） |
+| PHASE2-07 | 区块链存证 | [测试报告](test/phase2/PHASE2-07-BLOCKCHAIN-TEST-REPORT.md)（已验收） |
+| PHASE2-08 | 信号与策略回测 | [测试报告](test/phase2/PHASE2-08-SIGNAL-BACKTEST-TEST-REPORT.md)（已验收） |
+| PHASE2-09 | 模拟盘执行闭环 | [测试报告](test/phase2/PHASE2-09-PAPER-EXECUTION-TEST-REPORT.md)（已验收） |
+| PHASE2-10 | 委托管理（订单生命周期） | [测试报告](test/phase2/PHASE2-10-ORDER-MANAGEMENT-TEST-REPORT.md)（已验收） |
+| PHASE2-11 | 行情每日采集与 Docker 部署 | [测试报告](test/phase2/PHASE2-11-MARKET-DAILY-DOCKER-TEST-REPORT.md)（已验收） |
+| PHASE2-12 | 交易执行语义补全（T+1/部分成交/多账户分账） | [测试报告](test/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-TEST-REPORT.md)（已验收） |
+| PHASE2-13 | 策略运行结果持久化与查询 API | [测试报告](test/phase2/PHASE2-13-STRATEGY-RESULT-API-TEST-REPORT.md)（已验收） |
+| PHASE2-14 | 交易操作权限（RBAC）与可观测性 | [测试报告](test/phase2/PHASE2-14-TRADE-RBAC-OBSERVABILITY-TEST-REPORT.md)（已验收） |
+| PHASE2-15 | task JDBC SSL 连接关闭异常修复 | [测试报告](test/phase2/PHASE2-15-TASK-JDBC-SSL-FIX-TEST-REPORT.md)（已验收） |
+| PHASE2-16 | SIM-001 多品类持仓样例与 healthcheck 盘前判定 | [测试报告](test/phase2/PHASE2-16-SIM001-DIVERSIFIED-PORTFOLIO-TEST-REPORT.md)（已验收） |
+| PHASE2-17 | Docker Compose 单项目统一 | [测试报告](test/phase2/PHASE2-17-COMPOSE-SINGLE-PROJECT-TEST-REPORT.md)（已验收） |
+| PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [测试报告](test/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-TEST-REPORT.md)（已验收） |
+| PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（已验收） |
+| PHASE2-20 | 二期验收与收口 | [测试报告](test/phase2/PHASE2-20-PHASE2-ACCEPTANCE-TEST-REPORT.md)（✅ 验收通过） |
 
 ---
 
@@ -312,3 +315,4 @@ docs/
 | v4.22 | 2026-12-23 | PHASE2-18 量化研究域：申万2021医药二级 79 股、9 指标、TRIGGER/SCORE 规则、/quant/** 12 接口、quant 服务（14 容器） |
 | v4.23 | 2026-12-23 | PHASE2-19 量化决策记录与 T+1 复盘设计三件套（设计完成，待开发） |
 | v4.24 | 2026-12-23 | PHASE2-19 已实现并测试：决策卡/confirm/preview/review/stats，真实 T+1 联调净 +74.30 元 |
+| v4.25 | 2026-12-24 | PHASE2-20 二期验收与收口：PHASE2-01–19 全部已验收，二期 v1.0 完成；新增验收三件套与三期候选 |
