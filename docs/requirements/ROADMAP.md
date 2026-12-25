@@ -71,3 +71,5 @@ PHASE2-20（二期收口）
 ~~~
 
 > 第三期仅为候选评估，尚未立项；不代表已承诺范围。详见 [PHASE2-20 设计 §六](../design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md)。
+
+> 三期启动交接（新对话先读；未立项）：[THIRD-PHASE-HANDOFF-2026-12-25.md](THIRD-PHASE-HANDOFF-2026-12-25.md)。

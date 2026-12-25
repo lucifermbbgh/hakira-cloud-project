@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.25 · 2026-12-24
+> **版本：** v4.26 · 2026-12-25
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -15,6 +15,7 @@
 | 1 | [../README.md](../README.md) | 项目定位与模块总览 |
 | 2 | [conventions/](conventions/) | 先看规则：命名、编号、目录、文档规范 |
 | 3 | [requirements/ROADMAP.md](requirements/ROADMAP.md) | 唯一阶段顺序/依赖图 |
+| 3b | [requirements/THIRD-PHASE-HANDOFF-2026-12-25.md](requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) | 三期新对话先读（不是阶段文档） |
 | 4 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) · [design/API-DOCUMENT.md](design/API-DOCUMENT.md) | 总体设计（含长期设计/遗留）与接口契约 |
 | 5 | [detailed-design/](detailed-design/) · [test/](test/) | 按阶段查阅详细设计与测试 |
 
@@ -26,6 +27,8 @@
 docs/
 ├── INDEX.md                      本索引
 ├── requirements/                 路线（1）
+│   ├── ROADMAP.md                唯一阶段顺序图与系统依赖图
+│   └── THIRD-PHASE-HANDOFF-2026-12-25.md  三期启动交接（新对话先读）
 │   └── ROADMAP.md                唯一阶段顺序图与系统依赖图
 ├── design/                       总体设计（21）
 │   ├── ARCHITECTURE.md
@@ -54,6 +57,7 @@ docs/
 | 文档 | 用途 | 状态 |
 |------|------|------|
 | [ROADMAP.md](requirements/ROADMAP.md) | 唯一阶段顺序图与系统依赖图（不含进度/设计/排期） | 活跃 |
+| [THIRD-PHASE-HANDOFF-2026-12-25.md](requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) | **三期新对话先读**：验收基线/三期 A-B 边界/工作包/已知坑位/命令 | 交接（三期立项后退役） |
 
 > 设计、进度、验收、长期设计、跨阶段遗留分别在阶段设计/测试与 [ARCHITECTURE.md](design/ARCHITECTURE.md)；前后端协作与交付节奏在 [COLLABORATION-AGREEMENT.md](conventions/COLLABORATION-AGREEMENT.md)。
 
@@ -316,3 +320,4 @@ docs/
 | v4.23 | 2026-12-23 | PHASE2-19 量化决策记录与 T+1 复盘设计三件套（设计完成，待开发） |
 | v4.24 | 2026-12-23 | PHASE2-19 已实现并测试：决策卡/confirm/preview/review/stats，真实 T+1 联调净 +74.30 元 |
 | v4.25 | 2026-12-24 | PHASE2-20 二期验收与收口：PHASE2-01–19 全部已验收，二期 v1.0 完成；新增验收三件套与三期候选 |
+| v4.26 | 2026-12-25 | 新增三期启动交接文档（先读；三期 A/B 建议与工作包/坑位） |
