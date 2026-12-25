@@ -1,0 +1,200 @@
+# FE-5 三期 A 量化执行闭环前端 — 详细设计
+
+> **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
+> **版本：** v1.0 · 2026-12-25
+> **状态：** 活跃
+> **维护人：** Kimi
+> **阶段：** FE-5 · 三期 A 量化执行闭环前端
+> **阶段状态：** 📝 设计中（仅总体设计与详细设计，实现待批准）
+> **关联：** [总体设计](../design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)
+
+---
+
+## 一、当前交付边界
+
+本轮只确定前端实现方案，不修改 `frontend/`、不生成类型、不调用写接口、不新增测试报告。下列文件是后续实现的影响面，不代表本轮已变更。
+
+| 预计文件 | 后续职责 |
+|---|---|
+| `frontend/src/api/trade.ts` | 新执行字段、创建/执行请求与响应模型、legacy 空值兼容 |
+| `frontend/src/api/market.ts` | 复用统一 request 增加 `/market/calendar` 查询和下一交易日读取 |
+| `frontend/src/api/portfolio.ts` | 复用组合列表类型；必要时补必填过滤参数，但不虚构新接口 |
+| `frontend/src/views/trade/TradeOrdersView.vue` | NEXT_OPEN 建单、组合/日历、列表详情、执行结果 |
+| `frontend/src/components/quant/QuantDecisionReview.vue` | 决策预览使用真实下一交易日 |
+| `frontend/tests/unit/`、`frontend/tests/e2e/` | 参数与适配单测、真实网关只读回归 |
+| A2–A5 对应页面 | 待独立契约批准后另行补充详设，不在 A1 预先实现 |
+
+后端 API 实现后运行 `npm run typegen`；`src/api/types/trade.ts` 只由生成器更新。
+
+## 二、运行时模型与请求设计
+
+### 2.1 委托模型
+
+在 `TradeOrder` 增加可空/可缺省兼容字段：
+
+```text
+executionPolicy?: 'NEXT_OPEN' | string
+signalDate?: string
+```
+
+`OrderCreatePayload` 在保留 legacy API 兼容的同时，为页面正式表单提供严格约束：
+
+```text
+executionPolicy = 'NEXT_OPEN'
+signalDate      = yyyy-MM-dd（必填）
+portfolioId     = 当前账户的 ACTIVE 组合（必填）
+tif             = 'DAY'
+tradeDate       = 常规建单省略，由后端计算
+orderType       = 'MARKET' | 'LIMIT'
+price           = LIMIT 必填，MARKET 省略
+```
+
+- `accountId/code/side/qty` 和可选 `strategy` 沿用现契约；A1 不新增 `source` 或 `decisionId` 字段。
+- 页面正式表单不发送空 executionPolicy；API 模型仍允许旧调用方使用 legacy，避免把后端兼容误改为全面禁止。
+- `TradeOrderQuery.executionPolicy` 仅在后端明确实现过滤后添加并接入查询；否则只做字段展示。
+- `PATCH` 的 `OrderEditPayload` 仍只有 price/qty，前端不提供信号日、执行口径、执行日编辑。
+
+### 2.2 执行结果模型
+
+将 `executeTradeOrders` 的 unknown 返回值按真实 OpenAPI/响应适配为：
+
+```text
+scanned / filled / rejected / skipped / expired
+counts（以实际响应为准）
+filled[]     → orderId、fillId、qty、price、amount、fees、status 等实际字段
+rejected[]   → orderId、reason
+skipped[]    → orderId、reason
+expired[]    → orderId、code、side、qty、reason
+```
+
+字段名以 typegen 和真实响应为准，不在适配层猜测或重命名业务含义。执行结果用于当前弹窗内的结构化汇总与列表，不持久化到前端存储。
+
+### 2.3 错误边界
+
+- 继续由统一 request 解包 Result 和处理 401；`errorCode=1000`、权限不足和风控拒绝通过 `getErrorMessage` 展示。
+- 不在前端把业务失败当成功 toast，不在失败后清空已输入表单。
+- 日历和组合属于建单前置数据：请求失败或为空时禁用正式委托提交，并提供重试；不以 legacy 作为降级方案。
+
+## 三、交易日历适配
+
+`market.ts` 新增薄封装：
+
+```text
+getMarketCalendar({ start, end }): Promise<MarketCalendarItem[]>
+```
+
+通过统一 request 调用 `GET /market/calendar`，直接使用生成类型 `MarketCalendarItem`，字段包括 `tradeDate/prevTradeDate/nextTradeDate/isOpen`。
+
+共用“读取下一交易日”逻辑：
+
+1. 以 signalDate 为 start，向后查询有限窗口；窗口只限制查询范围，不用工作日规则自行推算。
+2. 找到 `tradeDate === signalDate && isOpen === 1` 的真实日历项，读取其 `nextTradeDate`；必要时校验返回项中的下一开市日。
+3. 无该日、非交易日、日历缺失或无 nextTradeDate 时返回明确失败，不回退到 `plusDays(1)`，也不使用空字符串发起预览/建单。
+4. 下一交易日仅用于默认展示。创建订单仍由后端计算 tradeDate；前端接受后端返回值，避免并发日历更新产生两套结论。
+
+该逻辑同时服务委托日期提示和决策预览，避免两个页面各写一套算法。
+
+## 四、组合选择与风控展示
+
+打开建单弹窗时加载组合列表，账户变化时重新过滤并清空旧选择：
+
+```text
+availablePortfolios = portfolios.filter(
+  portfolio.accountId === form.accountId && portfolio.status === 'ACTIVE'
+)
+```
+
+- 0 项：显示“该账户暂无可用 ACTIVE 组合”，禁用提交并保留重试。
+- 1 项：自动选中并展示组合 ID/名称。
+- 多项：默认不替用户决定，要求明确选择。
+- 切换账户、组合或信号日时清除不再适用的派生值；用请求序号或现有 `useRequest` 防止慢响应覆盖新选择。
+
+前端不调用 `/trade/fills`，也不自行复算风险限额。创建/改单/执行三次试算由后端完成，页面展示其拒绝原因。
+
+## 五、TradeOrdersView 状态与交互
+
+### 5.1 表单状态
+
+在现有 createForm 上增加 `executionPolicy='NEXT_OPEN'`、`signalDate`、`portfolioId`，补 `portfolios`、`nextTradeDate` 及各自 loading/error 状态。
+
+- `openCreate` 设置当前账户后加载组合；信号日变化后加载下一交易日。
+- 常规表单的 `tif='DAY'` 只读展示；NEXT_OPEN 不允许改为 GTC。
+- 创建前检查账户、标的、数量、信号日、组合和下一交易日均有效。MARKET 不传 price，LIMIT 保留三位小数输入。
+- `tradeDate` 不由常规表单直接编辑；确认文案使用日历计算值，最终展示后端创建响应的执行日。
+
+### 5.2 列表、详情与状态
+
+- 执行口径显示 `NEXT_OPEN=次日开盘`、空值=`历史兼容`；信号日空值显示 `--`。
+- MARKET 加“开盘价样本”说明，LIMIT 加“触价/单独分组”说明，避免将两类结果混合评估。
+- 继续用 `filledQty/remainingQty/filledAmount/avgFillPrice` 展示部分成交；EXPIRED 不把已成交数量归零。
+- 详情使用描述区展示账户、组合、执行口径、信号日、执行日、类型、状态及拒绝原因，成交明细继续使用实际 fills 字段；无法获得的字段显示 `--`。
+
+### 5.3 改单、撤单与执行
+
+- 修改和撤销沿用现有确认、loading、错误处理及权限检查。
+- 执行弹窗保留账户、tradeDate、participationRate，增加“NEXT_OPEN 仅执行日可撮合，剩余当日末过期”的明确提示。
+- 不使用自然日加一自动决定执行日；用户需确认实际执行日期。
+- 成功后先展示四类执行结果，再刷新列表；partially filled 后剩余 expired 必须同时可见。
+- 关闭结果弹窗不重复发起 execute，防止用户把查看结果误认为再次执行。
+
+## 六、QuantDecisionReview 日期修正
+
+`selectDecision` 不再直接执行：
+
+```text
+dayjs(row.decisionDate).add(1, 'day')
+```
+
+改为：
+
+1. 清空上次 preview 与无效日期，发起下一交易日查询。
+2. 查询成功后设置 `previewDate`；用户仍可改选其他合法交易日进行只读预览。
+3. 查询失败显示内联错误、禁用生成按钮并提供重试；不得沿用上一决策的日期。
+4. 快速切换决策时只接受最新选择的日历结果，避免旧响应覆盖新决策。
+5. 预览请求成功后保留响应 tradeDate、summary/items 的现有展示和公式。
+
+E2E 增加周五→下一开市日和无日历用例；现有工作日样例继续作为回归，不用硬编码“加一天”替代真日历。
+
+## 七、legacy 与历史数据
+
+- `executionPolicy == null` 的订单沿用后端 legacy 行为；前端只标注，不自行套用 NEXT_OPEN 过期规则。
+- 旧订单没有 signalDate/portfolioId 时显示 `--`，不自动绑定组合、不伪造信号。
+- 历史 `source=FILL` 与 15:00 成交继续只读展示；新委托链 09:30 成交由统一格式化自然呈现。
+- A1 不修改 `strategy=decisionId` 的既有约定，不在决策页新增自动下单按钮；A2 再处理强绑定。
+- 不修改既有 7 节点/79 成员/3 规则的量化回归基线；多根树修复归 A4 或独立批准的小修。
+
+## 八、后续测试设计（本轮不执行实现测试）
+
+### 8.1 单测
+
+- 创建请求：NEXT_OPEN、signalDate、portfolioId、DAY；MARKET 不带 price；legacy 类型兼容。
+- 日历：周五到下一开市日、跨节假日、非交易日、空日历、无下一交易日、慢响应乱序。
+- 组合：账户归属、ACTIVE 过滤、0/1/多项选择、切换账户清空旧值。
+- 执行结果：filled/rejected/skipped/expired 映射，部分成交剩余过期保留累计字段。
+- 预览：默认日期来自日历，错误时不发预览请求。
+
+### 8.2 真实网关只读 E2E
+
+- 列表/详情的新字段与实际响应一致，legacy 无新字段时正常展示。
+- 建单弹窗只检查账户/组合/日历和取消操作，不点击提交。
+- 执行弹窗只检查提示与取消，不点击确认撮合。
+- 决策预览使用真实日历并核对已有样例；拦截所有非登录业务写请求、下游直连和浏览器错误。
+
+### 8.3 独立授权写验收
+
+待用户单独批准后用专用账户/组合验证：T 日不可执行、T+1 开盘成交、部分成交剩余过期、重复执行额度不增加、改单风控、停用 POST /trade/fills。核对订单/fills/ops/entry/reconcile/chain；写验收记录不得由只读 E2E 代替。
+
+最终依次执行 typegen、typecheck、unit、build、E2E、doc-lint 和 `python3 scripts/docker-healthcheck.py`，结果写入后置测试报告。
+
+## 九、A2–A5 详设预留
+
+- A2：先冻结 decisionId 与订单/成交关系，再实现手工决策和关联导航；不从 strategy 文本反推关系。
+- A3：只读展示调度状态、样本口径和评估结果，不在页面隐式执行整链写操作。
+- A4：按 parentCode 递归构造多根树，处理孤儿节点、空树和大数据懒加载，保留当前医药数据回归。
+- A5：按钮文案改为“知悉”，处置动作、结果、备注、去重周期与审计记录按后端契约展示；不暗示风险已解除。
+
+## 十、变更记录
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| v1.0 | 2026-12-25 | FE-5 详细设计：A1 模型、真日历、组合选择、委托交互、预览修正、legacy 与测试方案 |

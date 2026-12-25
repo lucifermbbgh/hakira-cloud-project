@@ -1,0 +1,114 @@
+# FE-5 三期 A 量化执行闭环前端 — 总体设计
+
+> **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
+> **版本：** v1.0 · 2026-12-25
+> **状态：** 活跃
+> **维护人：** Kimi
+> **阶段：** FE-5 · 三期 A 量化执行闭环前端
+> **阶段状态：** 📝 设计中（仅总体设计与详细设计，实现待批准）
+> **关联：** [前端进度](../README.md) · [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)
+
+---
+
+## 一、目标与原则
+
+FE-5 承载三期 A 的前端工作，首个实现候选对应 PHASE3-01。前端目标是把「信号 → 委托 → 执行 → 成交 → 复盘」中的执行口径展示清楚，并保证页面不会绕过权限、组合风控或交易日历。
+
+- 正式模拟使用 `executionPolicy=NEXT_OPEN`：T 日收盘信号在下一交易日执行；执行日以 `market_calendar` 和后端响应为准。
+- `executionPolicy` 与 `orderType` 分开表达。`NEXT_OPEN + MARKET` 才是开盘价正式评估样本；LIMIT 的触价成交单独标识。
+- 常规新建委托明确使用 NEXT_OPEN，不再因前端漏传字段而静默生成 legacy 单。旧订单继续兼容展示和后端允许的操作。
+- 交易日、组合归属、风控与状态迁移由后端最终裁决；前端不另算成交价、不伪造风控结论。
+- 所有请求只经 `src/api/http.ts` 访问网关 9000；自动化保持只读，真实写验收另行授权。
+
+## 二、现状与缺口
+
+| 位置 | 当前行为 | FE-5 处理方向 |
+|---|---|---|
+| `TradeOrdersView.vue` | 建单默认当天、无执行口径/信号日/组合控件；撮合结果仅 toast | 增加 NEXT_OPEN 表单、日历与组合选择、结构化执行结果 |
+| `trade.ts` | 新执行字段尚未建模；execute 响应为 unknown | 接口实现后 typegen，并补运行时模型和请求校验 |
+| `QuantDecisionReview.vue` | 预览默认日期为决策日加一个自然日 | 改为真实下一交易日；日历缺失时明确报错，禁止自然日回退 |
+| `TradeFillsView.vue` | 只读成交分页查询 | 保持 GET 与页面，不增加 POST /trade/fills 调用 |
+| `QuantDecisionReview.vue` | 只有从运行创建决策和 strategy 字符串约定 | A2 再设计手工决策与强绑定，不在 A1 提前实现 |
+| `QuantCatalog.vue` | 只取第一个根且只拼直接子节点 | A4 改为多根、递归树并保留现有医药基线 |
+| `PortfolioRiskView.vue` | 告警只有确认操作 | A5 再扩展知悉、处置动作、结果、备注与去重周期 |
+
+## 三、FE-5 范围与批次
+
+| 批次 | 前端范围 | 当前状态与边界 |
+|---|---|---|
+| A1 / PHASE3-01 | NEXT_OPEN 委托、组合选择、日历、执行结果、决策预览日期修正、legacy 展示 | 本次只完成设计与详细设计；后端实现和前端实现均待批准 |
+| A2 | 手工决策入口、decision→order/fill→review 强绑定、关联查询与导航 | 等独立契约批准；不把 strategy 字符串当作长期外键 |
+| A3 | 日跑状态、评估样本与报告展示 | 等 A1/A2 口径稳定；不在前端自动触发业务写链 |
+| A4 | 官方行业与全市场数据展示、多根递归行业树 | 等数据契约；多根树可作为独立小修提前实施 |
+| A5 | 告警知悉与处置留痕、关联处置入口 | 复用 A1/A2 正式委托链；ACK 不等于风险解除 |
+
+三期 B、分钟/实时交易、CLOSE 订单、通用参数中心、PDF/Markdown 导出均不在 FE-5 当前实现范围。不修改 PHASE2 已验收页面结论和历史业务数据。
+
+## 四、A1 页面设计
+
+### 4.1 委托与执行管理 `/trade/orders`
+
+不新增路由，在现有页面完成以下调整：
+
+1. **新建委托**
+   - 常规入口明确使用 `NEXT_OPEN`，展示信号日、下一交易日、组合和 `DAY`；不在普通表单中继续暴露 legacy 新建选项。
+   - 信号日必须由用户选择或以后由决策上下文带入；缺少合法日历时不能提交。
+   - 下一交易日只用于展示与确认，创建时可不传 `tradeDate`，由后端计算并返回最终值。
+   - 组合只列与所选账户匹配且 `ACTIVE` 的选项。唯一匹配可自动选择，多项必须由用户确认，零匹配显示空态并禁用提交；不得回退到 PF-001 或其他账户组合。
+   - MARKET 显示“下一交易日开盘价”，LIMIT 显示“下一交易日触价，非开盘价正式评估样本”。`tif` 固定 DAY，NEXT_OPEN 不允许 GTC。
+
+2. **列表与详情**
+   - 增加执行口径、信号日、执行日展示；空 `executionPolicy` 标为“历史兼容”，不得伪造信号日或组合。
+   - 委托价、成交均价、成交金额继续分列；部分成交后剩余过期时保留成交数量和金额，并展示过期原因。
+   - 执行口径筛选仅在后端正式支持后接入，不在前端假造服务端过滤。
+   - 详情逐步从纯 JSON 调整为关键字段加成交明细；本次不扩大到决策绑定或新增凭证写操作。
+
+3. **改单、撤单与按日撮合**
+   - 改单仍只改 price/qty；页面不允许修改 signalDate、executionPolicy、tradeDate。失败时展示后端风控原因。
+   - 撮合弹窗明确账户、执行日、参与率和 NEXT_OPEN 当日失效规则，提交前二次确认。
+   - execute 返回后展示 filled/rejected/skipped/expired 及数量汇总，特别是“部分成交 + 剩余 EXPIRED”，然后刷新委托列表。
+   - 创建、改单、撤单、执行均沿用 TRADE_ORDER；业务失败即使 HTTP 200 也按 Result 错误展示。
+
+### 4.2 成交记录 `/trade/fills`
+
+保持现有 GET 查询与分页，不把“停用 POST”误解为删除页面。新成交的 `tradeTime=09:30` 继续由统一日期时间格式化展示，历史 15:00 记录原样保留。决策/账户关联筛选留待 A2 契约。
+
+### 4.3 量化研究 `/quant/research`
+
+- 决策预览选择决策后，通过 `/market/calendar` 获取真实下一交易日，不再使用 `dayjs.add(1, 'day')`。
+- 日历加载、无下一交易日和接口错误均有可见状态；失败时清空无效默认日期并禁用“生成只读预览”。
+- 预览仍由用户主动点击生成，不改变现有公式、决策状态或写权限，不自动下单。
+
+### 4.4 组合与风控支撑
+
+复用 `GET /trade/portfolio` 的 `portfolioId/name/accountId/status` 进行前端候选过滤。前端过滤只用于选择，后端归属校验和创建/改单/执行三次试算仍是最终依据；不额外复制风险算法。
+
+## 五、接口映射
+
+| 接口 | 页面用途 |
+|---|---|
+| `GET /trade/orders`、`GET /trade/orders/{id}` | 委托列表、执行口径/信号日/执行日、成交汇总与明细 |
+| `POST /trade/orders` | NEXT_OPEN 新建；传 executionPolicy、signalDate、portfolioId、DAY 等已冻结字段 |
+| `PATCH /trade/orders/{id}`、`POST .../cancel` | 既有改单与撤单，展示风控/业务错误 |
+| `POST /trade/orders/execute` | 指定账户与执行日撮合，展示四类结果和过期信息 |
+| `GET /trade/fills` | 现有成交查询，保持不变 |
+| `GET /trade/portfolio` | 按账户选择 ACTIVE 组合 |
+| `GET /market/calendar` | 信号日校验和下一交易日展示/预览默认日期 |
+
+接口字段以 API-DOCUMENT 和实现后的 OpenAPI 为唯一权威；当前设计不替代后端契约，也不手改生成类型。
+
+## 六、兼容、异常与验收边界
+
+- legacy 行的空新字段原样兼容，历史 `source=FILL`、15:00 成交和无组合记录均不回填。
+- 日历无数据、信号日非交易日、无下一交易日、组合为空/跨账户、风控拒绝、无权限均显示明确错误或空态，不自动换日期、换组合或降级 legacy。
+- 金额使用 Decimal/MoneyText，日期统一格式化，状态使用 StatusTag；页面具备 loading、空态、错误和重试。
+- 实现后先 typegen，再执行 typecheck、unit、build、真实网关只读 E2E、doc-lint 和 Docker healthcheck。
+- 单测覆盖 NEXT_OPEN 参数、legacy 兼容、周五到下一开市日、无日历、组合过滤和执行结果映射；E2E 不真实建单、改单、撤单、撮合或写 fills。
+- 真实 NEXT_OPEN 写链路需用户另行授权，使用专用账户/组合并核对 fills、委托汇总、凭证、reconcile、chain 和 ops；未执行前不得宣称写链路验收完成。
+- 测试报告 `FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md` 在实现与验收后新增，本轮不创建占位报告。
+
+## 七、变更记录
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| v1.0 | 2026-12-25 | FE-5 三期 A 前端总体设计；A1 NEXT_OPEN 页面、日历、组合与兼容方案；实现待批准 |

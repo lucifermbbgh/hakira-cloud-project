@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.27 · 2026-12-25
+> **版本：** v4.28 · 2026-12-25
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -235,6 +235,8 @@ docs/
 | [FE-4 系统管理总体设计](frontend/design/FE-4-SYSTEM-GOVERNANCE-DESIGN.md) | 用户、角色权限和字典工作台 |
 | [FE-4 系统管理详细设计](frontend/detailed-design/FE-4-SYSTEM-GOVERNANCE-DETAILED-DESIGN.md) | RBAC、用户白名单和只读字典设计 |
 | [FE-4 系统管理测试报告](frontend/test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) | 系统管理真实验收与安全边界 |
+| [FE-5 三期 A 量化执行闭环总体设计](frontend/design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) | NEXT_OPEN 委托、真日历、组合风控与三期 A 前端边界；实现待批准 |
+| [FE-5 三期 A 量化执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托模型、组合选择、执行结果、预览日期与测试设计 |
 
 > 前端工程进度以 `frontend/README.md` 为准。
 
@@ -328,3 +330,4 @@ docs/
 | v4.25 | 2026-12-24 | PHASE2-20 二期验收与收口：PHASE2-01–19 全部已验收，二期 v1.0 完成；新增验收三件套与三期候选 |
 | v4.26 | 2026-12-25 | 新增三期启动交接文档（先读；三期 A/B 建议与工作包/坑位） |
 | v4.27 | 2026-12-25 | 三期立项：PHASE3-01 模拟执行口径统一设计/详细设计；新增 phase3 目录、编号与 FE-5 |
+| v4.28 | 2026-12-25 | 登记 FE-5 三期 A 量化执行闭环总体设计与详细设计；实现和测试报告后置 |
