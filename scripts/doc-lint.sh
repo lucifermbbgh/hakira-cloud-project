@@ -101,7 +101,7 @@ done
 for n in $(find docs/frontend/design docs/frontend/detailed-design docs/frontend/test -name 'FE-*.md' 2>/dev/null \
   | sed -E 's/.*FE-([0-5])-.*/\1/' | sort -u); do
   cnt=$(find docs/frontend/design docs/frontend/detailed-design docs/frontend/test -name "FE-$n-*.md" | wc -l | tr -d ' ')
-  [ "$cnt" -ne 3 ] && warn "FE-$n 文档数量为 $cnt（期望 3）"
+  [ "$cnt" -ne 3 ] && warn "FE-$n 文档数量为 ${cnt}（期望 3）"
 done
 
 # 7) 相对链接（排除 Kimi 交接区）
