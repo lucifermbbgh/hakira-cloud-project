@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.27 · 2026-12-25
+> **版本：** v1.28 · 2026-12-25
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -442,6 +442,8 @@ journal_entry / 对账 / 审计
 
 三期 A 已启动：A1 = PHASE3-01，A2–A5 待编号（顺序见 ROADMAP）；三期 B（Spark/Flink）未立项，等触发条件。
 
+三期 A 总体设计（跨阶段，非 PHASE 编号）：[三期 A 量化研究分析系统总体设计](phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，2026-12-25；阶段/FE 建议待用户确认）。
+
 ### 6.3 业务能力清单
 
 | 业务域 | 能力 | 主要接口 |
@@ -587,3 +589,4 @@ hakira-cloud-project/
 | v1.25 | 2026-12-23 | PHASE2-19 已实现并测试（决策卡/confirm/preview/review/stats，真实 T+1 联调） |
 | v1.26 | 2026-12-24 | PHASE2-20 二期验收通过：PHASE2-01–19 验收三列全 [x]，二期 v1.0 收口；验收矩阵补齐 2-12–20 |
 | v1.27 | 2026-12-25 | 三期 A 启动：PHASE3-01 模拟执行口径统一设计+详细设计（待实现）；FE-5 获用户批准 |
+| v1.28 | 2026-12-25 | 三期 A 量化研究分析系统总体设计（DeepSeek + Kimi 联合）：证据链、分层架构、领域对象、阶段/FE 建议待确认 |

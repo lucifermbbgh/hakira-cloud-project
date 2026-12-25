@@ -1,11 +1,13 @@
 # PHASE3-01 模拟执行口径统一 — 设计文档
 
-> **版本：** v1.0 · 2026-12-25
+> **版本：** v1.1 · 2026-12-25
 > **阶段：** PHASE3-01（三期 A1：模拟执行口径统一）
 > **状态：** 📝 设计中（设计已获用户确认 2026-12-25；实现待批准）
 > **模块：** hakira-ledger-trade（TradeOrderService、TradeOrderController、TradeOrderMapper、TradeController）、trade-sim/run_paper.py、`file/phase39_trade_execution_convention.sql`
 > **上游：** [第三期启动交接](../../requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) · [PHASE2-20 验收设计](../phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md)
 > **关联：** [详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [PHASE2-10 委托管理](../phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) · [PHASE2-12 执行语义](../phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md) · [PHASE2-19 决策复盘](../phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md)
+
+> **三期上下文：** 本阶段是 [三期 A 量化研究分析系统总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) 的第一步（A1），只覆盖执行口径；总体目标、阶段与 FE 建议见该文。
 
 > **用户确认（2026-12-25）：** 三期从 PHASE3-01 起、`docs/*/phase3/`、同期批准前端 FE-5 三件套；A1 采用「T 收盘→T+1 开盘」；NEXT_OPEN 只在 T+1 当日撮合、未成交当日末 EXPIRED；NEXT_OPEN 强制 portfolioId；A1 一并迁移 run_paper.py 并停用 POST /trade/fills；本轮先落盘设计与详细设计，实现待批准。
 
@@ -171,3 +173,4 @@ NEW / PARTIALLY_FILLED 的剩余 → EXPIRED（保留 filled_qty / filled_amount
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-25 | 首版：PHASE3-01 A1 设计（NEXT_OPEN 口径、NEXT_OPEN 边界、强制 portfolio 风控、/trade/fills 退役、run_paper 迁移、测试与验收） |
+| v1.1 | 2026-12-25 | 增加三期 A 总体设计（联合设计）互链；确认 A1 只覆盖执行口径 |
