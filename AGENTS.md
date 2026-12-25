@@ -39,11 +39,11 @@
 
 ## 文档规范（强制）
 
-- 阶段只写 `PHASE1-{NN}`（一期）或 `PHASE2-{NN}`（二期），禁止路线代号与英文 Phase 写法；
+- 阶段只写 `PHASE1-{NN}`（一期）、`PHASE2-{NN}`（二期）或 `PHASE3-{NN}`（三期），禁止路线代号与英文 Phase 写法；
 - 不新建平行的路线/待办/就绪度/闸门/里程碑文档；顺序与依赖只进 `ROADMAP.md`，设计/进度/规划只进设计或测试文档；
 - **除设计文档、测试文档外，新增任何文档前必须先询问用户**，说明目的、现有文档为何不能承载、归属与维护方式；
 - 优先级只写 阻断/高/中/低，禁止 P 编号；
-- 前端阶段只写 `FE-0`–`FE-4`；
+- 前端阶段只写 `FE-0`–`FE-5`；
 - 新增/改名文档必须登记 `docs/INDEX.md`，并遵循 `docs/conventions/DOCUMENTATION-STANDARDS.md`；
 - 提交前执行 `bash scripts/doc-lint.sh`（可安装 pre-commit：`bash scripts/install-git-hooks.sh`）。
 

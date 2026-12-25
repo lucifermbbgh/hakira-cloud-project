@@ -11,21 +11,22 @@ warn() { echo "WARN:  $*"; warnings=$((warnings+1)); }
 
 # 1) 后端四类目录与前端工程目录必须存在
 for d in docs/requirements docs/design docs/detailed-design docs/test docs/conventions \
-         docs/design/phase1 docs/design/phase2 docs/detailed-design/phase1 docs/detailed-design/phase2 \
-         docs/test/phase1 docs/test/phase2 \
+         docs/design/phase1 docs/design/phase2 docs/design/phase3 \
+         docs/detailed-design/phase1 docs/detailed-design/phase2 docs/detailed-design/phase3 \
+         docs/test/phase1 docs/test/phase2 docs/test/phase3 \
          docs/frontend/design docs/frontend/detailed-design docs/frontend/test; do
   [ -d "$d" ] || err "缺少目录: $d"
 done
 
 # 2) 阶段文件名、目录归属、头部
-for phase in phase1 phase2; do
+for phase in phase1 phase2 phase3; do
   for pair in "design:DESIGN" "detailed-design:DETAILED-DESIGN" "test:TEST-REPORT"; do
     dir="${pair%%:*}"; type="${pair##*:}"
     for f in docs/$dir/$phase/PHASE*.md; do
       [ -e "$f" ] || continue
       base=$(basename "$f")
       case "$base" in
-        PHASE[12]-[0-9][0-9]-*-"$type".md) ;;
+        PHASE[123]-[0-9][0-9]-*-"$type".md) ;;
         *) err "文件名/类型不符: $dir/$phase/$base" ;;
       esac
       grep -q '\*\*阶段：\*\*' "$f" || err "缺少阶段头: $dir/$phase/$base"
@@ -40,7 +41,7 @@ for pair in "design:DESIGN" "detailed-design:DETAILED-DESIGN" "test:TEST-REPORT"
     [ -e "$f" ] || continue
     base=$(basename "$f")
     case "$base" in
-      FE-[0-4]-*-"$type".md) ;;
+      FE-[0-5]-*-"$type".md) ;;
       *) err "前端文件名/类型不符: frontend/$dir/$base" ;;
     esac
     grep -q '\*\*阶段：\*\*' "$f" || err "缺少前端阶段头: frontend/$dir/$base"
@@ -49,9 +50,9 @@ for pair in "design:DESIGN" "detailed-design:DETAILED-DESIGN" "test:TEST-REPORT"
 done
 
 # 3) 阶段文件不得散落在 docs/ 根目录
-for f in docs/PHASE-*.md docs/PHASE1-*.md docs/PHASE2-*.md docs/FE-*.md; do [ -e "$f" ] && err "阶段文件应在 design/detailed-design/test: $f"; done
+for f in docs/PHASE-*.md docs/PHASE1-*.md docs/PHASE2-*.md docs/PHASE3-*.md docs/FE-*.md; do [ -e "$f" ] && err "阶段文件应在 design/detailed-design/test: $f"; done
 for kind in design detailed-design test; do
-  for f in docs/$kind/PHASE*.md; do [ -e "$f" ] && err "阶段文件应在 $kind/phase1|phase2: $f"; done
+  for f in docs/$kind/PHASE*.md; do [ -e "$f" ] && err "阶段文件应在 $kind/phase1|phase2|phase3: $f"; done
 done
 
 # 4) 核心文档必须有版本头
@@ -86,19 +87,19 @@ f_hits=$(grep -rnE '\bF[0-4]\b' docs --include='*.md' \
   | grep -v 'conventions/NAMING-CONVENTIONS.md' \
   | grep -v 'docs/sessions/' \
   | grep -v 'KIMI-HANDOFF-2026-12-08.md' || true)
-[ -n "$f_hits" ] && { echo "$f_hits" | head -10; err "前端阶段应使用 FE-0..FE-4"; }
+[ -n "$f_hits" ] && { echo "$f_hits" | head -10; err "前端阶段应使用 FE-0..FE-5"; }
 
 # 6) 阶段编号唯一性：每个编号 3 份（DESIGN/DETAILED/TEST）
-for phase in phase1 phase2; do
+for phase in phase1 phase2 phase3; do
   for n in $(find docs/design/$phase docs/detailed-design/$phase docs/test/$phase -name 'PHASE*.md' 2>/dev/null \
-    | sed -E 's/.*(PHASE[12]-[0-9]+)-.*/\1/' | sort -u); do
+    | sed -E 's/.*(PHASE[123]-[0-9]+)-.*/\1/' | sort -u); do
     cnt=$(find docs/design/$phase docs/detailed-design/$phase docs/test/$phase -name "$n-*.md" | wc -l | tr -d ' ')
     [ "$cnt" -ne 3 ] && warn "$n 文档数量为 ${cnt}（期望 3）"
   done
 done
 
 for n in $(find docs/frontend/design docs/frontend/detailed-design docs/frontend/test -name 'FE-*.md' 2>/dev/null \
-  | sed -E 's/.*FE-([0-4])-.*/\1/' | sort -u); do
+  | sed -E 's/.*FE-([0-5])-.*/\1/' | sort -u); do
   cnt=$(find docs/frontend/design docs/frontend/detailed-design docs/frontend/test -name "FE-$n-*.md" | wc -l | tr -d ' ')
   [ "$cnt" -ne 3 ] && warn "FE-$n 文档数量为 $cnt（期望 3）"
 done

@@ -1,7 +1,7 @@
 # 文档规范（DOCUMENTATION-STANDARDS）
 
 > **文档 ID：** DOC-STANDARDS
-> **版本：** v3.1 · 2026-12-22
+> **版本：** v3.2 · 2026-12-25
 > **状态：** 活跃
 > **适用：** `docs/` 下全部文档
 > **关联：** [NAMING-CONVENTIONS.md](NAMING-CONVENTIONS.md) · [目录约定.md](目录约定.md) · [INDEX.md](../INDEX.md)
@@ -31,9 +31,9 @@
 |------|------|------|------|
 | 索引 | `docs/` | `INDEX.md` | 固定 |
 | 路线 | `docs/requirements/` | `ROADMAP.md`（唯一） | `ROADMAP.md` |
-| 总体设计 | `docs/design/phase1|phase2/` | `PHASE1-{NN}` / `PHASE2-{NN}` 的 `-DESIGN.md` | `PHASE1-16-AUDIT-DESIGN.md`、`PHASE2-01-TRADE-SIMULATOR-DESIGN.md` |
-| 详细设计 | `docs/detailed-design/phase1|phase2/` | `PHASE1-{NN}` / `PHASE2-{NN}` 的 `-DETAILED-DESIGN.md` | `PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md` |
-| 测试 | `docs/test/phase1|phase2/` | `PHASE1-{NN}` / `PHASE2-{NN}` 的 `-TEST-REPORT.md` | `PHASE2-03-AUDIT-RULES-TEST-REPORT.md` |
+| 总体设计 | `docs/design/phase1|phase2|phase3/` | `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}` 的 `-DESIGN.md` | `PHASE1-16-AUDIT-DESIGN.md`、`PHASE2-01-TRADE-SIMULATOR-DESIGN.md`、`PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md` |
+| 详细设计 | `docs/detailed-design/phase1|phase2|phase3/` | `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}` 的 `-DETAILED-DESIGN.md` | `PHASE2-02-TRADE-BOOKING-DETAILED-DESIGN.md` |
+| 测试 | `docs/test/phase1|phase2|phase3/` | `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}` 的 `-TEST-REPORT.md` | `PHASE2-03-AUDIT-RULES-TEST-REPORT.md` |
 | 前端索引 | `docs/frontend/` | `README.md` | 固定 |
 | 前端总体设计 | `docs/frontend/design/` | `FE-{N}-{TOPIC}-DESIGN.md` | `FE-3-AUDIT-DESIGN.md` |
 | 前端详细设计 | `docs/frontend/detailed-design/` | `FE-{N}-{TOPIC}-DETAILED-DESIGN.md` | `FE-3-AUDIT-DETAILED-DESIGN.md` |
@@ -42,12 +42,12 @@
 
 
 **硬规则**：
-1. 后端阶段编号两位（`PHASE1-01`…`PHASE2-06`），前端阶段使用 `FE-0`…`FE-4`，不得补零或混用，主题大写英文与连字符；
+1. 后端阶段编号两位（`PHASE1-01`…`PHASE2-20`，三期自 `PHASE3-01` 起），前端阶段使用 `FE-0`…`FE-5`，不得补零或混用，主题大写英文与连字符；
 2. `-DESIGN` 只能在 `design/`，`-DETAILED-DESIGN` 只能在 `detailed-design/`，`-TEST-REPORT` 只能在 `test/`；前端三件套按同样规则放在 `frontend/` 对应子目录；
 3. 路线只允许一份 `requirements/ROADMAP.md`，只放顺序图和依赖图；不在路线图写进度、设计、排期；
 4. 规范、编号、目录、环境策略只能在 `conventions/`；
 5. `docs/frontend/` 由 Kimi 管理，其他人不修改；
-6. 不使用临时子编号（如 M1/M2）代替阶段；正式阶段只用 `PHASE1-{NN}` / `PHASE2-{NN}`。
+6. 不使用临时子编号（如 M1/M2）代替阶段；正式阶段只用 `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}`。
 
 ### 2.1 新增文档审批（强制）
 
@@ -120,9 +120,9 @@
 
 | 用途 | 唯一格式 |
 |------|----------|
-| 阶段 | `PHASE1-{NN}` / `PHASE2-{NN}` |
+| 阶段 | `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}` |
 | 优先级 | 阻断 / 高 / 中 / 低 |
-| 前端阶段 | `FE-0`–`FE-4` |
+| 前端阶段 | `FE-0`–`FE-5` |
 | 排期 | `SPRINT-1`–`SPRINT-3`、`W01`–`W12` |
 
 
@@ -163,3 +163,4 @@
 | v2.1 | 2026-12-08 | 新增前端工程索引及 FE 阶段三件套目录、命名和归属规则 |
 | v3.0 | 2026-12-15 | 收敛文档模型：ROADMAP 仅图；移除平行路线/待办/就绪/闸门文档；新增文档审批规则 |
 | v3.1 | 2026-12-22 | 删除已无维护价值的初始会话存档目录约定 |
+| v3.2 | 2026-12-25 | 三期立项：新增 `phase3` / `PHASE3-{NN}` 编号与目录；前端开放 FE-5 |

@@ -1,6 +1,6 @@
 # 账簿系统 — 命名约定（Naming Conventions）
 
-> **版本：** v1.2 · 2026-12-08
+> **版本：** v1.3 · 2026-12-25
 > **定位：** 最小可用的命名纪律。只统一"名字"，不引入元数据平台、质量平台、MDM 等重资产治理工具（见清单 X-12）。
 > **适用：** 现有 16 阶段代码保持兼容（历史命名不强制改造），**新增模块/表/接口/Kafka 主题必须遵守**。
 
@@ -139,13 +139,13 @@ com.hakira.ledger.{模块}
 
 | 类型 | 约定 | 示例 |
 |------|------|------|
-| 阶段文档 | `PHASE1-{NN}` / `PHASE2-{NN}` + `-{主题}-{DESIGN、DETAILED-DESIGN、TEST-REPORT}.md` | `PHASE1-16-AUDIT-DESIGN.md`、`PHASE2-01-TRADE-SIMULATOR-DESIGN.md` |
+| 阶段文档 | `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}` + `-{主题}-{DESIGN、DETAILED-DESIGN、TEST-REPORT}.md` | `PHASE1-16-AUDIT-DESIGN.md`、`PHASE2-01-TRADE-SIMULATOR-DESIGN.md`、`PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md` |
 | 规划/规范文档 | 大写主题词（无编号） | `ROADMAP.md`、`ARCHITECTURE.md`、`INDEX.md` |
 | SQL | `{模块}_init.sql` 或 `phase{N}_{主题}.sql` | `phase16_audit.sql` |
 | 脚本 | `kebab-case.sh` | `db-init.sh`、`start-service.sh` |
 | 前端组件 | PascalCase | `VoucherForm.vue` |
 | 前端工具 | camelCase | `formatAmount.ts` |
-| 前端阶段文档 | `FE-{N}-{TOPIC}-{DESIGN、DETAILED-DESIGN、TEST-REPORT}.md`，N 为 0–4，不补零 | `FE-3-AUDIT-DESIGN.md` |
+| 前端阶段文档 | `FE-{N}-{TOPIC}-{DESIGN、DETAILED-DESIGN、TEST-REPORT}.md`，N 为 0–5，不补零 | `FE-3-AUDIT-DESIGN.md` |
 
 ---
 
@@ -180,9 +180,9 @@ com.hakira.ledger.{模块}
 
 | 用途 | 格式 | 示例 |
 |------|------|------|
-| 交付阶段 | `PHASE1-{NN}` / `PHASE2-{NN}` | `PHASE2-01` |
+| 交付阶段 | `PHASE1-{NN}` / `PHASE2-{NN}` / `PHASE3-{NN}` | `PHASE2-01` |
 | 优先级 | 阻断 / 高 / 中 / 低 | 高 |
-| 前端阶段 | `FE-0` ~ `FE-4` | `FE-1` |
+| 前端阶段 | `FE-0` ~ `FE-5` | `FE-1` |
 | 排期 | `SPRINT-1` ~ `SPRINT-3`、`W01` ~ `W12` | `SPRINT-1` |
 | 里程碑 | `M0` ~ `M5` | `M2` |
 | 工作项 | `{类}-{NN}` | `F-01` |
@@ -203,7 +203,7 @@ com.hakira.ledger.{模块}
 ### 10.3 禁止
 
 - 新文档、新表格不得再用 `P0`~`P3` 表示优先级；
-- 不得再用 `P1`~`P6` 表示阶段，一期写 `PHASE1-{NN}`、二期写 `PHASE2-{NN}`；
+- 不得再用 `P1`~`P6` 表示阶段：一期写 `PHASE1-{NN}`、二期写 `PHASE2-{NN}`、三期写 `PHASE3-{NN}`；
 - 文件名、正文、索引中的阶段编号必须一致。
 
 ---
@@ -215,3 +215,4 @@ com.hakira.ledger.{模块}
 | v1.0 | 2026-12-07 | 首版：数据库 / Java / REST / Kafka / 数仓 / 文件 / 端口 / Git 八类命名约定 |
 | v1.1 | 2026-12-08 | 新增编号体系：PHASE 唯一阶段码；P/F/S 列为遗留代号 |
 | v1.2 | 2026-12-08 | 新增前端 FE 阶段三件套文件命名，与后端 PHASE 编号区分 |
+| v1.3 | 2026-12-25 | 三期立项：新增 `PHASE3-{NN}` 编号；前端 FE 阶段扩至 FE-5 |

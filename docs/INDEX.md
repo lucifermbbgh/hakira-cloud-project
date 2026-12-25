@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.26 · 2026-12-25
+> **版本：** v4.27 · 2026-12-25
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -15,7 +15,7 @@
 | 1 | [../README.md](../README.md) | 项目定位与模块总览 |
 | 2 | [conventions/](conventions/) | 先看规则：命名、编号、目录、文档规范 |
 | 3 | [requirements/ROADMAP.md](requirements/ROADMAP.md) | 唯一阶段顺序/依赖图 |
-| 3b | [requirements/THIRD-PHASE-HANDOFF-2026-12-25.md](requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) | 三期新对话先读（不是阶段文档） |
+| 3b | [requirements/THIRD-PHASE-HANDOFF-2026-12-25.md](requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) | 三期启动交接（2026-12-25；三期 A 已启动，保留参考） |
 | 4 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) · [design/API-DOCUMENT.md](design/API-DOCUMENT.md) | 总体设计（含长期设计/遗留）与接口契约 |
 | 5 | [detailed-design/](detailed-design/) · [test/](test/) | 按阶段查阅详细设计与测试 |
 
@@ -30,13 +30,14 @@ docs/
 │   ├── ROADMAP.md                唯一阶段顺序图与系统依赖图
 │   └── THIRD-PHASE-HANDOFF-2026-12-25.md  三期启动交接（新对话先读）
 │   └── ROADMAP.md                唯一阶段顺序图与系统依赖图
-├── design/                       总体设计（21）
+├── design/                       总体设计
 │   ├── ARCHITECTURE.md
 │   ├── API-DOCUMENT.md
 │   ├── phase1/PHASE1-01..16-*-DESIGN.md
-│   └── phase2/PHASE2-01..06-*-DESIGN.md
-├── detailed-design/              详细设计（19）
-├── test/                         测试报告（19）
+│   ├── phase2/PHASE2-01..20-*-DESIGN.md
+│   └── phase3/PHASE3-01-*-DESIGN.md
+├── detailed-design/              详细设计（含 phase1/phase2/phase3）
+├── test/                         测试报告（含 phase1/phase2/phase3）
 ├── conventions/                  强制规范（5）
 │   ├── NAMING-CONVENTIONS.md
 │   ├── DOCUMENTATION-STANDARDS.md
@@ -57,7 +58,7 @@ docs/
 | 文档 | 用途 | 状态 |
 |------|------|------|
 | [ROADMAP.md](requirements/ROADMAP.md) | 唯一阶段顺序图与系统依赖图（不含进度/设计/排期） | 活跃 |
-| [THIRD-PHASE-HANDOFF-2026-12-25.md](requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) | **三期新对话先读**：验收基线/三期 A-B 边界/工作包/已知坑位/命令 | 交接（三期立项后退役） |
+| [THIRD-PHASE-HANDOFF-2026-12-25.md](requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) | 三期启动交接：验收基线/三期 A-B 边界/工作包/已知坑位/命令 | 历史参考（三期 A 已启动） |
 
 > 设计、进度、验收、长期设计、跨阶段遗留分别在阶段设计/测试与 [ARCHITECTURE.md](design/ARCHITECTURE.md)；前后端协作与交付节奏在 [COLLABORATION-AGREEMENT.md](conventions/COLLABORATION-AGREEMENT.md)。
 
@@ -112,6 +113,7 @@ docs/
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | ✅ v1.0 后端已完成（后端 + 量化研究/决策复盘前端已验收） | [设计](design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) |
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0 已完成并验证（已验收） | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
 | PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
+| PHASE3-01 | 模拟执行口径统一（三期 A1） | 📝 设计中（设计已确认，待实现） | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) |
 
 ---
 
@@ -155,6 +157,7 @@ docs/
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [详细设计](detailed-design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DETAILED-DESIGN.md) |
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | [详细设计](detailed-design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DETAILED-DESIGN.md) |
 | PHASE2-20 | 二期验收与收口 | [详细设计](detailed-design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DETAILED-DESIGN.md) |
+| PHASE3-01 | 模拟执行口径统一（三期 A1） | [详细设计](detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) |
 
 ---
 
@@ -198,6 +201,8 @@ docs/
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [测试报告](test/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-TEST-REPORT.md)（已验收） |
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（已验收） |
 | PHASE2-20 | 二期验收与收口 | [测试报告](test/phase2/PHASE2-20-PHASE2-ACCEPTANCE-TEST-REPORT.md)（✅ 验收通过） |
+
+> PHASE3-01 的测试报告待实现/测试后登记（用户 2026-12-25 确认：先落盘设计+详细设计，实现待批准）。
 
 ---
 
@@ -264,6 +269,7 @@ docs/
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | 一期完成；二期交易域功能已接入，43 项单测与 8 条 E2E 通过；task SSL 已修复；healthcheck 盘前判定已修正（PHASE2-16），当前全绿 |
+| 三期 A | PHASE3-01 模拟执行口径统一：设计 + 详细设计已落盘（2026-12-25），实现待批准；三期 B 未立项 |
 | 文档治理 | ✅ 单一路线图 + 设计/测试承载 + 约定 + doc-lint + pre-commit；新增非设计/测试文档需用户确认 |
 
 ---
@@ -274,7 +280,7 @@ docs/
 |------|------|
 | 文档类型、头部、生命周期 | [conventions/DOCUMENTATION-STANDARDS.md](conventions/DOCUMENTATION-STANDARDS.md) |
 | 目录与 SQL 顺序 | [conventions/目录约定.md](conventions/目录约定.md) |
-| 编号：一期 PHASE1-{NN}、二期 PHASE2-{NN} | [conventions/NAMING-CONVENTIONS.md](conventions/NAMING-CONVENTIONS.md) |
+| 编号：一期 PHASE1-{NN}、二期 PHASE2-{NN}、三期 PHASE3-{NN} | [conventions/NAMING-CONVENTIONS.md](conventions/NAMING-CONVENTIONS.md) |
 | 自动校验 | `bash scripts/doc-lint.sh` |
 | 提交拦截 | `bash scripts/install-git-hooks.sh` |
 
@@ -321,3 +327,4 @@ docs/
 | v4.24 | 2026-12-23 | PHASE2-19 已实现并测试：决策卡/confirm/preview/review/stats，真实 T+1 联调净 +74.30 元 |
 | v4.25 | 2026-12-24 | PHASE2-20 二期验收与收口：PHASE2-01–19 全部已验收，二期 v1.0 完成；新增验收三件套与三期候选 |
 | v4.26 | 2026-12-25 | 新增三期启动交接文档（先读；三期 A/B 建议与工作包/坑位） |
+| v4.27 | 2026-12-25 | 三期立项：PHASE3-01 模拟执行口径统一设计/详细设计；新增 phase3 目录、编号与 FE-5 |
