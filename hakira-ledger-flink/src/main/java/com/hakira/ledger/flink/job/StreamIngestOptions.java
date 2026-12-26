@@ -24,7 +24,6 @@ public class StreamIngestOptions implements Serializable {
     public long maxFutureSkewMs = 60000L;
     public String jobVersion = "phase3-02-v1.3.0";
     public String triggeredBy = "ops";
-    public String runId;
     public String name;
 
     public boolean isReplay() { return "REPLAY".equals(mode); }
@@ -59,7 +58,6 @@ public class StreamIngestOptions implements Serializable {
                 case "maxFutureSkewMs": o.maxFutureSkewMs = Long.parseLong(val); break;
                 case "jobVersion": o.jobVersion = val; break;
                 case "triggeredBy": o.triggeredBy = val; break;
-                case "runId": o.runId = val; break;
                 case "name": o.name = val; break;
                 default: throw new IllegalArgumentException("Unknown option: --" + key);
             }

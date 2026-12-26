@@ -1,7 +1,7 @@
 # PHASE3-02 数据与流批平台底座（B0）— 设计文档
 
 > **文档 ID：** DOC-PHASE3-02-DESIGN
-> **版本：** v1.3 · 2026-12-26
+> **版本：** v1.4 · 2026-12-26
 > **阶段：** PHASE3-02（三期 B0：数据与流批平台底座）
 > **状态：** 🧪 实现完成，独立验证中（设计 v1.3 已评审 APPROVE；用户 2026-12-26 已批准开发）
 > **模块：** hakira-ledger-flink · hakira-ledger-spark · hakira-ledger-quant（只读接口）· hakira-ledger-entry（审计事件信封补字段）· docker-compose · file/phase40_* · scripts
@@ -12,7 +12,7 @@
 > **用户约束（2026-12-26）：** 数据源只用官方公告 + 公开 POC（当前已配置 AkShare；东方财富作为 POC 来源），暂不付费。用户已批准开发；本阶段设计与评审通过后进入实现（v1.3 完成）。
 > **Lead 确认（2026-12-26）：** 同意 B0 方向与最小垂直链路，8 项开放问题已确认为决定（详见 §十二；v1.1 把“待确认”改为决定）。
 > **评审修订（v1.2，2026-12-26）：** b0-reviewer 的 3 项阻塞（B1 JDK17 镜像、B2 as-of DLQ 质量、B3 账本终态写者）与 9 项非阻塞均已修复，详见 §十三 变更记录。
-> **实现偏差（2026-12-26 实现 review）：** dev compose 未设 user，Flink JM/TM 实际以 root 运行；本文「非 root flink 运行」是未实现的设计目标，本次验收不把非 root 记通过；`flink-volume-init` 暂无实际作用。healthcheck 尚无 checkpoint 5 分钟新鲜度/Flink JM/TM 日志扫描；列表 API 的 JSON 字段暂以字符串返回。详见 PHASE3-02 测试报告。
+> **实现状态（2026-12-26 补强后）：** Spark compose 镜像/JDK17/daily-close 已实测；新增 79 unit tests 与 healthcheck 补强。仍为已记录的实现偏差：dev compose 未设 user，Flink JM/TM 实际 root（非 root 不作为本次验收通过项）；列表 API 的 JSON 列仍为字符串（detail 解析）；audit 新信封 ENVELOPE 端到端未观察。详见 PHASE3-02 测试报告。
 > **v1.3 澄清（2026-12-26）：** (1) REPLAY 被取消由 main 捕获 `JobCancellationException` 写 CANCELLED，reconcile 只更新 RUNNING 行、不把 FAILED 改 CANCELLED；(2) AC-17 失败 REPLAY 必须在账本 RUNNING 之后失败（格式合法但越界/无效 offset），main 写 FAILED 后 rethrow，脚本非 0；(3) AC-20 的 replay 只适用于时间依赖/瞬态 DLQ，格式/内容非法须修复后新发新 offset；(4) shade 同时排除 logback/log4j-to-slf4j（或 starter provided），normalize 伪代码显式传 nowMs。
 
 ---
@@ -553,3 +553,4 @@ audit-events ────────┼──► Kafka ──► Flink STREAM_I
 | v1.1 | 2026-12-26 | 按 Lead 2026-12-26 确认的 8 项决定收口：T4 写范围扩展（quant/entry/trade/API-DOCUMENT）；API 归 quant 只读且无 HTTP 写；Kafka 30d/7d 与 3 个预留 topic；Spark one-shot local[2] 与旧 bigdata compose 标历史不删除；容器 15→17（Lead 同步文档）；audit eventId 可空+信封（legacy offset 派生，已知限制）；occurredAt 语义确认；§十二“开放问题”改为“决定记录”，风险表同步 |
 | v1.2 | 2026-12-26 | 按 b0-reviewer 评审修订：**B1** Flink/Spark 镜像固定 JDK17（`flink:1.18.0-scala_2.12-java17`；Spark 用 Dockerfile 固定 JDK17，不降 Java11），验收加 `java -version` + stream-up + replay 冒烟；**B2** `DAILY_DLQ_OPEN` 加 `first_seen_at <= as_of` 且 `resolved_at > as_of`（全部质量规则按 (T,as_of) 切片，AS_OF 容差收紧 60s），新增 AC-15；**B3** 账本终态按 run_mode 明确（REPLAY 前台 main 写终态；LIVE 由 reconcile-runs / stream-cancel 读 Flink REST 回写），新增 AC-16~18；**非阻塞**：快照只复用 PUBLISHED（FAILED 不复用，SNAPSHOT_ASOF_FAILED）、`committed_offsets`/启动位点落库、REPLAY 独立 group 不提交、job jar 路径三处统一且 shade 排除 Spring Boot、全新环境 init-topics `--create --if-not-exists`、日历缺行 FAILED、`resolve-dlq`、未来 occurredAt 进 DLQ（EVENT_TIME_FUTURE）、Flink 非 root 卷 `flink-volume-init` chown、AS_OF 容差 60s；新增 AC-19~21 |
 | v1.3 | 2026-12-26 | 按 Lead 4 条澄清：REPLAY 取消由 main 捕获 JobCancellationException 写 CANCELLED（reconcile 仅更新 RUNNING 行、不把 FAILED 改 CANCELLED）；AC-17 失败 REPLAY 须在账本 RUNNING 后失败（格式合法但无效/越界 offset），main 写 FAILED 后 rethrow、脚本非 0；AC-20 原 offset replay 仅限时间依赖/瞬态 DLQ，格式/内容非法须修好后新发新 offset；shade 追加排除 logback/log4j-to-slf4j（或 starter provided）；详设 normalize 伪代码显式传 nowMs（与 §3.1 对齐） |
+| v1.4 | 2026-12-26 | 实现补验：Spark compose 镜像/JDK17/daily-close 已实测；B0 tests 从 23→79；healthcheck 补 Flink 日志扫描与 checkpoint 新鲜度；reconcile 加 PENDING 超时；移除 --runId 死参数；记录非 root、列表 JSON 等实现偏差 |

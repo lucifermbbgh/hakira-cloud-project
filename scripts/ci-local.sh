@@ -20,8 +20,8 @@ done
 echo "== 1/4 单测（hakira-common）+ 编译 =="
 mvn -q -Dmaven.repo.local=.m2repo -pl hakira-common test
 mvn -q -Dmaven.repo.local=.m2repo -DskipTests clean package
-# PHASE3-02 B0：纳入 flink/spark 单测（normalizer/watermark/options/checksum/quality）
-mvn -q -Dmaven.repo.local=.m2repo -pl hakira-ledger-flink,hakira-ledger-spark test
+# PHASE3-02 B0：纳入 flink/spark/quant 单测（normalizer/watermark/ledger/sink/checksum/quality/BigDataQuery）
+mvn -q -Dmaven.repo.local=.m2repo -pl hakira-ledger-flink,hakira-ledger-spark,hakira-ledger-quant test
 echo "BUILD/TEST OK"
 
 echo "== 2/4 文档校验 =="

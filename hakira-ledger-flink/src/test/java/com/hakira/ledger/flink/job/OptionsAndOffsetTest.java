@@ -33,6 +33,14 @@ class OptionsAndOffsetTest {
     }
 
     @Test
+    void runIdIsNotACliOption() {
+        // 账本 runId 由作业自动生成；不保留解析了却不使用的 --runId 死参数。
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> StreamIngestOptions.parse(new String[]{"--runId", "SJR-20261226-000000-test"}));
+        assertTrue(e.getMessage().contains("runId"));
+    }
+
+    @Test
     void offsetsRoundTripAndRejectInvalid() {
         Map<TopicPartition, Long> m = new LinkedHashMap<>();
         m.put(new TopicPartition("trade-events", 0), 100L);

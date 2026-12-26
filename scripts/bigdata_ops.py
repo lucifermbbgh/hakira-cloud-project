@@ -25,6 +25,7 @@ LIVE_JOB_NAME = "b0-stream-ingest-normalize"
 JOB_JAR = "/opt/flink/usrlib/hakira-ledger-flink-job.jar"
 MAIN_CLASS = "com.hakira.ledger.flink.job.StreamIngestJob"
 SPARK_CLASS = "com.hakira.ledger.spark.job.DailyStreamCloseJob"
+BOOL_FLAGS = {"savepoint"}
 
 TOPICS = [
     ("trade-events", 2592000000),
@@ -71,8 +72,14 @@ def parse_opts(args):
             raise SystemExit("unexpected argument: " + a)
         if "=" in a:
             k, v = a[2:].split("=", 1)
+            if k in BOOL_FLAGS:
+                v = v.strip().lower() not in ("0", "false", "no", "off")
         else:
             k = a[2:]
+            if k in BOOL_FLAGS:
+                opts[k] = True
+                i += 1
+                continue
             i += 1
             if i >= len(args):
                 raise SystemExit("missing value for --" + k)
@@ -214,7 +221,7 @@ def stream_cancel(opts):
         return 0
     for j in targets:
         cmd = ["docker", "exec", JM_CONTAINER, "flink", "cancel", "-m", "flink-jobmanager:8081"]
-        if "savepoint" in opts:
+        if opts.get("savepoint"):
             cmd += ["-s", "/flink/savepoints/snap-" + time.strftime("%Y%m%d%H%M%S")]
         cmd.append(j["jid"])
         p = run(cmd)
@@ -292,45 +299,51 @@ def daily_close(opts):
 def reconcile_runs(opts):
     stale = int(opts.get("stale-seconds", "120"))
     run_id = opts.get("run-id")
-    sql = ("SELECT run_id, run_mode, COALESCE(flink_job_id,''), "
-           "COALESCE(TIMESTAMPDIFF(SECOND, heartbeat_at, NOW(3)), 999999), "
+    sql = ("SELECT run_id, run_mode, status, COALESCE(flink_job_id,''), "
+           "COALESCE(TIMESTAMPDIFF(SECOND, COALESCE(heartbeat_at, created_at), NOW(3)), 999999), "
            "COALESCE(TIMESTAMPDIFF(SECOND, checkpoint_at, NOW(3)), 999999) "
-           "FROM stream_job_run WHERE status='RUNNING'")
+           "FROM stream_job_run WHERE status IN ('RUNNING','PENDING')")
     if run_id:
         sql += " AND run_id=" + sql_str(run_id)
     sql += " ORDER BY created_at ASC;"
     out = mysql(sql)
     changed = 0
     if not out:
-        print("[reconcile-runs] no RUNNING rows")
+        print("[reconcile-runs] no RUNNING/PENDING rows")
         return 0
     for line in out.splitlines():
         parts = line.split("\t")
-        if len(parts) < 5:
+        if len(parts) < 6:
             continue
-        rid, mode, jid, age, ckpt_age = parts[0], parts[1], parts[2], int(parts[3] or 999999), int(parts[4] or 999999)
-        rest = flink_job_status(jid) if jid else None
+        rid, mode, cur, jid = parts[0], parts[1], parts[2], parts[3]
+        age, ckpt_age = int(parts[4] or 999999), int(parts[5] or 999999)
+        rest = None
         status = None
         error_code = None
         error_msg = None
-        if rest == "FINISHED":
-            status, error_msg = "SUCCESS", None
-        elif rest == "FAILED":
-            status, error_code, error_msg = "FAILED", "FLINK_JOB_FAILED", "flink REST job status=FAILED jid=" + jid
-        elif rest == "CANCELED":
-            status, error_code, error_msg = "CANCELLED", "JOB_CANCELLED", "flink REST job status=CANCELED jid=" + jid
-        elif rest is None or rest == "NOT_FOUND":
+        if cur == "PENDING":
             if age > stale:
-                status, error_code, error_msg = "FAILED", "HEARTBEAT_TIMEOUT", "heartbeat age=%ds > %ds" % (age, stale)
+                status, error_code, error_msg = "FAILED", "HEARTBEAT_TIMEOUT", "pending age=%ds > %ds" % (age, stale)
+        else:
+            rest = flink_job_status(jid) if jid else None
+            if rest == "FINISHED":
+                status, error_msg = "SUCCESS", None
+            elif rest == "FAILED":
+                status, error_code, error_msg = "FAILED", "FLINK_JOB_FAILED", "flink REST job status=FAILED jid=" + jid
+            elif rest == "CANCELED":
+                status, error_code, error_msg = "CANCELLED", "JOB_CANCELLED", "flink REST job status=CANCELED jid=" + jid
+            elif rest is None or rest == "NOT_FOUND":
+                if age > stale:
+                    status, error_code, error_msg = "FAILED", "HEARTBEAT_TIMEOUT", "heartbeat age=%ds > %ds" % (age, stale)
         if not status:
             continue
         sql_u = ("UPDATE stream_job_run SET status=%s, finished_at=COALESCE(finished_at, NOW(3)), "
-                 "error_code=%s, error_msg=%s WHERE run_id=%s AND status='RUNNING'; SELECT ROW_COUNT();"
+                 "error_code=%s, error_msg=%s WHERE run_id=%s AND status=%s; SELECT ROW_COUNT();"
                  % (sql_str(status), sql_str(error_code) if error_code else "NULL",
-                    sql_str(error_msg) if error_msg else "NULL", sql_str(rid)))
+                    sql_str(error_msg) if error_msg else "NULL", sql_str(rid), sql_str(cur)))
         res = mysql(sql_u)
         last = res.splitlines()[-1] if res else "0"
-        print("[reconcile-runs] runId=%s %s -> %s (rest=%s, age=%s)" % (rid, mode, status, rest, age))
+        print("[reconcile-runs] runId=%s %s %s -> %s (rest=%s, age=%s)" % (rid, mode, cur, status, rest, age))
         if last == "1":
             changed += 1
     print("[reconcile-runs] updated=%d" % changed)

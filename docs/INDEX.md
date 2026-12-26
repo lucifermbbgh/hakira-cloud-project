@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.37 · 2026-12-26
+> **版本：** v4.38 · 2026-12-26
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -114,7 +114,7 @@ docs/
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0 已完成并验证（已验收） | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
 | PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
 | PHASE3-01 | 模拟执行口径统一（三期 A1） | 🧪 测试通过，待用户验收 | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
-| PHASE3-02 | 数据与流批平台底座（三期 B0） | 🚧 实现完成，独立 review APPROVE；验收证据未齐（待用户验收） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
+| PHASE3-02 | 数据与流批平台底座（三期 B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.2 · 2026-12-26；阶段/FE 建议待用户确认）。
 >
@@ -210,7 +210,7 @@ docs/
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（已验收） |
 | PHASE2-20 | 二期验收与收口 | [测试报告](test/phase2/PHASE2-20-PHASE2-ACCEPTANCE-TEST-REPORT.md)（✅ 验收通过） |
 | PHASE3-01 | 模拟执行口径统一 | [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md)（🧪 测试通过，待用户验收） |
-| PHASE3-02 | 数据与流批平台底座（B0） | [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)（🧪 实现/review 通过；验收证据未齐） |
+| PHASE3-02 | 数据与流批平台底座（B0） | [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)（🧪 测试通过；待用户验收） |
 
 ---
 
@@ -283,7 +283,7 @@ docs/
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | 一期完成；二期交易域功能已接入，43 项单测与 8 条 E2E 通过；task SSL 已修复；healthcheck 盘前判定已修正（PHASE2-16），当前全绿 |
-| 三期 A / 三期 B | 阶段计划已确认（PHASE3-01～11，20 周基线 16+4）；PHASE3-01 实现/测试通过、待用户验收；PHASE3-02 B0 实现+独立 review APPROVE，验收证据未齐（Spark Docker 路径等）、待用户验收；FE-5/6/7 文档已重排 |
+| 三期 A / 三期 B | 阶段计划已确认（PHASE3-01～11，20 周基线 16+4）；PHASE3-01 实现/测试通过、待用户验收；PHASE3-02 B0 实现/独立 review 通过，Spark compose/79 tests/healthcheck 已补，偏差（non-root 等）未关、待用户验收；FE-5/6/7 文档已重排 |
 | 文档治理 | ✅ 单一路线图 + 设计/测试承载 + 约定 + doc-lint + pre-commit；新增非设计/测试文档需用户确认 |
 
 ---
@@ -352,3 +352,4 @@ docs/
 | v4.35 | 2026-12-26 | 登记 PHASE3-02 B0 总体设计/详细设计 v1.1（设计评审中）；阶段计划已确认、W1 开发开始 |
 | v4.36 | 2026-12-26 | PHASE3-01 实现/测试/独立 review 通过、待用户验收；B0 v1.2 评审通过并实现中；FE-5/6/7 重排；API v3.36/typegen |
 | v4.37 | 2026-12-26 | PHASE3-02 B0 实现/独立 review APPROVE、测试报告；API v3.37 十个只读接口；17 容器/phase40 登记；未验项（Spark Docker 镜像、部分 AC）显式记录 |
+| v4.38 | 2026-12-26 | B0 补验：Spark compose/JDK17/daily-close 实测；79 tests；healthcheck 补强；reconcile PENDING；--runId 清理；待用户验收 |

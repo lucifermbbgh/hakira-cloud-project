@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.32 · 2026-12-26
+> **版本：** v1.33 · 2026-12-26
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -439,7 +439,7 @@ journal_entry / 对账 / 审计
 | 阶段 | 主题 | 状态 | 设计 |
 |------|------|------|------|
 | PHASE3-01 | 模拟执行口径统一（A1） | 🧪 测试通过，待用户验收（独立 review APPROVE） | [设计](phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
-| PHASE3-02 | 数据与流批平台底座（B0） | 🚧 实现完成，独立 review APPROVE；验收证据未齐（待用户验收） | [设计](phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
+| PHASE3-02 | 数据与流批平台底座（B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 
 三期 A 已启动：A1 = PHASE3-01；**三期 B 大数据与实时智能已由用户 2026-12-26 列为三期第一重点**（不再是「等触发」）。用户 2026-12-26 已确认阶段编号 **PHASE3-01～11**、20 周基线、FE 重排与官方公告+公开 POC 数据源：3-02 数据/流批底座 → 3-03 实时账簿风控 → 3-04 行情/公告事件 → 3-05 日终规模化底座（B3-lite）→ 3-06 决策闭环 2.0（A2 提前）→ 3-07 研究数据底座 → 3-08 因子验证/回测/全市场批/预登记 → 3-09 评估 → 3-10 日跑 → 3-11 总验收；20 周基线（16 功能 + 4 缓冲）。
 
@@ -597,3 +597,4 @@ hakira-cloud-project/
 | v1.30 | 2026-12-26 | 拟定三期 PHASE3-01～11 阶段序列与 16 周排期；阶段步骤与排期设计文档登记；B 设计改称子域设计 |
 | v1.31 | 2026-12-26 | 按 Kimi review 修正阶段依赖（A2→3-06、B3-lite→3-05、全市场批→3-08）；20 周基线（16+4 缓冲） |
 | v1.32 | 2026-12-26 | W1：PHASE3-01 实现/测试通过；PHASE3-02 B0 实现/独立 review APPROVE（验收证据未齐）；17 容器、Flink/Spark B0、FE-5/6/7 重排 |
+| v1.33 | 2026-12-26 | B0 补验：Spark compose 实测、79 tests、healthcheck 补强、reconcile PENDING、--runId 清理 |

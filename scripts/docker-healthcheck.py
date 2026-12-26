@@ -22,6 +22,9 @@ from datetime import date, datetime, time
 GATEWAY = "http://localhost:9000"
 APP = ["gateway", "auth", "entry", "stock", "trade", "quant", "workflow", "task", "collector"]
 INFRA = ["mysql", "nacos", "kafka", "redis", "sentinel"]
+FLINK = ["flink_jobmanager", "flink_taskmanager"]
+CKPT_MAX_AGE_SECONDS = 300
+CKPT_START_GRACE_SECONDS = 120
 
 
 def sh(cmd):
@@ -35,6 +38,41 @@ def api(path, token=None, method="GET"):
         req.add_header("Authorization", "Bearer " + token)
     with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def parse_dt(value):
+    """quant API 时间格式（yyyy-MM-ddTHH:mm:ss.SSS，无时区按本机时区）。"""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    s = value.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def checkpoint_verdict(runrow, now=None):
+    """返回 (是否新鲜, 说明)。checkpointAt 为空时按启动时间给 120s 宽限，不误报初始 None。"""
+    now = now or datetime.now()
+    ckpt_at = parse_dt(runrow.get("checkpointAt"))
+    if ckpt_at:
+        age = int((now - ckpt_at).total_seconds())
+        msg = f"B0 LIVE checkpoint runId={runrow.get('runId')} checkpointNo={runrow.get('checkpointNo')} age={age}s"
+        if age <= CKPT_MAX_AGE_SECONDS:
+            return True, msg + f" <= {CKPT_MAX_AGE_SECONDS}s"
+        return False, msg + f" > {CKPT_MAX_AGE_SECONDS}s (checkpointAt={runrow.get('checkpointAt')})"
+    started = (parse_dt(runrow.get("startedAt")) or parse_dt(runrow.get("heartbeatAt"))
+               or parse_dt(runrow.get("createdAt")))
+    age = int((now - started).total_seconds()) if started else 999999
+    msg = f"B0 LIVE 启动后尚无 checkpoint: runId={runrow.get('runId')} age={age}s"
+    if age <= CKPT_START_GRACE_SECONDS:
+        return True, msg + f"（{CKPT_START_GRACE_SECONDS}s 宽限内）"
+    return False, msg + f" > {CKPT_START_GRACE_SECONDS}s 宽限"
 
 
 def main():
@@ -67,7 +105,7 @@ def main():
 
     # 近期日志 ERROR / Exception
     errors = {}
-    for n in APP:
+    for n in APP + FLINK:
         c = f"hakira_ledger_{n}"
         rc, out = sh(["docker", "logs", "--since", args.since, c])
         cnt = sum(1 for line in (out or "").splitlines()
@@ -77,7 +115,7 @@ def main():
     if bad_logs:
         bad(f"近 {args.since} 日志有 ERROR/Exception: " + ", ".join(f"{k}={v}" for k, v in bad_logs.items()))
     else:
-        good(f"近 {args.since} 全部应用/采集容器日志 ERROR/Exception 为 0")
+        good(f"近 {args.since} 全部应用/采集/Flink 容器日志 ERROR/Exception 为 0")
 
     # gateway 登录 + 关键只读接口
     token = None
@@ -170,6 +208,8 @@ def main():
             runrow = next((x for x in arr if x.get("runMode") == "LIVE" and not x.get("stale")), None)
             if j.get("resultCode") == 0 and runrow:
                 good(f"GET /quant/bigdata/stream/runs → LIVE RUNNING checkpoint={runrow.get('checkpointNo')}")
+                fresh, msg = checkpoint_verdict(runrow)
+                (good if fresh else bad)(msg)
             else:
                 bad("GET /quant/bigdata/stream/runs 未返回健康 LIVE 运行: " + str(j)[:200])
         except Exception as exc:  # noqa: BLE001
