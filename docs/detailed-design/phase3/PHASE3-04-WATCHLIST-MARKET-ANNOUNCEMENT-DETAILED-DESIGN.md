@@ -1,9 +1,9 @@
 # PHASE3-04 持仓/关注行情与官方公告事件中心（B2）— 详细设计
 
 > **文档 ID：** DOC-PHASE3-04-DETAILED-DESIGN
-> **版本：** v1.1 · 2026-12-27
+> **版本：** v1.2 · 2026-12-27
 > **阶段：** PHASE3-04 · 持仓/关注行情与官方公告事件中心（三期 B2）
-> **状态：** 📝 设计中（v1.1 评审修订，待复核）
+> **状态：** 🧪 v1.2 设计评审通过；实现/独立实现 review APPROVE；待用户验收
 > **维护人：** hakira
 > **上游：** [PHASE3-04 设计](../../design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md)
 > **关联：** [PHASE3-02 详细设计](PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [PHASE3-03 详细设计](PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DETAILED-DESIGN.md) · [FE-6 实时风险与运营中心 — 详细设计](../../frontend/detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · [API-DOCUMENT](../../design/API-DOCUMENT.md) · [ARCHITECTURE](../../design/ARCHITECTURE.md) · [ROADMAP](../../requirements/ROADMAP.md)
@@ -881,7 +881,7 @@ ORDER BY p.portfolio_id;
 - 规则评估输入 `QuoteFacts`：规范化快照（§4.5）+ `scope`（inScope、manual 是否、holdings 账户）+ `manual` 阈值行 + `positions`（code 的持仓列表：accountId/qtyTotal/qtyAvailable/costPrice）+ 每账户的阈值候选 + `bucket`（§5.7）+ 评估时刻。
 - 数值用 `BigDecimal`（字符串解析）；比较用原精度；`price`/`cost` 用 6 位精度比较；输出字符串：价格 4 位（源 3 位 ETF 不丢：输入 `3.978` 输出 `3.9780`）、pct 4 位、金额 2 位；用 `setScale(…, RoundingMode.HALF_UP)`。
 - 公共 `AlertHit`（复用 B1 类）：`ruleCode`、`ruleVersion="1.0"`、`severity`（规则）、`subjectType`（`SECURITY`/`POSITION`）、`subjectId`（code / `accountId:code`）、`accountId`（SECURITY 为 null）、`code`、`occurrenceKey`（§5.7）、`eventId`=quote eventId、`sourceEventIds=[eventId]`、`occurredAt`=quoteTime、`publishedAt`=信封 publishedAt、`receivedAt`=ev.receivedAt、`detectedAt`=now、`windowStart/windowEnd`=桶起止、`lateArrival=false`、`isReplay`、`title`、`summary`、`expectedJson`、`actualJson`、`actualImpactJson`（未知 null）、`potentialImpactJson`（null）、`observedJson`；`title` 截断 ≤256、`summary` ≤1000（B1 列宽）。
-- 公共 `observedJson` 顶层（所有规则）：`{domain:"MARKET_QUOTE", ruleCode, bucket:{start,end,minutes}, evaluatedAt, quote:{eventId,code,price,prevClose,changePct,high,low,limitUp,limitDown,volume,volumeUnit:"LOT",amount,quoteTime,fetchedAt,tradeDate,source,isPoc,stale,staleReason}, scope:{inScope,holding,manual,holdingAccounts[],manual:{alertBelowPrice,alertAbovePrice,changePctAbs}}, positions:[{accountId,qtyTotal,qtyAvailable,costPrice}], threshold:{…规则见下…}}`。
+- 公共 `observedJson` 顶层（所有规则）：`{domain:"MARKET_QUOTE", ruleCode, bucket:{start,end,minutes}, evaluatedAt, quote:{eventId,code,price,prevClose,changePct,high,low,limitUp,limitDown,volume,volumeUnit:"LOT",amount,quoteTime,fetchedAt,tradeDate,source,isPoc,stale,staleReason}, scope:{inScope,holding,manual(boolean),holdingAccounts[],manualThresholds:{alertBelowPrice,alertAbovePrice,changePctAbs}}, positions:[{accountId,qtyTotal,qtyAvailable,costPrice}], threshold:{…规则见下…}}`。
 - 公共：`actualImpact` 仅在 POSITION_* 规则按公式估算（§5.5），其他规则 `null`；`potentialImpact` 全为 `null`（未知，不写 0）。
 - 未命中不算错误；`alert_eval_skip` 仅记录「本应评估但未评估」的原因（§5.8）。
 
@@ -925,7 +925,7 @@ ORDER BY p.portfolio_id;
  "description":"按快照价估算的浮动盈亏（未计费用，非已实现）"}
 ```
 
-`amount=(price−costPrice)×qtyTotal`（2 位 HALF_UP）；`unrealizedPnlPct=(price−costPrice)/costPrice`（6 位 HALF_UP，放 actualJson）。`potentialImpactJson=null`。
+`amount=(price−costPrice)×qtyTotal`（2 位 HALF_UP）；`unrealizedPnlPct=(price−costPrice)/costPrice`（5 位 HALF_UP，示例 −0.06427，放 actualJson；已与实现 review 对齐）。`potentialImpactJson=null`。
 
 **`POSITION_COST_BREAK`（跌破持仓成本线，MEDIUM）**：
 - 谓词：`price < cost_price`（严格小于）；`price == cost` 不命中。
@@ -1246,7 +1246,7 @@ public AlertJdbcSink(RiskRunLedger ledger, RiskMetrics metrics, RuleLookup looku
       "canonical":{"eventId":"MQ-…","type":"MARKET.QUOTE_SNAPSHOT","source":"market-collector",
                    "occurredAt":"…","receivedAt":"…","visibleAt":"…","topic":"market-quote","partition":0,"offset":123} | null,
       "canonicalMissing":false, "missing":[] } ],
-  "scopeAtEval": { "inScope":true,"holding":true,"manual":false,"holdingAccounts":["SIM-001"] },
+  "scopeAtEval": { "inScope":true,"holding":true,"manual":false,"holdingAccounts":["SIM-001"], "manualThresholds": null },
   "positionsAtEval":[{ "accountId":"SIM-001","qtyTotal":600,"qtyAvailable":600,"costPrice":"10.580000" }],
   "current": { "holdings":[…当前持仓…],"manual":{…}|null,"thresholds":{…} } | null,
   "dispositions":[{ "seq":…,"action":"CREATED","operator":"system","toStatus":"OPEN","createdAt":"…" }, …],
@@ -1710,3 +1710,4 @@ bash scripts/doc-lint.sh
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-04（B2）详细设计 — 实现范围/文件清单/不变量、7 张新表 + B2 alert_rule 种子 + RBAC DDL、collector watch 线程/会话/东财 push2 适配/CNINFO 适配/状态降级/Kafka、Flink STREAM_MARKET_REVIEW 拓扑/规范化/canonical/DLQ/快照/规则/公告关联/修订/账本/重放、6 条规则定义与桶 occurrenceKey、B1 复用与 C1–C5 兼容小改、`/quant/market/**` API 与 `family` 扩展、权限/审计/幂等、market-ops/healthcheck/回退、单测与 AC-01~15 命令/断言、实施顺序与待确认 |
 | v1.1 | 2026-12-27 | 按 Lead/b0-reviewer 独立评审（5 blocking + 5 澄清）：C3 RuleLookup extends Serializable + AlertSinkSerializationTest（InstantiationUtil/JobGraph）；revision 仅 in-scope∩data.codes 处理 link（MISASSOCIATED 不复活/out-of-scope 保留）；新 link 必回 PENDING_REVIEW；collector 游标改 announcementId\|code\|contentHash + 不回溯窗口前；quotes/summary/公告顶层 isPoc/source/notice + 字段扫描；注入 Clock/AC-03 固定 Clock=2027-01-04 单测；pct 非法候选忽略不写 skip、POSITION_FIELDS_INVALID 仅 cost/qty/成本缺失；AC-11 不硬断言 404/405；§4.1 先 ledger newRun 再 validate/finishFailed；C4 B1 计数影响 + 上线/回滚顺序；latest_fetched_at 入 DDL/伪代码 |
+| v1.2 | 2026-12-27 | 实现 review 定稿：observed scope 用 manual:boolean + manualThresholds:object（原 manual 对象改名）；unrealizedPnlPct 明确 5 位 HALF_UP（示例 -0.06427）；其余不变 |

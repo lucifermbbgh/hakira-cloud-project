@@ -16,6 +16,9 @@ import java.util.Objects;
  */
 public final class RiskRuleCatalog {
     public static final String CATALOG_VERSION = "v1.0";
+    /** C1：B1 的四个 family；alert_rule 与 B2 MARKET_QUOTE 并存，loader 按此过滤。 */
+    public static final java.util.Set<String> B1_FAMILIES = java.util.Collections.unmodifiableSet(
+            new java.util.LinkedHashSet<>(java.util.Arrays.asList("AUDIT_STREAM", "TRADE_FLOW", "CASH_RISK", "FREQUENCY")));
     public static final List<String> HIGH_RISK_OPS =
             Collections.unmodifiableList(java.util.Arrays.asList("REVERSE_ENTRY", "VOID_ENTRY", "APPROVAL_CALLBACK"));
 

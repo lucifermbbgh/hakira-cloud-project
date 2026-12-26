@@ -91,6 +91,7 @@ run_sql phase38_quant_pharma_trade_universe.sql
 run_sql phase39_trade_execution_convention.sql
 run_sql phase40_data_stream_platform.sql
 run_sql phase41_realtime_alert.sql
+run_sql phase42_market_watch_announcement.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "

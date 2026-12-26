@@ -7,9 +7,11 @@
   COLLECT_ON_START=1      容器启动立即补采一次（幂等增量；默认 1）
   SKIP_DAILY/SKIP_INDEX/SKIP_MINUTE=1 跳过对应步骤
   COLLECT_TZ=Asia/Shanghai
+  WATCH_ENABLED=1        启 watch 行情/公告后台线程（0=关闭；不看 COLLECT_ON_START）
 """
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import sys
@@ -59,6 +61,26 @@ def next_run(now: datetime, hour: int, minute: int) -> datetime:
     return candidate
 
 
+def maybe_start_watch() -> None:
+    """PHASE3-04 B2: 按 WATCH_ENABLED 启动 watch 后台线程（daemon，不动 17:35 调度）。
+
+    WATCH_ENABLED=0 时不 import watch 模块 / 不初始化 Kafka。启动失败只记日志，
+    不影响原有日终采集主循环。
+    """
+    raw = os.getenv("WATCH_ENABLED", "1").strip().lower()
+    if raw not in ("1", "true", "yes", "on"):
+        print(f"[collector] watch disabled (WATCH_ENABLED={raw})", flush=True)
+        return
+    try:
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+        from market_collector.watch.loops import WatchConfig, start_watch_threads
+        threads = start_watch_threads(WatchConfig.from_env())
+        names = ", ".join(t.name for t in threads) or "none"
+        print(f"[collector] watch threads: {names}", flush=True)
+    except Exception as exc:  # noqa: BLE001 - watch 启动失败不能拖垮日终调度
+        print(f"[collector] watch start failed: {exc}", flush=True)
+
+
 def main() -> int:
     tz = CST
     try:
@@ -66,6 +88,7 @@ def main() -> int:
     except ValueError:
         print("[collector] invalid COLLECT_TIME, expected HH:MM", flush=True)
         return 2
+    maybe_start_watch()
     if os.getenv("COLLECT_ON_START", "1") == "1":
         run_collect()
     while True:

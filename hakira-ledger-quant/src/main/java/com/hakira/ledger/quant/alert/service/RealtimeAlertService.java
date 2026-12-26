@@ -73,6 +73,7 @@ public class RealtimeAlertService {
         LocalDateTime asOf;
         boolean includeSuperseded;
         boolean includeReplay;
+        List<String> families;
         int limit = 20;
         int offset = 0;
     }
@@ -114,6 +115,26 @@ public class RealtimeAlertService {
         return set.isEmpty() ? null : new ArrayList<>(set);
     }
 
+    private Set<String> knownFamilies() {
+        Set<String> out = new LinkedHashSet<>();
+        List<Map<String, Object>> rows = alertMapper.listRuleFamilies();
+        if (rows != null) for (Map<String, Object> r : rows) {
+            if (r.get("family") != null) out.add(String.valueOf(r.get("family")));
+        }
+        return out;
+    }
+
+    /** PHASE3-04 C4：family CSV 解析/校验（未知 family → 1000 未知 family: X）。 */
+    private List<String> parseFamily(String raw) {
+        List<String> fam = csvUpper(raw);
+        if (fam == null) return null;
+        Set<String> known = knownFamilies();
+        for (String f : fam) {
+            if (!known.contains(f)) throw new BizException(BizErrorCode.BIZ_ERROR, "未知 family: " + f);
+        }
+        return fam;
+    }
+
     private Filter parseFilter(Map<String, String> p, LocalDateTime now) {
         Map<String, String> q = p == null ? Map.of() : p;
         Filter f = new Filter();
@@ -144,6 +165,7 @@ public class RealtimeAlertService {
         f.overdue = parseBoolObj(q.get("overdue"), "overdue");
         f.includeSuperseded = parseBool(q.get("includeSuperseded"), "includeSuperseded", false);
         f.includeReplay = parseBool(q.get("includeReplay"), "includeReplay", false);
+        f.families = parseFamily(q.get("family"));
         f.from = AlertTime.parse(trimToNull(q.get("from")));
         f.to = AlertTime.parse(trimToNull(q.get("to")));
         if (f.from != null && f.to != null && f.from.isAfter(f.to)) {
@@ -174,7 +196,7 @@ public class RealtimeAlertService {
         if ("ALL".equals(f.source) || "REALTIME".equals(f.source)) {
             merged.addAll(realtimeItems(f, rules, roles, operator, now));
         }
-        if (!"REALTIME".equals(f.source)) {
+        if (f.families == null && !"REALTIME".equals(f.source)) {
             merged.addAll(legacyViewService.list(f.source, f.includeSuperseded, f.statuses, f.severities,
                     f.ruleCode, f.accountId, f.code, f.owner, f.from, f.to, f.asOf));
         }
@@ -223,6 +245,7 @@ public class RealtimeAlertService {
             Map<String, Object> alert = AlertRows.normalize(raw);
             String id = str(alert.get("alertId"));
             Map<String, Object> rule = rules.get(ruleKey(str(alert.get("ruleCode")), str(alert.get("ruleVersion"))));
+            if (f.families != null && (rule == null || !f.families.contains(str(rule.get("family"))))) continue;
             if (f.ruleCode != null && !f.ruleCode.equals(str(alert.get("ruleCode")))) continue;
             if (f.accountId != null && !f.accountId.equals(str(alert.get("accountId")))) continue;
             if (f.code != null && !f.code.equals(str(alert.get("code")))) continue;
@@ -632,9 +655,15 @@ public class RealtimeAlertService {
     }
 
     public Map<String, Object> summary(String asOfRaw, String includeReplayRaw) {
+        return summary(asOfRaw, includeReplayRaw, null);
+    }
+
+    /** PHASE3-04 C4：summary 可选 family（只统计匹配 family 的 REALTIME；legacy 三计数 0）。 */
+    public Map<String, Object> summary(String asOfRaw, String includeReplayRaw, String familyRaw) {
         LocalDateTime now = AlertTime.now();
         LocalDateTime asOf = AlertTime.parseAsOf(asOfRaw, now);
         boolean includeReplay = parseBool(includeReplayRaw, "includeReplay", false);
+        List<String> familyList = parseFamily(familyRaw);
         Map<String, Map<String, Object>> rules = ruleIndex();
         List<Map<String, Object>> rows = alertMapper.listRealtimeAlerts(null, null, null, null, null, null, null, asOf);
         Map<String, Map<String, Object>> states = new HashMap<>();
@@ -665,6 +694,10 @@ public class RealtimeAlertService {
         LocalDateTime at = asOf != null ? asOf : now;
         if (rows != null) for (Map<String, Object> raw : rows) {
             Map<String, Object> alert = AlertRows.normalize(raw);
+            if (familyList != null) {
+                Map<String, Object> rr = rules.get(ruleKey(str(alert.get("ruleCode")), str(alert.get("ruleVersion"))));
+                if (rr == null || !familyList.contains(str(rr.get("family")))) continue;
+            }
             String id = str(alert.get("alertId"));
             boolean hasLive = asOf != null ? liveIds.contains(id) : AlertRows.bool(alert.get("hasLiveOccurrence"));
             if (!hasLive) { replayExcluded++; if (!includeReplay) continue; }
@@ -741,16 +774,33 @@ public class RealtimeAlertService {
         data.put("generatedAt", AlertTime.iso(now));
         data.put("asOf", AlertTime.iso(asOf));
         data.put("realtime", rt);
-        data.put("legacy", legacyViewService.counts(asOf));
+        if (familyList != null) {
+            Map<String, Object> legacyZero = new LinkedHashMap<>();
+            legacyZero.put("auditFindingOpen", 0L);
+            legacyZero.put("riskAlertOpen", 0L);
+            legacyZero.put("supersededExcluded", 0L);
+            data.put("legacy", legacyZero);
+            data.put("legacyExcludedByFamily", true);
+        } else {
+            data.put("legacy", legacyViewService.counts(asOf));
+        }
+        data.put("family", familyList == null ? null : String.join(",", familyList));
         data.put("byRule", byRule);
         data.put("oldestUnhandled", oldest);
         return data;
     }
 
     public Map<String, Object> rules() {
+        return rules(null);
+    }
+
+    /** PHASE3-04 C4：rules 可选 family。 */
+    public Map<String, Object> rules(String familyRaw) {
+        List<String> familyList = parseFamily(familyRaw);
         List<Map<String, Object>> items = new ArrayList<>();
         List<Map<String, Object>> rows = alertMapper.listRules();
         if (rows != null) for (Map<String, Object> r : rows) {
+            if (familyList != null && !familyList.contains(str(r.get("family")))) continue;
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("ruleCode", r.get("ruleCode"));
             v.put("ruleVersion", r.get("ruleVersion"));
@@ -792,6 +842,13 @@ public class RealtimeAlertService {
     }
 
     public Map<String, Object> evalSkips(String ruleCodeRaw, String reasonCodeRaw, Integer limitRaw, Integer offsetRaw) {
+        return evalSkips(ruleCodeRaw, reasonCodeRaw, null, limitRaw, offsetRaw);
+    }
+
+    /** PHASE3-04 C4：eval-skips 可选 family。 */
+    public Map<String, Object> evalSkips(String ruleCodeRaw, String reasonCodeRaw, String familyRaw,
+            Integer limitRaw, Integer offsetRaw) {
+        List<String> familyList = parseFamily(familyRaw);
         int limit = limitRaw == null ? 20 : limitRaw;
         if (limit < 1 || limit > 100) throw new BizException(BizErrorCode.BIZ_ERROR, "limit 需在 1-100");
         int offset = offsetRaw == null ? 0 : offsetRaw;
@@ -800,9 +857,12 @@ public class RealtimeAlertService {
         String reasonCode = trimToNull(reasonCodeRaw);
         if (ruleCode != null) ruleCode = ruleCode.toUpperCase(Locale.ROOT);
         if (reasonCode != null) reasonCode = reasonCode.toUpperCase(Locale.ROOT);
-        long total = alertMapper.countEvalSkips(ruleCode, reasonCode);
+        long total = familyList == null ? alertMapper.countEvalSkips(ruleCode, reasonCode)
+                : alertMapper.countEvalSkips(ruleCode, reasonCode, familyList);
         List<Map<String, Object>> items = new ArrayList<>();
-        List<Map<String, Object>> rows = alertMapper.listEvalSkips(ruleCode, reasonCode, limit, offset);
+        List<Map<String, Object>> rows = familyList == null
+                ? alertMapper.listEvalSkips(ruleCode, reasonCode, limit, offset)
+                : alertMapper.listEvalSkips(ruleCode, reasonCode, familyList, limit, offset);
         if (rows != null) for (Map<String, Object> r : rows) {
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("skipId", r.get("skipId"));

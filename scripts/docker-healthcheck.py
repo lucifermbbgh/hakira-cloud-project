@@ -75,6 +75,75 @@ def checkpoint_verdict(runrow, now=None, label="B0 LIVE"):
     return False, msg + f" > {CKPT_START_GRACE_SECONDS}s 宽限"
 
 
+def _db_rows(sql):
+    cmd = ["docker", "exec", "-i", os.getenv("MYSQL_CONTAINER", "hakira_ledger_mysql"), "mysql",
+           "-u" + os.getenv("MYSQL_USER", "root"), "-p" + os.getenv("MYSQL_PASS", "root"), "-N", "-B",
+           os.getenv("HAKIRA_DB_NAME", "hakira_ledger_dev"), "-e", sql]
+    rc, out = sh(cmd)
+    if rc != 0:
+        raise RuntimeError((out or "")[:300])
+    return [line.split("\t") for line in out.splitlines() if line.strip()]
+
+
+def market_source_rows():
+    rows = _db_rows("SELECT source_key, degraded, COALESCE(last_attempt_at,''), COALESCE(last_success_at,'') "
+                    "FROM market_data_source_state;")
+    out = {}
+    for r in rows:
+        if len(r) < 4:
+            continue
+        out[r[0]] = {"degraded": int(r[1] or 0), "last_attempt_at": r[2], "last_success_at": r[3]}
+    return out
+
+
+def market_source_verdict(rows, phase, now=None, trading_day=True, quote_poll=60, ann_poll=600,
+                          win_start="07:00", win_end="23:30"):
+    """§9.4 会话感知来源健康：OPEN 时强制 quote 新鲜；交易时段窗内强制 announcement；否则 WARN。返回 [(level,msg)]。"""
+    now = now or datetime.now()
+    out = []
+    phase = str(phase or "UNKNOWN").upper()
+    try:
+        qlimit = 3 * int(quote_poll) + 60
+        alimit = 2 * int(ann_poll) + 60
+    except Exception:
+        qlimit, alimit = 240, 1260
+    q = rows.get("EASTMONEY_PUSH2_QUOTE")
+    a = rows.get("CNINFO_ANNOUNCEMENT")
+    if phase == "OPEN":
+        if not q:
+            out.append(("fail", "B2 来源 EASTMONEY_PUSH2_QUOTE 无 market_data_source_state 行（sessionPhase=OPEN）"))
+        else:
+            la = parse_dt(q.get("last_attempt_at"))
+            ls = parse_dt(q.get("last_success_at"))
+            okq = q.get("degraded", 0) == 0 and la is not None and ls is not None \
+                and (now - la).total_seconds() <= qlimit and (now - ls).total_seconds() <= qlimit
+            msg = (f"B2 来源 EASTMONEY_PUSH2_QUOTE degraded={q.get('degraded')} last_attempt={q.get('last_attempt_at')} "
+                   f"last_success={q.get('last_success_at')} 阈值 {qlimit}s")
+            out.append(("ok" if okq else "fail", msg))
+    else:
+        out.append(("warn", f"B2 来源 EASTMONEY_PUSH2_QUOTE 新鲜度未强制（sessionPhase={phase}；仅交易 OPEN 时 FAIL）"))
+    try:
+        ws = datetime.strptime(win_start, "%H:%M").time()
+        we = datetime.strptime(win_end, "%H:%M").time()
+    except Exception:
+        ws, we = time(7, 0), time(23, 30)
+    in_window = ws <= now.time() <= we
+    if phase == "UNKNOWN":
+        out.append(("warn", "B2 来源健康 sessionPhase=UNKNOWN（交易日历未覆盖），仅 WARN 不 FAIL"))
+    elif trading_day and in_window:
+        if not a:
+            out.append(("fail", "B2 来源 CNINFO_ANNOUNCEMENT 无 market_data_source_state 行（公告窗口内交易日）"))
+        else:
+            la = parse_dt(a.get("last_attempt_at"))
+            oka = a.get("degraded", 0) == 0 and la is not None and (now - la).total_seconds() <= alimit
+            msg = (f"B2 来源 CNINFO_ANNOUNCEMENT degraded={a.get('degraded')} last_attempt={a.get('last_attempt_at')} "
+                   f"阈值 {alimit}s")
+            out.append(("ok" if oka else "fail", msg))
+    else:
+        out.append(("warn", f"B2 来源 CNINFO_ANNOUNCEMENT 新鲜度未强制（交易日={trading_day} 窗口内={in_window}）"))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="10m", help="检查近期日志的时间窗口（docker logs --since）")
@@ -206,6 +275,13 @@ def main():
             good("B1 Flink LIVE job RUNNING: " + b1live[0].get("jid", ""))
         else:
             bad("B1 Flink LIVE job 未 RUNNING（b1-stream-risk-review；缺失请运行 bash scripts/realtime-ops.sh risk-up）")
+        # PHASE3-04 B2：STREAM_MARKET_REVIEW 作业必须 RUNNING
+        b2live = [j for j in fj.get("jobs", [])
+                  if j.get("name") == "b2-stream-market-review" and j.get("state") == "RUNNING"]
+        if b2live:
+            good("B2 Flink LIVE job RUNNING: " + b2live[0].get("jid", ""))
+        else:
+            bad("B2 Flink LIVE job 未 RUNNING（b2-stream-market-review；缺失请运行 bash scripts/market-ops.sh market-up）")
     except Exception as exc:  # noqa: BLE001
         bad(f"Flink REST 不可达({flink_base}): {exc}")
     if token:
@@ -245,6 +321,58 @@ def main():
                 bad("GET /quant/realtime/alerts/summary 异常: " + str(j)[:200])
         except Exception as exc:  # noqa: BLE001
             bad(f"B1 quant realtime API 异常: {exc}")
+        # PHASE3-04 B2：stream_job_run（job_code=STREAM_MARKET_REVIEW）LIVE 行 RUNNING 且心跳/checkpoint 新鲜
+        try:
+            j = api("/quant/bigdata/stream/runs?jobCode=STREAM_MARKET_REVIEW&status=RUNNING&limit=20", token)
+            arr = (j.get("data") or {}).get("items") or []
+            runrow = next((x for x in arr if x.get("runMode") == "LIVE" and not x.get("stale")), None)
+            if j.get("resultCode") == 0 and runrow:
+                good(f"B2 STREAM_MARKET_REVIEW LIVE RUNNING runId={runrow.get('runId')} "
+                     f"heartbeat={runrow.get('heartbeatAt')} checkpoint={runrow.get('checkpointNo')}")
+                fresh, msg = checkpoint_verdict(runrow, label="B2 LIVE")
+                (good if fresh else bad)(msg)
+            else:
+                bad("GET /quant/bigdata/stream/runs 未返回健康 B2 LIVE 运行（jobCode=STREAM_MARKET_REVIEW）: "
+                    + str(j)[:200])
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B2 quant stream/runs API 异常: {exc}")
+        # PHASE3-04 B2：market summary / quotes / alerts?family=MARKET_QUOTE + 会话感知来源健康
+        try:
+            j = api("/quant/market/summary", token)
+            sdata = j.get("data") or {}
+            if j.get("resultCode") == 0 and isinstance(sdata, dict):
+                good("GET /quant/market/summary → resultCode=0")
+                phase = str(sdata.get("sessionPhase") or (sdata.get("session") or {}).get("phase") or "UNKNOWN").upper()
+                trading = sdata.get("isTradingDay")
+                if trading is None:
+                    trading = datetime.now().weekday() < 5
+                try:
+                    rows = market_source_rows()
+                    for level, msg in market_source_verdict(
+                            rows, phase, trading_day=bool(trading),
+                            quote_poll=os.getenv("WATCH_QUOTE_POLL_SECONDS", "60"),
+                            ann_poll=os.getenv("WATCH_ANNOUNCEMENT_POLL_SECONDS", "600"),
+                            win_start=os.getenv("WATCH_ANNOUNCEMENT_WINDOW_START", "07:00"),
+                            win_end=os.getenv("WATCH_ANNOUNCEMENT_WINDOW_END", "23:30")):
+                        if level == "ok":
+                            good(msg)
+                        elif level == "fail":
+                            bad(msg + "（排查: bash scripts/market-ops.sh source-status / collector 日志）")
+                        else:
+                            print("[WARN] " + msg)
+                except Exception as exc:  # noqa: BLE001
+                    bad(f"B2 来源健康读取失败: {exc}")
+            else:
+                bad("GET /quant/market/summary 异常: " + str(j)[:200])
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B2 quant market summary API 异常: {exc}")
+        try:
+            j = api("/quant/market/quotes?limit=1", token)
+            (good if j.get("resultCode") == 0 else bad)("GET /quant/market/quotes?limit=1 → resultCode=" + str(j.get("resultCode")))
+            j = api("/quant/realtime/alerts?family=MARKET_QUOTE&limit=1", token)
+            (good if j.get("resultCode") == 0 else bad)("GET /quant/realtime/alerts?family=MARKET_QUOTE&limit=1 → resultCode=" + str(j.get("resultCode")))
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B2 quant market read API 异常: {exc}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

@@ -213,6 +213,12 @@ public class AlertMapper {
     }
 
     public List<Map<String, Object>> listEvalSkips(String ruleCode, String reasonCode, int limit, int offset) {
+        return listEvalSkips(ruleCode, reasonCode, null, limit, offset);
+    }
+
+    /** PHASE3-04 C4：eval-skips 可选 family 过滤（规则目录 family 精确匹配）。 */
+    public List<Map<String, Object>> listEvalSkips(String ruleCode, String reasonCode, List<String> families,
+            int limit, int offset) {
         StringBuilder sql = new StringBuilder("SELECT skip_id AS skipId, rule_code AS ruleCode, "
                 + "rule_version AS ruleVersion, event_id AS eventId, event_type AS eventType, reason_code AS reasonCode, "
                 + "detail, occurred_at AS occurredAt, window_start AS windowStart, window_end AS windowEnd, "
@@ -220,6 +226,7 @@ public class AlertMapper {
         List<Object> args = new ArrayList<>();
         if (ruleCode != null) { sql.append(" AND rule_code = ?"); args.add(ruleCode); }
         if (reasonCode != null) { sql.append(" AND reason_code = ?"); args.add(reasonCode); }
+        appendFamilyFilter(sql, args, families);
         sql.append(" ORDER BY detected_at DESC, skip_id DESC LIMIT ? OFFSET ?");
         args.add(limit);
         args.add(offset);
@@ -227,11 +234,30 @@ public class AlertMapper {
     }
 
     public long countEvalSkips(String ruleCode, String reasonCode) {
+        return countEvalSkips(ruleCode, reasonCode, null);
+    }
+
+    public long countEvalSkips(String ruleCode, String reasonCode, List<String> families) {
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM alert_eval_skip WHERE 1=1");
         List<Object> args = new ArrayList<>();
         if (ruleCode != null) { sql.append(" AND rule_code = ?"); args.add(ruleCode); }
         if (reasonCode != null) { sql.append(" AND reason_code = ?"); args.add(reasonCode); }
+        appendFamilyFilter(sql, args, families);
         Long n = jdbcTemplate.queryForObject(sql.toString(), Long.class, args.toArray());
         return n == null ? 0L : n;
+    }
+
+    private static void appendFamilyFilter(StringBuilder sql, List<Object> args, List<String> families) {
+        if (families == null || families.isEmpty()) return;
+        sql.append(" AND rule_code IN (SELECT rule_code FROM alert_rule WHERE family IN (");
+        for (int i = 0; i < families.size(); i++) sql.append(i == 0 ? "?" : ",?");
+        sql.append("))");
+        args.addAll(families);
+    }
+
+    /** PHASE3-04 C4：规则目录中出现过的 family 列表（family 参数校验用）。 */
+    public List<Map<String, Object>> listRuleFamilies() {
+        return jdbcTemplate.queryForList(
+                "SELECT DISTINCT family AS family FROM alert_rule WHERE family IS NOT NULL ORDER BY family");
     }
 }

@@ -41,6 +41,12 @@ public class RiskRunLedger implements Serializable {
 
     public static RiskRunLedger newRun(String runMode, String logicalRunKey, String jobVersion,
                                        String triggeredBy, String replayOfRunId) {
+        return newRun(JOB_CODE, runMode, logicalRunKey, jobVersion, triggeredBy, replayOfRunId);
+    }
+
+    /** C2：带 jobCode 的重载（B2 用 STREAM_MARKET_REVIEW）；旧签名委托 JOB_CODE，B1 行为不变。 */
+    public static RiskRunLedger newRun(String jobCode, String runMode, String logicalRunKey, String jobVersion,
+                                       String triggeredBy, String replayOfRunId) {
         String url = System.getenv("HAKIRA_DB_URL");
         if (url == null || url.isBlank()) {
             throw new IllegalStateException("HAKIRA_DB_URL is required for stream job ledger");
@@ -48,30 +54,18 @@ public class RiskRunLedger implements Serializable {
         String user = envOr("HAKIRA_DB_USER", "root");
         String pass = envOr("HAKIRA_DB_PASSWORD", "root");
         String jv = jobVersion == null ? DEFAULT_JOB_VERSION : jobVersion;
-        String tb = triggeredBy == null ? "ops" : triggeredBy;
         if (jv.length() > 40) jv = jv.substring(0, 40);
+        String tb = triggeredBy == null ? "ops" : triggeredBy;
         if (tb.length() > 64) tb = tb.substring(0, 64);
-        String logical = logicalRunKey == null ? "STREAM_RISK_REVIEW:LIVE" : logicalRunKey;
+        String jc = (jobCode == null || jobCode.isBlank()) ? JOB_CODE : jobCode;
+        if (jc.length() > 64) jc = jc.substring(0, 64);
+        String logical = resolveLogicalRunKey(jc, logicalRunKey);
         if (logical.length() > 160) logical = logical.substring(0, 160);
         for (int tries = 0; tries < 5; tries++) {
             String runId = "SJR-" + RUN_TS.format(LocalDateTime.now(FlinkTime.SHANGHAI)) + "-"
                     + UUID.randomUUID().toString().substring(0, 4);
             try (Connection c = com.hakira.ledger.flink.risk.util.RiskJdbc.connect(url, user, pass)) {
-                int attempt = nextAttempt(c, logical);
-                try (PreparedStatement ps = c.prepareStatement("INSERT INTO stream_job_run "
-                        + "(run_id, job_code, job_version, run_mode, logical_run_key, attempt, status, started_at, heartbeat_at, triggered_by, replay_of_run_id) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3), ?, ?)")) {
-                    ps.setString(1, runId);
-                    ps.setString(2, JOB_CODE);
-                    ps.setString(3, jv);
-                    ps.setString(4, runMode);
-                    ps.setString(5, logical);
-                    ps.setInt(6, attempt);
-                    ps.setString(7, "PENDING");
-                    ps.setString(8, tb);
-                    ps.setString(9, replayOfRunId);
-                    ps.executeUpdate();
-                }
+                insertPending(c, runId, jc, jv, runMode, logical, tb, replayOfRunId);
                 return new RiskRunLedger(url, user, pass, runId, runMode);
             } catch (SQLException e) {
                 if (isDuplicateKey(e) && tries < 4) continue;
@@ -79,6 +73,32 @@ public class RiskRunLedger implements Serializable {
             }
         }
         throw new IllegalStateException("stream_job_run insert failed after retries");
+    }
+
+    /** 默认 logical_run_key：<jobCode>:LIVE（B2=STREAM_MARKET_REVIEW:LIVE）；REPLAY 必须显式传入。 */
+    public static String resolveLogicalRunKey(String jobCode, String logicalRunKey) {
+        String jc = (jobCode == null || jobCode.isBlank()) ? JOB_CODE : jobCode;
+        return (logicalRunKey == null || logicalRunKey.isBlank()) ? jc + ":LIVE" : logicalRunKey;
+    }
+
+    /** 插入 PENDING 行并分配 attempt（同 logical_run_key 下 MAX+1）；package-private 供单测用。 */
+    static void insertPending(Connection c, String runId, String jobCode, String jobVersion, String runMode,
+                              String logicalRunKey, String triggeredBy, String replayOfRunId) throws SQLException {
+        int attempt = nextAttempt(c, logicalRunKey);
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO stream_job_run "
+                + "(run_id, job_code, job_version, run_mode, logical_run_key, attempt, status, started_at, heartbeat_at, triggered_by, replay_of_run_id) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3), ?, ?)")) {
+            ps.setString(1, runId);
+            ps.setString(2, jobCode);
+            ps.setString(3, jobVersion);
+            ps.setString(4, runMode);
+            ps.setString(5, logicalRunKey);
+            ps.setInt(6, attempt);
+            ps.setString(7, "PENDING");
+            ps.setString(8, triggeredBy);
+            ps.setString(9, replayOfRunId);
+            ps.executeUpdate();
+        }
     }
 
     /** attempt = MAX(attempt)+1 per logical_run_key（唯一键 uk_stream_run_attempt 兜底）。 */

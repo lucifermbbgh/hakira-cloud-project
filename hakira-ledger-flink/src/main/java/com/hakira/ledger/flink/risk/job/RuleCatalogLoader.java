@@ -15,7 +15,8 @@ public final class RuleCatalogLoader {
 
     private static final String SQL = "SELECT rule_code, rule_version, rule_name, family, severity, trigger_type, subject_type, "
             + "params_json, window_json, dedupe_window_minutes, reopen_policy, due_minutes, close_requires_result, "
-            + "close_requires_second_review, legacy_rule_code, legacy_superseded, enabled FROM alert_rule WHERE enabled=1";
+            + "close_requires_second_review, legacy_rule_code, legacy_superseded, enabled FROM alert_rule "
+            + "WHERE enabled=1 AND family IN ('AUDIT_STREAM','TRADE_FLOW','CASH_RISK','FREQUENCY')";
 
     public static List<AlertRuleSpec> loadEnabled(Connection c) throws SQLException {
         List<AlertRuleSpec> out = new ArrayList<>();

@@ -207,6 +207,26 @@ class AlertMapperSqlTest extends SurefireWarmupBase {
         assertTrue(sql.contains("ORDER BY visible_at DESC, occurrence_id DESC LIMIT ?"));
     }
 
+    @Test
+    void familyFilterUsesAlertRuleSubqueryAndBoundFamilyArgs() {
+        jdbc.listResult = new ArrayList<>();
+        mapper.listRuleFamilies();
+        assertTrue(norm(jdbc.sql).contains("SELECT DISTINCT family AS family FROM alert_rule WHERE family IS NOT NULL"), jdbc.sql);
+
+        mapper.listEvalSkips("RULE", "REASON", List.of("MARKET_QUOTE"), 10, 20);
+        String sql = norm(jdbc.sql);
+        assertTrue(sql.contains("AND rule_code IN (SELECT rule_code FROM alert_rule WHERE family IN (?))"), sql);
+        assertArrayEquals(new Object[]{"RULE", "REASON", "MARKET_QUOTE", 10, 20}, jdbc.args);
+
+        jdbc.objectResult = 4L;
+        assertEquals(4L, mapper.countEvalSkips("RULE", "REASON", List.of("MARKET_QUOTE")));
+        assertTrue(norm(jdbc.sql).contains("family IN (?)"));
+        assertArrayEquals(new Object[]{"RULE", "REASON", "MARKET_QUOTE"}, jdbc.args);
+
+        mapper.countEvalSkips(null, null);
+        assertFalse(norm(jdbc.sql).contains("alert_rule"), "无 family 时 SQL 不 join alert_rule");
+    }
+
     /** 仅记录 SQL/参数并返回预置结果的 JdbcTemplate（不连数据库）。 */
     private static final class FakeJdbcTemplate extends JdbcTemplate {
         String sql;

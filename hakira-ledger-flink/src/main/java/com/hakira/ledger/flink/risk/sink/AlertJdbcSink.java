@@ -21,11 +21,19 @@ public class AlertJdbcSink extends RichSinkFunction<AlertHit> implements Checkpo
     private static final Logger LOG = LoggerFactory.getLogger(AlertJdbcSink.class);
     private final RiskRunLedger ledger;
     private final RiskMetrics metrics;
+    private final RuleLookup ruleLookup;
     private transient Connection conn;
 
+    /** B1 旧构造：默认 RiskRuleCatalog::get（不捕获的静态方法引用，Serializable）。 */
     public AlertJdbcSink(RiskRunLedger ledger, RiskMetrics metrics) {
+        this(ledger, metrics, RiskRuleCatalog::get);
+    }
+
+    /** C3：B2 注入 MarketRuleCatalog::get；B1 默认构造行为不变。 */
+    public AlertJdbcSink(RiskRunLedger ledger, RiskMetrics metrics, RuleLookup ruleLookup) {
         this.ledger = ledger;
         this.metrics = metrics;
+        this.ruleLookup = ruleLookup;
     }
 
     @Override
@@ -37,7 +45,7 @@ public class AlertJdbcSink extends RichSinkFunction<AlertHit> implements Checkpo
 
     @Override
     public void invoke(AlertHit hit, Context context) throws Exception {
-        AlertRuleSpec rule = RiskRuleCatalog.get(hit.ruleCode);
+        AlertRuleSpec rule = ruleLookup == null ? null : ruleLookup.get(hit.ruleCode);
         if (rule == null) throw new IllegalStateException("unknown rule in AlertHit: " + hit.ruleCode);
         metrics.recordRuleHit(hit.ruleCode);
         AlertSinkCore.SinkResult r = AlertSinkCore.process(conn, hit, rule, ledger.getRunId());

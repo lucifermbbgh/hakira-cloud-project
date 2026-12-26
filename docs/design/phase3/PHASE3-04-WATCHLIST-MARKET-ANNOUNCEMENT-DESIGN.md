@@ -1,9 +1,9 @@
 # PHASE3-04 持仓/关注行情与官方公告事件中心（B2）— 设计文档
 
 > **文档 ID：** DOC-PHASE3-04-DESIGN
-> **版本：** v1.1 · 2026-12-27
+> **版本：** v1.2 · 2026-12-27
 > **阶段：** PHASE3-04 · 持仓/关注行情与官方公告事件中心（三期 B2）
-> **状态：** 📝 设计中（v1.1 评审修订，待复核）
+> **状态：** 🧪 v1.2 设计评审通过；实现/独立实现 review APPROVE；待用户验收
 > **维护人：** hakira
 > **模块：** data-collector（watch 采集）· hakira-ledger-flink（新作业 `STREAM_MARKET_REVIEW`）· hakira-ledger-quant（`/quant/market/**`）· `file/phase42_market_watch_announcement*.sql` · `scripts/market-ops.sh` · 前端 FE-6 契约
 > **上游：** [三期阶段步骤与排期 — 设计](THIRD-PHASE-STAGE-PLAN-DESIGN.md) · [三期 B 大数据与实时智能 — 设计](BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md) · [第三期量化研究分析与大数据平台 — 总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [PHASE3-02 数据与流批平台底座 — 设计](PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [PHASE3-03 实时账簿风控与交易流水复核 — 设计](PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md)
@@ -781,3 +781,4 @@ Envelope：`eventId=ANN-…`、`type=ANNOUNCEMENT.PUBLISHED`、`source=market-co
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-04（B2）总体设计 — 目标/非目标/边界、现状与设计前实测（东财 push2/CNINFO 字段、ETF 不覆盖、多组合阈值）、架构与写入边界、关注范围与阈值、行情快照适配/时效/降级/ToS、6 条 v1.0 规则与 B2-MAY、CNINFO 公告接入/实体关联/待复核状态机、7 张新表与 B1 兼容小改、API 概要、作业/账本/ops/healthcheck、时效口径、FE-6 契约、实施步骤、AC-01~15、风险/限制/未决 |
 | v1.1 | 2026-12-27 | 按 Lead/b0-reviewer 独立评审（5 blocking + 5 澄清）：RuleLookup Serializable 与序列化测试；revision 仅按 in-scope∩data.codes 恢复/不复活 MISASSOCIATED/out-of-scope 保留；新 link 必回 PENDING_REVIEW、collector 游标 announcementId\|code\|contentHash、不回溯窗口前公告；quotes/summary/公告顶层 isPoc/source/notice 字段与扫描；注入 Clock + AC-03 固定 Clock 单测；pct 非法 skip 口径统一；AC-11 不硬断言 404/405；§4.1 启动顺序；C4 计数影响与上线/回滚顺序 |
+| v1.2 | 2026-12-27 | 实现 review 定稿：observed scope 用 manual:boolean + manualThresholds:object（原 manual 对象改名）；其余不变 |

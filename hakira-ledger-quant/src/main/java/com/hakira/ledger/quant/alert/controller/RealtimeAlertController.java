@@ -49,9 +49,10 @@ public class RealtimeAlertController {
     public Result<Map<String, Object>> summary(
             @RequestParam(value = "asOf", required = false) String asOf,
             @RequestParam(value = "includeReplay", required = false) String includeReplay,
+            @RequestParam(value = "family", required = false) String family,
             @RequestHeader(value = "X-User-Roles", required = false) String roles) {
         requireView(roles);
-        return Result.returnSuccess(alertService.summary(asOf, includeReplay));
+        return Result.returnSuccess(alertService.summary(asOf, includeReplay, family));
     }
 
     @Operation(summary = "实时告警详情（仅 ALT-）", description = "asOf/occurrenceLimit；含 occurrences/dispositions/suppressions/permissions/allowedActions；需 ALERT_VIEW")
@@ -76,9 +77,11 @@ public class RealtimeAlertController {
 
     @Operation(summary = "规则目录（alert_rule）", description = "参数/窗口/阈值/复核要求；需 ALERT_VIEW")
     @GetMapping("/rules")
-    public Result<Map<String, Object>> rules(@RequestHeader(value = "X-User-Roles", required = false) String roles) {
+    public Result<Map<String, Object>> rules(
+            @RequestParam(value = "family", required = false) String family,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
         requireView(roles);
-        return Result.returnSuccess(alertService.rules());
+        return Result.returnSuccess(alertService.rules(family));
     }
 
     @Operation(summary = "未评估/迟到跳过记录", description = "ruleCode/reasonCode/limit/offset；需 ALERT_VIEW")
@@ -86,11 +89,12 @@ public class RealtimeAlertController {
     public Result<Map<String, Object>> evalSkips(
             @RequestParam(value = "ruleCode", required = false) String ruleCode,
             @RequestParam(value = "reasonCode", required = false) String reasonCode,
+            @RequestParam(value = "family", required = false) String family,
             @RequestParam(value = "limit", required = false) Integer limit,
             @RequestParam(value = "offset", required = false) Integer offset,
             @RequestHeader(value = "X-User-Roles", required = false) String roles) {
         requireView(roles);
-        return Result.returnSuccess(alertService.evalSkips(ruleCode, reasonCode, limit, offset));
+        return Result.returnSuccess(alertService.evalSkips(ruleCode, reasonCode, family, limit, offset));
     }
 
     @Operation(summary = "追加告警处置（唯一写端点）", description = "X-User-Name 必填；action 决定权限（ALERT_DISPOSE / ALERT_CLOSE_REVIEW / RISK_OVERRIDE）；requestId 幂等；状态机限制见设计 §5")

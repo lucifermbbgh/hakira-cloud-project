@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.38 · 2026-12-27
+> **版本：** v1.39 · 2026-12-27
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -441,7 +441,7 @@ journal_entry / 对账 / 审计
 | PHASE3-01 | 模拟执行口径统一（A1） | 🧪 测试通过，待用户验收（独立 review APPROVE） | [设计](phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
 | PHASE3-02 | 数据与流批平台底座（B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 | PHASE3-03 | 实时账簿风控与交易流水复核（B1） | 🧪 实现/独立 review APPROVE（v1.4 设计；flink 152 / quant 86 tests；LIVE RUNNING；AC PASS9/PARTIAL9/NV4；待用户验收） | [设计](phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md) |
-| PHASE3-04 | 持仓/关注行情与官方公告事件中心（B2） | 📝 设计评审通过（v1.1；待实现/验收） | [设计](phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DETAILED-DESIGN.md) |
+| PHASE3-04 | 持仓/关注行情与官方公告事件中心（B2） | 🧪 实现/独立实现 review APPROVE（v1.2；flink 206 / quant 114 / collector 147；B2 LIVE RUNNING；首轮 smoke；待用户验收） | [设计](phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md) |
 
 三期 A 已启动：A1 = PHASE3-01；**三期 B 大数据与实时智能已由用户 2026-12-26 列为三期第一重点**（不再是「等触发」）。用户 2026-12-26 已确认阶段编号 **PHASE3-01～11**、20 周基线、FE 重排与官方公告+公开 POC 数据源：3-02 数据/流批底座 → 3-03 实时账簿风控 → 3-04 行情/公告事件 → 3-05 日终规模化底座（B3-lite）→ 3-06 决策闭环 2.0（A2 提前）→ 3-07 研究数据底座 → 3-08 因子验证/回测/全市场批/预登记 → 3-09 评估 → 3-10 日跑 → 3-11 总验收；20 周基线（16 功能 + 4 缓冲）。
 
@@ -605,3 +605,4 @@ hakira-cloud-project/
 | v1.36 | 2026-12-26 | B1 设计 v1.3：3 项非阻断已修；实现仍待用户门禁 |
 | v1.37 | 2026-12-26 | PHASE3-03 B1 实现 + 两轮实现 review（3 blocking → APPROVE）；设计 v1.4；Flink 152 / quant 86 tests；LIVE RUNNING；待用户验收 |
 | v1.38 | 2026-12-27 | B1 AC PASS9 / PARTIAL9 / NV4；PHASE3-04 B2 设计 v1.1 评审 APPROVE；登记设计与详设 |
+| v1.39 | 2026-12-27 | PHASE3-04 B2 实现 + 实现 review APPROVE；B1 C1 savepoint 重启；B2 LIVE RUNNING；B2 测试报告 |

@@ -24,6 +24,10 @@ alert:
     relay-batch-size: 50
     max-retries: 3
 
+# PHASE3-04 B2：行情新鲜度阈值（与 collector 同默认，注入 Clock 的服务统一读取）
+market:
+  quote-stale-after-seconds: ${MARKET_QUOTE_STALE_AFTER_SECONDS:300}
+
 mybatis:
   configuration:
     map-underscore-to-camel-case: true
