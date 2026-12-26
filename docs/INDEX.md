@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.29 · 2026-12-25
+> **版本：** v4.30 · 2026-12-26
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -35,7 +35,7 @@ docs/
 │   ├── API-DOCUMENT.md
 │   ├── phase1/PHASE1-01..16-*-DESIGN.md
 │   ├── phase2/PHASE2-01..20-*-DESIGN.md
-│   └── phase3/PHASE3-01-*-DESIGN.md + QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md
+│   └── phase3/PHASE3-01-*-DESIGN.md + QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md + BIG-DATA-REALTIME-INTELLIGENCE-OVERALL-DESIGN.md
 ├── detailed-design/              详细设计（含 phase1/phase2/phase3）
 ├── test/                         测试报告（含 phase1/phase2/phase3）
 ├── conventions/                  强制规范（5）
@@ -115,7 +115,9 @@ docs/
 | PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
 | PHASE3-01 | 模拟执行口径统一（三期 A1） | 📝 设计中（设计已确认，待实现） | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) |
 
-> 三期 A 总体设计（跨阶段，非 PHASE 编号）：[三期 A 量化研究分析系统总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，2026-12-25；阶段/FE 建议待用户确认）。
+> 第三期总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.1 · 2026-12-26；阶段/FE 建议待用户确认）。
+>
+> 三期 B 大数据与实时智能总体设计（2026-12-26 用户列为三期第一重点）：[三期 B 大数据与实时智能 — 总体设计](design/phase3/BIG-DATA-REALTIME-INTELLIGENCE-OVERALL-DESIGN.md)。
 
 ---
 
@@ -273,7 +275,7 @@ docs/
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | 一期完成；二期交易域功能已接入，43 项单测与 8 条 E2E 通过；task SSL 已修复；healthcheck 盘前判定已修正（PHASE2-16），当前全绿 |
-| 三期 A | PHASE3-01 设计+详细设计；三期 A 总体设计（量化研究分析系统）联合设计已落盘（2026-12-25）：阶段/FE 建议待确认；实现待批准；三期 B 未立项 |
+| 三期 A / 三期 B | 第三期总体设计 v1.1 + 三期 B 大数据与实时智能总体设计（2026-12-26 用户列为第一重点）；PHASE3-01 设计+详细设计；阶段/FE 建议待确认；实现待批准 |
 | 文档治理 | ✅ 单一路线图 + 设计/测试承载 + 约定 + doc-lint + pre-commit；新增非设计/测试文档需用户确认 |
 
 ---
@@ -334,3 +336,4 @@ docs/
 | v4.27 | 2026-12-25 | 三期立项：PHASE3-01 模拟执行口径统一设计/详细设计；新增 phase3 目录、编号与 FE-5 |
 | v4.28 | 2026-12-25 | 登记 FE-5 三期 A 量化执行闭环总体设计与详细设计；实现和测试报告后置 |
 | v4.29 | 2026-12-25 | 与 Kimi 联合设计并落盘《三期 A 量化研究分析系统总体设计》（非 PHASE 编号）；阶段/FE 建议待确认；doc-lint FE 变量修复 + FE-5 两件套入提交 |
+| v4.30 | 2026-12-26 | 用户将大数据与实时智能列为三期第一重点：新增《三期 B 大数据与实时智能 — 总体设计》与总体设计 v1.1（产品目标、阶段/FE 重排）；ROADMAP/ARCHITECTURE 同步 |
