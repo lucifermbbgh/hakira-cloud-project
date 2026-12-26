@@ -2,6 +2,7 @@
 import {
   DataAnalysis,
   Files,
+  Monitor,
   Odometer,
   Setting,
   TrendCharts,
@@ -52,6 +53,13 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         <el-menu-item index="/trade/operations">交易运营</el-menu-item>
         <el-menu-item index="/trade/reconcile">每日对账</el-menu-item>
       </el-sub-menu>
+      <el-sub-menu index="realtime">
+        <template #title>
+          <el-icon><Monitor /></el-icon>
+          <span>实时运营</span>
+        </template>
+        <el-menu-item index="/realtime/bigdata">数据底座</el-menu-item>
+      </el-sub-menu>
       <el-sub-menu index="audit">
         <template #title>
           <el-icon><Warning /></el-icon>
@@ -76,10 +84,16 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         <el-menu-item index="/accounting/budget">预算执行</el-menu-item>
         <el-menu-item index="/accounting/reconciliation-runs">批处理对账</el-menu-item>
       </el-sub-menu>
-      <el-menu-item index="/quant/research">
-        <el-icon><TrendCharts /></el-icon>
-        <template #title>量化研究</template>
-      </el-menu-item>
+      <el-sub-menu index="quant">
+        <template #title>
+          <el-icon><TrendCharts /></el-icon>
+          <span>量化研究</span>
+        </template>
+        <el-menu-item index="/quant/research/catalog">行业与指标目录</el-menu-item>
+        <el-menu-item index="/quant/research/rules">规则编辑器</el-menu-item>
+        <el-menu-item index="/quant/research/runs">运行结果看板</el-menu-item>
+        <el-menu-item index="/quant/research/decisions">决策与复盘</el-menu-item>
+      </el-sub-menu>
       <el-sub-menu index="system">
         <template #title>
           <el-icon><Setting /></el-icon>

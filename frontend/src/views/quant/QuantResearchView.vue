@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { getQuantIndustries, getQuantMetrics, getQuantRules } from '@/api/quant'
 import type { QuantRunDetail } from '@/api/quant'
@@ -12,7 +13,16 @@ import QuantRuleEditor from '@/components/quant/QuantRuleEditor.vue'
 import QuantRunDashboard from '@/components/quant/QuantRunDashboard.vue'
 import { useRequest } from '@/composables/useRequest'
 
-const activeTab = ref('catalog')
+const route = useRoute()
+const router = useRouter()
+const activeTab = computed(() => String(route.meta.quantTab ?? 'catalog'))
+const descriptions: Record<string, string> = {
+  catalog: '按行业与指标目录研究真实股票池和逐项指标值',
+  rules: '配置 TRIGGER/SCORE 规则与指标条件，并复核版本与参数',
+  runs: '复核真实运行排名、净值表现与逐项指标明细',
+  decisions: '查看决策、买前报告、T+1 预览与逐股复盘',
+}
+const description = computed(() => descriptions[activeTab.value] ?? '量化研究工作台')
 const selectedRuleId = ref('')
 const selectedRunId = ref('')
 const runKey = ref(0)
@@ -33,7 +43,7 @@ function handleRun(detail: QuantRunDetail): void {
   selectedRuleId.value = detail.run.ruleId
   selectedRunId.value = detail.run.runId
   runKey.value += 1
-  activeTab.value = 'runs'
+  void router.push({ name: 'QuantRuns', query: { runId: detail.run.runId } })
 }
 onMounted(async () => {
   await loadRules()
@@ -43,17 +53,13 @@ onMounted(async () => {
 
 <template>
   <section>
-    <PageHeader title="量化研究工作台" description="从行业与指标目录配置 TRIGGER/SCORE 规则，并复核真实运行排名与逐项指标明细" />
+    <PageHeader title="量化研究工作台" :description="description" />
     <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!data && !requestState.loading.value" @retry="loadRules">
       <template v-if="data">
-        <el-tabs v-model="activeTab" class="quant-tabs">
-          <el-tab-pane label="行业与指标目录" name="catalog"><QuantCatalog v-if="activeTab === 'catalog'" /></el-tab-pane>
-          <el-tab-pane label="规则编辑器" name="rules"><QuantRuleEditor :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :selected-rule-id="selectedRuleId" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" /></el-tab-pane>
-          <el-tab-pane label="运行结果看板" name="runs"><QuantRunDashboard v-if="selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" /></el-tab-pane>
-          <el-tab-pane label="决策与复盘" name="decisions">
-            <QuantDecisionReview v-if="activeTab === 'decisions'" :can-manage="canManage" />
-          </el-tab-pane>
-        </el-tabs>
+        <QuantCatalog v-if="activeTab === 'catalog'" />
+        <QuantRuleEditor v-else-if="activeTab === 'rules'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :selected-rule-id="selectedRuleId" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
+        <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
+        <QuantDecisionReview v-else-if="activeTab === 'decisions'" :can-manage="canManage" />
       </template>
     </DataState>
   </section>

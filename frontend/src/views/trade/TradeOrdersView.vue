@@ -173,7 +173,7 @@ onMounted(async () => {
 
 <template>
   <section>
-    <PageHeader title="委托与执行管理" description="管理 NEXT_OPEN 与历史委托、成交余量、改单撤单和按日撮合">
+    <PageHeader title="委托与执行管理" description="管理 NEXT_OPEN 与历史委托、成交余量、改单撤单和按日撮合；组合与 signalDate 在「新建委托」弹窗填写">
       <template #extra><el-button :disabled="!canOrder" @click="openExecute">按日撮合</el-button><el-button type="primary" :disabled="!canOrder" @click="openCreate">新建委托</el-button></template>
     </PageHeader>
     <el-alert v-if="!canOrder" title="当前用户没有 TRADE_ORDER 权限；如刚调整权限，请重新登录。" type="warning" show-icon :closable="false" class="page-notice" />

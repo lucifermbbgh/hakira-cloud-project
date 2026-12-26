@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Response } from '@playwright/test'
 
+import { openQuantMenu } from './navigation'
+
 async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Response> {
   const pending = page.waitForResponse((response) => {
     const url = new URL(response.url())
@@ -39,7 +41,8 @@ test('量化行业指标、规则编辑器与运行结果只读验收', async ({
   expect((await values).status()).toBe(200)
   await expect(page.locator('.quant-catalog-bottom .el-card').last().locator('tbody tr')).toHaveCount(9)
 
-  await page.getByRole('tab', { name: '规则编辑器' }).click()
+  await openQuantMenu(page)
+  await page.getByRole('menuitem', { name: '规则编辑器', exact: true }).click()
   await expect(page.locator('.quant-rule-layout > .el-card').first().locator('tbody tr')).toHaveCount(3)
   await page.getByRole('button', { name: '新建', exact: true }).click()
   await page.getByRole('button', { name: '添加指标' }).click()
@@ -47,7 +50,7 @@ test('量化行业指标、规则编辑器与运行结果只读验收', async ({
   await page.locator('.quant-rule-layout > .el-card').first().locator('tbody tr').filter({ hasText: 'QR-MED-SCORE-V1' }).click()
 
   const runDetail = page.waitForResponse((response) => /^\/quant\/runs\/[^/]+$/.test(new URL(response.url()).pathname))
-  await page.getByRole('tab', { name: '运行结果看板' }).click()
+  await page.getByRole('menuitem', { name: '运行结果看板', exact: true }).click()
   const runBody = await (await runDetail).json()
   expect(runBody.resultCode ?? runBody.code).toBe(0)
   await expect(page.getByText('股票池', { exact: true })).toBeVisible()

@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.41 · 2026-12-26
+> **版本：** v4.45 · 2026-12-26
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -115,9 +115,9 @@ docs/
 | PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
 | PHASE3-01 | 模拟执行口径统一（三期 A1） | 🧪 测试通过，待用户验收 | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
 | PHASE3-02 | 数据与流批平台底座（三期 B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
-| PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | ✅ 设计评审通过（v1.3，3 项非阻断已修；实现待用户门禁） | [设计](design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) |
+| PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | 🧪 实现/独立 review APPROVE（v1.4 设计；flink 152 / quant 86 tests；LIVE RUNNING；待用户验收） | [设计](design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) · [测试报告](test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md) |
 
-> 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.2 · 2026-12-26；阶段/FE 建议待用户确认）。
+> 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
 > 三期 B 大数据与实时智能设计（2026-12-26 用户列为三期第一重点）：[三期 B 大数据与实时智能 — 设计](design/phase3/BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md)。
 >
@@ -213,6 +213,7 @@ docs/
 | PHASE2-20 | 二期验收与收口 | [测试报告](test/phase2/PHASE2-20-PHASE2-ACCEPTANCE-TEST-REPORT.md)（✅ 验收通过） |
 | PHASE3-01 | 模拟执行口径统一 | [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md)（🧪 测试通过，待用户验收） |
 | PHASE3-02 | 数据与流批平台底座（B0） | [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)（🧪 测试通过；待用户验收） |
+| PHASE3-03 | 实时账簿风控与交易流水复核（B1） | [测试报告](test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md)（🧪 实现/独立 review APPROVE；待用户验收） |
 
 ---
 
@@ -249,8 +250,12 @@ docs/
 | [FE-5 决策与执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托模型、组合选择、执行结果、预览日期、复盘 precheck 与测试设计 |
 | [FE-6 实时风险与运营中心总体设计](frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) | 今日决策台、账簿/交易复核、行情/公告事件、风险处置与运营追溯 |
 | [FE-6 实时风险与运营中心详细设计](frontend/detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) | 今日卡片、轮询/时效、处置状态、公告复核与测试设计 |
+| [FE-6 B0 数据底座只读切片测试报告](frontend/test/FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT.md) | LIVE/DLQ/快照/质量/pipeline attempts 的真实验收、全量回归与健康证据 |
 | [FE-7 研究与实验工作台总体设计](frontend/design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) | 数据快照、因子/回测、实验预登记、评估报告与多根树 |
 | [FE-7 研究与实验工作台详细设计](frontend/detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) | 研究向导、样本纪律、证据链、递归树与测试设计 |
+| [NOVA 前端系统优化升级方案（用户参考）](frontend/NOVA 前端系统优化升级方案.md) | V1.0，仅作视觉与空间引擎参考，非批准实施方案 |
+| [NOVA 前端系统优化升级方案 V1.1 图文版（用户参考）](frontend/NOVA_前端系统优化升级方案_V1.1_图文版.docx) | 图文概念与主题参考，非批准实施方案 |
+| [NOVA 独立前端原型开发交接与新对话提示](frontend/NOVA-PROTOTYPE-HANDOFF-2026-12-26.md) | frontend-nova 独立目录、运行拓扑、首批范围、真实接口、验收与协作边界 |
 
 > 前端工程进度以 `frontend/README.md` 为准。
 
@@ -358,3 +363,7 @@ docs/
 | v4.39 | 2026-12-26 | 全量 E2E 12/12；B0 AC 矩阵与 Lead 补验（AC-10/18/19 新增通过，PASS 11/PARTIAL9/NV1）；Flink jar 挂载修复；登记 PHASE3-03 B1 设计与详设 v1.0 |
 | v4.40 | 2026-12-26 | PHASE3-03 B1 设计经两轮评审（v1.1 修 5 blocking、v1.2 修 N1/N2）**APPROVE**；3 项非阻断待实现前修；实现仍待用户门禁 |
 | v4.41 | 2026-12-26 | B1 设计 v1.3：3 项非阻断（拓扑门分支/origin 残留/重复键 LIVE 可见性）已修；实现仍待用户门禁 |
+| v4.42 | 2026-12-26 | 量化研究子菜单改造；登记用户提供的 NOVA 参考资料（非批准实施方案） |
+| v4.43 | 2026-12-26 | 新增 NOVA 独立前端原型交接文档与新对话提示（frontend-nova 并行验证，非生产迁移） |
+| v4.44 | 2026-12-26 | FE-6 B0 数据底座只读切片及测试报告；Decision 360 解释与复盘审核方案 |
+| v4.45 | 2026-12-26 | PHASE3-03 B1 实现：7 表/12 规则/quant API/Flink 作业/ops；两轮实现 review（3 blocking → APPROVE）；设计 v1.4；B1 测试报告 |

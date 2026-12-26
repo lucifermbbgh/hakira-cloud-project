@@ -1,6 +1,7 @@
 package com.hakira.ledger.quant.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hakira.ledger.quant.SurefireWarmupBase;
 import com.hakira.common.exception.BizException;
 import com.hakira.ledger.quant.mapper.BigDataQueryMapper;
 import com.hakira.ledger.quant.security.QuantPermission;
@@ -25,7 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** PHASE3-02 B0: quant BigDataQueryService 只读查询语义（limit/stale/不存在 1000/日期与 JSON 适配）。 */
-class BigDataQueryServiceTest {
+class BigDataQueryServiceTest extends SurefireWarmupBase {
 
     private BigDataQueryMapper mapper;
     private BigDataQueryService service;

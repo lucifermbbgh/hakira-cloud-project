@@ -2,6 +2,7 @@ package com.hakira.ledger.flink.testsupport;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.Driver;
@@ -72,6 +73,8 @@ public final class RecordingJdbc implements Driver {
         public final String url;
         private final List<Call> calls = new ArrayList<>();
         private volatile Handler handler = call -> Reply.update(1);
+        public volatile int commitCount = 0;
+        public volatile int rollbackCount = 0;
 
         State(String url) { this.url = url; }
 
@@ -174,9 +177,9 @@ public final class RecordingJdbc implements Driver {
                 case "toString": return "RecordingConnection(" + state.url + ")";
                 case "hashCode": return System.identityHashCode(proxy);
                 case "equals": return proxy == args[0];
+                case "commit": state.commitCount++; return null;
+                case "rollback": state.rollbackCount++; return null;
                 case "setAutoCommit":
-                case "commit":
-                case "rollback":
                 case "close":
                 case "setReadOnly":
                 case "setTransactionIsolation":
@@ -251,6 +254,13 @@ public final class RecordingJdbc implements Driver {
                 case "getLong": {
                     Object v = valueAt(rows, cursor, args);
                     return v == null ? 0L : ((Number) v).longValue();
+                }
+                case "getBigDecimal": {
+                    Object v = valueAt(rows, cursor, args);
+                    if (v == null) return null;
+                    if (v instanceof BigDecimal) return v;
+                    if (v instanceof Number) return new BigDecimal(v.toString());
+                    return new BigDecimal(String.valueOf(v).trim());
                 }
                 case "getBoolean": {
                     Object v = valueAt(rows, cursor, args);

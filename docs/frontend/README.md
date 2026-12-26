@@ -1,7 +1,7 @@
 # 前端工程文档与交付进度
 
 > **文档 ID：** DOC-FE-INDEX
-> **版本：** v3.4 · 2026-12-26
+> **版本：** v3.6 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **关联：** [../INDEX.md](../INDEX.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
@@ -61,11 +61,11 @@ FE-1 已扩展行情研究、7 个策略运行与净值/成交/决策、多账�
 
 | 阶段 | 范围与对应后端阶段 | 状态 | 交付证据 |
 |---|---|---|---|
-| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360 | ⚠️ 有差距；A1 前端适配已实现，全量 E2E/健康门禁未全通过，真实写验收未执行 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · 测试报告后置 |
-| FE-6 | 实时风险与运营中心：PHASE3-03 账簿/交易复核、PHASE3-04 持仓行情/公告事件、PHASE3-10 运营追溯；负责今日决策台页面壳与统一卡片协议 | 📝 设计中；第一垂直切片优先，接口待对应阶段契约 | [设计](design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [详细设计](detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · 测试报告后置 |
+| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360 | 🚧 进行中；A1 前端适配与全量只读回归通过，真实写验收未执行 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · 测试报告后置 |
+| FE-6 | 实时风险与运营中心：PHASE3-03 账簿/交易复核、PHASE3-04 持仓行情/公告事件、PHASE3-10 运营追溯；负责今日决策台页面壳与统一卡片协议 | 🚧 进行中；B0 数据底座只读切片通过，B1 新增健康门禁待后端恢复 | [设计](design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [详细设计](detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · 测试报告后置 |
 | FE-7 | 研究与实验工作台：PHASE3-07 时点数据/因子目录/多根树、PHASE3-08 因子验证/回测/实验预登记、PHASE3-09 评估报告 | 📝 设计中；接口待对应阶段契约 | [设计](design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) · [详细设计](detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) · 测试报告后置 |
 
-W1 前端只准备 PHASE3-01 的 NEXT_OPEN 适配，待后端接口/DTO 落盘后再 typegen 和改代码。FE-6/FE-7 本轮只建立设计与边界，不虚构未定接口、不修改前端代码、不执行业务写操作。今日决策台以「验证一个想法 / 担心持仓风险 / 复核一笔交易或账务」分别连接 FE-7、FE-6 和对应证据页。
+W1 的 NEXT_OPEN 前端适配已完成，量化研究现有四个工作区已调整为左侧子菜单和独立路由，保留局部页签及共享规则/运行上下文。全量 12/12 E2E 与 Docker healthcheck 已通过，真实业务写验收仍需单独授权。FE-6/FE-7 继续按各自后端契约推进，不虚构未定接口。今日决策台以「验证一个想法 / 担心持仓风险 / 复核一笔交易或账务」分别连接 FE-7、FE-6 和对应证据页。
 
 ## 七、持续迭代与协作
 
@@ -89,3 +89,5 @@ W1 前端只准备 PHASE3-01 的 NEXT_OPEN 适配，待后端接口/DTO 落盘�
 | v3.2 | 2026-12-25 | 开放 FE-5 编号；新增三期 A 前端总体设计与详细设计，实现和测试报告待批/后置 |
 | v3.3 | 2026-12-26 | 用户批准 FE-5/6/7 重排；FE-5 收缩为决策与执行，新增 FE-6/FE-7 设计边界 |
 | v3.4 | 2026-12-26 | FE-5 A1 前端适配落地；56 单测通过，新增只读专项通过，全量 E2E/健康门禁受后端环境阻塞 |
+| v3.5 | 2026-12-26 | 量化研究改为左侧四个子菜单与独立路由；全量 12/12 E2E 和健康检查通过 |
+| v3.6 | 2026-12-26 | FE-6 首个 B0 数据底座只读切片交付；60 单测、13 E2E 通过，B1 新增健康门禁待恢复 |

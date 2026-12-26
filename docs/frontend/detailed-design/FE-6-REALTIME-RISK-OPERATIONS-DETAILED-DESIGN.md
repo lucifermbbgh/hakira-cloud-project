@@ -1,23 +1,24 @@
 # FE-6 实时风险与运营中心 — 详细设计
 
 > **文档 ID：** DOC-FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN
-> **版本：** v1.0 · 2026-12-26
+> **版本：** v1.1 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-6 · 实时风险与运营中心
-> **阶段状态：** 📝 设计中（对应阶段接口未定；本轮不实现）
+> **阶段状态：** 🚧 进行中（B0 数据底座只读切片已交付，B1/B2 等待对应阶段契约）
 > **关联：** [总体设计](../design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [三期 B 设计](../../design/phase3/BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md) · [FE-5 详细设计](FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md)
 
 ---
 
 ## 一、当前交付边界
 
-本轮只确定 FE-6 页面、状态与交互方案，不修改 `frontend/`、不生成类型、不连接实时事件流、不新增测试报告。下列文件是后续实现的建议影响面，具体以 PHASE3-03/04/10 契约为准。
+本轮已完成 B0 数据底座只读切片；其他实时风险、公告和自动日跑能力仍按对应阶段契约实现，不生成 quant 类型、不连接实时事件流。下列文件是后续实现的建议影响面，具体以 PHASE3-03/04/10 契约为准。
 
 | 建议文件/目录 | 后续职责 |
 |---|---|
 | `views/today/`、`components/today/` | 今日决策台页面壳、四类卡片、意图导航与空态 |
 | `views/realtime/`、`components/realtime/` | 风险中心、行情快照、公告事件复核与证据抽屉 |
+| `api/bigdata.ts`、`views/realtime/BigDataOperationsView.vue` | 已交付的 B0 运行时适配、真实筛选、作业/快照/质量/日终详情与血缘展示 |
 | `views/trade/TradeOperationsView.vue` | 复用并扩展日跑/运行账本视图，不另建平行运营页 |
 | `api/` 下实时风险、公告、运营适配模块 | 接口落盘后建立运行时模型，统一经 request |
 | `tests/unit/`、`tests/e2e/` | 视图适配、权限/状态、真实网关只读回归 |
@@ -161,3 +162,4 @@ actions: [{ key, label, permission?, enabled, reason? }]
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-26 | FE-6 详设：今日卡片模型、轮询/时效、风险处置、公告复核、运营血缘与测试边界 |
+| v1.1 | 2026-12-26 | B0 API/视图模型、快照血缘、pipeline attempts、单测与真实 E2E 交付 |

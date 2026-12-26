@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.37 · 2026-12-26
+> **版本：** v3.38 · 2026-12-26
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -426,6 +426,21 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /quant/bigdata/pipeline-runs/{runId} | pipeline 逻辑 run + attempts（metrics/errorCode/outputSnapshotId） |
 
 > B0（PHASE3-02）全部 `/quant/bigdata/**` 只读，需 `X-User-Roles` 含 `QUANT_VIEW`（ADMIN 已授）；无 HTTP 写/重放接口。起流/重放/日终/对账/解决 DLQ 走 `scripts/bigdata-ops.sh`（记账本 triggered_by）。事件写/快照数据由 Flink/Spark 内部产生。
+
+### 3.11 实时风险与交易复核（PHASE3-03 B1）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/realtime/alerts | 统一告警列表（REALTIME + legacy）：`source/status/severity/ruleCode/accountId/code/owner/overdue/from/to/includeSuperseded/includeReplay/origin/asOf/limit/offset`；REALTIME 默认仅返回 `has_live_occurrence=1` 的告警；纯 REPLAY 需 `includeReplay=true` |
+| GET | /quant/realtime/alerts/summary | 摘要：`asOf/includeReplay`；按严重度/规则计数、oldestUnhandled、legacy 计数 |
+| GET | /quant/realtime/alerts/{alertId} | 实时告警详情（仅 `ALT-`）：`asOf/occurrenceLimit`；occurrences/dispositions/suppressions/permissions/allowedActions 等 |
+| GET | /quant/realtime/alerts/{alertId}/evidence | 证据链：`asOf`；canonical sourceEvents + observed/current 业务节点 + observations/dispositions/missing；asOf 下不返回 current 与未来值 |
+| GET | /quant/realtime/rules | 12 条 alert_rule v1.0 目录（参数/窗口/阈值/复核要求） |
+| GET | /quant/realtime/eval-skips | 未评估/迟到跳过记录：`ruleCode/reasonCode/limit/offset` |
+| POST | /quant/realtime/alerts/{alertId}/dispositions | 唯一写端点：`action` + `requestId`（幂等）等；`X-User-Name` 必填，`X-User-Roles` 权限按动作判定 |
+
+> 权限：`ALERT_VIEW` 可读；写 `action` 需要 `ALERT_DISPOSE`（ACKNOWLEDGE/CLAIM/ASSIGN/START/COMMENT/ESCALATE/REQUEST_RECHECK/REQUEST_CLOSE/WITHDRAW_CLOSE_REQUEST/SUPPRESS/REVOKE_SUPPRESSION 等），`REVIEW_CLOSE` 需 `ALERT_CLOSE_REVIEW`，`RISK_OVERRIDE` 是独立权限。请求体字段：action/requestId/note/owner/closeResult/reason/basis/duplicateOfAlertId/suppressedUntil/suppressionId/reviewDecision/reviewNote。状态机、第二人复核、抑制、asOf 与重复键语义见 `docs/design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md` v1.4；asOf 强制当前节点为 null。B1 实现/复核结果见 [测试报告](../test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md)。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -525,3 +540,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.35 | 2026-12-23 | PHASE2-19 决策记录与 T+1 复盘：/quant/decisions/** 8 接口；quant_decision* 表；strategy=decision_id 关联；preview/review/stats |
 | v3.36 | 2026-12-26 | PHASE3-01 模拟执行口径统一：NEXT_OPEN/signalDate、真日历下一交易日、tif=DAY、强制 portfolio & account 归属风控、同日参与率幂等、日终 EXPIRED、09:30 trade_time、ORDER_FILLED ops、POST /trade/fills 停用 |
 | v3.37 | 2026-12-26 | PHASE3-02 B0 只读 API：/quant/bigdata/** 10 接口（stream jobs/runs/events/dlq、snapshots、quality、pipeline-runs）；QUANT_VIEW |
+| v3.38 | 2026-12-26 | PHASE3-03 B1 实时风险与交易复核：/quant/realtime/** 6 只读 + 1 处置写；ALERT_VIEW/ALERT_DISPOSE/ALERT_CLOSE_REVIEW/RISK_OVERRIDE；asOf；12 rules |

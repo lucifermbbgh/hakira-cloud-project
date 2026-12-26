@@ -9,6 +9,20 @@ spring:
     username: ${hakira.db.username:root}
     password: ${hakira.db.password:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+# PHASE3-03 B1 alert-events outbox → Kafka relay
+alert:
+  events:
+    topic: ${ALERT_EVENTS_TOPIC:alert-events}
+    relay-enabled: ${ALERT_EVENT_RELAY_ENABLED:true}
+    relay-interval-ms: ${ALERT_EVENTS_RELAY_INTERVAL_MS:2000}
+    relay-batch-size: 50
+    max-retries: 3
 
 mybatis:
   configuration:

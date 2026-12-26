@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Response } from '@playwright/test'
 
+import { openQuantMenu } from './navigation'
+
 async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Response> {
   const pending = page.waitForResponse((response) => {
     const url = new URL(response.url())
@@ -89,7 +91,8 @@ test('PHASE3-01 NEXT_OPEN 表单、legacy 与真实日历只读验收', async ({
   await page.locator('.el-drawer__close-btn').click()
 
   await waitForApi(page, '/quant/rules', () => page.goto('/quant/research'))
-  await waitForApi(page, '/quant/decisions', () => page.getByRole('tab', { name: '决策与复盘', exact: true }).click())
+  await openQuantMenu(page)
+  await waitForApi(page, '/quant/decisions', () => page.getByRole('menuitem', { name: '决策与复盘', exact: true }).click())
   await waitForApi(page, '/quant/decisions/QD-20261223224905901357', () => page.locator('.decision-list-card tbody tr').filter({ hasText: 'QD-20261223224905901357' }).click())
   await page.getByRole('tab', { name: 'T+1 预览', exact: true }).click()
   const previewPanel = page.getByRole('tabpanel', { name: 'T+1 预览' })

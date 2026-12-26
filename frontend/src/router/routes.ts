@@ -166,10 +166,39 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '批处理对账', menuPath: '/accounting/reconciliation-runs' },
       },
       {
+        path: 'realtime/bigdata',
+        name: 'BigDataOperations',
+        component: () => import('@/views/realtime/BigDataOperationsView.vue'),
+        meta: { title: '数据底座运行状态', menuPath: '/realtime/bigdata' },
+      },
+      {
         path: 'quant/research',
         name: 'QuantResearch',
+        redirect: { name: 'QuantCatalog' },
+      },
+      {
+        path: 'quant/research/catalog',
+        name: 'QuantCatalog',
         component: () => import('@/views/quant/QuantResearchView.vue'),
-        meta: { title: '量化研究工作台', menuPath: '/quant/research' },
+        meta: { title: '行业与指标目录', menuPath: '/quant/research/catalog', quantTab: 'catalog' },
+      },
+      {
+        path: 'quant/research/rules',
+        name: 'QuantRules',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '规则编辑器', menuPath: '/quant/research/rules', quantTab: 'rules' },
+      },
+      {
+        path: 'quant/research/runs',
+        name: 'QuantRuns',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '运行结果看板', menuPath: '/quant/research/runs', quantTab: 'runs' },
+      },
+      {
+        path: 'quant/research/decisions',
+        name: 'QuantDecisions',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '决策与复盘', menuPath: '/quant/research/decisions', quantTab: 'decisions' },
       },
       {
         path: 'system',

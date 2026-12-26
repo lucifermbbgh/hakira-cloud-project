@@ -1,7 +1,7 @@
 # FE-1 交易工作台 — 详细设计
 
 > **文档 ID：** DOC-FE-1-TRADE-WORKSPACE-DETAILED-DESIGN
-> **版本：** v3.1 · 2026-12-24
+> **版本：** v3.2 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-1 · 一期交易工作台与二期交易域扩展
@@ -20,6 +20,7 @@
 - `stores/tradeAccount.ts`：共享账户列表与 selectedAccountId。
 - `api/quant.ts`：行业/指标/规则/运行与决策/预览/复盘模型；quant OpenAPI 网关入口暂缺，按真实响应运行时适配。
 - `components/quant/`：QuantCatalog、QuantRuleEditor、QuantRunDashboard、QuantDecisionReview；规则与决策写操作需 QUANT_MANAGE，自动化只读。
+- 量化研究使用左侧四个子菜单和独立路由，`QuantResearchView` 按 `route.meta.quantTab` 渲染对应组件；`selectedRuleId/selectedRunId` 在同一组件内共享，运行跳转携带 runId。业务域使用菜单，决策详情等局部工作模式继续使用页签。
 
 ## 二、真实契约适配
 
@@ -51,3 +52,4 @@
 | v2.0 | 2026-12-22 | 二期 API、共享账户、写权限与只读工作台详设 |
 | v3.0 | 2026-12-23 | 量化行业/指标/规则/运行与 Docker 部署详设 |
 | v3.1 | 2026-12-24 | 决策/预览/复盘运行时适配与只读验收设计 |
+| v3.2 | 2026-12-26 | 量化研究子菜单路由、quantTab 渲染和导航测试设计 |

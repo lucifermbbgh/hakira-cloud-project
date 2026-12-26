@@ -56,20 +56,20 @@ def parse_dt(value):
     return dt
 
 
-def checkpoint_verdict(runrow, now=None):
+def checkpoint_verdict(runrow, now=None, label="B0 LIVE"):
     """返回 (是否新鲜, 说明)。checkpointAt 为空时按启动时间给 120s 宽限，不误报初始 None。"""
     now = now or datetime.now()
     ckpt_at = parse_dt(runrow.get("checkpointAt"))
     if ckpt_at:
         age = int((now - ckpt_at).total_seconds())
-        msg = f"B0 LIVE checkpoint runId={runrow.get('runId')} checkpointNo={runrow.get('checkpointNo')} age={age}s"
+        msg = f"{label} checkpoint runId={runrow.get('runId')} checkpointNo={runrow.get('checkpointNo')} age={age}s"
         if age <= CKPT_MAX_AGE_SECONDS:
             return True, msg + f" <= {CKPT_MAX_AGE_SECONDS}s"
         return False, msg + f" > {CKPT_MAX_AGE_SECONDS}s (checkpointAt={runrow.get('checkpointAt')})"
     started = (parse_dt(runrow.get("startedAt")) or parse_dt(runrow.get("heartbeatAt"))
                or parse_dt(runrow.get("createdAt")))
     age = int((now - started).total_seconds()) if started else 999999
-    msg = f"B0 LIVE 启动后尚无 checkpoint: runId={runrow.get('runId')} age={age}s"
+    msg = f"{label} 启动后尚无 checkpoint: runId={runrow.get('runId')} age={age}s"
     if age <= CKPT_START_GRACE_SECONDS:
         return True, msg + f"（{CKPT_START_GRACE_SECONDS}s 宽限内）"
     return False, msg + f" > {CKPT_START_GRACE_SECONDS}s 宽限"
@@ -199,6 +199,13 @@ def main():
             good("B0 Flink LIVE job RUNNING: " + live[0].get("jid", ""))
         else:
             bad("B0 Flink LIVE job 未 RUNNING（b0-stream-ingest-normalize）")
+        # PHASE3-03 B1：STREAM_RISK_REVIEW 作业必须 RUNNING
+        b1live = [j for j in fj.get("jobs", [])
+                  if j.get("name") == "b1-stream-risk-review" and j.get("state") == "RUNNING"]
+        if b1live:
+            good("B1 Flink LIVE job RUNNING: " + b1live[0].get("jid", ""))
+        else:
+            bad("B1 Flink LIVE job 未 RUNNING（b1-stream-risk-review；缺失请运行 bash scripts/realtime-ops.sh risk-up）")
     except Exception as exc:  # noqa: BLE001
         bad(f"Flink REST 不可达({flink_base}): {exc}")
     if token:
@@ -214,6 +221,30 @@ def main():
                 bad("GET /quant/bigdata/stream/runs 未返回健康 LIVE 运行: " + str(j)[:200])
         except Exception as exc:  # noqa: BLE001
             bad(f"B0 quant API 异常: {exc}")
+        # PHASE3-03 B1：stream_job_run（job_code=STREAM_RISK_REVIEW）LIVE 行 RUNNING 且心跳新鲜
+        try:
+            j = api("/quant/bigdata/stream/runs?jobCode=STREAM_RISK_REVIEW&status=RUNNING&limit=20", token)
+            arr = (j.get("data") or {}).get("items") or []
+            runrow = next((x for x in arr if x.get("runMode") == "LIVE" and not x.get("stale")), None)
+            if j.get("resultCode") == 0 and runrow:
+                good(f"B1 STREAM_RISK_REVIEW LIVE RUNNING runId={runrow.get('runId')} "
+                     f"heartbeat={runrow.get('heartbeatAt')} checkpoint={runrow.get('checkpointNo')}")
+                fresh, msg = checkpoint_verdict(runrow, label="B1 LIVE")
+                (good if fresh else bad)(msg)
+            else:
+                bad("GET /quant/bigdata/stream/runs 未返回健康 B1 LIVE 运行（jobCode=STREAM_RISK_REVIEW）: "
+                    + str(j)[:200])
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B1 quant stream/runs API 异常: {exc}")
+        # PHASE3-03 B1：只读 API /quant/realtime/alerts/summary（ALERT_VIEW；admin token）
+        try:
+            j = api("/quant/realtime/alerts/summary", token)
+            if j.get("resultCode") == 0 and isinstance(j.get("data"), dict):
+                good("GET /quant/realtime/alerts/summary → resultCode=0（B1 实时告警摘要）")
+            else:
+                bad("GET /quant/realtime/alerts/summary 异常: " + str(j)[:200])
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B1 quant realtime API 异常: {exc}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

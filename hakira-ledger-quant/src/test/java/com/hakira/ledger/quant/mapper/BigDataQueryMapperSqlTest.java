@@ -1,5 +1,6 @@
 package com.hakira.ledger.quant.mapper;
 
+import com.hakira.ledger.quant.SurefireWarmupBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** PHASE3-02 B0: BigDataQueryMapper SQL 静态语义（stale 120s 判定 / 过滤绑定 / 参数化）。 */
-class BigDataQueryMapperSqlTest {
+class BigDataQueryMapperSqlTest extends SurefireWarmupBase {
 
     private FakeJdbcTemplate jdbc;
     private BigDataQueryMapper mapper;

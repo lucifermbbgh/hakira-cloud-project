@@ -152,6 +152,8 @@ services:
       TZ: Asia/Shanghai
       JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ALERT_EVENT_RELAY_ENABLED: "true"
     ports:
       - "9045:9045"
     networks:
@@ -288,9 +290,9 @@ services:
       CHECKPOINT_DIR: file:///flink/checkpoint
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
-        taskmanager.numberOfTaskSlots: 2
-        taskmanager.memory.process.size: 768m
-        taskmanager.memory.jvm-metaspace.size: 128m
+        taskmanager.numberOfTaskSlots: 3
+        taskmanager.memory.process.size: 1024m
+        taskmanager.memory.jvm-metaspace.size: 256m
         taskmanager.memory.jvm-overhead.min: 64m
         taskmanager.memory.framework.heap.size: 64m
         taskmanager.memory.framework.off-heap.size: 64m

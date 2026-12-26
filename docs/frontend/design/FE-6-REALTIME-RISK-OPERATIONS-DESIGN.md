@@ -1,11 +1,11 @@
 # FE-6 实时风险与运营中心 — 总体设计
 
 > **文档 ID：** DOC-FE-6-REALTIME-RISK-OPERATIONS-DESIGN
-> **版本：** v1.0 · 2026-12-26
+> **版本：** v1.1 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-6 · 实时风险与运营中心
-> **阶段状态：** 📝 设计中（对应阶段接口未定；本轮不实现）
+> **阶段状态：** 🚧 进行中（B0 数据底座只读切片已交付，B1/B2 等待对应阶段契约）
 > **关联：** [前端进度](../README.md) · [三期 B 设计](../../design/phase3/BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md) · [三期阶段计划](../../design/phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md) · [FE-5 设计](FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [FE-7 设计](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)
 
 ---
@@ -36,6 +36,10 @@ FE-6 把实时数据能力转化为可处置的产品体验，对应 PHASE3-03 �
 | PHASE3-04 | 持仓/关注快照、actionable 异动、官方公告关联与待复核 | 不做情绪分数、涨跌预测、目标价和无授权新闻流 |
 | PHASE3-10 | 日跑阶段状态、失败/重试记录、输入输出版本、全链血缘入口 | 不在页面隐式执行整链写操作，不把技术指标当业务待办 |
 | 跨阶段今日决策台 | 统一卡片协议、角色待办、数据健康、意图导航 | 不替代 FE-5 的决策执行或 FE-7 的研究实验编辑器 |
+
+### 2.1 已交付的 B0 只读切片
+
+`/realtime/bigdata`「数据底座运行状态」已提供四个工作视图：LIVE/checkpoint、异常事件/DLQ、快照与质量、日终 pipeline 账本与 attempts。页面使用真实 `stream/jobs`、`stream/runs`、`stream/dlq`、`snapshots`、`quality`、`pipeline-runs` 及详情接口，提供验收报告链接，不包含启动、回放、取消或处置写操作。
 
 PHASE3-02/05 提供数据和运行证据，FE-6 只消费明确开放的只读契约。前端不直连 Kafka、Flink、Spark、Redis、数据库或下游服务端口。
 
@@ -152,3 +156,4 @@ PHASE3-02/05 提供数据和运行证据，FE-6 只消费明确开放的只读�
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-26 | FE-6 初版：今日决策台、实时风险处置、行情/公告复核、运营追溯与接口边界 |
+| v1.1 | 2026-12-26 | 新增 B0 数据底座只读切片及 `/realtime/bigdata` 入口 |

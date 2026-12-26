@@ -21,6 +21,21 @@ test('侧边栏排他展开、独立滚动与子菜单风格一致', async ({ pa
   await expect(page.locator('.app-menu > .el-sub-menu.is-opened')).toHaveCount(1)
   await expect(page.locator('.app-menu .el-sub-menu .el-menu .el-menu-item .el-icon')).toHaveCount(0)
 
+  await page.getByText('实时运营', { exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: '数据底座', exact: true })).toBeVisible()
+  await expect(page.getByText('凭证工作台', { exact: true })).toBeHidden()
+  await expect(page.locator('.app-menu > .el-sub-menu.is-opened')).toHaveCount(1)
+  await page.getByRole('menuitem', { name: '数据底座', exact: true }).click()
+  await expect(page).toHaveURL(/\/realtime\/bigdata/)
+
+  await page.getByText('量化研究', { exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: '行业与指标目录', exact: true })).toBeVisible()
+  await expect(page.getByText('凭证工作台', { exact: true })).toBeHidden()
+  await expect(page.locator('.app-menu > .el-sub-menu.is-opened')).toHaveCount(1)
+  await page.getByRole('menuitem', { name: '运行结果看板', exact: true }).click()
+  await expect(page).toHaveURL(/\/quant\/research\/runs/)
+  await expect(page.locator('.app-menu > .el-sub-menu.is-opened')).toHaveCount(1)
+
   const menu = page.locator('.app-menu')
   const dimensions = await menu.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }))
   expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight)
@@ -31,6 +46,7 @@ test('侧边栏排他展开、独立滚动与子菜单风格一致', async ({ pa
 
   await systemMenu.click()
   await expect(page.getByText('基础字典', { exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: '行业与指标目录', exact: true })).toBeHidden()
   await expect(page.getByText('凭证工作台', { exact: true })).toBeHidden()
   await expect(page.locator('.app-menu > .el-sub-menu.is-opened')).toHaveCount(1)
   await page.screenshot({ path: 'test-results/sidebar-navigation.png', fullPage: true })

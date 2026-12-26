@@ -91,7 +91,6 @@
 .quant-rule-layout { display: grid; grid-template-columns: minmax(360px, .7fr) minmax(620px, 1.3fr); gap: 18px; }
 .quant-run-grid { display: grid; grid-template-columns: minmax(330px, .55fr) minmax(600px, 1.45fr); gap: 18px; }
 .quant-result-detail { margin: 8px 20px; width: calc(100% - 40px); }
-.quant-tabs > .el-tabs__content { padding-top: 8px; }
 @media (max-width: 1200px) { .quant-rule-layout, .quant-run-grid, .quant-catalog-bottom { grid-template-columns: 1fr; } }
 @media (max-width: 800px) { .quant-catalog-grid { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .form-grid-2, .strategy-json-grid { grid-template-columns: 1fr; } }

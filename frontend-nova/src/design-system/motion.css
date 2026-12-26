@@ -1,0 +1,41 @@
+@keyframes nova-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nova-scan {
+  0% { transform: translateX(-120%); opacity: 0; }
+  35% { opacity: .8; }
+  100% { transform: translateX(360%); opacity: 0; }
+}
+
+@keyframes nova-breathe {
+  0%, 100% { opacity: .45; }
+  50% { opacity: .9; }
+}
+
+.nova-enter {
+  animation: nova-enter var(--duration-slow) var(--ease-out) both;
+}
+
+.nova-enter-delay {
+  animation-delay: 70ms;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 10px rgba(var(--success-rgb), .8);
+  animation: nova-breathe 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

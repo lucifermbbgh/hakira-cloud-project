@@ -45,6 +45,14 @@ describe('认证路由', () => {
     await router.push('/system/roles')
     expect(router.currentRoute.value.name).toBe('SystemRoles')
 
+    await router.push('/realtime/bigdata')
+    expect(router.currentRoute.value.name).toBe('BigDataOperations')
+
+    await router.push('/quant/research/rules')
+    expect(router.currentRoute.value.name).toBe('QuantRules')
+    await router.push('/quant/research')
+    expect(router.currentRoute.value.name).toBe('QuantCatalog')
+
     window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT))
     await flushPromises()
     expect(auth.isAuthenticated).toBe(false)

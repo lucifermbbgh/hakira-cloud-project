@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Response } from '@playwright/test'
 
+import { openQuantMenu } from './navigation'
+
 async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Response> {
   const pending = page.waitForResponse((response) => {
     const url = new URL(response.url())
@@ -31,7 +33,8 @@ test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ p
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await waitForApi(page, '/quant/rules', () => page.goto('/quant/research'))
   await expect(page.getByRole('heading', { name: '量化研究工作台' })).toBeVisible()
-  await waitForApi(page, '/quant/decisions', () => page.getByRole('tab', { name: '决策与复盘', exact: true }).click())
+  await openQuantMenu(page)
+  await waitForApi(page, '/quant/decisions', () => page.getByRole('menuitem', { name: '决策与复盘', exact: true }).click())
 
   const list = page.locator('.decision-list-card')
   const detail = page.locator('.decision-detail-card')

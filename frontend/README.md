@@ -48,7 +48,8 @@ docker compose up -d --build --no-deps frontend
 | FE-2 | 凭证、账簿、三大报表、CSV/XLSX、模板覆盖与导出记录、预算执行/差异、批处理对账 |
 | FE-3 | 审计看板、规则、命中处置、跑批、日志、凭证追溯 |
 | FE-4 | 用户角色、角色权限、科目/辅助核算/标的/账户字典 |
-| 量化研究 | 行业树/成员、指标目录/单股指标值、TRIGGER/SCORE 规则编辑器、运行看板与逐项明细、决策与复盘 |
+| 量化研究 | 左侧子菜单：行业与指标目录 `/quant/research/catalog`、规则编辑器 `/quant/research/rules`、运行结果 `/quant/research/runs`、决策与复盘 `/quant/research/decisions`；详情内保留局部页签 |
+| FE-6 | 实时运营 → 数据底座 `/realtime/bigdata`：LIVE/checkpoint、DLQ、快照质量与日终 attempts，全部只读 |
 
 正式报表模板由后端 `quant-cas-v1` 管理，旧 `/accounting/report-templates` 仅保留重定向，不提供旧行编辑。
 
@@ -65,11 +66,11 @@ docker compose up -d --build --no-deps frontend
 
 - 类型生成：auth/entry/stock/trade/task 全部通过。
 - 类型检查：通过。
-- Vitest：16 个文件、51/51 用例通过。
-- 生产构建：通过，2381 个模块，仅有主包和 BaseChart 分包体积提示。
-- Playwright：11/11 真实网关 E2E 在 Docker Nginx 前端上通过（含量化研究、决策与复盘专项）。
+- Vitest：18 个文件、60/60 用例通过。
+- 生产构建：通过，2386 个模块，仅有主包和 BaseChart 分包体积提示。
+- Playwright：13/13 真实网关 E2E 在 Docker Nginx 前端上通过（含量化研究、决策复盘、NEXT_OPEN、数据底座与左侧子菜单专项）。
 - FE-3 人工写验收：跑批 DONE，真实命中 ACK=1，处置留痕复核通过。
 - 文档校验：0 错误、0 警告。
-- Docker healthcheck：全部通过；task JDBC SSL 与行情盘前时间窗口问题均已修复。
+- Docker healthcheck：B0 首轮全部通过；后续新增 B1 LIVE 门禁待后端恢复，Nacos/Flink 重连日志待窗口复核。
 
 详细结果见 `../docs/frontend/test/` 下 FE-1 至 FE-4 测试报告。
