@@ -257,7 +257,7 @@ services:
         state.savepoints.dir: file:///flink/savepoints
         execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
     volumes:
-      - ./hakira-ledger-flink/target:/opt/flink/usrlib:ro    # 挂目录避免 mvn 重建后单文件 bind inode 过旧
+      - ./hakira-ledger-flink:/opt/flink/hakira-ledger-flink:ro    # 挂模块目录：mvn clean 重建 target 目录时仍可访问当前 jar
       - hakira_ledger_flink_ckpt:/flink/checkpoint
       - hakira_ledger_flink_savepoints:/flink/savepoints
     ports:

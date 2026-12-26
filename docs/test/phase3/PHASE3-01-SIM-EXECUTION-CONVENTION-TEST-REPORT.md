@@ -1,6 +1,6 @@
 # PHASE3-01 模拟执行口径统一 — 测试报告
 
-> **版本：** v1.0 · 2026-12-26  
+> **版本：** v1.1 · 2026-12-26
 > **阶段：** PHASE3-01（三期 A1：模拟执行口径统一）  
 > **状态：** 🧪 测试通过，**待用户验收**（实现 review APPROVE；真实写链路端到端烟测待单独授权）  
 > **依据：** [设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)  
@@ -46,7 +46,7 @@
 | 5 | 生命周期：NEXT_OPEN 当日未成/部分成交剩余→EXPIRED；legacy GTC 续撮；同日额度幂等 | PASS（单测 + 隔离冒烟） |
 | 6 | 权限：无 TRADE_ORDER 的 create/cancel/amend/execute 与 POST /trade/fills 被拒；有权限通过 | PASS（运行中实例 + 隔离冒烟） |
 | 7 | 风控：创建/改单/执行三处；组合归属；拒绝不留脏单 | PASS |
-| 8 | 回归：ci-local/doc-lint/前端 typecheck+unit+build+E2E/healthcheck；量化基线 7/79/3；12-23/24 历史不改；迁移幂等 | ci-local、doc-lint、typecheck、healthcheck PASS；FE-5 W1：typecheck PASS、unit 56/56 PASS、build PASS、PHASE3-01 专项 E2E PASS；**全量 E2E 9/12（环境故障：Nacos OOM 导致 503/登录超时，修复后未重跑）**；量化基线只读检查不变；历史 fills 31 条不变 |
+| 8 | 回归：ci-local/doc-lint/前端 typecheck+unit+build+E2E/healthcheck；量化基线 7/79/3；12-23/24 历史不改；迁移幂等 | ci-local、doc-lint、typecheck、healthcheck PASS；FE-5 W1：typecheck PASS、unit 56/56 PASS、build PASS、专项 E2E PASS；**环境恢复后全量 E2E 重跑 12/12 PASS（29.8s）**；量化基线只读检查不变；历史 fills 31 条不变 |
 | 9 | run_paper 迁移走委托链；dry-run 不变；POST /trade/fills 停用；历史调用方清理 | dry-run/test_paper PASS；真实 run_paper 未跑（待授权）；POST 已停用 |
 
 ## 三、Review 发现与修复
@@ -74,7 +74,7 @@
 1. **真实 NEXT_OPEN 写链路烟测**：成交→outbox→entry 凭证→trade_voucher_link→reconcile 三项差 0→chain verify valid。隔离冒烟为防污染 dev 禁用了 outbox；未在 dev 写。需用户单独授权。
 2. **SIM-QTEST-01/02 无 portfolio**：NEXT_OPEN 创建会 1000「必须 portfolioId」；A1 不擅自新建/设限额（设计 §十）。
 3. **run_paper 真实模拟盘**：未跑（需授权）；dry-run 与 fake API 测试已过。
-4. **前端全量 E2E**：FE-5 W1 专项 E2E 单独通过；全量 E2E 在 Nacos OOM/服务 503 期间 9/12 通过（登录等待超时），后端修复、healthcheck 通过后**未重跑全量 E2E**，待补。
+4. **前端全量 E2E**：FE-5 W1 专项 E2E 单独通过；全量 E2E 曾在 Nacos OOM/服务 503 期间 9/12；后端修复、healthcheck 通过后 **2026-12-26 12:15 重跑全量 E2E → 12/12 passed (29.8s)**。此项已关闭。
 
 ## 六、验收签署（待用户）
 
