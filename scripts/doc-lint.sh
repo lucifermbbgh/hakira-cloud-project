@@ -87,7 +87,7 @@ f_hits=$(grep -rnE '\bF[0-4]\b' docs --include='*.md' \
   | grep -v 'conventions/NAMING-CONVENTIONS.md' \
   | grep -v 'docs/sessions/' \
   | grep -v 'KIMI-HANDOFF-2026-12-08.md' || true)
-[ -n "$f_hits" ] && { echo "$f_hits" | head -10; err "前端阶段应使用 FE-0..FE-5"; }
+[ -n "$f_hits" ] && { echo "$f_hits" | head -10; err "前端阶段应使用 FE-0..FE-7"; }
 
 # 6) 阶段编号唯一性：每个编号 3 份（DESIGN/DETAILED/TEST）
 for phase in phase1 phase2 phase3; do
