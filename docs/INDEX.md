@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.47 · 2026-12-27
+> **版本：** v4.48 · 2026-12-27
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -116,7 +116,9 @@ docs/
 | PHASE3-01 | 模拟执行口径统一（三期 A1） | 🧪 测试通过，待用户验收 | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
 | PHASE3-02 | 数据与流批平台底座（三期 B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 | PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | 🧪 实现/独立 review APPROVE（v1.4 设计；flink 152 / quant 86 tests；LIVE RUNNING；AC PASS9/PARTIAL9/NV4；待用户验收） | [设计](design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) · [测试报告](test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md) |
-| PHASE3-04 | 持仓/关注行情与官方公告事件中心（三期 B2） | 🧪 实现/独立实现 review APPROVE（v1.2；flink 206 / quant 114 / collector 147；B2 LIVE RUNNING；首轮 smoke；待用户验收） | [设计](design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [测试报告](test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md) |
+| PHASE3-04 | 持仓/关注行情与官方公告事件中心（三期 B2） | 🧪 实现/独立实现 review APPROVE（v1.2；flink 206 / quant 114 / collector 147；B2 LIVE RUNNING；AC PASS3/PARTIAL11/NV1；待用户验收） | [设计](design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [测试报告](test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md) |
+| PHASE3-05 | 日终规模化底座：全量审计、行情质量/快照、流批对账（三期 B3-lite） | 📝 设计评审通过（v1.1；待实现/验收） | [设计](design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DESIGN.md) |
+| PHASE3-06 | 决策闭环 2.0：手工决策与强绑定；含决策说明书/复盘审核（三期 A2） | 📝 设计评审通过（v1.2；待实现/验收） | [设计](design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -170,6 +172,8 @@ docs/
 | PHASE3-02 | 数据与流批平台底座（三期 B0） | [详细设计](detailed-design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) |
 | PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | [详细设计](detailed-design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DETAILED-DESIGN.md) |
 | PHASE3-04 | 持仓/关注行情与官方公告事件中心（三期 B2） | [详细设计](detailed-design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DETAILED-DESIGN.md) |
+| PHASE3-05 | 日终规模化底座：全量审计、行情质量/快照、流批对账（三期 B3-lite） | [详细设计](detailed-design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DETAILED-DESIGN.md) |
+| PHASE3-06 | 决策闭环 2.0：手工决策与强绑定；含决策说明书/复盘审核（三期 A2） | [详细设计](detailed-design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DETAILED-DESIGN.md) |
 
 ---
 
@@ -372,3 +376,4 @@ docs/
 | v4.45 | 2026-12-26 | PHASE3-03 B1 实现：7 表/12 规则/quant API/Flink 作业/ops；两轮实现 review（3 blocking → APPROVE）；设计 v1.4；B1 测试报告 |
 | v4.46 | 2026-12-27 | B1 AC 证据 PASS9/PARTIAL9/NV4；PHASE3-04 B2 设计 v1.1 评审 APPROVE（5 blocking→关闭） |
 | v4.47 | 2026-12-27 | PHASE3-04 B2 实现（7 表/6 规则/quant/Flink/collector）、部署 smoke、实现 review 4 blocking→APPROVE；B2 测试报告 |
+| v4.48 | 2026-12-27 | B2 AC 矩阵 3 PASS/11 PARTIAL/1 NV；PHASE3-05 B3-lite 设计 v1.1、PHASE3-06 A2 设计 v1.2 评审通过 |

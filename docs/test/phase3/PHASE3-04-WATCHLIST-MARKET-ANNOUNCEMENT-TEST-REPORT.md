@@ -1,8 +1,8 @@
 # PHASE3-04 持仓/关注行情与官方公告事件中心（B2）— 测试报告
 
-> **版本：** v1.0 · 2026-12-27
+> **版本：** v1.1 · 2026-12-27
 > **阶段：** PHASE3-04（三期 B2）
-> **状态：** 🧪 实现完成；设计 v1.2、实现独立 review **APPROVE**（首轮 4 blocking 已关闭）；**待用户验收**；AC-01~15 未逐项全验
+> **状态：** 🧪 实现完成；设计 v1.2、实现独立 review **APPROVE**（首轮 4 blocking 已关闭）；**待用户验收**；AC 证据矩阵 **PASS 3 / PARTIAL 11 / NOT VERIFIED 1**
 > **依据：** [设计](../../design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md)（v1.2） · [详细设计](../../detailed-design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DETAILED-DESIGN.md)（v1.2）
 > **关联：** [PHASE3-03 测试报告](PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md) · [阶段步骤与排期](../../design/phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md)
 
@@ -14,7 +14,7 @@ PHASE3-04 B2 已按 v1.2 设计实现并部署到 dev：7 张新表 + 6 条 MARK
 - **部署顺序已按 C1-first 执行**：savepoint 停 B1（旧 4ec3…）→ 用 C1 兼容 jar `risk-up --savepoint` 恢复（新 608b… / runId SJR-20261227-005256-a1e8，attempt 6，RUNNING）→ 执行 phase42 迁移（7 表 / 6 MARKET_QUOTE / 总18）→ 重建 quant、collector → 建 topic（market-quote 7d / announcement-events 30d）→ 起 B2（3c82… runId SJR-20261227-010737-c107，attempt2，RUNNING）→ WATCH_ENABLED=1（watch threads started）。
 - **首轮 smoke**：向 market-quote 注入 TEST-B2-Q-0001（600000，price 9.90，changePct −8.42）→ canonical 可查、quotes 有快照、family=MARKET_QUOTE 出现 3 条告警：POSITION_STOP_LOSS HIGH / POSITION_COST_BREAK MEDIUM / QUOTE_DAILY_MOVE MEDIUM。向 announcement-events 注入 TEST-B2-ANN-0001 → canonical + PENDING_REVIEW + link 600000 HOLDING（weightPct null 有原因）+ isPoc/source/notice 字段。
 - **修复后复跑**：新桶 TEST-B2-Q-0002（quoteTime 2026-12-24 14:58）后 3 条告警 occurrence_count 各 2；actualJson unrealizedPnlPct 已是 **−0.06427**（ratio 5 位），evidence scopeAtEval 为 `{manual:false, holding:true, inScope:true, holdingAccounts:['SIM-001'], manualThresholds:null}`。
-- **未完成**：AC-01~15 未逐项逐条证据矩阵；未 live 验的还包括 WATCH_PRICE_THRESHOLD / QUOTE_LIMIT_REACHED / POSITION_TAKE_PROFIT、stale/degraded、UNKNOWN Clock 集成、B2 REPLAY、watchlist 写接口/公告 review-actions/权限负例等；数据源联调（非交易日/窗口外）未做。**不宣称验收通过**。
+- **未完成**：AC-01~15 已有首轮 live 证据矩阵（3 PASS / 11 PARTIAL / 1 NV，见 §七）；未 live 验的还包括 B2 REPLAY、处置/抑制/REOPEN、degraded/恢复、无阈值账户、多持仓/多关注、真实 collector 时延等；数据源联调（非交易日/窗口外）未做。**不宣称验收通过**。
 
 ## 二、交付范围（相对 v1.2）
 
@@ -67,3 +67,28 @@ python3 scripts/docker-healthcheck.py
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：B2 实现 + 设计/实现 review 通过 + 首轮 smoke/修复复跑；待用户验收 |
+| v1.1 | 2026-12-27 | 附 b0-reviewer AC-01~15 首轮 evidence matrix（3 PASS / 11 PARTIAL / 1 NV） |
+
+## 七、AC-01~15 独立证据矩阵（b0-reviewer，2026-12-27 01:26 快照）
+
+**汇总：PASS 3 / PARTIAL 11 / NOT VERIFIED 1。** PASS：AC-04、06、11；NOT VERIFIED：AC-08；其余 PARTIAL。
+
+| AC | 判定 | 已有证据 | 缺口 / 最小补证 |
+|---|---|---|---|
+| 01 | PARTIAL | watchlist 8 codes；PUT/DELETE 600000，sources=HOLDING+MANUAL→HOLDING；600036 out-of-scope 无告警；audit 3 | 未验“卖出至 0 且无手工→不在范围” |
+| 02 | PARTIAL | 缺 quoteTime→DLQ + 无 snapshot；未来 occurredAt→DLQ；有效快照 API 字段完整 | 未查有效 quote 的 canonical/sourceEvents/ingest_run_id |
+| 03 | PARTIAL | stale 快照仍落表、无评估、quotesStale=1；非交易 CLOSED_MARKET；Clock 单测 UNKNOWN | 未验 source degraded/recovery、OPEN 下 STALE |
+| 04 | PASS | WATCH 9.73<9.80 MEDIUM；4.99不中/5.0中；expected/actual/observed manual+manualThresholds；同桶 duplicate/新桶 | 无 |
+| 05 | PARTIAL | STOP 9.9452/PF-PAPER、COST −408、TAKE 12.20/PF-001、ratio −0.06427、impact formula | 无阈值账户 STOP/TAKE 不命中未做 |
+| 06 | PASS | 11.89 LIMIT_UP HIGH；9.73 LIMIT_DOWN；limit=null → QUOTE_LIMIT_UNKNOWN skip 可查 | 无 |
+| 07 | PARTIAL | 同桶 duplicate、下一桶累计、无 ALERT_DISPOSE 被拒 | 未做 SUPPRESS/无 outbox、HIGH 需 RISK_OVERRIDE、REOPEN、DUE |
+| 08 | NOT VERIFIED | 无 B2 REPLAY 实跑 | market-replay 同区间两次；duplicate/不改行数/状态；REPLAY 默认隐藏 includeReplay 可见 |
+| 09 | PARTIAL | rev1 PENDING、同 hash 无新行、新 hash rev2 重置、非法 URL DLQ | 未明确断言 canonical/publishedAtPrecision/官方 URL/PDF 域 |
+| 10 | PARTIAL | 多 codes 仅 link 600000；ETF-only NOT_LINKED+coverage；holdings weight null+原因 | 多持仓/多关注未测 |
+| 11 | PASS | MARK_REVIEWED/MISASSOCIATED/REOPEN、幂等、非法状态、缺 X-User-Name、DELETE review-actions 无副作用、inferences=[]、无情绪字段 | announcements/{key} DELETE 未单测（可选） |
+| 12 | PARTIAL | 无 ALERT_VIEW 读、无 WATCHLIST_MANAGE PUT、缺 X-User-Name、无 ALERT_DISPOSE disposition、无 ANNOUNCEMENT_REVIEW review | 未测 DELETE watchlist 无权限；B1 旧状态机回归未重跑 |
+| 13 | PARTIAL | 合成 quote visible−received n12 avg20.7ms max33ms；dataAgeSeconds 可读 | 真实 collector 源时延/公告 fetched→visible 未测 |
+| 14 | PARTIAL | quotes/summary/announcement list·detail 顶层 source/isPoc/notice；无情绪字段；coverage/sourceHealth 字段 | 未验 announcements/summary 顶层；CNINFO 失败→不切源未测 |
+| 15 | PARTIAL | 17 容器；B0/B1/B2 RUNNING；B2 ledger/心跳/checkpoint；healthcheck exit=0 | ci-local、doc-lint、checksum 本轮未重跑；旧接口回归未全面 |
+
+**最小补证顺序**：① AC-07 处置/抑制/REOPEN；② AC-08 两次 REPLAY；③ AC-03 degraded+恢复+OPEN stale；④ AC-05 无阈值账户；⑤ AC-10 多持仓/多关注；⑥ AC-13 交易时段真实 collector 时延；顺手 AC-01/02/09/12/14/15。matrix 仅证据缺口，无代码 blocking。
