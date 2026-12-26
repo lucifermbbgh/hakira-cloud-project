@@ -1,6 +1,6 @@
 # PHASE3-03 实时账簿风控与交易流水复核（B1）— 测试报告
 
-> **版本：** v1.3 · 2026-12-27
+> **版本：** v1.6 · 2026-12-27
 > **阶段：** PHASE3-03（三期 B1：实时账簿风控与交易流水复核）
 > **状态：** 🧪 实现完成、独立实现 review **APPROVE**（首轮 3 blocking 已关闭）；**待用户验收**；AC-01~22 尚未逐项全部取证
 > **依据：** [设计](../../design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md)（v1.4） · [详细设计](../../detailed-design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DETAILED-DESIGN.md)（v1.4）
@@ -96,3 +96,50 @@ cd frontend && npm run typecheck && npm run test:unit && npm run build && npm ru
 | v1.1 | 2026-12-26 | 23:53:46 全量 healthcheck 全部通过（窗口清零）；终态证据更新 |
 | v1.2 | 2026-12-26 | 记录 SIM-001 对账恢复（冲正凭证 + anchor 28）；frontend typecheck/unit 60/60/E2E 13/13；最终 ci-local 通过 |
 | v1.3 | 2026-12-27 | 00:06:09 全量 healthcheck 再次通过（B0 checkpoint 72 / B1 checkpoint 46）；记录最终状态 |
+
+## 六、AC-01~22 独立证据矩阵（b0-reviewer，2026-12-27 00:15 快照）
+
+**汇总（00:15 快照）：PASS 2 / PARTIAL 11 / NOT VERIFIED 9。** PASS：AC-03、AC-17。PARTIAL：AC-01、12、13、14、15、16、18、19、20、21、22。NOT VERIFIED：AC-02、04、05、06、07、08、09、10、11。
+
+**00:20 复核更新**：task-17 用新 Kafka offset 重投原 raw payload 后，5 条 B1 告警 `evidence.sourceEvents` 全部 `canonicalMissing=false`；b0-reviewer 复判 **AC-01、AC-20 改判 PASS**，汇总变为 **PASS 4 / PARTIAL 9 / NOT VERIFIED 9**。表中保留 00:15 快照。AC-20 边界：旧测试事件 raw payload 无 `publishedAt`（为 null，API `missing[]` 未单列），其余 occurredAt/receivedAt/visibleAt 非空；需在验收时注明。
+
+**00:33 最终复核更新**：task-18 处置写生命周期 E2E 后，b0-reviewer 将 **AC-08/09/10/11/15 改判 PASS，AC-07 改 PARTIAL**。合并 task-17 的 AC-01/20 PASS 后，**最终汇总：PASS 9 / PARTIAL 9 / NOT VERIFIED 4**。PASS：01、03、08、09、10、11、15、17、20；PARTIAL：07、12、13、14、16、18、19、21、22；NOT VERIFIED：02、04、05、06。AC-15 的 DELETE 实测为 HTTP 200 + resultCode -1/88888（无 DELETE 路由、无副作用），非字面 404/405，按 AC 意图记 PASS 并记录偏差。
+
+| AC | 判定 | 已有直接证据 | 主要缺口 |
+|---|---|---|---|
+| 01 | PARTIAL | BIG_AMOUNT 告警（MEDIUM，occurrence 23:19:41.807，threshold/actual 正确，visible−occurred≈1.8s） | evidence.sourceEvents 为 canonicalMissing（B0 DLQ EVENT_ID_CONFLICT） |
+| 02 | NOT VERIFIED | 仅 STREAM-001/002 单测与规则种子 | 无 23:00 高危审计注入/告警；cutover 未做 |
+| 03 | PASS | REPLAY 无 link ORDER 120s grace 后命中 FILL_WITHOUT_VOUCHER；有 link 反例单测 | 共同 sourceEvents 缺口（AC-20） |
+| 04 | NOT VERIFIED | NEGATIVE_CASH 单测；当前 skip 只有 LOOKUP_FAILED/ACCOUNT_NOT_FOUND | 无 cash_total<0 告警实跑 |
+| 05 | NOT VERIFIED | 5 条窗口规则单测/窗口 harness | 无任何窗口规则告警实跑、无同 eventId 不重复计数 live 证据 |
+| 06 | NOT VERIFIED | 窗口清理/迟到 skip 单测 | 无 LATE_AFTER_WINDOW_CLOSED 实跑 |
+| 07 | NOT VERIFIED | DedupePlanner/AlertSink 单测 | DB 告警全 OPEN count=1；无 REOPEN/终态 ACCUMULATE/新 cycle 实跑 |
+| 08 | NOT VERIFIED | 抑制单测（活跃/终态、无 outbox） | suppression=0；无 SUPPRESS/REVOKE/observed.suppressed live 证据 |
+| 09 | NOT VERIFIED | 状态机/权限单测 | disposition 全 CREATED，无 live ACK 等动作/拒绝证据 |
+| 10 | NOT VERIFIED | 第二人复核/REVIEW_CLOSE 单测 | 无 PENDING_REVIEW/复核/REJECT/撤回 live 证据 |
+| 11 | NOT VERIFIED | OVERRIDDEN/权限单测 | 无 OVERRIDDEN、无 override_flag/audit_log ALERT_OVERRIDE 实跑 |
+| 12 | PARTIAL | 统一视图列 20 条（legacy 11 + legacy finding 7 + realtime 2）；旧源映射单测 | cutover 未做，superseded 仅单测；旧表未变证据不足 |
+| 13 | PARTIAL | 重复 replay 曾于修复前/验证；REPLAY drain 出 3 条 is_replay=1；default/includeReplay 2/5；单测 | 最终 v1.4 jar 干净的同区间两次 replay/前后快照未跑；earliest 未跑 |
+| 14 | PARTIAL | asOf=23:20 evidence 不泄漏 current；AsOf 单测（seq/state_after/reopen/visible 边界） | 无 late_arrival=1、无 live REOPEN asOf；asOf impact 恒 null |
+| 15 | PARTIAL | 只读无 roles 被拒、ALERT_VIEW 可读、DELETE 405、状态机/幂等单测 | 无 live 写权限负例/完整 disposition E2E/legacy 经新接口拒绝实跑 |
+| 16 | PARTIAL | sla-report 00:07：BIG_AMOUNT p95=1807ms；FILL graceAdjusted=16645ms 等 | 每规则仅 1–2 样本，<20；无窗口规则 SLA；无 t0→API 首见 |
+| 17 | PASS | 00:07:28 healthcheck exit 0（含 B0/B1 RUNNING、checkpoint、API、chain）；日志 ERROR=0 | doc-lint 2 个非 B1 warning；未重跑 mvn |
+| 18 | PARTIAL | parity --strict 只读：BIG_AMOUNT onlyStream=1 可解释；其余 0/0 | 无受控 batch/stream 对照数据；NEGATIVE/FILL 无法比 |
+| 19 | PARTIAL | freshStart=true/startPolicy=latest、REPLAY 默认隐藏/includeReplay 可见 | 无启动前 TEST 事件不消费受控证明；无混合成功插入 LIVE 可见实跑；earliest 仅单测 |
+| 20 | PARTIAL | detail occurrence 四元组（publishedAt 因旧格式为 null）；asOf 不泄漏；SQL select published_at | evidence.sourceEvents 全部 canonicalMissing；无 canonical 四元组实据 |
+| 21 | PARTIAL | ORDER_FILL_CHAIN_INVALID：2 条 ORDER_NOT_FOUND HIGH；多个 reasonCode 单测 | 无 LIMIT/CANCELLED 等对应 reasonCode 实跑；无 lookup 异常 live |
+| 22 | PARTIAL | REPLAY gate：audit→journal→alert 命中 NOT_BALANCED+LINE_SUM_MISMATCH；无 journal 写 LOOKUP_NOT_VISIBLE skip；6 单测 | gate live 路径/平衡负例未实跑（只有 REPLAY） |
+
+**最小补证集合**：
+1. **P1 处置写 E2E**：一个测试告警 ACK→…→HIGH REQUEST_CLOSE→PENDING_REVIEW→同人拒绝→bob APPROVE/REJECT、WITHDRAW、MEDIUM close、DUPLICATE、OVERRIDDEN、SUPPRESS/REVOKE、requestId 幂等、缺 X-User-Name/权限/legacy key → 补 08/09/10/11/15。
+2. **P2 窗口/迟到/负现金/链路夹具**：5 窗口 + 同 eventId 不累加 + 关窗后迟到 + cash<0 + ORDER 链路 reasonCode → 补 04/05/06/14/21。
+3. **P3 canonical sourceEvents**：B0 为 B1 测试事件补 canonical 行（new offsets），evidence.sourceEvents 四元组可读 → 补 01/20；**本轮 task-17 进行中**。
+4. **P4 STREAM-001/002 + cutover**：23:00 审计注入、cutover、旧表 checksum → 补 02/12。
+5. **P5 最终 jar REPLAY/首启**：干净两次 replay、混合 LIVE 可见、fresh latest/earliest → 补 13/19；**本轮 task-17 进行中**。
+6. **P6 SLA/parity**：≥20 高优样本 t0→API；受控 parity 数据 → 16/18。
+
+可记录为已知边界（需用户接受）：asOf actualImpact/potentialImpact 恒 null；drain 125s 对 120s grace 仅 5s 余量；startPolicy earliest 仅显式/单测；部分 reasonCode 仅单测；doc-lint 2 warning；旧 dev 测试夹具留存。
+
+| v1.4 | 2026-12-27 | 附加 b0-reviewer AC-01~22 证据矩阵（PASS2/PARTIAL11/NV9）与最小补证集合 P1–P6 |
+| v1.5 | 2026-12-27 | task-17 canonical sourceEvents 修复 + 最终 jar replay 两次幂等；AC-01/20 复判 PASS，汇总 PASS4/PARTIAL9/NV9 |
+| v1.6 | 2026-12-27 | task-18 处置 E2E：AC-08/09/10/11/15 PASS、AC-07 PARTIAL；最终 PASS9/PARTIAL9/NV4 |
