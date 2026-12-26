@@ -74,6 +74,8 @@ public class QuantDecisionService {
         String bfr = trim(req.getBackfillReason());
         if (bf) { if (bfr == null) throw new BizException(BizErrorCode.BIZ_ERROR, "历史 run 需 backfill=true 并填写 backfillReason"); if (bfr.length() > 500) throw new BizException(BizErrorCode.BIZ_ERROR, "backfillReason 不能超过 500 字"); }
         else if (!decisionDate.equals(LocalDate.now(clock))) throw new BizException(BizErrorCode.BIZ_ERROR, "非回溯的 RULE 决策要求 run.tradeDate 为今天: " + LocalDate.now(clock));
+        LocalDateTime ruleCutoff = LocalDateTime.of(decisionDate, LocalTime.of(15, 0));
+        if (ruleCutoff.isAfter(LocalDateTime.now(clock))) throw new BizException(BizErrorCode.BIZ_ERROR, "数据截止不得晚于当前时间");
 
         List<Map<String, Object>> allResults = ruleMapper.listResults(String.valueOf(run.get("runId")));
         List<Map<String, Object>> picked = new ArrayList<>();
@@ -90,7 +92,7 @@ public class QuantDecisionService {
         if (perWeight.compareTo(new BigDecimal("0.10")) > 0) perWeight = new BigDecimal("0.10");
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("decisionId", decisionId); d.put("accountId", accountId); d.put("source", "RULE");
-        d.put("decisionDate", decisionDate); d.put("dataCutoff", LocalDateTime.of(decisionDate, LocalTime.of(15, 0)));
+        d.put("decisionDate", decisionDate); d.put("dataCutoff", ruleCutoff);
         d.put("ruleId", run.get("ruleId")); d.put("ruleVersion", run.get("ruleVersion")); d.put("runId", run.get("runId"));
         d.put("experimentId", trim(req.getExperimentId()));
         d.put("totalBudget", budget.setScale(2, RoundingMode.HALF_UP)); d.put("maxItems", maxItems);

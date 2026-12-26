@@ -1,12 +1,16 @@
 # PHASE3-07 研究数据底座：时点行业、全市场与因子目录（A4 数据 + R1）— 详细设计
 
 > **文档 ID：** DOC-PHASE3-07-DETAILED-DESIGN
-> **版本：** v1.0 · 2026-12-27
+> **版本：** v1.2 · 2026-12-27
 > **阶段：** PHASE3-07 · 研究数据底座：时点行业、全市场与因子目录（A4 数据 + R1）
-> **状态：** 📝 设计中（v1.0 待独立评审；本轮只写设计）
+> **状态：** ✅ 设计评审通过（v1.2；待实现/验收）
 > **维护人：** hakira
 > **上游：** [PHASE3-07 研究数据底座 — 设计](../../design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md)
 > **关联：** [PHASE3-02 详细设计](PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [PHASE3-05 详细设计](PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DETAILED-DESIGN.md) · [PHASE3-06 详细设计](PHASE3-06-DECISION-CLOSURE-2.0-DETAILED-DESIGN.md) · [PHASE2-18 量化研究域 — 设计](../../design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) · [FE-7 总体设计](../../frontend/design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) · [FE-7 详细设计](../../frontend/detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) · [ARCHITECTURE](../../design/ARCHITECTURE.md) · [ROADMAP](../../requirements/ROADMAP.md)
+>
+> **focused 复核修订（v1.2，2026-12-27）：** 统一 warnings/orphans JSON：`warnings: IndustryWarning[]` 对象数组（CYCLE `{code,nodeKeys}` / ORPHAN `{code,orphanCount,nodeKeys}` / CAPTURED_AFTER_ASOF `{code,capturedAt}`；`capturedAfterAsOf` boolean 与对象并存）；`orphans: IndustryOrphanNode[]` 独立扁平 DTO（无 children/subtreeMemberCount），树节点走 `IndustryTreeNode[]`；API 示例/TS interface/FE 文案/序列化与 TS 契约测试同步；resolveMembers 统一可达/环过滤（不可达 → 1000 `INDUSTRY_CODE_NOT_REACHABLE`）。
+>
+> **复核修订（v1.1，2026-12-27）：** 处理 Lead 独立评审 4 项阻断：① Dataset 复用零写入（§4.3/§4.5/§1.3/AC-08）；② IndustryTreeBuilder 全图 SCC + 可达性（§3.3/AC-05/测试）；③ CLI/JSON 身份字段冲突退出1 + PUBLIC_POC sourceName 必填（§3.4/§10.1/AC-04）；④ Universe `frozen_at`/`frozenAt`（§2.4/§8/AC-11）。非阻断：capturedAfterAsOf warning、parity 仅 OK、quant_metric 扩列动态幂等、未验照实。
 >
 > **本轮约束：** 只新增本设计与总体设计两份文档；不改 INDEX / ARCHITECTURE / ROADMAP / API-DOCUMENT / 代码 / 旧数据，不 commit。DDL、类名、路径、迁移文件名均为实现建议，实现评审可调整，但不得改变总体设计的不变量与验收语义。**未获授权前，行业快照只能是 `MANUAL_SEED` 并显式非官方；不付费采购数据。**
 
@@ -47,7 +51,7 @@
 
 1. **旧基线不变**：`quant_industry_node` 7、`quant_industry_member` 79（2026-12-23）、`quant_rule` 3、`quant_metric` 9、`quant_metric_value` 1422；旧接口行为与原 E2E 业务断言（规则看板 79/10/5）不变。
 2. **时点行业**：快照内节点/成员一致；无孤儿/环（导入拒绝；读取容错只报告不静默丢）；同快照一 code 一行业；`is_official` 仅 `LICENSED_OFFICIAL` 且 `license_ref` 非空；`as_of_date ≤ T` 才可用于创建 T 时点 universe/factor；无快照不回落到更晚快照/其它标准。
-3. **DatasetVersion**：同一 `dataset_code/as_of_date/date_from/date_to` 同 checksum 的 `PUBLISHED` 复用；不同 checksum 新建 `version_no` 并 `supersedes`；旧 PUBLISHED 行/组件/覆盖/质量/lineage/values 不改；`FAILED` 不被下游消费；质量 HIGH 失败 → `FAILED` + attempt FAILED `QUALITY_GATE_FAILED`；组件计数/checksum 与 manifest 一致。
+3. **DatasetVersion**：仅当 `dataset_code/as_of_date/date_from/date_to` 同、`status='PUBLISHED'` 且 `checksum/checksum_version/engine_version` 全相同才复用；复用**零写入**（除新 attempt 与逻辑 run 头），不 upsert/不改旧 dataset 的 quality/coverage/lineage/组件（旧证据不更新，不产生唯一键冲突）；不同 checksum/口径/范围新建 `version_no` 并 `supersedes`；旧 PUBLISHED 行/组件/覆盖/质量/lineage/values 不改；`FAILED` 不被下游消费；质量 HIGH 失败 → `FAILED` + attempt FAILED `QUALITY_GATE_FAILED`；组件计数/checksum 与 manifest 一致。
 4. **UniverseSnapshot**：`universe_snapshot_id` 由 checksum 决定；同内容同 ID/复用；items 写入不可改；`as_of_date == dataset_version.as_of_date`；`excluded_count = base_count − code_count` 且 `excluded_summary_json` 合计相等；未知过滤键 1000 `UNSUPPORTED_FILTER`；`limitations_json` 必含 §5.1 项。
 5. **FactorBatch/Value**：每个 universe code 恰一行 value；`value_count + missing_count + invalid_count = universe_size`；`OK` 才有值，`MISSING/INVALID` 为 NULL；异常只标不改值；同 `input_checksum` 的 SUCCESS 复用、旧批不改；FAILED 无值行；`metric_version/definition_hash` 必须精确匹配 `quant_metric_version`；`trade_date == universe.as_of_date == dataset.as_of_date`；`definition_hash` 与 canonical 一致。
 6. **基准**：指数/等权每个返回日都有 `status`；不使用 `as_of_date > t` 的行业快照；无快照/无合格成员不编造 0；数值手算一致；方法/数据集 id 随响应返回。
@@ -220,6 +224,7 @@ CREATE TABLE IF NOT EXISTS quant_universe_snapshot (
   status                 varchar(16) NOT NULL DEFAULT 'PUBLISHED',
   created_by             varchar(64) NOT NULL,
   created_at             datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  frozen_at              datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '冻结时刻；插入时=created_at，此后不可改',
   PRIMARY KEY (universe_snapshot_id),
   UNIQUE KEY uk_universe_snapshot_checksum (checksum),
   KEY idx_us_asof (as_of_date, dataset_version_id, universe_kind)
@@ -239,15 +244,34 @@ CREATE TABLE IF NOT EXISTS quant_universe_snapshot_item (
 
 - `universe_snapshot_id = US-<yyyyMMdd(asOf)>-<checksum 前12位>`；`uk_universe_snapshot_checksum` 保证同内容同 ID；`reuse` 不重新插 item。
 - `filters_json` 规范化见 §5.2；`limitations_json` 必含项见 §5.1。
+- **`frozen_at`（v1.1 定稿）：** 创建事务插入时显式令 `frozen_at = created_at = NOW(3)`；此后任何接口不改；复用返回既有值。API 详情/列表/创建响应都返回 `frozenAt`（主字段，FE-7 用它）与 `createdAt`（同时返回、值相等；便于既有审计习惯）。`frozen_at` 不参与 checksum（同内容复用同 ID/同 frozenAt）。
 
 ### 2.5 `quant_metric` 扩列与 `quant_metric_version`
 
 ```sql
--- 幂等扩列（information_schema 判列 + PREPARE，沿用 phase43 的 phase43_add_col 模式）
-ALTER TABLE quant_metric ADD COLUMN data_source varchar(64) NULL COMMENT '因子数据来源，如 MARKET_DAILY_BAR';
-ALTER TABLE quant_metric ADD COLUMN dependencies_json json NULL COMMENT '依赖字段数组，如 ["market_daily_bar.close"]';
-ALTER TABLE quant_metric ADD COLUMN min_history_bars int NULL COMMENT '计算所需最少有效 bar 数';
-ALTER TABLE quant_metric ADD COLUMN definition_hash char(64) NULL COMMENT 'FACTOR_DEF_V1 canonical SHA-256';
+-- 脚本开头（同 phase43）：定义 phase44_add_col（information_schema.columns 判列 + 动态 PREPARE），之后只 CALL，不写裸 ALTER。
+DROP PROCEDURE IF EXISTS phase44_add_col;
+DELIMITER $$
+CREATE PROCEDURE phase44_add_col(IN p_table VARCHAR(64), IN p_col VARCHAR(64), IN p_ddl VARCHAR(2000))
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = p_table AND column_name = p_col) THEN
+    SET @phase44_ddl = p_ddl;
+    PREPARE phase44_stmt FROM @phase44_ddl;
+    EXECUTE phase44_stmt;
+    DEALLOCATE PREPARE phase44_stmt;
+  END IF;
+END$$
+DELIMITER ;
+CALL phase44_add_col('quant_metric', 'data_source',
+  'ALTER TABLE quant_metric ADD COLUMN data_source varchar(64) NULL COMMENT ''因子数据来源，如 MARKET_DAILY_BAR''');
+CALL phase44_add_col('quant_metric', 'dependencies_json',
+  'ALTER TABLE quant_metric ADD COLUMN dependencies_json json NULL COMMENT ''依赖字段数组，如 ["market_daily_bar.close"]''');
+CALL phase44_add_col('quant_metric', 'min_history_bars',
+  'ALTER TABLE quant_metric ADD COLUMN min_history_bars int NULL COMMENT ''计算所需最少有效 bar 数''');
+CALL phase44_add_col('quant_metric', 'definition_hash',
+  'ALTER TABLE quant_metric ADD COLUMN definition_hash char(64) NULL COMMENT ''FACTOR_DEF_V1 canonical SHA-256''');
+-- 迁移末尾 DROP PROCEDURE IF EXISTS phase44_add_col; 重复执行两次无错、列只存在一份
 
 CREATE TABLE IF NOT EXISTS quant_metric_version (
   metric_code         varchar(32) NOT NULL,
@@ -271,7 +295,7 @@ CREATE TABLE IF NOT EXISTS quant_metric_version (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='PHASE3-07 因子定义不可变版本';
 ```
 
-- 扩列全部可空、无默认/不改旧列顺序语义；旧 `QuantMetricMapper.listMetrics` 的显式列查询保持可用。
+- 扩列全部可空、无默认/不改旧列顺序语义；旧 `QuantMetricMapper.listMetrics` 的显式列查询保持可用。**4 条扩列一律经上述 `phase44_add_col` 动态幂等调用**（不得出现裸 `ALTER TABLE quant_metric ADD COLUMN`），重复执行迁移无 error、不重复加列；索引如新增同样用 information_schema 判索引 + PREPARE。
 - 9 个 v1 版本的 `min_history_bars`、依赖、data_source 见 §6.1；`definition_hash` 按 §6.1 canonical；回填后 `quant_metric` 与 `quant_metric_version` 的 v1 定义逐字段一致。
 - 不建立 `quant_metric` → `quant_metric_version` 触发器；运行期只读 version 表（§6.1）。
 
@@ -356,8 +380,8 @@ CREATE TABLE IF NOT EXISTS quant_benchmark (
 
 1. `USE hakira_ledger;` + 判列/判索引存储过程 `phase44_add_col` / `phase44_add_idx`（沿用 phase43 模板）；建 12 张 `CREATE TABLE IF NOT EXISTS`；给 `quant_metric` 加 4 列（`data_source/dependencies_json/min_history_bars/definition_hash`）。
 2. 回填 `quant_metric`（仅当新列为 NULL）：9 个既有指标写入 data_source/dependencies/min_history_bars；`definition_hash` 按 §6.1 计算；插入 `quant_metric_version` 9 行（`INSERT IGNORE`，内容与 v1 回填后 `quant_metric` 一致）；`created_by='phase44_seed'`。
-3. 回填旧人工种子快照（若不存在）：从 `quant_industry_standard` 取 `SW2021`、`quant_industry_node` 7 行、`quant_industry_member` 79 行（`as_of_date` 取该标准最新；`source=manual_seed_sw2021_v0`）→ 生成 `quant_industry_snapshot` 头：`as_of_date` 用成员快照日（2026-12-23）、`authority='MANUAL_SEED'`、`is_official=0`、`is_poc=0`、`standard_version='2021'`、`source_name='manual_seed_sw2021_v0'`、`license_note='非官方人工种子；仅开发/演示，不得用于正式结论'`、`captured_at` 迁移时刻（或来源记录的采集时刻；无则迁移时刻，须写明）、`node_count=7/root_count=1/member_count=79/max_depth=2`、checksum 按 §3.5 计算、snapshot_id 按 §3.5 生成。节点/成员原样复制（不改旧表）。
-4. 多根参考快照（D12；`IF NOT EXISTS` 幂等）：`SW2021 @ 2026-12-26`、`MANUAL_SEED`、`is_official=0`、`is_poc=0`、`standard_version='2021'`、`source_name='manual_seed_sw2021_v1_non_official'`、`license_note='非官方人工种子（含多根测试夹具），不得用于正式结论'`；节点 = 旧 7 节点 + `SW21-BANK` 银行(L1,null) + `SW21-BANK-BIG` 国有大型银行(L2,parent SW21-BANK) + `SW21-BANK-BIG-III` 国有大型银行Ⅲ(L3,parent SW21-BANK-BIG) + `SW21-BANK-JOINT` 股份制银行(L2,parent SW21-BANK) → 11 节点/2 根/深度 3；成员 = 旧 79（原样）+ 9：`SW21-BANK-BIG-III` ← 601398/601939/601988/601288/601658/601328；`SW21-BANK-JOINT` ← 600036/601166/600000 → 88 成员。所有字段值/字符以 `market_instrument.name` 当前名或常见名为准（仅参考种子，非官方分类）。
+3. 回填旧人工种子快照（若不存在）：从 `quant_industry_standard` 取 `SW2021`、`quant_industry_node` 7 行、`quant_industry_member` 79 行（`as_of_date` 取该标准最新；`source=manual_seed_sw2021_v0`）→ 生成 `quant_industry_snapshot` 头：`as_of_date` 用成员快照日（2026-12-23）、`authority='MANUAL_SEED'`、`is_official=0`、`is_poc=0`、`standard_version='2021'`、`source_name='manual_seed_sw2021_v0'`、`license_note='非官方人工种子；仅开发/演示，不得用于正式结论'`、`captured_at='2026-12-23 22:07:59'`（= 旧 `quant_industry_member.created_at` 的实际生成时刻，避免把旧种子误标为 T 后导入）、`node_count=7/root_count=1/member_count=79/max_depth=2`、checksum 按 §3.5 计算、snapshot_id 按 §3.5 生成。节点/成员原样复制（不改旧表）。
+4. 多根参考快照（D12；`IF NOT EXISTS` 幂等）：`SW2021 @ 2026-12-26`、`MANUAL_SEED`、`is_official=0`、`is_poc=0`、`standard_version='2021'`、`source_name='manual_seed_sw2021_v1_non_official'`、`license_note='非官方人工种子（含多根测试夹具），不得用于正式结论'`；节点 = 旧 7 节点 + `SW21-BANK` 银行(L1,null) + `SW21-BANK-BIG` 国有大型银行(L2,parent SW21-BANK) + `SW21-BANK-BIG-III` 国有大型银行Ⅲ(L3,parent SW21-BANK-BIG) + `SW21-BANK-JOINT` 股份制银行(L2,parent SW21-BANK) → 11 节点/2 根/深度 3；成员 = 旧 79（原样）+ 9：`SW21-BANK-BIG-III` ← 601398/601939/601988/601288/601658/601328；`SW21-BANK-JOINT` ← 600036/601166/600000 → 88 成员。`captured_at` = 迁移/导入时刻（2026-12-27，晚于其生效日 2026-12-26，故 asOf=2026-12-26 查询时带 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF` warning，见 §3.2）。所有字段值/字符以 `market_instrument.name` 当前名或常见名为准（仅参考种子，非官方分类）。
 5. 基准目录种子：`INSERT IGNORE INTO quant_benchmark ...` 8 指数 + `EQW-SW2021` 模板（§2.7）。
 6. 迁移不改旧表行、不删除旧数据、不创建旧表索引；脚本末尾 `DROP PROCEDURE IF EXISTS phase44_add_col/phase44_add_idx`。
 
@@ -398,30 +422,56 @@ resolveIndustrySnapshot(standardCode, asOf, snapshotId):
 - 语义时间只有 `as_of_date`（生效基准日）：v1 解析与创建侧约束都**只看 `as_of_date ≤ T`**；`captured_at` 是来源/审计时间，不作为未来函数判断条件。
 - 原因：官方历史分类文件的下载/录入时间可能晚于生效日；它描述的是生效日起的分类。对于 POC/人工种子，导入时强制 `as_of_date ≤ 导入当天`，不允许写未来生效日；多根参考快照 2026-12-26 的导入日期 2026-12-27 满足。
 - 若未来要更严格地禁止「T 之后才被系统知道的生效日≤T 的快照」参与 T 时点正式研究，可在 3-08/3-09 以 datasetVersion 的构建时间或 `captured_at` 再做一层冻结（本阶段不做，记录为边界）；不得在 3-07 里用 `created_at` 改旧 T 结果。
+- **T 后导入的可见 warning（v1.2 统一对象形状）：** 当请求带 `asOf=T` 且解析到的快照 `DATE(captured_at) > T`（Asia/Shanghai 日期）时，响应返回便捷 boolean `capturedAfterAsOf=true`，并在 `warnings`（`IndustryWarning[]` 对象数组，**不是 string[]**）追加对象 `{code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF', capturedAt:'<ISO-8601 +08:00>'}`；**不拒绝/不阻断**（官方历史文件可在后录入）；`members` 与 `tree`（逐 standard）都必须给；`asOf` 为空的最新浏览不给该 warning。创建 universe 时若使用该快照，把字符串 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF` 加入 `limitations_json`（limitations 仍是 string[]；并保留 capturedAt）。旧 2026-12-23 种子 captured_at=2026-12-23 不触发；参考快照 2026-12-26 的 captured_at 晚于 12-26 会触发（供 AC 验证）。
 
 ### 3.3 树构建与子树成员（不用前缀）
 
 ```text
 buildForest(snapshotId):
-  nodes = SELECT * FROM quant_industry_snapshot_node WHERE snapshot_id=? ORDER BY level, industry_code
-  byCode = map(nodes); children = map<parent, list>
-  for n: if n.parent_code is null -> roots.add(n)
-         else if byCode lacks parent -> orphans.add(n) (不放进 roots，不丢)
-  for root in roots: attach children recursively（迭代栈，visited 防环）
-     if visited contains cycle node -> warnings += INDUSTRY_TREE_CYCLE(nodeKeys)，该分支不展开
-  memberCounts: 先读 member 聚合 (direct per industryCode)，后序累加 subtree = direct + Σ child.subtree
-  nodeKey = snapshotId + ':' + industryCode; children[] 按 industryCode 升序（或前端自行排序，契约不强制顺序但须稳定）
-  return {roots, orphans, warnings, nodeCount, rootCount, memberCount: distinct member codes, maxDepth}
+  nodes = SELECT * FROM quant_industry_snapshot_node WHERE snapshot_id=? ORDER BY industry_code
+  byCode = map(nodes); childMap = map<parent, list>  // 只收 parent 已在 byCode 的边
+  roots = nodes where parent_code is null
+
+  // 1) 全图强连通分量（Tarjan/迭代）——不依赖是否有根，所有环分量都报
+  cyclicSccs = SCCs where (size > 1) or (self-loop)
+  for scc in cyclicSccs:
+     warnings.add({ code:'INDUSTRY_TREE_CYCLE', nodeKeys: sorted(snapshotId+':'+code for code in scc) })
+
+  // 2) 从 roots 出发做可达性 DFS；不进入任何环分量（visited 防重/防死循环）
+  visited = set(); stack = [r for r in roots if r.code not in union(cyclicSccs)]
+  while stack nonempty:
+     n = stack.pop(); if n.code in visited or n.code in union(cyclicSccs): continue
+     visited.add(n.code); for c in childMap[n.code]: stack.push(c)
+  // 3) 所有不可达节点统一入 orphans（独立扁平 DTO IndustryOrphanNode，不丢失，不含 children/subtreeMemberCount）：
+  //    父缺失的孤儿及其全部后代、无根纯环的全部成员、环的下游节点、以及因环被阻断的分支
+  orphanDto(n) = { nodeKey: snapshotId+':'+n.industry_code, industryCode: n.industry_code,
+                   industryName: n.industry_name, level: n.level, parentCode: n.parent_code,
+                   directMemberCount: directMemberCount[n.industry_code] }
+  orphans = [orphanDto(n) for n in nodes where n.code not in visited]  // 按 level, industryCode 排序；扁平，无 children
+  if orphans nonempty: warnings.add({ code:'INDUSTRY_TREE_ORPHAN', orphanCount: orphans.size, nodeKeys: sorted(orphans.nodeKey), })
+  roots = roots where code in visited; children[n] = visited children only（按 industryCode 升序；叶 []）
+  // IndustryTreeNode = { nodeKey, industryCode, industryName, level, parentCode, directMemberCount, subtreeMemberCount, children }
+  memberCounts: 读 member 聚合(direct per industryCode)；仅 visited 树节点后序累加 subtree = direct + Σ child.subtree
+  nodeKey = snapshotId + ':' + industryCode
+  return {roots: IndustryTreeNode[], orphans: IndustryOrphanNode[], warnings: IndustryWarning[],
+          nodeCount: |nodes|, rootCount: |roots|, memberCount: distinct member codes, maxDepth: max visited level or 0}
+  // 其中 warnings 的 Tree 项为对象：{code:'INDUSTRY_TREE_CYCLE', nodeKeys:[...]} / {code:'INDUSTRY_TREE_ORPHAN', orphanCount, nodeKeys:[...]};
+  // 解析层有 capturedAt>T 时再追加 {code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF', capturedAt:'<ISO+08:00>'}（见 §3.2）
 
 resolveMembers(snapshotId, industryCode, includeDescendants):
+  forest = buildForest(snapshotId)  // 同一快照复用同一次 visited/children/环分量结果
   if industryCode not in snapshot nodes -> INDUSTRY_CODE_NOT_FOUND (1000)
-  subtree = includeDescendants ? DFS_descendants(industryCode) : {industryCode}
+  if industryCode not in forest.visited (孤儿/环/环下游) -> 1000 INDUSTRY_CODE_NOT_REACHABLE
+  subtree = includeDescendants ? forest.validSubtreeDescendants(industryCode) : {industryCode}  // 只走已校验的 visited children，环分支不进入
   rows = memberMapper.bySnapshotAndIndustries(snapshotId, subtree)  // SQL IN 参数化
   join market_instrument 取当前 name（LEFT JOIN，缺名保留 code 为空名）
   return distinct members（PK 保证唯一）, memberCount
 ```
 
 - 递归用显式栈 + visited，避免树深爆栈；`children[]` 递归树由 `buildForest` 产出，成员计数在同一遍 DFS 中计算。
+- **全图可达性（v1.1）：** 环检测用全图 SCC（不限是否有根/是否从根可达）；所有不可达节点（父缺失的孤儿及其**全部后代**、**无根纯环**全部成员、环的下游分支）统一进 `orphans[]`，绝不丢节点；每个环分量都产 `INDUSTRY_TREE_CYCLE` warning（nodeKeys），有 orphans 另产 `INDUSTRY_TREE_ORPHAN` warning。测试必须含「孤儿带子节点」「无根纯环」「根可达环分支」三种夹具。
+- **warnings/orphans JSON 形状（v1.2 定稿，消除 v1.1 不一致）：** `warnings` 一律为对象数组 `IndustryWarning[]`（**禁止 string[]**）：`{code:'INDUSTRY_TREE_CYCLE', nodeKeys:[...]}`、`{code:'INDUSTRY_TREE_ORPHAN', orphanCount, nodeKeys:[...]}`、`{code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF', capturedAt:'...'}`；`capturedAfterAsOf` 保留为 boolean 便捷字段（与 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF` 对象并存，二者同时给，取值一致）。`orphans` 为独立扁平 DTO `IndustryOrphanNode[]`：`{nodeKey,industryCode,industryName,level,parentCode,directMemberCount}`（**无 `children`/`subtreeMemberCount`**）；`roots/children` 才是 `IndustryTreeNode[]`（含 `subtreeMemberCount`/`children`）。序列化 DTO 与 FE TS 类型必须同名同形；补 Jackson 序列化测试 + TS 契约测试（见 §12.1）。
+- **resolveMembers 一致过滤（v1.2）：** 复用 `buildForest` 的 visited/环分量结果：请求节点不在快照 → `INDUSTRY_CODE_NOT_FOUND`；节点存在但不可达（孤儿/环/环下游）→ 1000 `INDUSTRY_CODE_NOT_REACHABLE`；合法节点的子树只走 visited children，不进入环/孤儿分支（与树展示一致）。
 - `includeDescendants` 默认 `true`；`industryCode` 不支持为空（成员接口必须指定行业；树接口不需要）。
 - 旧 `SW21-MED` 子树包含 6 个 L2（CHEM/TCM/BIO/DEVICE/SERVICE/COMMERCE），79 成员不变；新参考快照的银行分支独立，不影响医药子树计数。
 
@@ -444,7 +494,14 @@ resolveMembers(snapshotId, industryCode, includeDescendants):
 }
 ```
 
-命令行还提供 `--authority`、`--captured-at`（默认导入当前时间）、`--note`、`--source-file-hash`；JSON 中的 `sourceUrl/licenseRef/licenseNote` 可被 CLI 参数覆盖但以非空校验为准。
+命令行还提供 `--standard-name`、`--standard-version`、`--authority`、`--source-name`、`--source-url`、`--license-ref`、`--license-note`、`--captured-at`（默认导入当前时间）、`--note`、`--source-file-hash`、`--triggered-by`。
+
+**身份/元数据取值规则（v1.1 定稿，消除 CLI/JSON 歧义）：**
+
+1. 参与同一性校验的字段：`standardCode, standardName, standardVersion, asOfDate, authority, sourceName, sourceUrl, licenseRef, licenseNote`。对每个字段：若 CLI 参数**显式提供**且 JSON 同名字段非 null，两者 trim 后必须逐字相等，否则 **退出 1 `IDENTITY_FIELD_CONFLICT:<field>`，不写任何行**；只提供一方时用该方；两方都未提供时：`authority` 默认 `MANUAL_SEED`，其余保持空（再按必填校验）。**CLI 不是静默覆盖 JSON**，冲突必须显式报错；`--authority` 的默认值只在 CLI/JSON 都未给 authority 时生效（CLI 默认不应掩盖 JSON 的不同取值）。
+2. 必填与取值：`--standard`（=standardCode）与 `--as-of`（=asOfDate）CLI 必填（缺 → 退出 2）；`standardName`（≤64）、`standardVersion`（≤16）必须有有效值（CLI 或 JSON；缺 → 退出 1 `MISSING_FIELD:<field>`）；`asOfDate` 合法且 ≤ 今日；节点/成员按下方校验。
+3. `authority` 枚举 `MANUAL_SEED|PUBLIC_POC|LICENSED_OFFICIAL`；`sourceName` 非空 ≤128 是**所有** authority 的必填（含 `PUBLIC_POC`；缺 → `MISSING_FIELD:sourceName`）；`PUBLIC_POC` 另须 `sourceUrl` 非空（`MISSING_FIELD:sourceUrl`）；`LICENSED_OFFICIAL` 另须 `licenseRef` 非空（`MISSING_FIELD:licenseRef`）；`sourceUrl` ≤500、`licenseRef` ≤255、`licenseNote` ≤500。
+4. `capturedAt`、`note`、`triggered_by`、`sourceFileHash` 不由 JSON 身份字段决定：`capturedAt` 取 `--captured-at`（默认当前时刻；必须 ≥ asOfDate 00:00:00 且 ≤ now，否则退出 1 `INVALID_CAPTURED_AT`）、`note` 取 `--note`、`triggered_by` 取 `--triggered-by`。`source_file_hash` = 输入文件字节 SHA-256；若传 `--source-file-hash` 且与计算值不符 → 退出 1 `SOURCE_FILE_HASH_MISMATCH`。所有比较大小写敏感、trim 首尾空白（空串与 null 在可选字段中视为等价）。
 
 **校验（全部在写事务前，失败退出 1，不写任何行）：**
 
@@ -452,8 +509,9 @@ resolveMembers(snapshotId, industryCode, includeDescendants):
 2. node：`industryCode` 非空 ≤32 且在本批唯一；`industryName` 非空 ≤128；`level` 1..10；`parentCode` 为 null 或必须在本批 node 中存在；无自环；沿 parent 链无环；`level == parent.level + 1`（root.level=1）；根数 ≥1；`maxDepth ≤10`；至少有一个根 `parentCode=null`。
 3. member：`code` 非空 ≤16 且在本批唯一（一 code 一行业）；`industryCode` 必须在本批 nodes 存在；`code` 正则 `^[0-9A-Za-z._-]{2,16}$`（本项目 6 位数字为主；不因不存在于 market_instrument 而拒绝，记 warning）。
 4. 字段不得含 `|`、CR、LF（checksum 行协议分隔符）；名称可含中文/其它正常字符。过长截断不允许，直接拒绝。
-5. authority 规则：`LICENSED_OFFICIAL` 必须 `license_ref` 非空（CLI 或 JSON）且 `source_name` 非空；`PUBLIC_POC` 必须 `source_url` 非空；`MANUAL_SEED` 必须 `source_name` 非空；`isOfficial` 不由输入指定。非允许值拒绝。
-6. 数据告警（不拒绝，写 `note`/API `warnings` 返回）：成员 code 不在 `market_instrument`（`unknownInstrumentCount`），成员总数为 0，节点无成员；这些不阻止快照，供研究人查看。
+5. identity/authority 规则（v1.1）：按上方「身份/元数据取值规则」先消解 CLI/JSON（冲突或缺失则退出1、不写行）；`sourceName` 对所有 authority 必填；`PUBLIC_POC` 另须 `sourceUrl` 非空；`LICENSED_OFFICIAL` 另须 `licenseRef` 非空；`is_official/is_poc` 由 authority 派生，不由输入指定。非允许 authority 拒绝。
+6. 数据告警（不拒绝；写 snapshot `note`，导入 CLI stdout 以摘要 `warnings` 给出）：成员 code 不在 `market_instrument`（`unknownInstrumentCount`），成员总数为 0，节点无成员；这些不阻止快照，供研究人查看。**导入 CLI 的 `warnings` 是摘要对象，不属于 §8 树/成员 API 的 `IndustryWarning[]` 契约**。
+7. 导入失败 reasonCode（stderr/退出码 1，不写任何行）：`IDENTITY_FIELD_CONFLICT:<field>`、`MISSING_FIELD:<field>`、`INVALID_AUTHORITY`、`INVALID_CAPTURED_AT`、`SOURCE_FILE_HASH_MISMATCH` 以及结构校验错误（重复 code/环/孤儿/level 错/字段超长/禁用字符）。
 
 **写入（单事务）：**
 
@@ -544,24 +602,34 @@ component|MARKET_INDEX_BAR|<rowCount>|<checksum>
    d. asOfTime = 本次锁后冻结时间（attempt.data_cutoff）；如晚于 now 毫秒级可复用
 4. 确定版本（在写事务 B 内，先 SELECT 锁/查询）：
    existingPublished = 同 dataset_code+as_of_date+date_from+date_to 且 status='PUBLISHED' 按 created_at desc 第一条
-   if existingPublished 且 checksum==existing.check: reuse=true，不新增 version/组件/覆盖/质量新 dataset 行（质量可 upsert 同 dataset/run，按既有语义）
+   reuse = existingPublished != null
+           && checksum == existingPublished.checksum
+           && checksum_version == existingPublished.checksum_version
+           && engine_version == existingPublished.engine_version
+   if reuse: 仅新建本次 attempt（SUCCESS，metrics.reused=true，datasetVersionId=旧 id）+ 更新逻辑 run 头；
+             不插入/不更新 dataset_version、component、coverage、data_quality_result、data_lineage；
+             不改旧 dataset 任何字段/质量/血缘证据；退出 0。
    else: version_no = COALESCE(MAX(version_no),0)+1 for (dataset_code,as_of_date)；
          datasetVersionId = 'DSV-'+yyyyMMdd(asOf)+'-'+%04d(version_no)；
-         supersedes = existingPublished?.id（同 date_from/date_to 同范围的最新 PUBLISHED；无则 null）
-         quality_status 由规则聚合；dataset.status = (quality_status=='FAIL' ? 'FAILED':'PUBLISHED')
+         supersedes = existingPublished?.id（同 date_from/date_to 同范围的最新 PUBLISHED；无则 null）；
+         quality_status 由规则聚合；dataset.status = (quality_status=='FAIL' ? 'FAILED':'PUBLISHED')。
 5. 写事务 B（单事务；任何异常回滚并另写 attempt FAILED）：
-   写 dataset_version 行（even FAIL，作为失败证据）
-   写 3 个 quant_dataset_component 行
-   写逐日 coverage 行（仅 MARKET_DAILY_BAR）
-   upsert data_quality_result 各规则行（dataset=datasetVersionId, target_date=asOfDate, run_id=逻辑 run, as_of=asOfTime）
-   写 data_lineage 边（§4.6）
-   写 attempt 终态：若 quality_status=='FAIL' → FAILED QUALITY_GATE_FAILED（exit 1）；否则 SUCCESS（exit 0）
-   attempt.metrics_json = {datasetVersionId, checksum, rowCount, components:{...}, coverage:{...}, quality:{...}, reused, qualityStatus}
-   写逻辑 run 头 → 对应终态、attempt、current_attempt_id、updated_at
-   若 reuse=true：不插 dataset/组件/覆盖/lineage（已有）；仍写本次 attempt SUCCESS + metrics reused=true；质量行可照 B0 upsert（dataset=旧 id）
+   if reuse: 仅更新本次 attempt → SUCCESS、finished_at、metrics_json={datasetVersionId,checksum,reused:true,qualityStatus:existing.quality_status}；
+             更新逻辑 run 头对应终态/attempt；不写 dataset/组件/覆盖/质量/lineage/audit。
+   if !reuse:
+     写 dataset_version 行（even FAIL，作为失败证据）
+     写 3 个 quant_dataset_component 行
+     写逐日 coverage 行（仅 MARKET_DAILY_BAR）
+     upsert data_quality_result 各规则行（dataset=datasetVersionId, target_date=asOfDate, run_id=逻辑 run, as_of=asOfTime）
+     写 data_lineage 边（§4.6）
+     写 attempt 终态：若 quality_status=='FAIL' → FAILED QUALITY_GATE_FAILED（exit 1）；否则 SUCCESS（exit 0）
+     attempt.metrics_json = {datasetVersionId, checksum, rowCount, components:{...}, coverage:{...}, quality:{...}, reused:false, qualityStatus}
+     写逻辑 run 头 → 对应终态、attempt、current_attempt_id、updated_at
 6. 释放命名锁；退出 0/1
 ```
 
+- **复用语义唯一（v1.1 定稿）：** reuse=true 时除本 attempt 与逻辑 run 头外**零写入**：不插入/不更新 dataset_version/component/coverage/`data_quality_result`/`data_lineage`，不改旧 dataset 任何字段；既有质量/血缘/覆盖保持创建时值（不产生唯一键冲突，也不把旧证据改成新 as_ofTime）。
+- **复用条件完整：** 同 `dataset_code + as_of_date + date_from + date_to`、`status='PUBLISHED'`、`checksum` 相同、`checksum_version` 相同、`engine_version` 相同。任一不同（含范围/引擎/口径版本/校验和不同）→ 新建 `version_no`，旧 PUBLISHED 不动。
 - Spark 使用 JDBC 直连 MySQL（沿用 B0/B3 的 `spark-job` 运行形态/环境变量）；若实现把计算拆为驱动 + executor，必须保证 checksum 的排序与行格式与上述完全一致（用单分区排序或确定性 union）。
 - 计算阶段只读；写结果单事务，取消/异常后不得留下半写 dataset 行/值；若进程被 kill 来不及写终态，留 RUNNING 由同 asOf 下次拿锁时收口为 `ORPHANED_ATTEMPT`。
 - **质量失败也要有可查证据**：写 dataset_version（status=FAILED）、组件、覆盖、质量规则行与 lineage；attempt FAILED（`QUALITY_GATE_FAILED`），退出 1；旧 PUBLISHED 不动；同 asOf 后续重试新 attempt/新 version（锁序列化）。
@@ -596,13 +664,13 @@ prevCodeCount 取上一个开市日（按 t 升序）的 codeCount（区间内�
 | `RESEARCH_BAR_COVERAGE_DROP` | MEDIUM | 区间开市日数 | 当日 `codeCount < 0.8×前一开市日 codeCount` 的天数 |
 | `RESEARCH_COMPONENT_COUNT_MATCH` | HIGH | 3 | 实际计算的三组件 rowCount/checksum 与将要写入的 manifest 不一致项数（应为 0） |
 
-状态映射：`failedCount>0` 时 HIGH→`FAIL`、MEDIUM→`WARN`；否则 `PASS`。整体：任一 FAIL→`FAIL`；否则任一 WARN→`WARN`；否则 `PASS`。`data_quality_result` 行的 `checked_count/failed_count/detail` 按上表；`run_id` = 逻辑 run id；`as_of=asOfTime`；`dataset=datasetVersionId`；`target_date=asOfDate`；`scope='BATCH'`。逐 attempt 的规则明细与统计同步写 `attempt.metrics_json.rules[]`（不可变）。
+状态映射：`failedCount>0` 时 HIGH→`FAIL`、MEDIUM→`WARN`；否则 `PASS`。整体：任一 FAIL→`FAIL`；否则任一 WARN→`WARN`；否则 `PASS`。`data_quality_result` 行的 `checked_count/failed_count/detail` 按上表；`run_id` = 逻辑 run id；`as_of=asOfTime`；`dataset=datasetVersionId`；`target_date=asOfDate`；`scope='BATCH'`。逐 attempt 的规则明细与统计同步写 `attempt.metrics_json.rules[]`（不可变）。**仅新建 dataset 版本时写入/upsert 质量行；reuse=true 时零写入（不 upsert，旧质量行与 as_of 不变，§4.5）。**
 
 ### 4.5 版本、复用与修订
 
 - `version_no` 在命名锁内分配（同一 `dataset_code+as_of_date` 顺序 1,2,3...；任何新建行包括 FAILED 都占用号；不重号）。ID `DSV-<yyyyMMdd>-<0001>`。
-- 复用判定：只在 `status='PUBLISHED'`、`checksum` 完全相同、`checksum_version` 相同且 `date_from/date_to` 相同（`dataset_code/as_of_date` 同）时复用。复用时不新增 dataset/component/coverage/lineage 行，也不改既有 dataset 的 `data_quality_result` 行（保留创建时的质量证据与 as_of）；仅新建 attempt（SUCCESS、`metrics_json.reused=true`、datasetVersionId=旧 id）并更新逻辑 run 头，退出 0。下游按旧 datasetVersionId 读取原 quality/coverage。
-- 同键不同 checksum：新建 version_no 下一号，`supersedes_dataset_version_id` 指向此前同 `date_from/date_to` 的最新 PUBLISHED（没有则 null）；旧 PUBLISHED 行/组件/覆盖/质量/lineage 均不改。
+- 复用判定：只在 `status='PUBLISHED'`、`checksum` 相同、`checksum_version` 相同、`engine_version` 相同且 `date_from/date_to` 相同（`dataset_code/as_of_date` 同）时复用。reuse=true **零写入**（除本次 attempt 与逻辑 run 头）：不新增/不修改 dataset/component/coverage/`data_quality_result`/lineage 行，旧质量证据与 as_of 保持创建时值；仅新建 attempt（SUCCESS、`metrics_json.reused=true`、datasetVersionId=旧 id）并更新逻辑 run 头，退出 0。下游按旧 datasetVersionId 读取原 quality/coverage。
+- 同键不同 checksum（或 checksum_version/engine_version/范围不同）：新建 version_no 下一号，`supersedes_dataset_version_id` 指向此前同 `date_from/date_to` 的最新 PUBLISHED（没有则 null）；旧 PUBLISHED 行/组件/覆盖/质量/lineage 均不改。
 - 旧 FAILED 版本不被复用、不阻塞新版本；旧 FAILED 证据保留。下游任何接口只消费 `status='PUBLISHED'` 的 dataset；WARN 可消费但需把 qualityStatus 带到 UI。
 - 当前数据同 asOf 重复构建：`asOfTime` 不在 checksum 中、数据未变 → checksum 相同 → 复用，不产生新版本；只有内容/范围/scope/checksumVersion 不同才新版本。`engine_version` 本阶段固定 `p3-07-dataset-v1`；若未来改变计算口径，必须同时升级 checksumVersion/引擎版本并视为新版本（不复用旧版本）。
 - **修订检测（不自动改旧版本）**：运行 `dataset-build` 同 asOf/range 时若已存在 PUBLISHED 但 checksum 不同 → 新版本 + supersedes；旧 version 保持可读；可选提供 `verify`（本阶段不要求）重新算同 asOf/range 与最新比较，产生 `REVISION_DETECTED` 证据（未做，列未验）。
@@ -647,7 +715,7 @@ prevCodeCount 取上一个开市日（按 t 升序）的 codeCount（区间内�
 - `universeKind` 仅 `ALL_A_SHARE` / `INDUSTRY`。`asOfDate` 是 `yyyy-MM-dd`；必须存在 `datasetVersionId` 且 `status='PUBLISHED'`；`dataset.as_of_date == asOfDate` 否则 1000 `UNIVERSE_ASOF_MISMATCH`。
 - `ALL_A_SHARE`：不接受非空 `industryCode`/`industrySnapshotId`（`INVALID_UNIVERSE_REQUEST`）；基础候选 = `market_instrument` 中 `asset_type='STOCK'` 的全部代码（当前 5223；不按上市日/状态历史筛）。
 - `INDUSTRY`：`industryCode` 必填；`industrySnapshotId` 缺省时按 `standardCode`（缺省 `SW2021`）+ `asOfDate` 用 §3.1 解析；显式 snapshot 必须存在、`as_of_date ≤ asOfDate`（`INDUSTRY_SNAPSHOT_FUTURE`）、且是 `standardCode` 的快照；`industryCode` 必须在该快照节点中（`INDUSTRY_CODE_NOT_FOUND`）。基础候选 = 该节点子树（`includeDescendants` 默认 true）成员去重；`includeDescendants=false` 只取直接挂在该节点的成员。
-- **不变量**：`limitations_json` 必含 `LIST_DATE_UNAVAILABLE`、`INSTRUMENT_STATUS_NOT_HISTORICAL`；`ALL_A_SHARE` 另含 `SURVIVORSHIP_BIAS_RISK`；`INDUSTRY` 快照 `is_official=0` 时含 `INDUSTRY_SNAPSHOT_NON_OFFICIAL`；使用了 T 日 bar 过滤时含 `DAILY_BAR_NO_VISIBLE_AT`；使用 `minAvgAmount20` 时含 `AMOUNT20_FILTER_USES_DATASET_RANGE`。`limitations_json` 是字符串数组，别名为 `limitations`。允许过滤后 `codeCount=0`（空行业/全部被排除）：仍可生成 PUBLISHED 快照（空 items、排除计数对平）供证据查看；但不得用于因子批（`EMPTY_UNIVERSE`）。
+- **不变量**：`limitations_json` 必含 `LIST_DATE_UNAVAILABLE`、`INSTRUMENT_STATUS_NOT_HISTORICAL`；`ALL_A_SHARE` 另含 `SURVIVORSHIP_BIAS_RISK`；`INDUSTRY` 快照 `is_official=0` 时含 `INDUSTRY_SNAPSHOT_NON_OFFICIAL`；使用了 T 日 bar 过滤时含 `DAILY_BAR_NO_VISIBLE_AT`；使用 `minAvgAmount20` 时含 `AMOUNT20_FILTER_USES_DATASET_RANGE`；行业快照 `DATE(captured_at) > asOfDate` 时含 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`。`limitations_json` 是字符串数组，别名为 `limitations`。允许过滤后 `codeCount=0`（空行业/全部被排除）：仍可生成 PUBLISHED 快照（空 items、排除计数对平）供证据查看；但不得用于因子批（`EMPTY_UNIVERSE`）。
 
 ### 5.2 规范化过滤条件（filters）
 
@@ -855,7 +923,7 @@ barsChecksum=<barsChecksum hex>
 - value 6 位小数（与旧 `quant_metric_value` 精度一致）；`MISSING`/`INVALID` value 必须 SQL NULL；`reason_code` 仅上述枚举（并保留未知值透传不行：枚举校验）。`value_count` = status OK 行数，`missing_count` = MISSING 行数，`invalid_count` = INVALID 行数，`coverage_ratio = value_count / universe_size` 6 位 HALF_UP。
 - **异常（在整批 OK 值上，跨代码横截面）：** n=value_count；若 n≥5：median = 排序后中位数（偶数取中间两数平均）；dev_i = |x_i − median|；MAD=median(dev_i)。若 MAD > 0：`modifiedZ_i = 0.6745 × (x_i − median) / MAD`；若 |modifiedZ_i| > 8.0 → `anomaly_flags_json = ["EXTREME_ROBUST_Z"]`。MAD=0 或 n<5 → 不标；不缩尾、不改 value。`anomaly_count` = 有 ≥1 flag 的 OK 行数。`stats_json` = `{anomalyRuleVersion:'ROBUST_Z_8_V1', n, median, mad, threshold:8.0}`（数值用 double 或十进制字符串；同批可复算）。
 - `missing_reasons_json` = `{"INSUFFICIENT_HISTORY":...,"NO_BAR_ON_T":...,"INVALID_CLOSE_ON_T":...,"FORMULA_NOT_AVAILABLE":...,"NON_FINITE_VALUE":...}`（包含 0 值键；与值行聚合一致）。
-- 对 legacy parity：同一代码/日期/指标在旧 compute 中得到的值与 batch 的 OK 值应一致（旧 compute 没有的 key 对应 MISSING 行）；batch 不写 `quant_metric_value`。
+- **legacy parity（v1.1 明确）：** 只比较旧 `compute` **实际输出该 metric key** 且 batch `value_status='OK'` 的 `(code,metric)` 对，两值必须相等（6 位）；旧 compute 未输出 key 时 batch 必须为非 OK（`MISSING`/`INVALID`），不得把 null 当数值比较；batch 不写 `quant_metric_value`。测试夹具：小 universe + 短窗口，同时含「历史足够 → 9 指标 OK」与「历史不足 → 该 metric 缺 key → MISSING」两组代码，覆盖两分支；另含 close 空/≤0、amount 空。
 
 ### 6.4 写入事务、失败与复用细节
 
@@ -951,13 +1019,13 @@ for t in tradingDays(from,to):
 |---|---|---|
 | `GET /quant/research/overview` | — | `{industrySnapshots:[…], latestDatasetVersions:[…], latestFactorBatches:[…], counts:{…}}`；只读摘要 |
 | `GET /quant/research/industries/snapshots` | `standardCode?`, `status?`(默认 PUBLISHED), `limit?`, `offset?` | 列表头摘要：`snapshotId, standardCode, standardName, standardVersion, asOfDate, authority, isOfficial, isPoc, sourceName, licenseRef, licenseNote, capturedAt, nodeCount, rootCount, memberCount, maxDepth, checksum, status` |
-| `GET /quant/research/industries/tree` | `standardCode?`, `asOf?`, `snapshotId?` | `asOf, standards:[{standardCode, standardName, standardVersion, snapshotId, snapshotAsOfDate, requestedAsOf, resolution, exactAsOfMatch, reasonCode, authority, isOfficial, isPoc, sourceName, sourceUrl, licenseRef, licenseNote, capturedAt, nodeCount, rootCount, memberCount, maxDepth, roots:[node], orphans:[node], warnings:[...]}]` |
-| `GET /quant/research/industries/members` | `industryCode` 必填；`standardCode?`(默认 SW2021)，`asOf?`, `snapshotId?`, `includeDescendants?`(默认 true) | 解析摘要 + `industryCode/industryName/includeDescendants/memberCount/members:[{code,name,industryCode,industryName}]`；无快照→`snapshotId:null, resolution:'NO_SNAPSHOT', reasonCode:'INDUSTRY_SNAPSHOT_NOT_AVAILABLE', members:[]` |
+| `GET /quant/research/industries/tree` | `standardCode?`, `asOf?`, `snapshotId?` | `asOf, standards:[{standardCode, standardName, standardVersion, snapshotId, snapshotAsOfDate, requestedAsOf, resolution, exactAsOfMatch, reasonCode, authority, isOfficial, isPoc, sourceName, sourceUrl, licenseRef, licenseNote, capturedAt, capturedAfterAsOf, nodeCount, rootCount, memberCount, maxDepth, roots:IndustryTreeNode[], orphans:IndustryOrphanNode[], warnings:IndustryWarning[]}]` |
+| `GET /quant/research/industries/members` | `industryCode` 必填；`standardCode?`(默认 SW2021)，`asOf?`, `snapshotId?`, `includeDescendants?`(默认 true) | 解析摘要（含 `capturedAt/capturedAfterAsOf:boolean/warnings:IndustryWarning[]`）+ `industryCode/industryName/includeDescendants/memberCount/members:[{code,name,industryCode,industryName}]`；无快照→`snapshotId:null, resolution:'NO_SNAPSHOT', reasonCode:'INDUSTRY_SNAPSHOT_NOT_AVAILABLE', members:[]`；不可达节点→1000 `INDUSTRY_CODE_NOT_REACHABLE` |
 | `GET /quant/research/dataset-versions` | `datasetCode?`, `asOfDate?`, `status?`, `limit?`, `offset?` | 版本摘要列表（§8.3） |
 | `GET /quant/research/dataset-versions/{id}` | — | 版本详情：字段 + `components[]` + `coverageSummary` + `quality[]` + `lineageEdges[]` + `sourceRefs` + `limitations` |
 | `GET /quant/research/dataset-versions/{id}/coverage` | `from?`, `to?` | `{datasetVersionId, from, to, total, items:[{tradeDate,rowCount,codeCount,referenceCodeCount,coverageRatio,invalidRowCount,status}]}`；期间 >2000 行且未缩窄 → 1000 `COVERAGE_RANGE_TOO_LARGE` |
 | `GET /quant/research/universe-snapshots` | `datasetVersionId?`, `asOfDate?`, `industryCode?`, `limit?`, `offset?` | universe 摘要列表 |
-| `GET /quant/research/universe-snapshots/{id}` | — | 头 + `filters` + `excludedSummary` + `limitations` + `dataset` 摘要 + `industry` 解析摘要 + `checksum` + `createdBy/At` |
+| `GET /quant/research/universe-snapshots/{id}` | — | 头 + `filters` + `excludedSummary` + `limitations` + `dataset` 摘要 + `industry` 解析摘要 + `checksum` + `frozenAt` + `createdBy/At` |
 | `GET /quant/research/universe-snapshots/{id}/items` | `code?`, `industryCode?`, `limit?`(默认 100 最大 500), `offset?` | `{items:[{code,name,market,board,industryCode}], total, limit, offset}`（code 升序） |
 | `POST /quant/research/universe-snapshots` | 请求体见 §5.1；`QUANT_MANAGE` + `X-User-Name` | 详情 + `reused`；校验错 1000（reasonCode） |
 | `GET /quant/research/factors` | — | `{items:[{metricCode,metricName,category,unit,direction,formula,windowDays,minHistoryBars,dataSource,dependencies:[...],description,version,definitionHash,definitionVerified,status}]}` |
@@ -969,6 +1037,26 @@ for t in tradingDays(from,to):
 | `GET /quant/research/benchmarks` | — | `{indexes:[{benchmarkCode,benchmarkName,indexCode,methodVersion,isPoc,isOfficial,status}], industryEqualWeight:{benchmarkName,standardCode,methodVersion,weighting,formula,isPoc,isOfficial,status}}` |
 | `GET /quant/research/benchmarks/series` | `benchmarkCode`, `datasetVersionId`, `from?`, `to?` | 指数序列（§7.2 字段） |
 | `GET /quant/research/benchmarks/industry-equal-weight` | `industryCode`, `datasetVersionId`, `standardCode?`, `industrySnapshotId?`, `from?`, `to?` | 行业等权序列（§7.3 字段） |
+
+**8.2.1 行业树/成员 DTO（v1.2 唯一契约）**
+
+- `IndustryTreeNode`（`roots[]` 与各层 `children[]`）：`{nodeKey, industryCode, industryName, level, parentCode, directMemberCount, subtreeMemberCount, children: IndustryTreeNode[]}`。
+- `IndustryOrphanNode`（`orphans[]`，扁平、按 level,industryCode 排序）：`{nodeKey, industryCode, industryName, level, parentCode, directMemberCount}`；**没有 `children`、`subtreeMemberCount`**（它们不是树节点；不能复用 `IndustryTreeNode` 类型）。
+- `IndustryWarning`（所有 `warnings[]` 元素；**必须是对象，不能是 string**）：`{code, nodeKeys?, orphanCount?, capturedAt?}`，code 取值与必填字段：
+  - `INDUSTRY_TREE_CYCLE`：`nodeKeys` = 该环 SCC 全部成员 nodeKeys（升序、去重）；每个环分量一条。
+  - `INDUSTRY_TREE_ORPHAN`：`orphanCount` = 不可达节点总数（= `orphans.length`），`nodeKeys` = 全部不可达 nodeKeys（升序）；有 orphans 时一条。
+  - `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`：`capturedAt` = 快照捕获时间（ISO-8601 +08:00）；仅当请求带 asOf 且 `DATE(captured_at)>asOf` 时出现；`standard.capturedAfterAsOf` 为同值 boolean 便捷字段（true 时必带此对象，false 时无此对象；asOf 为空时二者分别为 false/无）。
+  - FE TS 用闭合 union 定义 code；遇未知 code 忽略其附加字段并显示通用警示，不能崩。树端点的 `warnings` 同时可含结构 warning 与 captured warning；`members` 端点的 `warnings` 用同一 `IndustryWarning[]` 形状。
+- `capturedAfterAsOf`（boolean）与 `capturedAt` 始终保留；`warnings` 中不再出现裸字符串 code；`limitations_json`/`limitations` 仍是 string[]（不属于 `warnings`）。
+
+```ts
+type IndustryWarning =
+  | { code: 'INDUSTRY_TREE_CYCLE'; nodeKeys: string[] }
+  | { code: 'INDUSTRY_TREE_ORPHAN'; orphanCount: number; nodeKeys: string[] }
+  | { code: 'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF'; capturedAt: string };
+interface IndustryOrphanNode { nodeKey: string; industryCode: string; industryName: string; level: number;
+  parentCode: string | null; directMemberCount: number; }
+```
 
 ### 8.3 关键响应示例
 
@@ -995,6 +1083,7 @@ for t in tradingDays(from,to):
     "licenseRef": null,
     "licenseNote": "非官方人工种子（含多根测试夹具），不得用于正式结论",
     "capturedAt": "2026-12-27T00:30:00.000+08:00",
+    "capturedAfterAsOf": true,
     "nodeCount": 11, "rootCount": 2, "memberCount": 88, "maxDepth": 3,
     "roots": [
       { "nodeKey": "IND-SW2021-20261226-xxxxxxxx:SW21-MED", "industryCode": "SW21-MED",
@@ -1004,12 +1093,14 @@ for t in tradingDays(from,to):
       { "nodeKey": "IND-SW2021-20261226-xxxxxxxx:SW21-BANK", "industryCode": "SW21-BANK", "industryName": "银行", "level": 1, "parentCode": null, "directMemberCount": 0, "subtreeMemberCount": 9, "children": [] }
     ],
     "orphans": [],
-    "warnings": []
+    "warnings": [
+      { "code": "INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF", "capturedAt": "2026-12-27T00:30:00.000+08:00" }
+    ]
   }]
 }
 ```
 
-**`GET /quant/research/industries/members?asOf=2026-12-25&standardCode=SW2021&industryCode=SW21-MED`（要点）：** `snapshotId` 为 12-23 快照、`snapshotAsOfDate='2026-12-23'`、`requestedAsOf='2026-12-25'`、`resolution='EFFECTIVE_ASOF'`、`exactAsOfMatch=false`、`authority='MANUAL_SEED'`、`isOfficial=false`、`memberCount=79`、`members[].industryCode` 来自快照成员归属。无快照示例：`{"snapshotId":null,"resolution":"NO_SNAPSHOT","reasonCode":"INDUSTRY_SNAPSHOT_NOT_AVAILABLE","members":[],"memberCount":0}`。
+**`GET /quant/research/industries/members?asOf=2026-12-25&standardCode=SW2021&industryCode=SW21-MED`（要点）：** `snapshotId` 为 12-23 快照、`snapshotAsOfDate='2026-12-23'`、`requestedAsOf='2026-12-25'`、`resolution='EFFECTIVE_ASOF'`、`exactAsOfMatch=false`、`authority='MANUAL_SEED'`、`isOfficial=false`、`capturedAfterAsOf=false`（旧种子 captured_at=2026-12-23）、`warnings=[]`、`memberCount=79`、`members[].industryCode` 来自快照成员归属。`asOf=2026-12-26` 用参考快照时 `capturedAfterAsOf=true` 且 `warnings` 为对象数组 `[{code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF',capturedAt:'2026-12-27T00:30:00.000+08:00'}]`。无快照示例：`{"snapshotId":null,"resolution":"NO_SNAPSHOT","reasonCode":"INDUSTRY_SNAPSHOT_NOT_AVAILABLE","members":[],"memberCount":0}`。
 
 **`GET /quant/research/dataset-versions/{id}`（要点）：**
 
@@ -1039,7 +1130,7 @@ for t in tradingDays(from,to):
 
 （数值为示意，不是验收阈值。）
 
-**`POST /quant/research/universe-snapshots` 返回（新建/复用）：** `{…universe detail…, "reused": false}`；detail 含 `universeSnapshotId, universeKind, asOfDate, datasetVersionId, industrySnapshotId, industryCode, includeDescendants, filters, baseCount, codeCount, excludedCount, excludedSummary, checksum, limitations, dataset:{datasetVersionId,asOfDate,checksum,qualityStatus}, industry:{…authority/isOfficial/licenseNote} | null, createdBy, createdAt`。
+**`POST /quant/research/universe-snapshots` 返回（新建/复用）：** `{…universe detail…, "reused": false}`；detail 含 `universeSnapshotId, universeKind, asOfDate, datasetVersionId, industrySnapshotId, industryCode, includeDescendants, filters, baseCount, codeCount, excludedCount, excludedSummary, checksum, limitations, dataset:{datasetVersionId,asOfDate,checksum,qualityStatus}, industry:{…authority/isOfficial/licenseNote} | null, frozenAt, createdBy, createdAt`（`frozenAt == createdAt`）。列表摘要也返回 `frozenAt`。
 
 **批次详情（要点）：** `batchId, metricCode, metricName, metricVersion, definitionHash, definitionVerified, tradeDate, datasetVersionId, universeSnapshotId, engineVersion, inputChecksum, universeSize, valueCount, missingCount, invalidCount, anomalyCount, coverageRatio, missingReasons, stats, status, errorCode, errorMsg, startedAt, finishedAt, createdBy, reused（仅 POST 响应）, lineage[:]`。
 
@@ -1051,6 +1142,7 @@ for t in tradingDays(from,to):
 | `INDUSTRY_SNAPSHOT_NOT_AVAILABLE` | 无 `as_of_date ≤ asOf` 的 PUBLISHED 快照；无任何快照（最新浏览为空则 200 空态用同 reasonCode） | 读可 200 空态；创建=1000 |
 | `INDUSTRY_SNAPSHOT_FUTURE` | 显式快照 as_of > 创建用 T | 1000 |
 | `INDUSTRY_CODE_NOT_FOUND` | industryCode 不在快照节点 | 1000 |
+| `INDUSTRY_CODE_NOT_REACHABLE` | industryCode 在快照节点中但属于不可达集合（孤儿/环/环下游），members 不给成员 | 1000 |
 | `INVALID_UNIVERSE_REQUEST` | kind/字段组合/类型/负数/小数位等 | 1000 |
 | `UNSUPPORTED_FILTER:<key>` | filters 含不支持/未知键 | 1000 |
 | `UNIVERSE_ASOF_MISMATCH` | asOf ≠ dataset.as_of_date | 1000 |
@@ -1084,9 +1176,17 @@ for t in tradingDays(from,to):
 ### 9.1 视图模型（建议 TS，字段以 §8 为准）
 
 ```ts
-interface ResearchIndustryNode {
+type IndustryWarning =
+  | { code: 'INDUSTRY_TREE_CYCLE'; nodeKeys: string[] }
+  | { code: 'INDUSTRY_TREE_ORPHAN'; orphanCount: number; nodeKeys: string[] }
+  | { code: 'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF'; capturedAt: string };
+interface IndustryTreeNode {
   nodeKey: string; industryCode: string; industryName: string; level: number; parentCode: string | null;
-  directMemberCount: number; subtreeMemberCount: number; children: ResearchIndustryNode[];
+  directMemberCount: number; subtreeMemberCount: number; children: IndustryTreeNode[];
+}
+interface IndustryOrphanNode {
+  nodeKey: string; industryCode: string; industryName: string; level: number;
+  parentCode: string | null; directMemberCount: number;
 }
 interface ResearchIndustryStandard {
   standardCode: string; standardName: string; standardVersion: string;
@@ -1096,8 +1196,9 @@ interface ResearchIndustryStandard {
   authority: 'LICENSED_OFFICIAL' | 'PUBLIC_POC' | 'MANUAL_SEED' | null;
   isOfficial: boolean; isPoc: boolean; sourceName: string | null; sourceUrl: string | null;
   licenseRef: string | null; licenseNote: string | null; capturedAt: string | null;
+  capturedAfterAsOf: boolean;
   nodeCount: number; rootCount: number; memberCount: number; maxDepth: number;
-  roots: ResearchIndustryNode[]; orphans: ResearchIndustryNode[]; warnings: string[];
+  roots: IndustryTreeNode[]; orphans: IndustryOrphanNode[]; warnings: IndustryWarning[];
 }
 interface DatasetVersionRef { datasetVersionId: string; asOfDate: string; dateFrom: string; dateTo: string;
   scope: string; checksum: string; qualityStatus: 'PASS'|'WARN'|'FAIL'; status: 'PUBLISHED'|'FAILED';
@@ -1118,8 +1219,8 @@ interface FactorBatchRef { batchId: string; metricCode: string; metricVersion: s
 1. 新 API 适配：`getResearchIndustryForest(params)` 调 `/quant/research/industries/tree`（参数 `standardCode?, asOf?, snapshotId?`）；保留旧 `getQuantIndustries` 只给旧规则编辑器/兼容，不经它渲染新树。
 2. **渲染全部标准与全部根**：把响应 `data.standards` 逐个渲染（多标准时用 tabs/分组或树顶分组）；每个 standard 的 `roots[]` 全部渲染；不得 `find(!parentCode)` 只取一个。
 3. **递归**：直接使用 `children[]` 递归子组件（或自己按 `parentKey+parentCode` 构造树；叶子 `children:[]`）；`el-tree` 的 `node-key="nodeKey"`，不要用 `industryCode`（跨标准/跨快照重复）。`default-expand-all` 可保留，或根懒加载；节点子层数不限于 1。
-4. **孤儿与告警**：若 `orphans[]` 非空，在树下方「未归属（孤儿节点）」分组显示（不丢），`warnings` 显示为警示条；空快照（无快照）显示“无生效行业快照”空态并禁用成员/研究动作，不能自动换成另一个日期/标准的快照。
-5. **来源标签**：树/快照头显示 `authority` 标签（§9.4）、`sourceName`、`snapshotAsOfDate`（生效基准日）、`capturedAt`、`licenseNote`；非官方时标签必须常驻，不用 tooltip 隐藏。`isOfficial=false` 的数据不得显示“官方/全行业官方”文案。
+4. **孤儿与告警**：若 `orphans[]` 非空（`IndustryOrphanNode[]`，**全部不可达节点：孤儿子树、无根纯环、环下游**），在树下方「未归属（孤儿节点）」分组显示（只读用 `nodeKey/industryCode/industryName/level/parentCode/directMemberCount`，不要求 `children/subtreeMemberCount`，不丢）；`warnings` 为 `IndustryWarning[]` **对象数组（不是 string[]）**：按 `warning.code` 渲染警示条——`INDUSTRY_TREE_CYCLE` 显示 `nodeKeys`，`INDUSTRY_TREE_ORPHAN` 显示 `orphanCount + nodeKeys`，未知 code 显示通用警示、不崩溃；空快照（无快照）显示“无生效行业快照”空态并禁用成员/研究动作，不能自动换成另一个日期/标准的快照。
+5. **来源标签**：树/快照头显示 `authority` 标签（§9.4）、`sourceName`、`snapshotAsOfDate`（生效基准日）、`capturedAt`、`licenseNote`；非官方时标签必须常驻，不用 tooltip 隐藏。`isOfficial=false` 的数据不得显示“官方/全行业官方”文案。若 `capturedAfterAsOf=true`，另显示「行业快照在 T 之后导入」警示（来自 `warnings` 对象 `{code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF', capturedAt}` 的 `capturedAt`）与实际 capturedAt；不伪装为 T 时点当时已知。
 6. **成员**：点击节点时用该节点的 `snapshotId`（与 `industryCode`）调用 `/quant/research/industries/members?...&includeDescendants=true`，显示 `memberCount` + 成员表（代码/名称/所属行业）；空成员、空快照、加载失败分开状态。不能继续用旧 API 的“最新”（会导致 T/快照不一致）。
 7. **默认日期**：不再写死 `tradeDate='2026-12-22'`；由页面查询参数/最新可用数据版本或用户选择的 T 驱动；切换 asOf/snapshot 后清空旧选中成员/旧响应，防竞态回填。
 8. **指标字典**：可继续用旧 `/quant/metrics`（9 行，E2E 不变）或改用 `/quant/research/factors`（需适配 `dependencies`、`minHistoryBars`、`definitionHash`、`definitionVerified`）；若用新接口，旧“9 个 v1 指标”文案/行数保持。
@@ -1176,7 +1277,7 @@ interface FactorBatchRef { batchId: string; metricCode: string; metricVersion: s
 | 子命令 | 参数 | 行为 | 退出码 |
 |---|---|---|---|
 | `dataset-build` | `--as-of YYYY-MM-DD`（必填）、`--from YYYY-MM-DD`（默认 2018-01-02）、`--triggered-by`（默认 `$USER` / `ops`） | 参数校验→调 Spark `ResearchDatasetBuildJob`；透传 stdout/stderr；成功末行含 `DATASET_BUILD_OK datasetVersionId=… reused=…`；失败含 `ERROR_CODE=…` | 0 成功/复用；1 作业/质量失败；2 参数错；3 锁冲突（子进程映射） |
-| `industry-import` | `--file <json>` 必填、`--standard SW2021` 必填、`--as-of YYYY-MM-DD` 必填、`--authority MANUAL_SEED/PUBLIC_POC/LICENSED_OFFICIAL`（默认 MANUAL_SEED）、`--source-name` 必填、`--source-url`、`--license-ref`、`--license-note`、`--source-file-hash`、`--captured-at`、`--note`、`--triggered-by` | 读 JSON 校验（§3.4）→ 单事务写快照/节点/成员（+audit）；同 checksum 复用；不联网 | 0 成功/复用；1 校验/写入失败；2 参数错 |
+| `industry-import` | `--file <json>` 必填、`--standard SW2021` 必填、`--as-of YYYY-MM-DD` 必填、`--standard-name`、`--standard-version`、`--authority MANUAL_SEED/PUBLIC_POC/LICENSED_OFFICIAL`（仅当 CLI/JSON 都未提供时默认 MANUAL_SEED）、`--source-name`、`--source-url`、`--license-ref`、`--license-note`、`--source-file-hash`、`--captured-at`、`--note`、`--triggered-by` | 按 §3.4 消解 CLI/JSON 身份字段（冲突退出 1，不静默覆盖）→ 校验 → 单事务写快照/节点/成员（+audit）；同 checksum 复用；不联网；`sourceName` 对所有 authority 必填，PUBLIC_POC 另须 `sourceUrl` | 0 成功/复用；1 校验/写入/身份冲突失败；2 参数错 |
 | `status` | `--as-of YYYY-MM-DD`（可选） | 只读打印：最近行业快照（标准/日期/authority/成员数）、最近 dataset build attempts（stage/status/attempt/datasetVersionId/error）、因子批状态计数 | 0；查询失败 1 |
 
 - 其他子命令保持缺省（不做 `worker`/`run-all`/定时循环）。`research_ops.py` 需通过 `python3 -m py_compile`；依赖仅标准库 + 现有 `docker` CLI/MySQL 容器，不新增 Python 包。
@@ -1273,7 +1374,7 @@ finally: 校验 IS_USED_LOCK(name)=CONNECTION_ID() → SELECT RELEASE_LOCK(name)
 2. **FactorBatch**：计算（只读）→ 写事务锁 `quant_universe_snapshot` 行使同 universe 的查重/插入串行 → 查同 key SUCCESS → 有则 `reused=true`（不写）→ 无则插入 batch + values + lineage + audit → commit。锁只覆盖写事务而非长时间计算；不同 universe 并行。并发两次同 key：后到者在锁内查到 SUCCESS 后返回 reused。
 3. **Dataset build**：命名锁串行同 asOf；attempt 唯一 `(run_id,attempt)`；旧 attempt 不可变（RUNNING 孤儿除外）；写版本前 `SELECT` 现有 PUBLISHED；`version_no` 在锁内 `MAX+1`，`uk_dsv_version` 兜底；失败事务回滚后另写 attempt FAILED。
 4. **Industry import**：事务内查同 `(standard,asOf,authority,checksum)` → 复用；插入冲突回滚重读；快照不可更新。
-5. **复用条件**：universe 仅按 checksum；factor batch 按 §6.4 全字段 + inputChecksum + SUCCESS；dataset 按 dataset_code/as_of/range/checksum + PUBLISHED；industry import 按四元组 + checksum。
+5. **复用条件**：universe 仅按 checksum（复用不改 frozenAt）；factor batch 按 §6.4 全字段 + inputChecksum + SUCCESS；dataset 按 dataset_code/as_of/range + checksum/checksum_version/engine_version + PUBLISHED，且复用零写入（只新 attempt/run 头）；industry import 按四元组 + checksum。
 
 ---
 
@@ -1283,12 +1384,13 @@ finally: 校验 IS_USED_LOCK(name)=CONNECTION_ID() → SELECT RELEASE_LOCK(name)
 
 | 模块 | 测试（建议名） | 覆盖 |
 |---|---|---|
-| quant | `IndustryTreeBuilderTest` | 多根（2 根）、递归 3 层、`nodeKey`、孤儿不丢、环检测/告警、`subtreeMemberCount`、空树 |
-| quant | `IndustryResolverTest` | `as_of_date <= T` 边界、显式 snapshot 优先、authority 等级顺序、同日多样本确定性、无快照 `NO_SNAPSHOT` 不回落、创建侧 `INDUSTRY_SNAPSHOT_FUTURE` |
-| quant | `IndustryImportValidationTest` | 重复 code/industry、缺 parent、环、level 错、竖线/换行拒绝、authority 规则、未知 instrument 告警不拒绝、checksum 可复算 |
+| quant | `IndustryTreeBuilderTest` | 多根（2 根）、递归 3 层、`nodeKey`、`subtreeMemberCount`、空树；**孤儿带子节点 → 全部进 orphans**；**无根纯环 → 全部进 orphans + 每个环分量都报 `INDUSTRY_TREE_CYCLE`**；根可达环分支 → 环及下游进 orphans、不丢不循环；`INDUSTRY_TREE_ORPHAN` warning |
+| quant | `IndustryResolverTest` | `as_of_date <= T` 边界、显式 snapshot 优先、authority 等级顺序、同日多样本确定性、无快照 `NO_SNAPSHOT` 不回落、创建侧 `INDUSTRY_SNAPSHOT_FUTURE`；`DATE(captured_at) > T` → `capturedAfterAsOf=true` + `warnings` 对象 `{code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF', capturedAt}`；`asOf=null` 无该 warning；resolveMembers 对孤儿/环/环下游节点 → 1000 `INDUSTRY_CODE_NOT_REACHABLE`，合法子树只走 visited children |
+| quant | `IndustryContractSerializationTest`（Jackson + 契约向量） | 序列化 tree/members：`warnings` 是 JSON object array（CYCLE 有 nodeKeys；ORPHAN 有 orphanCount+nodeKeys；CAPTURED_AFTER_ASOF 有 capturedAt），永不为 string[]；`orphans` 元素只含 IndustryOrphanNode 6 字段、无 children/subtreeMemberCount；`capturedAfterAsOf` 为 boolean；快照 warnings 与 tree standard 一致；未知 code 解析容错 |
+| quant | `IndustryImportValidationTest` | 重复 code/industry、缺 parent、环、level 错、竖线/换行拒绝、authority 规则、未知 instrument 告警不拒绝、checksum 可复算；**CLI/JSON 同名字段冲突退出1不写行；PUBLIC_POC 缺 sourceName/sourceUrl 退出1；standardName/standardVersion 缺失退出1；authority 默认只在两边都未给时生效** |
 | quant | `UniverseFilterEngineTest` | 默认过滤、顺序与排除原因、requireBarOnT、trade_status、markets/boards、`minAvgAmount20` 边界（缺 20 日、缺行、阈值相等）、unknown filter 拒绝、excluded 对平、filters 规范化 |
 | quant | `ResearchHashTest` | 4 种 canonical（IND_SNAPSHOT_V1/UNIVERSE_V1/FACTOR_DEF_V1/FACTOR_INPUT_V1）向量、排序、NULL、decimal 格式、稳定重复 |
-| quant | `FactorCalculatorParityTest` | 9 指标与旧 `QuantMetricService.calc` 同输入同值（含 close 空/≤0、amount 空、n 阈值）；legacy compute 回归 |
+| quant | `FactorCalculatorParityTest` | 9 指标与旧 `QuantMetricService.calc` 同输入同值（含 close 空/≤0、amount 空、n 阈值）；legacy compute 回归；**只对 legacy 有 key 且 batch=OK 的值断言相等，legacy 无 key → batch 非 OK（MISSING/INVALID），不为 null 比较**；夹具同时含 OK/不足历史两组代码 |
 | quant | `FactorAnomalyDetectorTest` | n<5、MAD=0、阈值边界 8、异常只标不改值、median 偶数、stats 字段 |
 | quant | `FactorBatchServiceTest`（Mockito） | 请求校验/全或无、复用查询条件、成功事务写入、失败回滚与 FAILED 批、cap、`inputChecksum` 组成、valueStatus 网格、计数对平 |
 | quant | `BenchmarkCalculatorTest` | 指数 close/prev、无前值/无 bar、行业等权均值、pre_close 空、SUSPENDED、日间快照切换、显式 snapshot、无快照/无合格成员、覆盖率、区间边界 |
@@ -1296,8 +1398,9 @@ finally: 校验 IS_USED_LOCK(name)=CONNECTION_ID() → SELECT RELEASE_LOCK(name)
 | spark | `ResearchDatasetChecksumTest` | 组件行协议/排序/NULL/总体 checksum 固定向量；空区间 |
 | spark | `ResearchDatasetQualityRulesTest` | 7 规则 happy path/单条失败、HIGH→FAIL/MEDIUM→WARN、detail；`RESEARCH_BAR_COVERAGE_DROP` 80% 边界；pre_close NULL 不算非法 |
 | spark | `ResearchDatasetBuildOptionsTest` | 参数校验/默认 from/日期格式/退出码映射 |
-| spark | `ResearchDatasetBuildJobIT`（专用库夹具可选） | 复用/新版本/supersedes/失败收口/账本/lineage；不连 dev |
-| FE（Kimi） | `quant.spec.ts`/新 `research.spec.ts` 单测 | 新 API 适配、多根递归/孤儿/多标准 nodeKey、来源标签、cascade 乱序、空快照、质量阻断、错误文案 |
+| spark | `ResearchDatasetBuildJobIT`（专用库夹具可选） | 复用零写入：同输入重跑仅新 attempt/run 头，dataset/component/coverage/quality（含 as_of）/lineage 行数与内容不变；checksum/checksum_version/engine_version/date_from/date_to 变化 → 新版本+supersedes；失败收口/账本/lineage；不连 dev |
+| quant | `UniverseSnapshotServiceTest` | 创建/复用（同 checksum 同 id）、`frozen_at=created_at` 且复用不变、frozenAt 在列表/详情/创建响应返回、排除计数对平、审计只在新建写 |
+| FE（Kimi） | `quant.spec.ts`/新 `research.spec.ts` 单测 | 新 API 适配、多根递归/孤儿（IndustryOrphanNode 扁平 DTO）/多标准 nodeKey、来源标签、cascade 乱序、空快照、质量阻断、错误文案；**TS 类型契约（IndustryWarning union/IndustryOrphanNode/ResearchIndustryStandard，用真实 JSON fixture 做编译时检查）**；warning 对象渲染（CYCLE nodeKeys/ORPHAN orphanCount/未知 code 不崩） |
 
 - 所有新增纯函数优先不连 MySQL 的单测；SQL 断言放集成夹具/专用库，不写 dev 业务表。现有 quant/spark 测试全部保持通过（`SurefireWarmupBase` 等既有基类不破坏）。
 
@@ -1307,18 +1410,18 @@ finally: 校验 IS_USED_LOCK(name)=CONNECTION_ID() → SELECT RELEASE_LOCK(name)
 
 - **AC-01** `GET /quant/research/industries/members?standardCode=SW2021&asOf=2026-12-25&industryCode=SW21-MED`：断言 `resultCode=0`；`snapshotAsOfDate=2026-12-23`、`resolution=EFFECTIVE_ASOF`、`authority=MANUAL_SEED`、`isOfficial=false`、`memberCount=79`、79 个 code 唯一、各成员 industryCode 属 6 个 L2；无 `as_of_date>2026-12-25` 的快照被用。
 - **AC-02** 同端点 `asOf=2026-12-22`：`resultCode=0`、`snapshotId=null`、`resolution=NO_SNAPSHOT`、`reasonCode=INDUSTRY_SNAPSHOT_NOT_AVAILABLE`、`memberCount=0`、`members=[]`；隔离夹具建 asOf=12-22 的 dataset 后 `POST universe-snapshots` → 1000 同 reasonCode，且新表无该请求的快照行。
-- **AC-03** `asOf=2026-12-25` 与 `asOf=2026-12-26`、`GET tree?snapshotId=<旧快照>`：分别 1 根/7 节点/79 成员、2 根/11 节点/88 成员、显式旧快照仍 7/79 + `resolution=EXPLICIT`；`asOf` 等于 `as_of_date` 时生效。
-- **AC-04** 用 ops 在隔离库导入三种 authority；无 `licenseRef` 的 LICENSED_OFFICIAL → 退出 1、无新增 snapshot；`MANUAL_SEED`/`PUBLIC_POC` 返回 `isOfficial=false`、`isPoc` 仅 POC=1、`licenseNote/sourceName` 非空；请求体尝试 `isOfficial=true` 被忽略/拒绝；`POST` 不能创建行业快照（无该路由）。
-- **AC-05** `GET /quant/research/industries/tree`（无参数）返回包含 `SW2021` 2 根/11 节点/`maxDepth=3`；所有 `nodeKey` 唯一；`children` 递归含 `SW21-BANK-BIG-III`；医药子树 `subtreeMemberCount=79`；用隔离夹具构造孤儿/环并导入 → 校验拒绝；若直接向测试表塞孤儿，API 返回 `orphans[]` + warnings 且不丢节点。
+- **AC-03** `asOf=2026-12-25` 与 `asOf=2026-12-26`、`GET tree?snapshotId=<旧快照>`：分别 1 根/7 节点/79 成员、2 根/11 节点/88 成员、显式旧快照仍 7/79 + `resolution=EXPLICIT`；`asOf` 等于 `as_of_date` 时生效；12-25 无 capturedAfterAsOf warning，12-26 参考快照 `capturedAfterAsOf=true`、`warnings` 为对象数组含 `{code:'INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF', capturedAt:'...'}`（不是 string[]）。
+- **AC-04** 用 ops 在隔离库导入三种 authority；无 `licenseRef` 的 LICENSED_OFFICIAL → 退出 1、无新增 snapshot；`MANUAL_SEED`/`PUBLIC_POC` 返回 `isOfficial=false`、`isPoc` 仅 POC=1、`licenseNote/sourceName` 非空；**PUBLIC_POC 不给 sourceName → 退出 1 `MISSING_FIELD:sourceName` 且不写行；CLI 与 JSON 同名字段（如 sourceName/standardName/asOfDate）不一致 → 退出 1 `IDENTITY_FIELD_CONFLICT:<field>` 且不写行；仅 JSON 提供 standardName/standardVersion 可正常导入；两者都缺 → `MISSING_FIELD`**；请求体尝试 `isOfficial=true` 被忽略/拒绝；`POST` 不能创建行业快照（无该路由）。
+- **AC-05** `GET /quant/research/industries/tree`（无参数）返回包含 `SW2021` 2 根/11 节点/`maxDepth=3`；所有 `nodeKey` 唯一；`children` 递归含 `SW21-BANK-BIG-III`；医药子树 `subtreeMemberCount=79`；用隔离夹具构造「孤儿带子节点」「无根纯环」「根可达环分支」并导入 → 校验拒绝；若直接向测试表塞这三类夹具，API 全部不可达节点进 `orphans[]`（扁平 IndustryOrphanNode[]，无 children/subtreeMemberCount）、每个环分量产出对象 warning `{code:'INDUSTRY_TREE_CYCLE',nodeKeys}`、有孤儿产 `{code:'INDUSTRY_TREE_ORPHAN',orphanCount,nodeKeys}`，不丢节点/不无限递归；`resolveMembers` 对孤儿/环节点 → 1000 `INDUSTRY_CODE_NOT_REACHABLE`。
 - **AC-06** 迁移前后/新代码部署前后：旧 `GET /quant/industries` 7 行；`GET /quant/industry/members?industryCode=SW21-MED` 79 行；`GET /quant/metrics` 9；`GET /quant/rules` 3；`SELECT COUNT(*) quant_metric_value`=1422 且 checksum 不变；旧 `/quant/runs/...`/规则结果 316 保持；E2E 旧业务断言保留。
 - **AC-07** `bash scripts/research-ops.sh dataset-build --as-of 2026-12-25 --from 2026-01-05 --triggered-by qa` → 退出 0；`GET /quant/research/dataset-versions?asOfDate=2026-12-25` 有 PUBLISHED 版本；SQL 对拍 `SELECT COUNT(*) FROM market_daily_bar b JOIN market_instrument i ON i.code=b.code WHERE i.asset_type='STOCK' AND b.trade_date BETWEEN '2026-01-05' AND '2026-12-25'` = `components[MARKET_DAILY_BAR].rowCount`；日历/指数行数同理；coverage 每个开市日一行且 `sum(code_count)`/每日值 = SQL；`data_quality_result` 7 rules 存在（dataset=DSV id）；`data_lineage` 4 类边；`quant_pipeline_run_attempt` status SUCCESS + metrics；详情/coverage API 可读。
-- **AC-08** 重复同命令：返回同 `datasetVersionId`、`reused=true`、`SELECT COUNT(*) quant_dataset_version` 不增；隔离夹具 UPDATE 一条 bar 后同 asOf 再跑：新 `version_no`/新 id、`supersedesDatasetVersionId`=旧 id、旧行/组件/覆盖/values 字节不变、checksum 不同；attempt 新增历史不覆盖。
+- **AC-08** 重复同命令：返回同 `datasetVersionId`、`reused=true`、`SELECT COUNT(*) quant_dataset_version` 不增，且 `quant_dataset_component`/`quant_dataset_coverage_daily`/`data_quality_result`（含 `as_of`）/`data_lineage` 行数与内容（checksum）不变（复用零写入，仅 attempt 新增与 run 头更新）；隔离夹具 UPDATE 一条 bar 后同 asOf 再跑：新 `version_no`/新 id、`supersedesDatasetVersionId`=旧 id、旧行/组件/覆盖/values 字节不变、checksum 不同；另验证 `checksum_version` 或 `engine_version` 不同（隔离夹具）→ 不复用而新建版本；attempt 新增历史不覆盖。
 - **AC-09** 隔离夹具：删除某开市日全部 STOCK bar 或写入 `high<low` 行 → build 退出 1；dataset `status=FAILED`、`quality_status=FAIL`、`quant_pipeline_run_attempt` FAILED `QUALITY_GATE_FAILED`；`data_quality_result` 对应 HIGH FAIL 行有 failedCount/detail；旧版本不变；拿该 FAILED id 建 universe/factor → 1000 `DATASET_VERSION_NOT_PUBLISHED`；无 item/值行写入。
 - **AC-10** `POST universe-snapshots {"universeKind":"ALL_A_SHARE","asOfDate":"2026-12-25","datasetVersionId":"<AC-07 的 DSV>"}` → `codeCount=5215`（SQL 对拍：当前 `market_instrument` STOCK 5223 且有 T bar 5215）；`baseCount=5223`、`excludedCount=8`、`excludedSummary.NO_BAR_ON_T=8`；`limitations` 含 `SURVIVORSHIP_BIAS_RISK`/`LIST_DATE_UNAVAILABLE`；items 分页 total=5215；同请求第二次 `reused=true` 同 id。
-- **AC-11** `POST universe-snapshots {"universeKind":"INDUSTRY","asOfDate":"2026-12-25","datasetVersionId":"<AC-07 DSV>","standardCode":"SW2021","industryCode":"SW21-MED"}` → `codeCount=79`、items 与 AC-01 成员一致、`industrySnapshotId`=12-23 旧快照、`industry.authority=MANUAL_SEED`；请求 asOf 与 dataset 不一致 → `UNIVERSE_ASOF_MISMATCH`；新增 12-26 快照后再读旧 US → 79 条/checksum/items 不变；隔离夹具改快照不影响旧 US。
+- **AC-11** `POST universe-snapshots {"universeKind":"INDUSTRY","asOfDate":"2026-12-25","datasetVersionId":"<AC-07 DSV>","standardCode":"SW2021","industryCode":"SW21-MED"}` → `codeCount=79`、items 与 AC-01 成员一致、`industrySnapshotId`=12-23 旧快照、`industry.authority=MANUAL_SEED`、`frozenAt` 非空且 `frozenAt == createdAt`、重复 POST 返回同 `frozenAt`（不刷新）；请求 asOf 与 dataset 不一致 → `UNIVERSE_ASOF_MISMATCH`；新增 12-26 快照后再读旧 US → 79 条/checksum/items 不变；隔离夹具改快照不影响旧 US。
 - **AC-12** 隔离夹具准备有/无 T bar、SUSPENDED/其他、低于/高于阈值、不足 20 日/足够 20 日的代码；分别 POST：断言 `requireBarOnT` 两态、`excludeTradeStatuses`、`markets`、`boards`、`minAvgAmount20` 结果与独立 SQL 手算一致；`minAvgAmount20` 在 dataset range 不足 20 日 → 1000 `FILTER_LOOKBACK_INSUFFICIENT`；传 `minListDays`/未知键 → 1000 `UNSUPPORTED_FILTER:<key>` 且 `SELECT COUNT(*)` universe 表不增；`excludedCount=baseCount-codeCount` 且 summary 求和一致。
 - **AC-13** `GET /quant/research/factors` → 9 items，均含 dataSource/dependencies/minHistoryBars/version/definitionHash/definitionVerified=true；`quant_metric_version` 9 行；`GET /factors/MA20/versions` 可见 v1；隔离夹具插入 `quant_metric` 定义改但无对应 version/hash 或 hash 不匹配 → `POST factor-batches` 1000 `METRIC_VERSION_NOT_FOUND`（不静默用当前）；batch 记录的 metricVersion/definitionHash 与目录一致。
-- **AC-14** 用 AC-11 的 79 universe + `POST factor-batches`（metricCodes 省略或 9 个）→ 9 个 SUCCESS 批，每批 `universeSize=valueCount=79`、`missingCount=invalidCount=0`、`coverageRatio=1.0`，总 711 个 value 行；独立脚本/ SQL 按 `calc` 口径复算 MA20/ROC20/RSI14/AMT20（窗口 `trade_date ≥ T-250天` 内 close 非空>0 的 bars）与 6 位小数对拍；`SELECT COUNT(*) quant_metric_value` 仍 1422、旧 `/quant/metrics/values` 结果不变。
+- **AC-14** 用 AC-11 的 79 universe + `POST factor-batches`（metricCodes 省略或 9 个）→ 9 个 SUCCESS 批，每批 `universeSize=valueCount=79`、`missingCount=invalidCount=0`、`coverageRatio=1.0`，总 711 个 value 行；独立脚本/ SQL 按 `calc` 口径复算 MA20/ROC20/RSI14/AMT20（窗口 `trade_date ≥ T-250天` 内 close 非空>0 的 bars）与 6 位小数对拍；**legacy `compute` 同输入同 universe 只比较其实际输出且 batch=OK 的值，legacy 缺 key 者 batch 必须非 OK（用短历史夹具验证），不比较 null**；`SELECT COUNT(*) quant_metric_value` 仍 1422、旧 `/quant/metrics/values` 结果不变。
 - **AC-15** 隔离夹具含历史不足、T 无 bar、T close NULL/≤0、离群值：每批 value 行数 = universeSize；`MISSING`/`INVALID` 行 `value IS NULL`、reasonCode 属枚举；`value_count+missing_count+invalid_count=universe_size`；`missingReasons` = 按 status/reason 聚合；离群值只 `EXTREME_ROBUST_Z`、原值未改；n<5 或 MAD=0 不标；`stats.n/median/mad` 可复算。
 - **AC-16** 重复同 POST → 各批 `reused=true`，`quant_factor_batch`/`quant_factor_value` 行数不增，旧批字段不变；换 `datasetVersionId`/universe/定义（隔离夹具）→ 新 batchId；`inputChecksum` 变（改一条 close 的隔离夹具）→ 新批；数据不变但 `quant_metric_version` 内容/snapshot 不同 → `METRIC_VERSION_NOT_FOUND`；全市场 5215 universe → 1000 `FACTOR_BATCH_TOO_LARGE`（默认 1000 cap）；模拟事务失败（测试故障注入/非法行）→ 批 FAILED、0 value 行；不存在/未知 metric → 1000 `METRIC_NOT_FOUND`。
 - **AC-17** `GET /quant/research/benchmarks` → `indexes.length=8` 含 `IDX-000300`，`industryEqualWeight.methodVersion=INDUSTRY_EW_DAILY_V1`，`isPoc=true`；`GET .../benchmarks/series?benchmarkCode=IDX-000300&datasetVersionId=<DSV>&from=2026-01-05&to=2026-12-25`：任取 3 日按 `close_t/close_prev−1` 手算（12 位）一致；首日/无前值 -> null + `NO_PREV_CLOSE`；造无 bar 日 -> null + `NO_INDEX_BAR`；区间越界 → `BENCHMARK_RANGE_INVALID`。
@@ -1396,4 +1499,6 @@ python3 scripts/docker-healthcheck.py
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版（对应总体设计 v1.0）：实现范围/文件清单/不变量与现实现锚点、12 表 DDL 与迁移种子、时点行业解析/校验/checksum/导入、DatasetVersion 构建/覆盖/质量/血缘、UniverseSnapshot 过滤/幂等、因子目录/版本/FactorBatch/值网格/异常、基准与行业等权、API 契约与错误码、FE-7 契约与 E2E 更新、ops/health、权限审计并发、单测与 AC-01~20 验证命令、实施/回退/风险 |
+| v1.1 | 2026-12-27 | Lead 独立评审 REQUEST_CHANGES 修复：§4.3/§4.5/§1.3/§11.3/AC-08 复用零写入+复用条件（checksum_version/engine_version/date_from/date_to）、禁止旧质量/lineage upsert；§3.3 全图 SCC+可达性字段与测试（孤儿带后代/无根纯环/根可达环）；§3.4/§10.1 CLI/JSON 身份字段冲突退1、PUBLIC_POC sourceName 必填、standardName/Version 规则；§2.4/§8/§9/AC-11 Universe `frozen_at`/`frozenAt`；§3.2 capturedAfterAsOf warning；§6.3/AC-14 只比较 OK；§2.5 `phase44_add_col` 动态幂等 SQL；测试清单同步 |
+| v1.2 | 2026-12-27 | Lead focused review 阻断修复：§3.3/§8.2.1/§9.1/§9.2/§3.2/§8.3 统一 `warnings: IndustryWarning[]` 对象数组（CYCLE/ORPHAN/CAPTURED_AFTER_ASOF；capturedAfterAsOf boolean + capturedAt 对象）；定义独立 `IndustryOrphanNode` 扁平 DTO（无 children/subtreeMemberCount）与 `IndustryTreeNode`；§3.3 resolveMembers 复用 forest visited/环过滤（新增 1000 `INDUSTRY_CODE_NOT_REACHABLE`）；补 Jackson 序列化与 FE TS 契约测试；§12.1/AC-03/AC-05 同步 |
 

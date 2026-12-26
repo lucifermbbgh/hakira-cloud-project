@@ -152,7 +152,7 @@ public class DailyReconcileJob {
                         return 1;
                     }
                     versionCheck = enabledVersionMaps(enabled);
-                    firstLiveStart = loadFirstLiveStart(c);
+                    firstLiveStart = loadFirstLiveStart(c, cutoffDb);
                     graceMs = loadGraceMs(c);
                     skipsByRule = loadSkips(c, cutoffDb);
                     batchSets = loadBatchSets(c, audit.attemptId(), tradeDate);
@@ -322,10 +322,13 @@ public class DailyReconcileJob {
         return out;
     }
 
-    private static LocalDateTime loadFirstLiveStart(Connection c) throws SQLException {
-        String sql = "SELECT MIN(started_at) FROM stream_job_run WHERE job_code=? AND run_mode='LIVE'";
+    private static LocalDateTime loadFirstLiveStart(Connection c, String cutoffDb) throws SQLException {
+        // v1.1: 只有在 audit cutoff 之前已经启动的 LIVE 作业才可用来解释差异，避免未来启动反推早于 live。
+        String sql = "SELECT MIN(started_at) FROM stream_job_run WHERE job_code=? AND run_mode='LIVE' " +
+                "AND started_at<=?";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, B3Constants.STREAM_RISK_JOB_CODE);
+            ps.setString(2, cutoffDb);
             try (ResultSet rs = ps.executeQuery()) { if (rs.next()) return B3Time.fromTimestamp(rs.getTimestamp(1)); }
         }
         return null;

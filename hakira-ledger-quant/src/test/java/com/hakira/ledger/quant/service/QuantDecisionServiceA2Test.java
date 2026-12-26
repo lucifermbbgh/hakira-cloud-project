@@ -123,4 +123,17 @@ class QuantDecisionServiceA2Test extends SurefireWarmupBase {
         assertTrue(e.getMessage().contains("非回溯的手工决策 decisionDate 必须为今天"), e.getMessage());
         verify(decisionMapper, never()).insertDecision(any());
     }
+
+    @Test
+    void todayRunBeforeT15CutoffRejectedAsFutureCutoff() {
+        when(ruleMapper.selectRun("QRUN-TODAY")).thenReturn(m("runId", "QRUN-TODAY", "ruleId", "QR-1", "ruleVersion", 1,
+                "tradeDate", TODAY, "industryCode", "SW21", "universeSize", 1, "topN", 10));
+        when(decisionMapper.selectCalendarIsOpen(TODAY)).thenReturn(1);
+        QuantDecisionCreateRequest r = req(false, null);
+        r.setRunId("QRUN-TODAY");
+        BizException e = assertThrows(BizException.class, () -> service.create(r, "alice"));
+        assertTrue(e.getMessage().contains("数据截止不得晚于当前时间"), e.getMessage());
+        verify(ruleMapper, never()).listResults(anyString());
+        verify(decisionMapper, never()).insertDecision(any());
+    }
 }

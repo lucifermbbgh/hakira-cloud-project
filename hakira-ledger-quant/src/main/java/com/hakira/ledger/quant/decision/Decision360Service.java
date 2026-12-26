@@ -38,6 +38,9 @@ public class Decision360Service {
         List<Map<String, Object>> items = mapper.listItems(decisionId);
         Map<String, Object> snapshotRow = mapper.selectSnapshot(decisionId);
         Map<String, Object> memoRow = mapper.selectLatestMemo(decisionId);
+        List<Map<String, Object>> memoVersions = mapper.listMemoVersions(decisionId);
+        if (memoVersions == null) memoVersions = new ArrayList<>();
+        if (memoVersions.isEmpty() && memoRow != null) memoVersions.add(memoRow);
         Map<String, Object> reviewRaw = mapper.selectReview(decisionId);
         List<Map<String, Object>> auditRows = mapper.selectReviewAudits(decisionId);
         List<Map<String, Object>> orders = mapper.selectLinkedOrdersAll(decisionId);
@@ -68,7 +71,7 @@ public class Decision360Service {
         decisionDoc.put("provenance", provenance(d, memoContent, snapshot, legacy));
         decisionDoc.put("memo", memo); decisionDoc.put("snapshot", snapshot);
 
-        List<Map<String, Object>> timeline = timeline(d, memoRow, orders, fills, reviewRaw, auditRows);
+        List<Map<String, Object>> timeline = timeline(d, memoVersions, orders, fills, reviewRaw, auditRows);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("generatedAt", DecisionSupport.iso(LocalDateTime.now(clock)));
@@ -90,15 +93,26 @@ public class Decision360Service {
 
     private Map<String, Object> execSummary(List<Map<String, Object>> orders, List<Map<String, Object>> fills) {
         Map<String, Object> s = new LinkedHashMap<>();
-        long bq = 0, sq = 0; double ba = 0, sa = 0, fee = 0;
+        Long bq = null, sq = null;
+        BigDecimal ba = null, sa = null, fee = null;
         for (Map<String, Object> f : fills) {
-            long q = ((Number) f.get("qty")).longValue(); double a = DecisionSupport.num(f.get("amount"));
-            double fsum = DecisionSupport.num(f.get("commission")) + DecisionSupport.num(f.get("stampDuty")) + DecisionSupport.num(f.get("transferFee"));
-            if ("BUY".equals(String.valueOf(f.get("side")))) { bq += q; ba += a; } else if ("SELL".equals(String.valueOf(f.get("side")))) { sq += q; sa += a; }
-            fee += fsum;
+            long q = ((Number) f.get("qty")).longValue();
+            BigDecimal a = DecisionSupport.dec(f.get("amount")); if (a == null) a = BigDecimal.ZERO;
+            BigDecimal fsum = DecisionSupport.dec(f.get("commission") == null ? 0 : f.get("commission"))
+                    .add(DecisionSupport.dec(f.get("stampDuty") == null ? 0 : f.get("stampDuty")))
+                    .add(DecisionSupport.dec(f.get("transferFee") == null ? 0 : f.get("transferFee")));
+            if ("BUY".equals(String.valueOf(f.get("side")))) {
+                bq = (bq == null ? 0L : bq) + q; ba = (ba == null ? BigDecimal.ZERO : ba).add(a);
+            } else if ("SELL".equals(String.valueOf(f.get("side")))) {
+                sq = (sq == null ? 0L : sq) + q; sa = (sa == null ? BigDecimal.ZERO : sa).add(a);
+            }
+            fee = (fee == null ? BigDecimal.ZERO : fee).add(fsum);
         }
         s.put("orderCount", orders.size()); s.put("fillCount", fills.size());
-        s.put("buyQty", bq); s.put("sellQty", sq); s.put("buyAmount", round2(ba)); s.put("sellAmount", round2(sa)); s.put("fees", round2(fee));
+        s.put("buyQty", bq); s.put("sellQty", sq);
+        s.put("buyAmount", ba == null ? null : ba.setScale(2, RoundingMode.HALF_UP));
+        s.put("sellAmount", sa == null ? null : sa.setScale(2, RoundingMode.HALF_UP));
+        s.put("fees", fee == null ? null : fee.setScale(2, RoundingMode.HALF_UP));
         return s;
     }
 
@@ -143,28 +157,48 @@ public class Decision360Service {
         for (Map<String, Object> it : items) {
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("code", it.get("code")); r.put("plannedQty", it.get("plannedQty"));
-            r.put("linkedBuyQty", 0L); r.put("filledBuyQty", 0L); r.put("linkedSellQty", 0L); r.put("filledSellQty", 0L);
-            r.put("openQty", 0L); r.put("buyAmount", BigDecimal.ZERO); r.put("sellAmount", BigDecimal.ZERO); r.put("fees", BigDecimal.ZERO);
+            r.put("linkedBuyQty", null); r.put("filledBuyQty", null); r.put("linkedSellQty", null); r.put("filledSellQty", null);
+            r.put("openQty", null); r.put("buyAmount", null); r.put("sellAmount", null); r.put("fees", null);
             byCode.put(String.valueOf(it.get("code")), r);
         }
+        Map<String, Long> linkedBuy = new LinkedHashMap<>(), linkedSell = new LinkedHashMap<>();
+        Map<String, Long> filledBuy = new LinkedHashMap<>(), filledSell = new LinkedHashMap<>();
+        Map<String, BigDecimal> buyAmount = new LinkedHashMap<>(), sellAmount = new LinkedHashMap<>(), feeSum = new LinkedHashMap<>();
+        Set<String> fillCodes = new LinkedHashSet<>();
         for (Map<String, Object> o : orders) {
-            String code = String.valueOf(o.get("code")); Map<String, Object> r = byCode.get(code); if (r == null) continue;
+            String code = String.valueOf(o.get("code")); if (!byCode.containsKey(code)) continue;
             long q = ((Number) o.get("qty")).longValue();
-            if ("BUY".equals(String.valueOf(o.get("side")))) r.put("linkedBuyQty", ((Number) r.get("linkedBuyQty")).longValue() + q);
-            else if ("SELL".equals(String.valueOf(o.get("side")))) r.put("linkedSellQty", ((Number) r.get("linkedSellQty")).longValue() + q);
+            String side = String.valueOf(o.get("side"));
+            if ("BUY".equals(side)) linkedBuy.put(code, linkedBuy.getOrDefault(code, 0L) + q);
+            else if ("SELL".equals(side)) linkedSell.put(code, linkedSell.getOrDefault(code, 0L) + q);
         }
         for (Map<String, Object> f : fills) {
-            String code = String.valueOf(f.get("code")); Map<String, Object> r = byCode.get(code); if (r == null) continue;
-            long q = ((Number) f.get("qty")).longValue(); BigDecimal a = DecisionSupport.dec(f.get("amount"));
+            String code = String.valueOf(f.get("code")); if (!byCode.containsKey(code)) continue;
+            fillCodes.add(code);
+            long q = ((Number) f.get("qty")).longValue();
+            BigDecimal a = DecisionSupport.dec(f.get("amount")); if (a == null) a = BigDecimal.ZERO;
             BigDecimal fee = DecisionSupport.dec(f.get("commission") == null ? 0 : f.get("commission"))
                     .add(DecisionSupport.dec(f.get("stampDuty") == null ? 0 : f.get("stampDuty")))
                     .add(DecisionSupport.dec(f.get("transferFee") == null ? 0 : f.get("transferFee")));
-            r.put("fees", ((BigDecimal) r.get("fees")).add(fee));
-            if ("BUY".equals(String.valueOf(f.get("side")))) { r.put("filledBuyQty", ((Number) r.get("filledBuyQty")).longValue() + q); r.put("buyAmount", ((BigDecimal) r.get("buyAmount")).add(a)); }
-            else if ("SELL".equals(String.valueOf(f.get("side")))) { r.put("filledSellQty", ((Number) r.get("filledSellQty")).longValue() + q); r.put("sellAmount", ((BigDecimal) r.get("sellAmount")).add(a)); }
+            feeSum.put(code, feeSum.getOrDefault(code, BigDecimal.ZERO).add(fee));
+            String side = String.valueOf(f.get("side"));
+            if ("BUY".equals(side)) {
+                filledBuy.put(code, filledBuy.getOrDefault(code, 0L) + q);
+                buyAmount.put(code, buyAmount.getOrDefault(code, BigDecimal.ZERO).add(a));
+            } else if ("SELL".equals(side)) {
+                filledSell.put(code, filledSell.getOrDefault(code, 0L) + q);
+                sellAmount.put(code, sellAmount.getOrDefault(code, BigDecimal.ZERO).add(a));
+            }
         }
-        for (Map<String, Object> r : byCode.values()) {
-            r.put("openQty", ((Number) r.get("filledBuyQty")).longValue() - ((Number) r.get("filledSellQty")).longValue());
+        for (Map.Entry<String, Map<String, Object>> e : byCode.entrySet()) {
+            String code = e.getKey(); Map<String, Object> r = e.getValue();
+            r.put("linkedBuyQty", linkedBuy.get(code)); r.put("linkedSellQty", linkedSell.get(code));
+            r.put("filledBuyQty", filledBuy.get(code)); r.put("filledSellQty", filledSell.get(code));
+            if (fillCodes.contains(code)) {
+                r.put("openQty", filledBuy.getOrDefault(code, 0L) - filledSell.getOrDefault(code, 0L));
+                r.put("fees", feeSum.getOrDefault(code, BigDecimal.ZERO));
+            }
+            r.put("buyAmount", buyAmount.get(code)); r.put("sellAmount", sellAmount.get(code));
         }
         return new ArrayList<>(byCode.values());
     }
@@ -224,7 +258,9 @@ public class Decision360Service {
         boolean hasSnap = snapshot != null;
         p.put("question", nonblank(memo == null ? null : memo.get("question")) ? "AUTHORED"
                 : (rule != null && nonblank(rule.get("description")) ? "RULE_METADATA" : "MISSING"));
-        p.put("thesis", nonblank(memo == null ? null : memo.get("thesis")) ? "AUTHORED" : (hasSnap ? "DERIVED" : "MISSING"));
+        boolean ruleThesisDerived = !manual && hasSnap && rule != null && !rule.isEmpty();
+        p.put("thesis", nonblank(memo == null ? null : memo.get("thesis")) ? "AUTHORED"
+                : (ruleThesisDerived ? "DERIVED" : "MISSING"));
         for (String k : List.of("assumptions", "evidence", "invalidation", "alternatives", "risks")) {
             p.put(k, nonEmpty(memo == null ? null : memo.get(k)) ? "AUTHORED" : "MISSING");
         }
@@ -246,11 +282,14 @@ public class Decision360Service {
         return nonblank(o);
     }
 
-    private List<Map<String, Object>> timeline(Map<String, Object> d, Map<String, Object> memo,
+    private List<Map<String, Object>> timeline(Map<String, Object> d, List<Map<String, Object>> memos,
             List<Map<String, Object>> orders, List<Map<String, Object>> fills, Map<String, Object> review, List<Map<String, Object>> audits) {
         List<Map<String, Object>> ev = new ArrayList<>();
         addEv(ev, d.get("createdAt"), "CREATED", "QD", "决策创建", d.get("createdBy"));
-        if (memo != null) addEv(ev, memo.get("createdAt"), "MEMO_SAVED", memo.get("memoId"), "决策说明书", memo.get("createdBy"));
+        for (Map<String, Object> memo : memos) {
+            addEv(ev, memo.get("createdAt"), "MEMO_SAVED", memo.get("memoId"),
+                    "决策说明书 v" + memo.get("memoVersion"), memo.get("createdBy"));
+        }
         addEv(ev, d.get("confirmedAt"), "CONFIRMED", "QD", "决策确认", d.get("confirmedBy"));
         for (Map<String, Object> o : orders) addEv(ev, o.get("createTime"), "ORDER_CREATED", o.get("orderId"), "委托创建", o.get("createdBy"));
         for (Map<String, Object> f : fills) addEv(ev, f.get("tradeTime"), "FILL", f.get("fillId"), "成交", null);

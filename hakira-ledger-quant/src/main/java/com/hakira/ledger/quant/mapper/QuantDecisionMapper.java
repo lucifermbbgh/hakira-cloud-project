@@ -190,6 +190,12 @@ public interface QuantDecisionMapper {
             "WHERE decision_id = #{decisionId} ORDER BY memo_version DESC LIMIT 1")
     Map<String, Object> selectLatestMemo(@Param("decisionId") String decisionId);
 
+    @Select("SELECT memo_id AS memoId, decision_id AS decisionId, memo_version AS memoVersion, state, " +
+            "content_hash AS contentHash, created_by AS createdBy, created_at AS createdAt, frozen_by AS frozenBy, " +
+            "frozen_at AS frozenAt FROM quant_decision_memo WHERE decision_id = #{decisionId} " +
+            "ORDER BY decision_id, memo_version")
+    List<Map<String, Object>> listMemoVersions(@Param("decisionId") String decisionId);
+
     @Update("UPDATE quant_decision_memo SET state='FROZEN', frozen_by=#{operator}, frozen_at=#{now} " +
             "WHERE memo_id=#{memoId} AND state='DRAFT'")
     int freezeMemo(@Param("memoId") String memoId, @Param("operator") String operator, @Param("now") LocalDateTime now);

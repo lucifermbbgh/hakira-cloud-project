@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.49 · 2026-12-27
+> **版本：** v4.50 · 2026-12-27
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -117,9 +117,9 @@ docs/
 | PHASE3-02 | 数据与流批平台底座（三期 B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 | PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | 🧪 实现/独立 review APPROVE（v1.4 设计；flink 152 / quant 86 tests；LIVE RUNNING；AC PASS9/PARTIAL9/NV4；待用户验收） | [设计](design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) · [测试报告](test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md) |
 | PHASE3-04 | 持仓/关注行情与官方公告事件中心（三期 B2） | 🧪 实现/独立实现 review APPROVE（v1.2；flink 206 / quant 114 / collector 147；B2 LIVE RUNNING；AC PASS3/PARTIAL11/NV1；待用户验收） | [设计](design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [测试报告](test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md) |
-| PHASE3-05 | 日终规模化底座：全量审计、行情质量/快照、流批对账（三期 B3-lite） | 🧪 实现+迁移+首跑通过；独立实现 review REQUEST_CHANGES（缺集成测试，1 blocking）；待用户验收 | [设计](design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DESIGN.md) · [测试报告](test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md) |
-| PHASE3-06 | 决策闭环 2.0：手工决策与强绑定；含决策说明书/复盘审核（三期 A2） | 🧪 实现+迁移+旧数据只读 smoke；独立实现 review 尚未完成；待用户验收 | [设计](design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) · [测试报告](test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md) |
-| PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（三期 A4/R1） | 📝 设计 v1.0 完稿（待独立评审） | [设计](design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) |
+| PHASE3-05 | 日终规模化底座：全量审计、行情质量/快照、流批对账（三期 B3-lite） | 🧪 实现+迁移+首跑 + 57 Spark tests；独立实现 review APPROVE（blocking 已关闭）；待用户验收 | [设计](design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DESIGN.md) · [测试报告](test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md) |
+| PHASE3-06 | 决策闭环 2.0：手工决策与强绑定；含决策说明书/复盘审核（三期 A2） | 🧪 实现+迁移+旧数据只读 smoke；独立实现 review APPROVE（360 fixes）；待用户验收 | [设计](design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) · [测试报告](test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md) |
+| PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（三期 A4/R1） | 📝 设计评审通过（v1.2；待实现/验收） | [设计](design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -223,8 +223,8 @@ docs/
 | PHASE3-02 | 数据与流批平台底座（B0） | [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)（🧪 测试通过；待用户验收） |
 | PHASE3-03 | 实时账簿风控与交易流水复核（B1） | [测试报告](test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md)（🧪 实现/独立 review APPROVE；待用户验收） |
 | PHASE3-04 | 持仓/关注行情与官方公告事件中心（B2） | [测试报告](test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md)（🧪 实现/独立实现 review APPROVE；待用户验收） |
-| PHASE3-05 | 日终规模化底座（B3-lite） | [测试报告](test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md)（🧪 实现/迁移/首跑；review 1 blocking；待用户验收） |
-| PHASE3-06 | 决策闭环 2.0（A2） | [测试报告](test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md)（🧪 实现/迁移/旧数据只读 smoke；review 未完成） |
+| PHASE3-05 | 日终规模化底座（B3-lite） | [测试报告](test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md)（🧪 实现/迁移/首跑+集成测试；review APPROVE；待用户验收） |
+| PHASE3-06 | 决策闭环 2.0（A2） | [测试报告](test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md)（🧪 实现/迁移/只读 smoke；review APPROVE） |
 
 ---
 
@@ -382,3 +382,4 @@ docs/
 | v4.47 | 2026-12-27 | PHASE3-04 B2 实现（7 表/6 规则/quant/Flink/collector）、部署 smoke、实现 review 4 blocking→APPROVE；B2 测试报告 |
 | v4.48 | 2026-12-27 | B2 AC 矩阵 3 PASS/11 PARTIAL/1 NV；PHASE3-05 B3-lite 设计 v1.1、PHASE3-06 A2 设计 v1.2 评审通过 |
 | v4.49 | 2026-12-27 | PHASE3-05 B3-lite、PHASE3-06 A2 实现/迁移/首跑；B3/A2 测试报告；登记 PHASE3-07 设计 v1.0 |
+| v4.50 | 2026-12-27 | B3 57 tests（含 17 集成）→ review APPROVE；A2 360 修复 → review APPROVE；PHASE3-07 设计 v1.2 评审通过 |

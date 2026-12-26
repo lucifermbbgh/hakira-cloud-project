@@ -15,11 +15,19 @@ public final class B3Db {
     }
 
     public static Settings fromEnv() {
-        String url = System.getenv("HAKIRA_DB_URL");
+        // 生产走 HAKIRA_DB_* 环境变量；隔离集成测试可用同名系统属性覆盖（属性优先，仅测试使用）。
+        String url = value("HAKIRA_DB_URL", "hakira.db.url", null);
         if (url == null || url.isBlank()) throw new IllegalStateException("HAKIRA_DB_URL is required");
-        String user = envOr("HAKIRA_DB_USER", "root");
-        String pass = envOr("HAKIRA_DB_PASSWORD", "root");
+        String user = value("HAKIRA_DB_USER", "hakira.db.user", "root");
+        String pass = value("HAKIRA_DB_PASSWORD", "hakira.db.password", "root");
         return new Settings(url, user, pass);
+    }
+
+    private static String value(String envKey, String propKey, String def) {
+        String p = System.getProperty(propKey);
+        if (p != null && !p.isBlank()) return p;
+        String v = System.getenv(envKey);
+        return (v == null || v.isBlank()) ? def : v;
     }
 
     public static String envOr(String key, String def) {
