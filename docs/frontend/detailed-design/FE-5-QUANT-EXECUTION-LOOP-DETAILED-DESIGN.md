@@ -1,18 +1,18 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.1 · 2026-12-26
+> **版本：** v1.2 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
-> **阶段状态：** 🚧 进行中（PHASE3-01 后端实现中；前端代码待接口契约）
+> **阶段状态：** ⚠️ 有差距（A1 前端适配已实现；全量 E2E/健康门禁未全通过，真实写验收未执行）
 > **关联：** [总体设计](../design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)
 
 ---
 
 ## 一、当前交付边界
 
-本轮只完成 FE 重排与 A1 接口协同准备，不修改 `frontend/`、不生成类型、不调用写接口、不新增测试报告。下列文件是后续实现的影响面，不代表本轮已变更。
+本轮已完成 A1 前端适配与只读测试，未执行真实业务写操作、未新增测试报告。下列文件是后续实现的影响面。
 
 | 预计文件 | 后续职责 |
 |---|---|
@@ -20,6 +20,7 @@
 | `frontend/src/api/market.ts` | 复用统一 request 增加 `/market/calendar` 查询和下一交易日读取 |
 | `frontend/src/api/portfolio.ts` | 复用组合列表类型；必要时补必填过滤参数，但不虚构新接口 |
 | `frontend/src/views/trade/TradeOrdersView.vue` | NEXT_OPEN 建单、组合/日历、列表详情、执行结果 |
+| `frontend/src/components/trade/TradeExecutionResult.vue` | 成交/拒绝/跳过/过期结果纯展示，含剩余过期数量 |
 | `frontend/src/components/quant/QuantDecisionReview.vue` | 决策预览使用真实下一交易日 |
 | `frontend/tests/unit/`、`frontend/tests/e2e/` | 参数与适配单测、真实网关只读回归 |
 | PHASE3-06 对应页面 | 手工决策、显式关联、复盘前置校验与 Decision 360，待该阶段契约 |
@@ -198,3 +199,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 |---|---|---|
 | v1.0 | 2026-12-25 | FE-5 详细设计：A1 模型、真日历、组合选择、委托交互、预览修正、legacy 与测试方案 |
 | v1.1 | 2026-12-26 | 按 PHASE3-01/06 收缩边界；补复盘 precheck，实时运营与研究实验移交 FE-6/FE-7 |
+| v1.2 | 2026-12-26 | A1 适配落地：日历与组合前置校验、结构化执行结果、legacy 详情和真实预览日期；验收差距见交付说明 |

@@ -17,7 +17,7 @@ services:
     container_name: hakira_ledger_gateway
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx384m"
+      JAVA_OPTS: "-Xms32m -Xmx256m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # gateway 引入了 nacos-config starter（bootstrap 阶段读不到 application.yml 的占位符）→ 用环境变量指定 config server
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
@@ -44,7 +44,7 @@ services:
     container_name: hakira_ledger_auth
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
       HAKIRA_NACOS_USERNAME: ""
@@ -64,7 +64,7 @@ services:
     container_name: hakira_ledger_entry
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
       HAKIRA_NACOS_USERNAME: ""
@@ -92,7 +92,7 @@ services:
     container_name: hakira_ledger_workflow
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       HAKIRA_ENTRY_URL: http://entry:9020
       WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
@@ -112,7 +112,7 @@ services:
     container_name: hakira_ledger_stock
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
       HAKIRA_NACOS_USERNAME: ""
@@ -132,7 +132,7 @@ services:
     container_name: hakira_ledger_trade
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
@@ -150,7 +150,7 @@ services:
     container_name: hakira_ledger_quant
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
     ports:
       - "9045:9045"
@@ -167,7 +167,7 @@ services:
     container_name: hakira_ledger_task
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms64m -Xmx320m"
+      JAVA_OPTS: "-Xms32m -Xmx224m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # task 的 application.yml 未使用 hakira.nacos.host 占位符（Nacos 客户端默认 127.0.0.1）→ 用标准属性显式指定
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848

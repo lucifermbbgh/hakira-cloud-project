@@ -46,7 +46,7 @@
 | 5 | 生命周期：NEXT_OPEN 当日未成/部分成交剩余→EXPIRED；legacy GTC 续撮；同日额度幂等 | PASS（单测 + 隔离冒烟） |
 | 6 | 权限：无 TRADE_ORDER 的 create/cancel/amend/execute 与 POST /trade/fills 被拒；有权限通过 | PASS（运行中实例 + 隔离冒烟） |
 | 7 | 风控：创建/改单/执行三处；组合归属；拒绝不留脏单 | PASS |
-| 8 | 回归：ci-local/doc-lint/前端 typecheck+unit+build+E2E/healthcheck；量化基线 7/79/3；12-23/24 历史不改；迁移幂等 | ci-local、doc-lint、typecheck、healthcheck PASS；frontend 未在 PHASE3-01 改代码（Kimi FE 文档另提）；量化基线只读检查不变；历史 fills 31 条不变 |
+| 8 | 回归：ci-local/doc-lint/前端 typecheck+unit+build+E2E/healthcheck；量化基线 7/79/3；12-23/24 历史不改；迁移幂等 | ci-local、doc-lint、typecheck、healthcheck PASS；FE-5 W1：typecheck PASS、unit 56/56 PASS、build PASS、PHASE3-01 专项 E2E PASS；**全量 E2E 9/12（环境故障：Nacos OOM 导致 503/登录超时，修复后未重跑）**；量化基线只读检查不变；历史 fills 31 条不变 |
 | 9 | run_paper 迁移走委托链；dry-run 不变；POST /trade/fills 停用；历史调用方清理 | dry-run/test_paper PASS；真实 run_paper 未跑（待授权）；POST 已停用 |
 
 ## 三、Review 发现与修复
@@ -67,14 +67,14 @@
 - 测试：`hakira-ledger-trade/src/test/...`（4 类 33 tests、mockito-extensions、logback-test.xml）。
 - 模拟盘：`trade-sim/run_paper.py`、`replay.py`、`test_paper.py`。
 - 文档：API-DOCUMENT v3.36、设计 v1.2、详细设计 v1.1、本报告、INDEX/ARCHITECTURE 状态（Lead 收口）。
-- 生成物：frontend `src/api/types/trade.ts`（typegen）。
+- 前端（Kimi FE-5 W1，另入本次提交）：`frontend/src/api/trade.ts`、`frontend/src/api/market.ts`、`TradeOrdersView.vue`、`QuantDecisionReview.vue`、`TradeExecutionResult.vue`、`frontend/src/api/types/trade.ts`；测试 `frontend/tests/unit/phase3.spec.ts`、`frontend/tests/e2e/phase3-next-open.spec.ts`；FE-5 文档 v1.2 / README。
 
 ## 五、未验证 / 待用户授权
 
 1. **真实 NEXT_OPEN 写链路烟测**：成交→outbox→entry 凭证→trade_voucher_link→reconcile 三项差 0→chain verify valid。隔离冒烟为防污染 dev 禁用了 outbox；未在 dev 写。需用户单独授权。
 2. **SIM-QTEST-01/02 无 portfolio**：NEXT_OPEN 创建会 1000「必须 portfolioId」；A1 不擅自新建/设限额（设计 §十）。
 3. **run_paper 真实模拟盘**：未跑（需授权）；dry-run 与 fake API 测试已过。
-4. **完整 ci-local 含 smoke** / 前端 unit/build/E2E：本轮 frontend 代码无变更；只跑 typecheck。
+4. **前端全量 E2E**：FE-5 W1 专项 E2E 单独通过；全量 E2E 在 Nacos OOM/服务 503 期间 9/12 通过（登录等待超时），后端修复、healthcheck 通过后**未重跑全量 E2E**，待补。
 
 ## 六、验收签署（待用户）
 

@@ -1,11 +1,11 @@
 # FE-5 决策与执行闭环前端 — 总体设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
-> **版本：** v1.1 · 2026-12-26
+> **版本：** v1.2 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
-> **阶段状态：** 🚧 进行中（PHASE3-01 后端实现中；前端代码待接口契约）
+> **阶段状态：** ⚠️ 有差距（A1 前端适配已实现；全量 E2E/健康门禁未全通过，真实写验收未执行）
 > **关联：** [前端进度](../README.md) · [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [FE-6 设计](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [FE-7 设计](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)
 
 ---
@@ -34,7 +34,7 @@ FE-5 承载三期「决策与执行闭环」前端，对应 PHASE3-01 模拟执�
 
 | 批次 | 前端范围 | 当前状态与边界 |
 |---|---|---|
-| A1 / PHASE3-01 | NEXT_OPEN 委托、组合选择、日历、执行结果、决策预览日期修正、legacy 展示 | W1 后端实现中；前端等接口/DTO 落盘后 typegen 和适配 |
+| A1 / PHASE3-01 | NEXT_OPEN 委托、组合选择、日历、执行结果、决策预览日期修正、legacy 展示 | 后端接口与前端适配已落盘；全量环境回归和真实写验收待完成 |
 | A2 / PHASE3-06 | 手工决策入口、decision→order/fill→review 强绑定、复盘 precheck、Decision 360 | 待该阶段契约；不把 strategy 字符串当作长期外键 |
 
 实时账簿/交易复核、持仓与公告事件、告警处置和日跑运营归 [FE-6](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)；时点行业、因子验证、回测、实验预登记、评估报告和多根递归树归 [FE-7](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)。FE-5 只通过 Decision 360 与上述页面互链，不重复建设。
@@ -110,3 +110,4 @@ FE-5 承载三期「决策与执行闭环」前端，对应 PHASE3-01 模拟执�
 |---|---|---|
 | v1.0 | 2026-12-25 | FE-5 三期 A 前端总体设计；A1 NEXT_OPEN 页面、日历、组合与兼容方案；实现待批准 |
 | v1.1 | 2026-12-26 | FE-5 收缩为 PHASE3-01/06 决策与执行闭环；实时运营、研究实验分别移交 FE-6/FE-7 |
+| v1.2 | 2026-12-26 | A1 前端实现：NEXT_OPEN 表单、组合、真实日历、执行结果与复盘预览；全量回归受环境阻塞，真实写验收未执行 |

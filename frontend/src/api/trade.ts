@@ -140,6 +140,8 @@ export interface TradeFill {
   costBasis: string | null
   tradeDate: string
   tradeTime: string
+  entryId?: string
+  voucherNo?: string
 }
 
 export interface TradeOrderQuery {
@@ -173,6 +175,8 @@ export interface TradeOrder {
   source: string
   strategy: string
   portfolioId: string
+  executionPolicy: string
+  signalDate: string
   createdBy: string
   rejectReason: string
   createTime: string
@@ -241,11 +245,8 @@ export async function getDailyPnl(fromDate?: string, toDate?: string, accountId?
   }))
 }
 
-export async function getTradeFills(params: TradeFillQuery = {}): Promise<PageResult<TradeFill>> {
-  const page = params.page ?? 1
-  const size = params.size ?? 20
-  const data = await request<unknown>({ url: '/trade/fills', method: 'GET', params: { ...params, page, size } })
-  return toPage(data, '成交流水', (record) => ({
+function toFill(record: UnknownRecord): TradeFill {
+  return {
     fillId: readString(record, 'fillId', 'fill_id'),
     orderId: readString(record, 'orderId', 'order_id'),
     accountId: readString(record, 'accountId', 'account_id'),
@@ -260,14 +261,20 @@ export async function getTradeFills(params: TradeFillQuery = {}): Promise<PageRe
     costBasis: readAmount(record, 'costBasis', 'cost_basis'),
     tradeDate: readString(record, 'tradeDate', 'trade_date'),
     tradeTime: readString(record, 'tradeTime', 'trade_time'),
-  }), page, size)
+    entryId: readString(record, 'entryId', 'entry_id'),
+    voucherNo: readString(record, 'voucherNo', 'voucher_no'),
+  }
 }
 
-export async function getTradeOrders(params: TradeOrderQuery = {}): Promise<PageResult<TradeOrder>> {
+export async function getTradeFills(params: TradeFillQuery = {}): Promise<PageResult<TradeFill>> {
   const page = params.page ?? 1
   const size = params.size ?? 20
-  const data = await request<unknown>({ url: '/trade/orders', method: 'GET', params: { ...params, page, size } })
-  return toPage(data, '委托流水', (record) => ({
+  const data = await request<unknown>({ url: '/trade/fills', method: 'GET', params: { ...params, page, size } })
+  return toPage(data, '成交流水', toFill, page, size)
+}
+
+function toOrder(record: UnknownRecord): TradeOrder {
+  return {
     orderId: readString(record, 'orderId', 'order_id'),
     accountId: readString(record, 'accountId', 'account_id'),
     code: readString(record, 'code'),
@@ -286,11 +293,28 @@ export async function getTradeOrders(params: TradeOrderQuery = {}): Promise<Page
     source: readString(record, 'source'),
     strategy: readString(record, 'strategy'),
     portfolioId: readString(record, 'portfolioId', 'portfolio_id'),
+    executionPolicy: readString(record, 'executionPolicy', 'execution_policy'),
+    signalDate: readString(record, 'signalDate', 'signal_date'),
     createdBy: readString(record, 'createdBy', 'created_by'),
     rejectReason: readString(record, 'rejectReason', 'reject_reason'),
     createTime: readString(record, 'createTime', 'create_time'),
     updatedAt: readString(record, 'updatedAt', 'updated_at'),
-  }), page, size)
+  }
+}
+
+function toOrderDetail(value: unknown): TradeOrderDetail {
+  const record = expectRecord(value, '委托详情')
+  return {
+    ...toOrder(record),
+    fills: expectRecordArray(readField(record, 'fills') ?? [], '委托成交明细').map(toFill),
+  }
+}
+
+export async function getTradeOrders(params: TradeOrderQuery = {}): Promise<PageResult<TradeOrder>> {
+  const page = params.page ?? 1
+  const size = params.size ?? 20
+  const data = await request<unknown>({ url: '/trade/orders', method: 'GET', params: { ...params, page, size } })
+  return toPage(data, '委托流水', toOrder, page, size)
 }
 
 export async function getTradeReconcileDetail(accountId?: string): Promise<TradeReconcileDetail> {
@@ -336,9 +360,11 @@ export interface OrderCreatePayload {
   orderType: 'MARKET' | 'LIMIT'
   price?: number
   tif: 'GTC' | 'DAY'
-  tradeDate: string
+  tradeDate?: string
   portfolioId?: string
   strategy?: string
+  executionPolicy?: 'NEXT_OPEN'
+  signalDate?: string
 }
 
 export interface OrderEditPayload {
@@ -346,8 +372,43 @@ export interface OrderEditPayload {
   qty?: number
 }
 
-export function createTradeOrder(payload: OrderCreatePayload): Promise<unknown> {
-  return request({ url: '/trade/orders', method: 'POST', data: payload })
+export interface TradeOrderDetail extends TradeOrder {
+  fills: TradeFill[]
+}
+
+export interface TradeExecutionItem {
+  orderId: string
+  fillId: string
+  code: string
+  side: string
+  qty: string | null
+  fillQty: string | null
+  fillPrice: string | null
+  remainingQty: string | null
+  amount: string | null
+  status: string
+  reason: string
+  entryId: string
+  voucherNo: string
+}
+
+export interface TradeExecutionResult {
+  tradeDate: string
+  accountId: string
+  participationRate: string | null
+  scanned: number
+  filledCount: number
+  rejectedCount: number
+  skippedCount: number
+  expiredCount: number
+  filled: TradeExecutionItem[]
+  rejected: TradeExecutionItem[]
+  skipped: TradeExecutionItem[]
+  expired: TradeExecutionItem[]
+}
+
+export async function createTradeOrder(payload: OrderCreatePayload): Promise<TradeOrderDetail> {
+  return toOrderDetail(await request<unknown>({ url: '/trade/orders', method: 'POST', data: payload }))
 }
 
 export function updateTradeOrder(orderId: string, payload: OrderEditPayload): Promise<unknown> {
@@ -358,12 +419,49 @@ export function cancelTradeOrder(orderId: string): Promise<unknown> {
   return request({ url: `/trade/orders/${encodeURIComponent(orderId)}/cancel`, method: 'POST' })
 }
 
-export function getTradeOrderDetail(orderId: string): Promise<unknown> {
-  return request({ url: `/trade/orders/${encodeURIComponent(orderId)}`, method: 'GET' })
+export async function getTradeOrderDetail(orderId: string): Promise<TradeOrderDetail> {
+  return toOrderDetail(await request<unknown>({ url: `/trade/orders/${encodeURIComponent(orderId)}`, method: 'GET' }))
 }
 
-export function executeTradeOrders(payload: { tradeDate: string; accountId?: string; participationRate: number }): Promise<unknown> {
-  return request({ url: '/trade/orders/execute', method: 'POST', params: payload })
+function toExecutionItem(record: UnknownRecord): TradeExecutionItem {
+  return {
+    orderId: readString(record, 'orderId'),
+    fillId: readString(record, 'fillId'),
+    code: readString(record, 'code'),
+    side: readString(record, 'side'),
+    qty: readAmount(record, 'qty'),
+    fillQty: readAmount(record, 'fillQty'),
+    fillPrice: readAmount(record, 'fillPrice'),
+    remainingQty: readAmount(record, 'remainingQty', 'remaining_qty'),
+    amount: readAmount(record, 'amount'),
+    status: readString(record, 'status'),
+    reason: readString(record, 'reason', 'rejectReason', 'reject_reason'),
+    entryId: readString(record, 'entryId', 'entry_id'),
+    voucherNo: readString(record, 'voucherNo', 'voucher_no'),
+  }
+}
+
+function toExecutionResult(value: unknown): TradeExecutionResult {
+  const record = expectRecord(value, '撮合执行结果')
+  const filled = expectRecordArray(readField(record, 'filled') ?? [], '成交结果').map(toExecutionItem)
+  const rejected = expectRecordArray(readField(record, 'rejected') ?? [], '拒绝结果').map(toExecutionItem)
+  const skipped = expectRecordArray(readField(record, 'skipped') ?? [], '跳过结果').map(toExecutionItem)
+  const expired = expectRecordArray(readField(record, 'expired') ?? [], '过期结果').map(toExecutionItem)
+  return {
+    tradeDate: readString(record, 'tradeDate'),
+    accountId: readString(record, 'accountId'),
+    participationRate: readAmount(record, 'participationRate'),
+    scanned: Number(readField(record, 'scanned') ?? 0),
+    filledCount: Number(readField(record, 'filledCount') ?? filled.length),
+    rejectedCount: Number(readField(record, 'rejectedCount') ?? rejected.length),
+    skippedCount: Number(readField(record, 'skippedCount') ?? skipped.length),
+    expiredCount: Number(readField(record, 'expiredCount') ?? expired.length),
+    filled, rejected, skipped, expired,
+  }
+}
+
+export async function executeTradeOrders(payload: { tradeDate: string; accountId?: string; participationRate: number }): Promise<TradeExecutionResult> {
+  return toExecutionResult(await request<unknown>({ url: '/trade/orders/execute', method: 'POST', params: payload }))
 }
 
 export function unlockTradePositions(payload: { tradeDate: string; accountId?: string }): Promise<unknown> {

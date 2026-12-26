@@ -48,6 +48,10 @@ verdict: **APPROVE**（代码与现有证据可接受，无 blocking）。未关
 - **镜像**：Docker Hub 不可达；Flink 用 `docker/Dockerfile.flink`（Temurin17 覆盖 flink:1.18.0-scala_2.12，本地镜像 `hakira-ledger-flink:1.18.0-java17`）；Spark Dockerfile 写的是 3.5.0 + Temurin17 覆盖，**未构建**。
 - **保留验证数据**：dev B0 新表留存 TEST 合成事件 2 条、DLQ 8 条、snapshot 1、quality 5、lineage 3、pipeline run 1/attempt 2、stream_job_run 4 个 LIVE attempt + REPLAY 等，作为本报告证据；未改动既有业务表。
 
+## 四、运行基线与环境说明（续）
+
+- **11:50 再次 OOM 事件（全量 E2E 期间）**：Nacos 再次 OOM（RestartCount 34，随后已重建）导致网关/应用大量 ERROR；Flink LIVE job 也因 `No resolvable bootstrap urls` 失败。已将 Java 应用 heap 进一步降为 Xmx224m（gateway 256m），Nacos heap 512m、Kafka heap 512m（JVM_XMS/JVM_XMX 与 KAFKA_HEAP_OPTS），并重建 Nacos/Kafka/8 应用/Flink；`stream-up` 重新提交 `SJR-20261226-120017-12f3`（attempt 5）RUNNING；`docker-healthcheck` 全部通过。全量前端 E2E 当时 9/12（环境故障），修复后未重跑。
+
 ## 五、后续验收前必补
 
 1. 联网后构建 Spark 镜像并验证 JDK17 + compose daily-close 默认路径 + 同 asOf 重跑；
