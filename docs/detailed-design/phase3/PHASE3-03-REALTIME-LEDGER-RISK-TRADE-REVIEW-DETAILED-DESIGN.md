@@ -1,9 +1,9 @@
 # PHASE3-03 实时账簿风控与交易流水复核（B1）— 详细设计
 
 > **文档 ID：** DOC-PHASE3-03-DETAILED-DESIGN
-> **版本：** v1.2 · 2026-12-26
+> **版本：** v1.3 · 2026-12-26
 > **阶段：** PHASE3-03（三期 B1：实时账簿风控与交易流水复核）
-> **状态：** 📝 设计中（本轮只落盘设计；实现待 Lead/用户门禁）
+> **状态：** ✅ 设计评审通过（v1.3，3 项非阻断已修；实现待用户门禁）
 > **维护人：** hakira
 > **上游：** [PHASE3-03 设计](../../design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md)
 > **关联：** [PHASE3-02 详细设计](PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [FE-6 实时风险与运营中心 — 详细设计](../../frontend/detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · [API-DOCUMENT](../../design/API-DOCUMENT.md) · [ARCHITECTURE](../../design/ARCHITECTURE.md) · [ROADMAP](../../requirements/ROADMAP.md)
@@ -199,7 +199,7 @@ CREATE TABLE IF NOT EXISTS realtime_alert (
 - `active_key` 由 MySQL 自动维护：任何人把状态改为终态，`active_key` 变 NULL，唯一约束释放；改回非终态（REOPEN）会受唯一约束保护（同 dedupe_key 只能一个活跃）。
 - `origin`：首次 occurrence 的来源（信息/展示，`NEW` 时取 `hit.isReplay ? REPLAY : LIVE`；REOPEN 不改）。**默认可见性（v1.2）：按 `has_live_occurrence=1`（存在任何 LIVE occurrence）过滤**，而不是按 `origin`——REPLAY 建出的告警若后续被 LIVE 命中（ACCUMULATE/REOPEN/抑制期记 occurrence），sink 会把 `has_live_occurrence` 置 1（永不复位），默认列表/摘要即可见；`origin` 仍为 `REPLAY`。`includeReplay=true` 取消该过滤（含纯回填告警）；`origin` 参数仅作附加筛选，不改变可见性。asOf 视图的默认可见性 = `EXISTS(alert_occurrence WHERE alert_id=? AND is_replay=0 AND visible_at ≤ asOf)`。
 - `first_published_at` / `first_received_at`：创建告警时取首个 occurrence 的 `published_at` / `received_at`（后续累计不改）。
-- `has_live_occurrence` 的维护：`NEW` 时 = `hit.isReplay ? 0 : 1`；此后任何分支（ACCUMULATE_ACTIVE / ACCUMULATE_TERMINAL / REOPEN / SUPPRESSED）只要插入的是 `is_replay=0` 的 occurrence → `UPDATE ... has_live_occurrence=1`（永不复位）；REPLAY occurrence 不改变。
+- `has_live_occurrence` 的维护：`NEW` 时 = `hit.isReplay ? 0 : 1`；此后任何分支（ACCUMULATE_ACTIVE / ACCUMULATE_TERMINAL / REOPEN / SUPPRESSED）只要插入的是 `is_replay=0` 的 occurrence → `UPDATE ... has_live_occurrence=1`（永不复位）；**重复键 0 行分支若 hit.isReplay=false（LIVE 遇到已由 REPLAY 写入的 occurrence）也只置 `has_live_occurrence=1`，不改状态/不增计数/不发 outbox**；REPLAY occurrence 不改变。
 - `first_seen_at` / `last_seen_at` = occurrence 的 `visible_at` 聚合；`last_seen_at` 在 ACCUMULATE/REOPEN 的命中时更新（含抑制期内的 occurrence）。`occurrence_count` = 该 alert 行的 occurrence 数（`alert_occurrence.alert_id` 计数）。
 - `due_at` 创建/重开时 `now + due_minutes`；`overdue` 不落库，API 计算（`status 非终态 && now > due_at`）。
 - `pending_review_*` 仅在 `PENDING_REVIEW` 时有值；批准/驳回/撤回后清空（历史在 disposition）。`close_*` 仅在终态有值（REOPEN 时清空）。
@@ -700,6 +700,7 @@ RiskParseFunction  (B0 EventEnvelopeNormalizer + Jackson data→Map；非法仅�
    ▼
 RiskWatermarkStrategy (assignTimestampsAndWatermarks; 见 §4.4)
    ├─► EventRuleFunction (非 keyed, p=1)：STREAM-001/002、BIG_AMOUNT、NEGATIVE_CASH、ORDER_FILL_CHAIN_INVALID
+   ├─► keyBy(entryId)   ─► CommitVisibilityGateFunction     (AUDIT.TRADE_BOOKED → VOUCHER_BOOKING_MISMATCH；§4.7.1)
    ├─► keyBy(fillId)    ─► FillGraceFunction            (FILL_WITHOUT_VOUCHER)
    ├─► keyBy(accountId) ─► AccountWindowFunction        (TRADE_BURST_1M + ACCOUNT_DAILY_AMOUNT)
    ├─► keyBy(fillId)    ─► DuplicateFillWindowFunction  (DUPLICATE_FILL_EVENT)
@@ -711,7 +712,7 @@ RiskWatermarkStrategy (assignTimestampsAndWatermarks; 见 §4.4)
 ```
 
 - 各分支都从同一个带水印的 `NormalizedEvent` 流派生（`process` 不消费流；分支各自 filter/process）。并行度 1 时算子链默认 forward，无额外网络开销。
-- `EventRuleFunction` 处理全部事件类型：`ORDER_FILLED` 触发 BIG_AMOUNT / NEGATIVE_CASH / ORDER_FILL_CHAIN_INVALID；`AUDIT.*` 触发 STREAM-001/002。其余事件忽略（不记 skip）。
+- `EventRuleFunction` 处理：`ORDER_FILLED` 触发 BIG_AMOUNT / NEGATIVE_CASH / ORDER_FILL_CHAIN_INVALID；`AUDIT.*` 触发 STREAM-001/002。`AUDIT.TRADE_BOOKED` 还要走独立分支 **`keyBy(entryId) → CommitVisibilityGateFunction → VOUCHER_BOOKING_MISMATCH`**（§4.7.1，提交可见门）；其余事件忽略（不记 skip）。
 - 窗口分支只处理对应事件：`AccountWindowFunction` 仅 `ORDER_FILLED`；`DuplicateFillWindowFunction` 仅 `ORDER_FILLED`；`MultiReversalWindowFunction` 仅 `AUDIT.REVERSE_ENTRY`；`HighRiskOpsWindowFunction` 仅高危 `AUDIT.*`。
 - 所有 `AlertHit` 用 `union()` 合并后进入一个 `AlertJdbcSink`（并行度 1）→ 同一 dedupeKey 的告警只有一个写者。`EvalSkip` 走各算子 `OutputTag` 汇到一个 `EvalSkipJdbcSink`。
 - `AlertJdbcSink` 使用单一 JDBC 连接（`HAKIRA_DB_URL`、`useSSL=false&serverTimezone=Asia/Shanghai`、driver `com.mysql.cj.jdbc.Driver`）；每个 hit 一个事务（§4.8）。
@@ -722,7 +723,7 @@ RiskWatermarkStrategy (assignTimestampsAndWatermarks; 见 §4.4)
 - 解析：复用 `EventEnvelopeNormalizer`（构造参数同 B0：`maxPayloadBytes`、`maxFutureSkewMs`）；返回 `NormalizationResult`（同 B0）。B1 只取规范化成功的事件；失败仅累计 `invalidCount`（B0 DLQ 已有记录，B1 不重复写）。
 - 提取 `data`：`objectMapper.readValue(ev.dataJson, Map.class)` → `Map<String,Object>`；若为空则空 map。
 - 必填校验（§3.1）由各规则函数完成；缺字段写 `EvalSkip(EVENT_FIELD_MISSING)`。
-- 事件类型分发：`ORDER_FILLED`、`eventType.startsWith("AUDIT.")`；其它忽略。
+- 事件类型分发：`ORDER_FILLED`、`eventType.startsWith("AUDIT.")`；其中 `AUDIT.TRADE_BOOKED` 经 `CommitVisibilityGateFunction` 后才评估 `VOUCHER_BOOKING_MISMATCH`（§4.7.1）；其它忽略。
 
 ### 4.4 水印生成器（乱序 30s + 空闲墙钟推进）
 
@@ -871,7 +872,9 @@ onTimer(ts): 遍历 pending 中 deadline <= ts 的 entry:
 3b. 若 decision == SUPPRESSED，在插入 occurrence 前把 observed_json.suppressed=true 写入（SUPPRESSED 包括「活跃告警 + 有效抑制」的情形）。
 4. INSERT INTO alert_occurrence (occurrence_id, alert_id=targetAlertId, ..., occurrence_key=hit.occurrenceKey, ..., published_at=hit.publishedAt, received_at=hit.receivedAt) VALUES (...)
    ON DUPLICATE KEY UPDATE occurrence_id=occurrence_id;
-   if affectedRows == 0: COMMIT; ledger.duplicateCount++; return;   // 重复 occurrence：不改任何状态（不要用裸 INSERT IGNORE，见 §4.8.1）
+   if affectedRows == 0: // 重复 occurrence：不改状态/不计数/不发 outbox
+       if (!hit.isReplay) UPDATE realtime_alert SET has_live_occurrence=1, updated_at=NOW(3) WHERE alert_id=targetAlertId; // LIVE 遇到已由 REPLAY 写入的 occurrence：仅提升可见性
+       COMMIT; ledger.duplicateCount++; return;   // 不要用裸 INSERT IGNORE，见 §4.8.1
 5. 按 decision 写：
    - ACCUMULATE_ACTIVE / ACCUMULATE_TERMINAL / SUPPRESSED:
        UPDATE realtime_alert SET occurrence_count=occurrence_count+1, last_seen_at=NOW(3),
@@ -1733,3 +1736,4 @@ bash scripts/doc-lint.sh
 | v1.0 | 2026-12-26 | 首版：PHASE3-03（B1）详细设计 — 实施范围/文件清单/不变量、7 张表 DDL 与 RBAC/规则种子、12 条规则详细定义（含可选增量摘要）、Flink 作业拓扑/水印/窗口/宽限/观测/AlertSink 事务/去重规划/账本、生命周期与处置服务（状态机/复核/覆盖/抑制/幂等/outbox/audit_log）、`/quant/realtime/**` API 契约与 view model、证据链装配、ops/compose/healthcheck/cutover、单测清单与 AC-01~22 验收命令/断言、实施顺序/回退/风险、决定与待确认 |
 | v1.1 | 2026-12-26 | 按 Lead / b0-reviewer 独立评审修订（5 blocking + 7 non-blocking）：**B1** DedupePlanner 抑制优先（活跃+抑制→SUPPRESSED），sink 记 occurrence/计数、`observed_json.suppressed=true`、不发任何 outbox（含 ALERT.UPDATED），补单测/AC-08；**B2** 窗口 `Agg` 增加 `seenEventIds`（§3.5/§4.5），重复 eventId 不累加不触发阈值（DUPLICATE_FILL_EVENT 同 eventId 只算 1），补单测/AC-05；**B3** `alert_disposition` 加自增 `seq` + `state_after_json`，每条 disposition 写有效 `to_status` 与快照，as-of 取最新 seq 快照（REOPEN 清空显式回放），observations 统一 `visible_at` 过滤（不用 detected_at），补 create→ack→close→reopen 与 detected<asOf<visible 测试/AC-14；**B4** LIVE 默认 `--startPolicy latest`（committedOffsets(LATEST)，fresh 不回填），历史回填只走有界 `risk-replay` 且 `origin=REPLAY` 默认视图排除（`includeReplay`），`--startPolicy earliest` 仅显式测试，AC-19；**B5** occurrence/告警/证据补 `publishedAt`+`receivedAt`（`first_published_at/first_received_at`；canonical 查询 select `published_at`），AC-20 四元组。非阻塞：BIG_AMOUNT.expected 统一 threshold/comparator；`legacy_superseded` 种子 0、cutover 置 1/回滚置 0（§8.5）；`VOUCHER_BOOKING_MISMATCH` 入 MUST（§3.3.3，共 12 条）；`occurrence_key` 为唯一幂等键、dedupeKey 仅分组；运行期幂等插入改 ON DUPLICATE KEY no-op / 仅捕获 1062（§4.8.1）；补「转人工业务流程」动作映射（§5.1） |
 | v1.2 | 2026-12-26 | 按 Lead v1.1 focused 复核（2 新 blocking + 5 小项）：**N1** 新增 §4.7.1 `CommitVisibilityGate`（`AUDIT.TRADE_BOOKED` 同事务内 publish 的提交可见性保护；VOUCHER_BOOKING_MISMATCH 移除 VOUCHER_NOT_FOUND reasonCode，seed 增 `visibilityGraceMs`/`visibilityRetryDelaysMs`，不可见不 Hit、耗尽 `EvalSkip LOOKUP_NOT_VISIBLE`；补 `CommitVisibilityGateTest` 与 AC-22）；**N2** `realtime_alert.has_live_occurrence` 作默认可见性（存在任何 LIVE occurrence 即显示；LIVE occurrence 置 1 永不复位；sink/API/`includeReplay`/`origin`/asOf 同步；混合场景单测与 AC-19 更新）；补 AC-21 `ORDER_FILL_CHAIN_INVALID` 端到端；删除 expected_json 的 `amountLt` 残留；补 seenEventIds 生命周期/小体量前提与每窗口 5000 上限；补 as-of 的 `FOR UPDATE` 串行前提与 `seq` 用 generated key/`LAST_INSERT_ID` 取回说明。 |
+| v1.3 | 2026-12-26 | 按评审 APPROVE 后 3 项非阻断澄清：拓扑/分发补 CommitVisibilityGate 分支；`origin` 旧表述改为 has_live_occurrence 口径；重复键 0 行分支在 LIVE 命中时仅置 has_live_occurrence=1（不增计数/不改状态/不发 outbox）。 |

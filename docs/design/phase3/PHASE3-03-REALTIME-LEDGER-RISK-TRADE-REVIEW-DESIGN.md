@@ -1,9 +1,9 @@
 # PHASE3-03 实时账簿风控与交易流水复核（B1）— 设计文档
 
 > **文档 ID：** DOC-PHASE3-03-DESIGN
-> **版本：** v1.2 · 2026-12-26
+> **版本：** v1.3 · 2026-12-26
 > **阶段：** PHASE3-03（三期 B1：实时账簿风控与交易流水复核）
-> **状态：** 📝 设计中（本轮只落盘设计；实现待 Lead/用户门禁）
+> **状态：** ✅ 设计评审通过（v1.3，3 项非阻断已修；实现待用户门禁）
 > **维护人：** hakira
 > **模块：** hakira-ledger-flink（新作业 `STREAM_RISK_REVIEW`）· hakira-ledger-quant（`/quant/realtime/**` 只读 + 处置写）· `file/phase41_realtime_alert*.sql` · `scripts/realtime-ops.sh` · docker-compose（quant 增加 Kafka 生产者环境变量）· 前端 FE-6 契约
 > **上游：** [三期 B 大数据与实时智能 — 设计](BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md) · [第三期量化研究分析与大数据平台 — 总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [第三期阶段步骤与排期 — 设计文档](THIRD-PHASE-STAGE-PLAN-DESIGN.md) · [PHASE3-02 数据与流批平台底座 — 设计](PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md)
@@ -644,7 +644,7 @@ B1 的交付是一条垂直链路：
 - `job_code=STREAM_RISK_REVIEW`，`job_version=phase3-03-v1.0.0`（示例），`logical_run_key` 如 §10.1；`attempt` 由 `(logical_run_key, attempt)` 唯一约束递增；`run_id` 形如 `SJR-…`。
 - 字段复用：`status`（PENDING/RUNNING/SUCCESS/FAILED/CANCELLED）、`flink_job_id`、`checkpoint_no/at`、`watermark_at`、`input_from_offsets`、`input_to_offsets`、`committed_offsets`、`input_count`、`output_count`（新 occurrence 数）、`duplicate_count`（重复 occurrence 忽略数）、`late_count`（B1 判定迟到的事件数）、`dlq_count`（评估跳过的事件数，含字段缺失/观测失败/非法信封）、`heartbeat_at`、`started_at/finished_at`、`error_code/error_msg`、`replay_of_run_id`、`triggered_by`、`metrics_json`。
 - `metrics_json`（B1 扩展）：`evaluatedCount`、`invalidCount`、`lateSkipCount`、`watermarkIdleAdvances`、`ruleHits`（按 ruleCode）、`alertsCreated`、`alertsReopened`、`alertsAccumulated`、`ruleCatalogVersion`、`startPolicy` 与 `freshStart`（是否无已提交位点首启）。
-- **LIVE 首启（v1.1）**：默认 `--startPolicy latest` → `committedOffsets(OffsetResetStrategy.LATEST)`；fresh group 从 latest() 起，**不回填 30 天历史**；`--startPolicy earliest` 仅显式测试/受控使用并留痕。历史回填只能走有界 `risk-replay --from/--to`（`is_replay=1`、`origin=REPLAY`，默认列表/摘要不含，`includeReplay=true` 才显示）。
+- **LIVE 首启（v1.1）**：默认 `--startPolicy latest` → `committedOffsets(OffsetResetStrategy.LATEST)`；fresh group 从 latest() 起，**不回填 30 天历史**；`--startPolicy earliest` 仅显式测试/受控使用并留痕。历史回填只能走有界 `risk-replay --from/--to`（`is_replay=1`、`origin=REPLAY`；**纯回填 has_live_occurrence=0 默认列表/摘要不含，includeReplay=true 才显示**；若该告警后续有 LIVE occurrence，则 has_live_occurrence=1 默认可见）。
 - 终态写者与 B0 同口径：**REPLAY** 前台 attached，main 在 `env.execute()` 返回/异常后写 SUCCESS/FAILED/CANCELLED 并 rethrow；**LIVE** `flink run -d`，main 只写 RUNNING，终态由 `realtime-ops.sh risk-reconcile-runs` 读 Flink REST 回写（FINISHED→SUCCESS、FAILED→FAILED、CANCELED→CANCELLED；REST 不可达且心跳 >120s → FAILED(`HEARTBEAT_TIMEOUT`)）；reconcile 只改 `status=RUNNING` 的行。
 - 心跳 ≤30s；`stale` 由读接口按 `RUNNING 且 heartbeat_at < now−120s` 计算（复用 B0 的 `GET /quant/bigdata/stream/jobs` 即可看到新 job_code —— 实现时确认该接口按 job_code 分组，B0 已按 `PARTITION BY job_code`）。
 - 不修改 B0 `stream_job_run` 表结构；如需新列走 metrics_json。
@@ -833,3 +833,4 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 | v1.0 | 2026-12-26 | 首版：PHASE3-03（B1）总体设计 — 目标/非目标、现状盘点、总体架构、规则体系（首版 12 条 + 可选增量 + 8 条批规则取舍）、时间/窗口/迟到/as-of、去重/抑制/生命周期/权限、证据链/统一视图/兼容与 cutover、7 张新表、API 概要、Flink 作业与账本、≤60s 口径、FE-6 契约、实施步骤、AC-01~22、风险与未决 |
 | v1.1 | 2026-12-26 | 按 Lead / b0-reviewer 独立评审修订（5 blocking + 7 non-blocking）：抑制优先且活跃告警抑制期亦不发 outbox（observed.suppressed=true）；窗口 Agg 按 seenEventIds 聚合幂等；as-of 用 `seq` + `state_after_json` 快照重建、observations 统一 `visible_at` 边界（`detected_at` 不作过滤）；LIVE fresh 从 latest() 起不回填（历史回填仅 `risk-replay`，`origin=REPLAY` 默认视图排除，`includeReplay`）；补 `publishedAt`/`receivedAt` 契约与 AC-20 四元组（AC-19 首启/回填）；`VOUCHER_BOOKING_MISMATCH` 拉入 MUST（12 条）；`legacy_superseded` 种子 0、cutover 置 1/回滚置 0；`occurrence_key` 统一为唯一幂等键；幂等插入仅吸收 duplicate-key；补人工业务流程动作映射；BIG_AMOUNT.expected 统一 threshold/comparator |
 | v1.2 | 2026-12-26 | 按 Lead v1.1 focused 复核（2 条新 blocking + 5 小项）：**N1** `AUDIT.TRADE_BOOKED` 在记账事务提交前发布 → 新增 `CommitVisibilityGate`（processing grace 3000ms + 重试 `[2000,5000,10000]` 确认 `journal_entry` 已提交可见后才评估；不可见不 Hit，耗尽 `alert_eval_skip(LOOKUP_NOT_VISIBLE)`；VOUCHER_BOOKING_MISMATCH 移除 VOUCHER_NOT_FOUND Hit）；**N2** 默认可见性改按 `realtime_alert.has_live_occurrence`（存在任何 LIVE occurrence；REPLAY 建出的告警被 LIVE 命中后置 1，origin 仍 REPLAY）；`includeReplay`/`origin`/asOf（EXISTS live occurrence `visible_at ≤ asOf`）同步；补 AC-21 ORDER_FILL_CHAIN_INVALID、AC-22 VOUCHER_BOOKING_MISMATCH 端到端；删 amountLt 残留；补 seenEventIds 生命周期/小体量前提与 5000 上限；补 as-of 的 FOR UPDATE 串行前提与 seq 取回说明 |
+| v1.3 | 2026-12-26 | 按评审 APPROVE 后 3 项非阻断澄清：拓扑/分发补 CommitVisibilityGate 分支；`origin` 旧表述改为 has_live_occurrence 口径；重复键 0 行分支在 LIVE 命中时仅置 has_live_occurrence=1（不增计数/不改状态/不发 outbox）。 |
