@@ -47,4 +47,7 @@ public class OrderCreateRequest {
 
     @Schema(description = "信号日 T yyyy-MM-dd（executionPolicy=NEXT_OPEN 时必填，须为交易日；后端按 market_calendar 计算下一交易日作为执行日）", example = "2026-12-25")
     private String signalDate;
+
+    @Schema(description = "PHASE3-06 A2 显式关联的量化决策 ID（可选；仅创建时写入，之后不可改；须 CONFIRMED）", example = "QD-...")
+    private String decisionId;
 }

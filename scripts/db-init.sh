@@ -92,6 +92,8 @@ run_sql phase39_trade_execution_convention.sql
 run_sql phase40_data_stream_platform.sql
 run_sql phase41_realtime_alert.sql
 run_sql phase42_market_watch_announcement.sql
+run_sql phase43_decision_closure.sql
+run_sql phase43_daily_audit_quality_reconcile.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "

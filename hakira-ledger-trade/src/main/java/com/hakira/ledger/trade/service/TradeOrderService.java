@@ -11,6 +11,7 @@ import com.hakira.ledger.trade.dto.portfolio.RiskCheckRequest;
 import com.hakira.ledger.trade.dto.portfolio.RiskCheckResponse;
 import com.hakira.ledger.trade.dto.portfolio.Violation;
 import com.hakira.ledger.trade.mapper.PortfolioMapper;
+import com.hakira.ledger.trade.mapper.DecisionLinkMapper;
 import com.hakira.ledger.trade.mapper.TradeMapper;
 import com.hakira.ledger.trade.mapper.TradeOrderMapper;
 import lombok.RequiredArgsConstructor;
@@ -52,9 +53,16 @@ public class TradeOrderService {
     private final PortfolioRiskService portfolioRiskService;
     private final TradeOpsService tradeOpsService;
     private final PortfolioMapper portfolioMapper;
+    private final DecisionLinkMapper decisionLinkMapper;
 
     public PageResult<Map<String, Object>> list(String accountId, String status, String code, String side,
                                                 String source, String fromDate, String toDate,
+                                                int page, int size) {
+        return list(accountId, status, code, side, source, null, fromDate, toDate, page, size);
+    }
+
+    public PageResult<Map<String, Object>> list(String accountId, String status, String code, String side,
+                                                String source, String decisionId, String fromDate, String toDate,
                                                 int page, int size) {
         int p = Math.max(page, 1);
         int s = Math.min(Math.max(size, 1), 200);
@@ -63,11 +71,12 @@ public class TradeOrderService {
         String cd = trim(code);
         String sd = upperOrNull(side);
         String src = upperOrNull(source);
+        String did = trim(decisionId);
         String from = trim(fromDate);
         String to = trim(toDate);
-        long total = orderMapper.countOrders(acc, st, cd, sd, src, from, to);
+        long total = orderMapper.countOrders(acc, st, cd, sd, src, did, from, to);
         List<Map<String, Object>> items = total == 0 ? List.of()
-                : orderMapper.pageOrders(acc, st, cd, sd, src, from, to, (p - 1) * s, s);
+                : orderMapper.pageOrders(acc, st, cd, sd, src, did, from, to, (p - 1) * s, s);
         return PageResult.of(items, total, p, s);
     }
 
@@ -101,6 +110,10 @@ public class TradeOrderService {
         }
         if (req.getQty() == null || req.getQty() <= 0) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "数量必须为正");
+        }
+        String decisionId = trim(req.getDecisionId());
+        if (decisionId != null && decisionId.length() > 40) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "decisionId 不能超过 40 字");
         }
         int lot = number(inst.get("lotSize"), 100);
         if (req.getQty() % lot != 0) {
@@ -184,6 +197,10 @@ public class TradeOrderService {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "非交易日（或不在交易日历内）: " + tradeDate);
             }
         }
+        if (decisionId != null) {
+            if (!nextOpen) throw new BizException(BizErrorCode.BIZ_ERROR, "关联决策的委托必须使用 executionPolicy=NEXT_OPEN");
+            validateDecisionLink(decisionId, accountId, code, side, req.getQty(), executionPolicy, signalDate, null);
+        }
         if (portfolioId != null) {
             RiskCheckRequest checkReq = new RiskCheckRequest();
             checkReq.setCode(code);
@@ -198,14 +215,26 @@ public class TradeOrderService {
         String strategy = trim(req.getStrategy());
         String source = strategy == null ? "MANUAL" : "STRATEGY";
         String orderId = "ORD-" + IdGeneratorUtil.getId();
-        orderMapper.insertNewOrder(orderId, accountId, code, side, orderType, price, req.getQty(), tradeDate, source,
-                strategy, tif, portfolioId, operator == null ? "system" : operator, executionPolicy, signalDate);
-        log.info("委托已创建: orderId={}, {} {} {} {} {} policy={} signalDate={}",
-                orderId, side, code, req.getQty(), orderType, tradeDate, executionPolicy, signalDate);
-        tradeOpsService.log(operator == null ? "system" : operator, "ORDER_CREATED", "TRADE_ORDER", orderId,
-                side + " " + code + " qty=" + req.getQty() + " type=" + orderType + " price=" + price
-                        + " tif=" + tif + " strategy=" + strategy + " portfolio=" + portfolioId
-                        + " executionPolicy=" + executionPolicy + " signalDate=" + signalDate);
+        String op = operator == null ? "system" : operator;
+        if (decisionId == null) {
+            orderMapper.insertNewOrder(orderId, accountId, code, side, orderType, price, req.getQty(), tradeDate, source,
+                    strategy, tif, portfolioId, op, executionPolicy, signalDate);
+        } else {
+            orderMapper.insertNewOrderWithDecision(orderId, accountId, code, side, orderType, price, req.getQty(), tradeDate, source,
+                    strategy, tif, portfolioId, op, executionPolicy, signalDate, decisionId);
+        }
+        log.info("委托已创建: orderId={}, {} {} {} {} {} policy={} signalDate={} decisionId={}",
+                orderId, side, code, req.getQty(), orderType, tradeDate, executionPolicy, signalDate, decisionId);
+        String opsDetail = side + " " + code + " qty=" + req.getQty() + " type=" + orderType + " price=" + price
+                + " tif=" + tif + " strategy=" + strategy + " portfolio=" + portfolioId
+                + " executionPolicy=" + executionPolicy + " signalDate=" + signalDate
+                + (decisionId == null ? "" : " decisionId=" + decisionId);
+        tradeOpsService.log(op, "ORDER_CREATED", "TRADE_ORDER", orderId, opsDetail);
+        if (decisionId != null) {
+            tradeMapper.insertAudit("DECISION_ORDER_BOUND", op, "TRADE_ORDER", orderId,
+                    "decisionId=" + decisionId + " accountId=" + accountId + " code=" + code + " side=" + side
+                            + " qty=" + req.getQty() + " signalDate=" + signalDate);
+        }
         return detail(orderId);
     }
 
@@ -253,6 +282,9 @@ public class TradeOrderService {
         if (!"NEW".equals(status) && !"PARTIALLY_FILLED".equals(status)) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "仅 NEW/PARTIALLY_FILLED 委托可改单，当前状态: " + status);
         }
+        if (req != null && trim(req.getDecisionId()) != null) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "decisionId 只能在创建委托时设置，不能改绑");
+        }
         boolean changePrice = req != null && req.getPrice() != null;
         boolean changeQty = req != null && req.getQty() != null;
         if (!changePrice && !changeQty) {
@@ -283,6 +315,12 @@ public class TradeOrderService {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "数量必须是 " + lot + " 的整数倍");
             }
             newQty = req.getQty();
+        }
+        String linkedDecisionId = trim(str(row.get("decisionId")));
+        if (changeQty && linkedDecisionId != null) {
+            LocalDate linkedSignal = asDate(row.get("signalDate"));
+            validateDecisionLink(linkedDecisionId, trim(str(row.get("accountId"))), code, side, newQty,
+                    str(row.get("executionPolicy")), linkedSignal, orderId);
         }
         String portfolioId = row.get("portfolioId") == null ? null : trim(String.valueOf(row.get("portfolioId")));
         if (portfolioId != null) {
@@ -576,6 +614,81 @@ public class TradeOrderService {
         }
         return sb.toString();
     }
+
+    /** PHASE3-06 A2：decisionId 显式绑定校验（决策行 FOR UPDATE 串行；create/amend 共用；占用 CASE）。 */
+    private void validateDecisionLink(String decisionId, String accountId, String code, String side, int newQty,
+                                      String executionPolicy, LocalDate signalDate, String excludeOrderId) {
+        Map<String, Object> d = decisionLinkMapper.selectDecisionForUpdate(decisionId);
+        if (d == null) throw new BizException(BizErrorCode.BIZ_ERROR, "量化决策不存在: " + decisionId);
+        if (!"CONFIRMED".equals(String.valueOf(d.get("status")))) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "决策不是 CONFIRMED（当前 " + d.get("status") + "），不能关联委托");
+        }
+        String source = d.get("source") == null ? null : String.valueOf(d.get("source"));
+        if (!"RULE".equals(source) && !"MANUAL".equals(source)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "决策 source 非法，不能关联委托");
+        }
+        if (!String.valueOf(d.get("accountId")).equals(accountId)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "账户与决策不一致（决策 " + d.get("accountId") + "，委托 " + accountId + "）");
+        }
+        if (!"NEXT_OPEN".equals(executionPolicy)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "关联决策的委托必须使用 executionPolicy=NEXT_OPEN");
+        }
+        LocalDate decisionDate = asDate(d.get("decisionDate"));
+        if ("BUY".equals(side)) {
+            if (signalDate == null || !signalDate.equals(decisionDate)) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "BUY 委托的 signalDate 必须等于决策日 " + decisionDate);
+            }
+        } else if ("SELL".equals(side)) {
+            if (signalDate == null || signalDate.isBefore(decisionDate)) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "SELL 委托的 signalDate 不能早于决策日 " + decisionDate);
+            }
+        }
+        Map<String, Object> item = decisionLinkMapper.selectItem(decisionId, code);
+        if (item == null) throw new BizException(BizErrorCode.BIZ_ERROR, "标的不属于该决策: " + code);
+        List<Map<String, Object>> linked = decisionLinkMapper.lockLinkedOrders(decisionId);
+        long used = 0;
+        for (Map<String, Object> o : linked) {
+            if (excludeOrderId != null && excludeOrderId.equals(String.valueOf(o.get("orderId")))) continue;
+            if (code.equals(String.valueOf(o.get("code"))) && side.equals(String.valueOf(o.get("side")))) {
+                used += occupiedQty(o);
+            }
+        }
+        if ("BUY".equals(side)) {
+            long planned = item.get("plannedQty") == null ? 0 : ((Number) item.get("plannedQty")).longValue();
+            if (used + newQty > planned) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "超出决策计划数量：已用 " + used + "，本次 " + newQty + "，计划 " + planned);
+            }
+        } else if ("SELL".equals(side)) {
+            long bought = 0;
+            for (Map<String, Object> fr : decisionLinkMapper.lockLinkedBuyFillRows(decisionId, code)) {
+                bought += fr.get("qty") == null ? 0 : ((Number) fr.get("qty")).longValue();
+            }
+            if (used + newQty > bought) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "SELL 数量超过该决策已买入成交数量：可卖 " + (bought - used) + "，本次 " + newQty);
+            }
+        }
+    }
+
+    /** PHASE3-06 A2 占用数量：active 计 qty；CANCELLED/REJECTED/EXPIRED 只计 filled_qty（未成交部分释放）。 */
+    private long occupiedQty(Map<String, Object> o) {
+        long qty = o.get("qty") == null ? 0 : ((Number) o.get("qty")).longValue();
+        long filled = o.get("filledQty") == null ? 0 : ((Number) o.get("filledQty")).longValue();
+        if (filled > qty) throw new BizException(BizErrorCode.BIZ_ERROR, "关联委托数据不一致：filled_qty > qty: " + o.get("orderId"));
+        String st = String.valueOf(o.get("status"));
+        if ("NEW".equals(st) || "PARTIALLY_FILLED".equals(st) || "FILLED".equals(st)) return qty;
+        if ("CANCELLED".equals(st) || "REJECTED".equals(st) || "EXPIRED".equals(st)) return Math.max(filled, 0L);
+        return qty;
+    }
+
+    private LocalDate asDate(Object v) {
+        if (v == null) return null;
+        if (v instanceof LocalDate) return (LocalDate) v;
+        String s = String.valueOf(v);
+        if (s.length() < 10) return null;
+        try { return LocalDate.parse(s.substring(0, 10)); } catch (Exception e) { return null; }
+    }
+
+    private String str(Object o) { return o == null ? null : String.valueOf(o); }
 
     private String truncate(String s) {
         return s != null && s.length() > 120 ? s.substring(0, 120) : s;

@@ -22,11 +22,11 @@ mvn -q -Dmaven.repo.local=.m2repo -pl hakira-common test
 mvn -q -Dmaven.repo.local=.m2repo -DskipTests clean package
 # PHASE3-02 B0 + PHASE3-03 B1：纳入 flink/spark/quant 单测
 # （normalizer/watermark/ledger/sink/checksum/quality/BigDataQuery + B1 risk + B2 market 规则/桶/阈值/公告/序列化/ops）
-python3 -m py_compile scripts/realtime_ops.py scripts/market_ops.py scripts/docker-healthcheck.py
+python3 -m py_compile scripts/realtime_ops.py scripts/market_ops.py scripts/b3_ops.py scripts/docker-healthcheck.py
 if [ -x data-collector/.venv/bin/python ]; then
   (cd data-collector && PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -q)
 fi
-mvn -q -Dmaven.repo.local=.m2repo -pl hakira-ledger-flink,hakira-ledger-spark,hakira-ledger-quant test
+mvn -q -Dmaven.repo.local=.m2repo -pl hakira-ledger-flink,hakira-ledger-spark,hakira-ledger-quant,hakira-ledger-trade test
 echo "BUILD/TEST OK"
 
 echo "== 2/4 文档校验 =="

@@ -24,7 +24,7 @@ public interface TradeOrderMapper {
             "o.strategy AS strategy, o.tif AS tif, o.portfolio_id AS portfolioId, " +
             "o.created_by AS createdBy, o.create_time AS createTime, o.updated_at AS updatedAt, " +
             "o.filled_amount AS filledAmount, o.avg_fill_price AS avgFillPrice, (o.qty - o.filled_qty) AS remainingQty, " +
-            "o.execution_policy AS executionPolicy, o.signal_date AS signalDate ";
+            "o.execution_policy AS executionPolicy, o.signal_date AS signalDate, o.decision_id AS decisionId ";
 
     @Select("SELECT " + ORDER_COLUMNS + "FROM trade_order o " +
             "LEFT JOIN market_instrument mi ON mi.code = o.code " +
@@ -43,6 +43,7 @@ public interface TradeOrderMapper {
             "<if test=\"code != null and code != ''\">AND o.code = #{code}</if>" +
             "<if test=\"side != null and side != ''\">AND o.side = #{side}</if>" +
             "<if test=\"source != null and source != ''\">AND o.source = #{source}</if>" +
+            "<if test=\"decisionId != null and decisionId != ''\">AND o.decision_id = #{decisionId}</if>" +
             "<if test=\"fromDate != null and fromDate != ''\">AND o.trade_date &gt;= #{fromDate}</if>" +
             "<if test=\"toDate != null and toDate != ''\">AND o.trade_date &lt;= #{toDate}</if>" +
             "</where>" +
@@ -53,6 +54,7 @@ public interface TradeOrderMapper {
                                         @Param("code") String code,
                                         @Param("side") String side,
                                         @Param("source") String source,
+                                        @Param("decisionId") String decisionId,
                                         @Param("fromDate") String fromDate,
                                         @Param("toDate") String toDate,
                                         @Param("offset") int offset,
@@ -67,6 +69,7 @@ public interface TradeOrderMapper {
             "<if test=\"code != null and code != ''\">AND o.code = #{code}</if>" +
             "<if test=\"side != null and side != ''\">AND o.side = #{side}</if>" +
             "<if test=\"source != null and source != ''\">AND o.source = #{source}</if>" +
+            "<if test=\"decisionId != null and decisionId != ''\">AND o.decision_id = #{decisionId}</if>" +
             "<if test=\"fromDate != null and fromDate != ''\">AND o.trade_date &gt;= #{fromDate}</if>" +
             "<if test=\"toDate != null and toDate != ''\">AND o.trade_date &lt;= #{toDate}</if>" +
             "</where>" +
@@ -76,6 +79,7 @@ public interface TradeOrderMapper {
                      @Param("code") String code,
                      @Param("side") String side,
                      @Param("source") String source,
+                     @Param("decisionId") String decisionId,
                      @Param("fromDate") String fromDate,
                      @Param("toDate") String toDate);
 
@@ -92,6 +96,21 @@ public interface TradeOrderMapper {
                        @Param("createdBy") String createdBy,
                        @Param("executionPolicy") String executionPolicy,
                        @Param("signalDate") LocalDate signalDate);
+
+    @Insert("INSERT INTO trade_order(order_id, account_id, code, side, order_type, price, qty, filled_qty, status, " +
+            "trade_date, source, strategy, tif, portfolio_id, created_by, execution_policy, signal_date, decision_id) " +
+            "VALUES(#{orderId}, #{accountId}, #{code}, #{side}, #{orderType}, #{price}, #{qty}, 0, 'NEW', " +
+            "#{tradeDate}, #{source}, #{strategy}, #{tif}, #{portfolioId}, #{createdBy}, #{executionPolicy}, #{signalDate}, #{decisionId})")
+    int insertNewOrderWithDecision(@Param("orderId") String orderId, @Param("accountId") String accountId,
+                       @Param("code") String code, @Param("side") String side,
+                       @Param("orderType") String orderType, @Param("price") BigDecimal price,
+                       @Param("qty") int qty, @Param("tradeDate") LocalDate tradeDate,
+                       @Param("source") String source, @Param("strategy") String strategy,
+                       @Param("tif") String tif, @Param("portfolioId") String portfolioId,
+                       @Param("createdBy") String createdBy,
+                       @Param("executionPolicy") String executionPolicy,
+                       @Param("signalDate") LocalDate signalDate,
+                       @Param("decisionId") String decisionId);
 
     @Update("UPDATE trade_order SET filled_qty = #{filledQty}, status = #{status}, reject_reason = #{rejectReason} " +
             "WHERE order_id = #{orderId}")

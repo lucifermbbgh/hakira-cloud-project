@@ -4,9 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hakira.common.exception.BizErrorCode;
 import com.hakira.common.exception.BizException;
 import com.hakira.common.util.IdGeneratorUtil;
+import com.hakira.ledger.quant.alert.support.AlertTime;
+import com.hakira.ledger.quant.decision.*;
+import com.hakira.ledger.quant.dto.DecisionMemoRequest;
+import com.hakira.ledger.quant.dto.DecisionReviewAuditRequest;
 import com.hakira.ledger.quant.dto.QuantDecisionCreateRequest;
+import com.hakira.ledger.quant.dto.QuantDecisionManualCreateRequest;
 import com.hakira.ledger.quant.dto.QuantDecisionReviewRequest;
+import com.hakira.ledger.quant.dto.DecisionCancelRequest;
 import com.hakira.ledger.quant.mapper.QuantDecisionMapper;
+import com.hakira.ledger.quant.mapper.QuantMetricMapper;
 import com.hakira.ledger.quant.mapper.QuantRuleMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,32 +22,41 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** PHASE2-19 量化决策卡：从 rule run 生成 → 确认 → T+1 预览 → review（按 trade_order.strategy=decisionId 关联）→ 累计统计。 */
+/** PHASE3-06 A2 量化决策闭环：RULE/MANUAL 创建、说明书、确认/取消、precheck、review、审核、360、attention。 */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class QuantDecisionService {
 
-    private static final Set<String> EXIT_REASONS = Set.of("TAKE_PROFIT_NET", "STOP_LOSS", "TIME_EXIT", "MANUAL");
-    private static final Set<String> FOLLOW_UPS = Set.of("BULLISH", "HOLD", "BEARISH", "NO_ACTION");
-
     private final QuantDecisionMapper decisionMapper;
     private final QuantRuleMapper ruleMapper;
     private final QuantMetricService metricService;
+    private final QuantMetricMapper metricMapper;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
+    private final DecisionSnapshotBuilder snapshotBuilder;
+    private final DecisionMemoService memoService;
+    private final DecisionPrecheckService precheckService;
+    private final DecisionReviewService reviewService;
+    private final DecisionReviewAuditService reviewAuditService;
+    private final Decision360Service decision360Service;
+    private final DecisionAttentionService decisionAttentionService;
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> create(QuantDecisionCreateRequest req, String operator) {
         if (req == null || req.getRunId() == null || req.getRunId().isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "runId 不能为空");
+        String op = DecisionSupport.requireOperator(operator);
         Map<String, Object> run = ruleMapper.selectRun(req.getRunId().trim());
         if (run == null) throw new BizException(BizErrorCode.BIZ_ERROR, "策略运行不存在: " + req.getRunId());
         String accountId = req.getAccountId() == null ? "" : req.getAccountId().trim();
@@ -49,6 +65,15 @@ public class QuantDecisionService {
         if (budget == null || budget.signum() <= 0) throw new BizException(BizErrorCode.BIZ_ERROR, "totalBudget 必须 > 0");
         int maxItems = req.getMaxItems() == null ? 10 : req.getMaxItems();
         if (maxItems < 1 || maxItems > 100) throw new BizException(BizErrorCode.BIZ_ERROR, "maxItems 需在 1-100");
+        if (req.getExperimentId() != null && req.getExperimentId().trim().length() > 40) throw new BizException(BizErrorCode.BIZ_ERROR, "experimentId 不能超过 40 字");
+        if (req.getNote() != null && req.getNote().length() > 1000) throw new BizException(BizErrorCode.BIZ_ERROR, "note 不能超过 1000 字");
+        LocalDate decisionDate = dateOf(run.get("tradeDate"));
+        Integer calOpen = decisionMapper.selectCalendarIsOpen(decisionDate);
+        if (calOpen == null || calOpen != 1) throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 不是交易日: " + decisionDate);
+        boolean bf = Boolean.TRUE.equals(req.getBackfill());
+        String bfr = trim(req.getBackfillReason());
+        if (bf) { if (bfr == null) throw new BizException(BizErrorCode.BIZ_ERROR, "历史 run 需 backfill=true 并填写 backfillReason"); if (bfr.length() > 500) throw new BizException(BizErrorCode.BIZ_ERROR, "backfillReason 不能超过 500 字"); }
+        else if (!decisionDate.equals(LocalDate.now(clock))) throw new BizException(BizErrorCode.BIZ_ERROR, "非回溯的 RULE 决策要求 run.tradeDate 为今天: " + LocalDate.now(clock));
 
         List<Map<String, Object>> allResults = ruleMapper.listResults(String.valueOf(run.get("runId")));
         List<Map<String, Object>> picked = new ArrayList<>();
@@ -57,28 +82,24 @@ public class QuantDecisionService {
             if (picked.size() >= maxItems) break;
         }
         if (picked.isEmpty()) throw new BizException(BizErrorCode.BIZ_ERROR, "该 run 没有 triggered=1 的结果，无法生成决策");
-
-        LocalDate decisionDate = dateOf(run.get("tradeDate"));
-        List<String> codes = new ArrayList<>();
-        for (Map<String, Object> r : picked) codes.add(String.valueOf(r.get("code")));
+        List<String> codes = new ArrayList<>(); for (Map<String, Object> r : picked) codes.add(String.valueOf(r.get("code")));
         Map<String, BigDecimal> closeByCode = new LinkedHashMap<>();
-        for (Map<String, Object> r : decisionMapper.selectCloses(decisionDate, codes)) {
-            closeByCode.put(String.valueOf(r.get("code")), dec(r.get("close")));
-        }
+        for (Map<String, Object> r : decisionMapper.selectCloses(decisionDate, codes)) closeByCode.put(String.valueOf(r.get("code")), dec(r.get("close")));
         String decisionId = "QD-" + IdGeneratorUtil.getId();
         BigDecimal perWeight = new BigDecimal("0.95").divide(BigDecimal.valueOf(picked.size()), 4, RoundingMode.HALF_UP);
-        // 设计：target_weight = min(1/N, 0.10)（单票最多 10%，N 少时多留现金）
         if (perWeight.compareTo(new BigDecimal("0.10")) > 0) perWeight = new BigDecimal("0.10");
         Map<String, Object> d = new LinkedHashMap<>();
-        d.put("decisionId", decisionId); d.put("accountId", accountId); d.put("decisionDate", decisionDate);
-        d.put("dataCutoff", LocalDateTime.of(decisionDate, LocalTime.of(15, 0)));
+        d.put("decisionId", decisionId); d.put("accountId", accountId); d.put("source", "RULE");
+        d.put("decisionDate", decisionDate); d.put("dataCutoff", LocalDateTime.of(decisionDate, LocalTime.of(15, 0)));
         d.put("ruleId", run.get("ruleId")); d.put("ruleVersion", run.get("ruleVersion")); d.put("runId", run.get("runId"));
+        d.put("experimentId", trim(req.getExperimentId()));
         d.put("totalBudget", budget.setScale(2, RoundingMode.HALF_UP)); d.put("maxItems", maxItems);
         d.put("exitPolicyJson", json(req.getExitPolicy() == null ? defaultExitPolicy() : req.getExitPolicy()));
-        d.put("status", "DRAFT"); d.put("note", req.getNote());
-        d.put("createdBy", operator == null ? "system" : operator);
+        d.put("status", "DRAFT"); d.put("note", req.getNote()); d.put("createdBy", op);
+        d.put("backfill", bf ? 1 : 0); d.put("backfillReason", bf ? bfr : null);
         decisionMapper.insertDecision(d);
 
+        List<Map<String, Object>> items = new ArrayList<>();
         for (Map<String, Object> r : picked) {
             String code = String.valueOf(r.get("code"));
             BigDecimal ref = closeByCode.get(code);
@@ -91,50 +112,245 @@ public class QuantDecisionService {
             it.put("rankNo", r.get("rankNo")); it.put("score", r.get("score")); it.put("triggered", 1);
             it.put("targetWeight", perWeight); it.put("plannedQty", qty); it.put("referencePrice", ref);
             it.put("estimatedAmount", ref.multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP));
-            decisionMapper.insertItem(it);
+            decisionMapper.insertItem(it); items.add(it);
         }
-        log.info("量化决策卡已创建: {} run={} account={} items={} budget={}", decisionId, req.getRunId(), accountId, picked.size(), budget);
+
+        String ruleId = str(run.get("ruleId"));
+        Map<String, Object> rule = ruleId == null ? null : ruleMapper.selectRule(ruleId);
+        List<Map<String, Object>> ruleItems = ruleId == null ? new ArrayList<>() : ruleMapper.listItems(ruleId);
+        Map<String, Object> snap = snapshotBuilder.buildRule(decisionId, d, items, run, allResults, rule, ruleItems, metricMapper.listMetrics(), op, bf ? "BACKFILL" : "CREATE");
+        decisionMapper.insertSnapshot(snap);
+        auditCreated(decisionId, "RULE", accountId, decisionDate, budget, items.size(), ruleId, run.get("runId"), bf, snap.get("snapshotHash"), op);
+        log.info("量化决策卡已创建: {} source=RULE run={} account={} items={}", decisionId, req.getRunId(), accountId, picked.size());
         return detail(decisionId);
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> manualCreate(QuantDecisionManualCreateRequest req, String operator) {
+        String op = DecisionSupport.requireOperator(operator);
+        if (req == null) throw new BizException(BizErrorCode.BIZ_ERROR, "请求不能为空");
+        String accountId = trim(req.getAccountId());
+        if (accountId == null || decisionMapper.countAccount(accountId) == 0) throw new BizException(BizErrorCode.BIZ_ERROR, "账户不存在: " + req.getAccountId());
+        if (req.getDecisionDate() == null) throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 必填");
+        LocalDate decisionDate;
+        try { decisionDate = LocalDate.parse(req.getDecisionDate().trim()); } catch (Exception e) { throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 格式应为 yyyy-MM-dd"); }
+        Integer calOpen = decisionMapper.selectCalendarIsOpen(decisionDate);
+        if (calOpen == null || calOpen != 1) throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 不是交易日: " + decisionDate);
+        boolean bf = Boolean.TRUE.equals(req.getBackfill());
+        String bfr = trim(req.getBackfillReason());
+        if (bf) { if (bfr == null) throw new BizException(BizErrorCode.BIZ_ERROR, "历史日期需 backfill=true 并填写 backfillReason"); if (bfr.length() > 500) throw new BizException(BizErrorCode.BIZ_ERROR, "backfillReason 不能超过 500 字"); }
+        else if (!decisionDate.equals(LocalDate.now(clock))) throw new BizException(BizErrorCode.BIZ_ERROR, "非回溯的手工决策 decisionDate 必须为今天: " + LocalDate.now(clock));
+        LocalDateTime cutoff = req.getDataCutoff() == null || req.getDataCutoff().isBlank() ? decisionDate.atTime(15, 0) : AlertTime.parse(req.getDataCutoff());
+        if (cutoff.isBefore(decisionDate.atTime(15, 0))) throw new BizException(BizErrorCode.BIZ_ERROR, "数据截止不得早于决策日 15:00");
+        if (cutoff.isAfter(LocalDateTime.now(clock))) throw new BizException(BizErrorCode.BIZ_ERROR, "数据截止不得晚于当前时间");
+        BigDecimal budget = req.getTotalBudget(); if (budget == null || budget.signum() <= 0) throw new BizException(BizErrorCode.BIZ_ERROR, "totalBudget 必须 > 0");
+        if (req.getExperimentId() != null && req.getExperimentId().trim().length() > 40) throw new BizException(BizErrorCode.BIZ_ERROR, "experimentId 不能超过 40 字");
+        if (req.getNote() != null && req.getNote().length() > 1000) throw new BizException(BizErrorCode.BIZ_ERROR, "note 不能超过 1000 字");
+        if (req.getItems() == null || req.getItems().isEmpty() || req.getItems().size() > 100) throw new BizException(BizErrorCode.BIZ_ERROR, "items 需 1..100 个标的");
+        LinkedHashSet<String> codes = new LinkedHashSet<>();
+        for (QuantDecisionManualCreateRequest.Item it : req.getItems()) {
+            String code = it == null ? null : trim(it.getCode());
+            if (code == null) throw new BizException(BizErrorCode.BIZ_ERROR, "items.code 不能为空");
+            if (!codes.add(code)) throw new BizException(BizErrorCode.BIZ_ERROR, "items.code 重复: " + code);
+        }
+        Map<String, BigDecimal> closeByCode = new LinkedHashMap<>();
+        for (Map<String, Object> r : decisionMapper.selectCloses(decisionDate, new ArrayList<>(codes))) closeByCode.put(String.valueOf(r.get("code")), dec(r.get("close")));
+        List<Map<String, Object>> items = new ArrayList<>(); BigDecimal sumAmount = BigDecimal.ZERO;
+        int rank = 1;
+        for (QuantDecisionManualCreateRequest.Item item : req.getItems()) {
+            String code = item.getCode().trim();
+            Map<String, Object> inst = decisionMapper.selectInstrument(code);
+            if (inst == null) throw new BizException(BizErrorCode.BIZ_ERROR, "标的不存在: " + code);
+            BigDecimal ref = closeByCode.get(code);
+            if (ref == null) throw new BizException(BizErrorCode.BIZ_ERROR, "决策日无收盘价: " + code + " @" + decisionDate);
+            int lot = inst.get("lotSize") == null ? 100 : ((Number) inst.get("lotSize")).intValue();
+            boolean hasQty = item.getPlannedQty() != null, hasWeight = item.getTargetWeight() != null;
+            if (hasQty == hasWeight) throw new BizException(BizErrorCode.BIZ_ERROR, "plannedQty 与 targetWeight 只能二选一: " + code);
+            int qty; BigDecimal tw;
+            if (hasQty) {
+                qty = item.getPlannedQty();
+                if (qty <= 0 || qty % lot != 0) throw new BizException(BizErrorCode.BIZ_ERROR, "plannedQty 必须是 " + lot + " 的整数倍且 >0: " + code);
+                tw = BigDecimal.valueOf(qty).multiply(ref).divide(budget, 4, RoundingMode.HALF_UP);
+            } else {
+                tw = item.getTargetWeight().setScale(4, RoundingMode.HALF_UP);
+                if (tw.signum() <= 0 || tw.compareTo(BigDecimal.ONE) > 0) throw new BizException(BizErrorCode.BIZ_ERROR, "targetWeight 必须 >0 且 ≤1: " + code);
+                BigDecimal targetAmount = budget.multiply(tw).setScale(2, RoundingMode.HALF_UP);
+                qty = targetAmount.divide(ref.multiply(BigDecimal.valueOf(lot)), 0, RoundingMode.DOWN).intValue() * lot;
+                if (qty == 0) throw new BizException(BizErrorCode.BIZ_ERROR, "预算不足 1 手: " + code);
+            }
+            BigDecimal estimated = ref.multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP);
+            sumAmount = sumAmount.add(estimated);
+            Map<String, Object> it = new LinkedHashMap<>();
+            it.put("decisionId", null); it.put("code", code); it.put("name", inst.get("name"));
+            it.put("rankNo", rank++); it.put("score", null); it.put("triggered", 1);
+            it.put("targetWeight", tw); it.put("plannedQty", qty); it.put("referencePrice", ref); it.put("estimatedAmount", estimated);
+            items.add(it);
+        }
+        if (sumAmount.compareTo(budget) > 0) throw new BizException(BizErrorCode.BIZ_ERROR, "计划金额合计 " + sumAmount + " 超过 totalBudget " + budget);
+        List<Map<String, Object>> sourceRefs = validateSourceRefs(req.getSourceRefs(), decisionDate, cutoff);
+
+        String decisionId = "QD-" + IdGeneratorUtil.getId();
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("decisionId", decisionId); d.put("accountId", accountId); d.put("source", "MANUAL");
+        d.put("decisionDate", decisionDate); d.put("dataCutoff", cutoff);
+        d.put("ruleId", null); d.put("ruleVersion", null); d.put("runId", null);
+        d.put("experimentId", trim(req.getExperimentId()));
+        d.put("totalBudget", budget.setScale(2, RoundingMode.HALF_UP)); d.put("maxItems", null);
+        d.put("exitPolicyJson", json(req.getExitPolicy() == null ? defaultExitPolicy() : req.getExitPolicy()));
+        d.put("status", "DRAFT"); d.put("note", req.getNote()); d.put("createdBy", op);
+        d.put("backfill", bf ? 1 : 0); d.put("backfillReason", bf ? bfr : null);
+        decisionMapper.insertDecision(d);
+        for (Map<String, Object> it : items) { it.put("decisionId", decisionId); decisionMapper.insertItem(it); }
+        if (req.getMemo() != null) decisionMapper.insertMemo(memoService.newMemoRow(decisionId, 1, req.getMemo(), op));
+        Map<String, Object> snap = snapshotBuilder.buildManual(decisionId, d, items, sourceRefs, op, bf ? "BACKFILL" : "CREATE");
+        decisionMapper.insertSnapshot(snap);
+        auditCreated(decisionId, "MANUAL", accountId, decisionDate, budget, items.size(), null, null, bf, snap.get("snapshotHash"), op);
+        log.info("手工决策已创建: {} account={} items={} backfill={}", decisionId, accountId, items.size(), bf);
+        return detail(decisionId);
+    }
+
+    private List<Map<String, Object>> validateSourceRefs(List<QuantDecisionManualCreateRequest.SourceRef> refs,
+                                                         LocalDate decisionDate, LocalDateTime cutoff) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (refs == null) return out;
+        if (refs.size() > 20) throw new BizException(BizErrorCode.BIZ_ERROR, "sourceRefs 最多 20 条");
+        Set<String> seen = new LinkedHashSet<>();
+        LocalDateTime limit = cutoff.isBefore(decisionDate.atTime(23, 59, 59)) ? cutoff : decisionDate.atTime(23, 59, 59);
+        for (QuantDecisionManualCreateRequest.SourceRef r : refs) {
+            if (r == null) continue;
+            String type = DecisionSupport.upperOrNull(r.getType()); String id = trim(r.getId());
+            if (type == null || id == null || (!"ANNOUNCEMENT".equals(type) && !"ALERT".equals(type))) throw new BizException(BizErrorCode.BIZ_ERROR, "sourceRefs.type 只支持 ANNOUNCEMENT/ALERT");
+            if (!seen.add(type + ":" + id)) continue;
+            Map<String, Object> ref = "ANNOUNCEMENT".equals(type) ? decisionMapper.selectAnnouncementRef(id) : decisionMapper.selectAlertRef(id);
+            if (ref == null) throw new BizException(BizErrorCode.BIZ_ERROR, "来源引用不存在: " + type + " " + id);
+            LocalDateTime captured = toLdt(ref.get("capturedAt"));
+            if (captured == null || captured.isAfter(limit)) throw new BizException(BizErrorCode.BIZ_ERROR, "来源在数据截止/决策日之后才可见，不能作为当时依据: " + id);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("type", type); m.put("id", id); m.put("label", ref.get("title"));
+            Object occurred = "ANNOUNCEMENT".equals(type) ? ref.get("publishedAt") : ref.get("firstSeenAt");
+            m.put("occurredAt", AlertTime.iso(occurred)); m.put("capturedAt", AlertTime.iso(captured));
+            if ("ANNOUNCEMENT".equals(type)) { m.put("source", ref.get("source")); m.put("url", ref.get("url")); }
+            else { m.put("severity", ref.get("severity")); m.put("ruleCode", ref.get("ruleCode")); m.put("status", ref.get("status")); }
+            out.add(m);
+        }
+        return out;
+    }
+
+    private void auditCreated(String decisionId, String source, String accountId, LocalDate date, BigDecimal budget,
+                              int itemCount, String ruleId, Object runId, boolean bf, Object snapshotHash, String operator) {
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("source", source); a.put("accountId", accountId); a.put("decisionDate", date.toString());
+        a.put("totalBudget", budget); a.put("itemCount", itemCount); a.put("ruleId", ruleId); a.put("runId", runId);
+        a.put("backfill", bf); a.put("snapshotHash", snapshotHash == null ? null : String.valueOf(snapshotHash).substring(0, Math.min(12, String.valueOf(snapshotHash).length())));
+        DecisionSupport.audit(decisionMapper, objectMapper, "DECISION_CREATED", operator, decisionId, a);
+    }
+
     public List<Map<String, Object>> list(String accountId, String dateStr, String status, Integer limit) {
+        return list(accountId, dateStr, status, null, limit);
+    }
+
+    public List<Map<String, Object>> list(String accountId, String dateStr, String status, String sourceStr, Integer limit) {
         int lim = limit == null ? 20 : Math.min(Math.max(limit, 1), 100);
-        String acc = accountId == null || accountId.isBlank() ? null : accountId.trim();
+        String acc = trim(accountId);
         LocalDate date = null;
         if (dateStr != null && !dateStr.isBlank()) { try { date = LocalDate.parse(dateStr.trim()); } catch (Exception e) { throw new BizException(BizErrorCode.BIZ_ERROR, "date 格式应为 yyyy-MM-dd"); } }
-        String st = status == null || status.isBlank() ? null : status.trim().toUpperCase();
-        return decisionMapper.listDecisions(acc, date, st, lim);
+        String st = upperOrNull(status); String src = upperOrNull(sourceStr);
+        if (src != null && !"RULE".equals(src) && !"MANUAL".equals(src)) throw new BizException(BizErrorCode.BIZ_ERROR, "source 只支持 RULE/MANUAL");
+        return decisionMapper.listDecisions(acc, date, st, src, lim);
     }
 
     public Map<String, Object> detail(String decisionId) {
         Map<String, Object> d = decisionMapper.selectDecision(decisionId);
         if (d == null) throw new BizException(BizErrorCode.BIZ_ERROR, "量化决策不存在: " + decisionId);
         d.put("exitPolicy", parseJson(str(d.get("exitPolicyJson"))));
+        d.put("backfill", DecisionSupport.flag(d.get("backfill")));
         List<Map<String, Object>> items = decisionMapper.listItems(decisionId);
-        Map<String, Object> review = decisionMapper.selectReview(decisionId);
-        if (review != null) {
-            Object raw = review.remove("detailJson");
-            if (raw != null) review.put("detail", parseJson(String.valueOf(raw)));
-        }
+        Map<String, Object> review = DecisionSupport.reviewView(objectMapper, decisionMapper.selectReview(decisionId));
+        Map<String, Object> memo = memoService.view(decisionMapper.selectLatestMemo(decisionId));
+        Map<String, Object> precheck = precheckService.precheck(decisionId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("decision", d); out.put("items", items); out.put("review", review);
+        out.put("memo", memo); out.put("reviewPrecheck", precheck);
+        out.put("legacy", Boolean.TRUE.equals(precheck.get("legacy")));
         return out;
     }
 
-    @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> confirm(String decisionId) { return changeStatus(decisionId, "DRAFT", "CONFIRMED", "确认"); }
+    public Map<String, Object> precheck(String decisionId) { return precheckService.precheck(decisionId); }
 
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> cancel(String decisionId) { return changeStatus(decisionId, "DRAFT", "CANCELLED", "取消"); }
-
-    private Map<String, Object> changeStatus(String decisionId, String from, String to, String label) {
-        Map<String, Object> d = decisionMapper.selectDecision(decisionId);
+    public Map<String, Object> confirm(String decisionId, String operator) {
+        String op = DecisionSupport.requireOperator(operator);
+        Map<String, Object> d = decisionMapper.selectDecisionForUpdate(decisionId);
         if (d == null) throw new BizException(BizErrorCode.BIZ_ERROR, "量化决策不存在: " + decisionId);
-        if (!from.equals(String.valueOf(d.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "当前状态 " + d.get("status") + " 不能" + label + "（仅 " + from + "）");
-        decisionMapper.updateStatus(decisionId, to);
-        log.info("量化决策{}: {} {}→{}", label, decisionId, from, to);
+        if (!"DRAFT".equals(String.valueOf(d.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "当前状态 " + d.get("status") + " 不能确认（仅 DRAFT）");
+        boolean manual = "MANUAL".equals(String.valueOf(d.get("source")));
+        Map<String, Object> memo = decisionMapper.selectLatestMemo(decisionId);
+        if (manual) {
+            List<String> missing = memoService.minimumMissing(memoService.contentOf(memo));
+            if (missing.isEmpty() && memo == null) missing = List.of("question", "thesis", "evidence", "invalidation");
+            if (!missing.isEmpty()) throw new BizException(BizErrorCode.BIZ_ERROR, "决策说明书不完整：" + String.join("、", missing));
+        }
+        Map<String, Object> snap = decisionMapper.selectSnapshot(decisionId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (snap == null) {
+            if (manual) throw new BizException(BizErrorCode.BIZ_ERROR, "缺少输入快照，无法确认");
+            String runId = str(d.get("runId"));
+            if (runId == null) throw new BizException(BizErrorCode.BIZ_ERROR, "缺少输入快照（且无 run 可重建）");
+            Map<String, Object> run = ruleMapper.selectRun(runId);
+            if (run == null) throw new BizException(BizErrorCode.BIZ_ERROR, "策略运行不存在，无法补建快照: " + runId);
+            List<Map<String, Object>> items = decisionMapper.listItems(decisionId);
+            String ruleId = str(run.get("ruleId"));
+            Map<String, Object> rule = ruleId == null ? null : ruleMapper.selectRule(ruleId);
+            List<Map<String, Object>> ruleItems = ruleId == null ? new ArrayList<>() : ruleMapper.listItems(ruleId);
+            snap = snapshotBuilder.buildRule(decisionId, d, items, run, ruleMapper.listResults(runId), rule, ruleItems, metricMapper.listMetrics(), op, "LEGACY_CONFIRM");
+            decisionMapper.insertSnapshot(snap);
+        }
+        decisionMapper.freezeSnapshot(decisionId, now);
+        if (memo != null) memoService.freezeLatest(decisionId, op, now);
+        int n = decisionMapper.confirmDecision(decisionId, op, now);
+        if (n != 1) throw new BizException(BizErrorCode.BIZ_ERROR, "确认失败：状态已变化，请刷新");
+        Map<String, Object> ad = new LinkedHashMap<>(); ad.put("from", "DRAFT"); ad.put("to", "CONFIRMED"); ad.put("source", d.get("source")); ad.put("snapshotHas", snap != null);
+        DecisionSupport.audit(decisionMapper, objectMapper, "DECISION_CONFIRMED", op, decisionId, ad);
+        log.info("量化决策确认: {} source={} memoFrozen={}", decisionId, d.get("source"), memo != null);
         return detail(decisionId);
     }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> cancel(String decisionId, DecisionCancelRequest req, String operator) {
+        String op = DecisionSupport.requireOperator(operator);
+        String reason = req == null ? null : trim(req.getReason());
+        if (reason != null && reason.length() > 500) throw new BizException(BizErrorCode.BIZ_ERROR, "reason 不能超过 500 字");
+        Map<String, Object> d = decisionMapper.selectDecisionForUpdate(decisionId);
+        if (d == null) throw new BizException(BizErrorCode.BIZ_ERROR, "量化决策不存在: " + decisionId);
+        String status = String.valueOf(d.get("status"));
+        if ("CONFIRMED".equals(status)) {
+            if (reason == null) throw new BizException(BizErrorCode.BIZ_ERROR, "CONFIRMED 决策取消必须填写 reason");
+            int n = decisionMapper.countLinkedOrders(decisionId);
+            if (n > 0) throw new BizException(BizErrorCode.BIZ_ERROR, "已有 " + n + " 条关联委托，不能取消；请新建决策");
+            if (decisionMapper.selectReview(decisionId) != null) throw new BizException(BizErrorCode.BIZ_ERROR, "已生成复盘，不能取消");
+        } else if (!"DRAFT".equals(status)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "当前状态 " + status + " 不能取消");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        int n = decisionMapper.cancelDecision(decisionId, status, op, reason, now);
+        if (n != 1) throw new BizException(BizErrorCode.BIZ_ERROR, "取消失败：状态已变化，请刷新");
+        Map<String, Object> ad = new LinkedHashMap<>(); ad.put("from", status); ad.put("to", "CANCELLED"); ad.put("reason", reason);
+        DecisionSupport.audit(decisionMapper, objectMapper, "DECISION_CANCELLED", op, decisionId, ad);
+        return detail(decisionId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> saveMemo(String decisionId, DecisionMemoRequest req, String operator) { return memoService.save(decisionId, req, operator); }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> review(String decisionId, QuantDecisionReviewRequest req, String operator) { return reviewService.review(decisionId, req, operator); }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> reviewAudit(String decisionId, DecisionReviewAuditRequest req, String operator) { return reviewAuditService.audit(decisionId, req, operator); }
+
+    public Map<String, Object> decision360(String decisionId) { return decision360Service.build(decisionId); }
+
+    public Map<String, Object> attention(String accountId, Integer limit) { return decisionAttentionService.attention(accountId, limit); }
 
     /** T+1 预览：只读日线，不落库；按标准股票费率估算（佣金0.025%最低5、印花0.05%卖出、过户0.001%）。 */
     public Map<String, Object> preview(String decisionId, String tradeDateStr) {
@@ -201,117 +417,6 @@ public class QuantDecisionService {
         return out;
     }
 
-    @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> review(String decisionId, QuantDecisionReviewRequest req) {
-        Map<String, Object> d = decisionMapper.selectDecision(decisionId);
-        if (d == null) throw new BizException(BizErrorCode.BIZ_ERROR, "量化决策不存在: " + decisionId);
-        if ("DRAFT".equals(String.valueOf(d.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "DRAFT 决策不可复盘，请先 confirm");
-        if ("CANCELLED".equals(String.valueOf(d.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "CANCELLED 决策不可复盘");
-        String accountId = String.valueOf(d.get("accountId"));
-        LocalDate decisionDate = dateOf(d.get("decisionDate"));
-        String rd = req == null ? null : req.getReviewDate();
-        LocalDate reviewDate = rd == null || rd.isBlank() ? metricService.resolveDate(null) : metricService.resolveDate(rd);
-        if (reviewDate.isBefore(decisionDate)) throw new BizException(BizErrorCode.BIZ_ERROR, "reviewDate 不能早于 decisionDate");
-        String exitReason = req == null || req.getExitReason() == null || req.getExitReason().isBlank() ? "MANUAL" : req.getExitReason().trim().toUpperCase();
-        if (!EXIT_REASONS.contains(exitReason)) throw new BizException(BizErrorCode.BIZ_ERROR, "exitReason 仅支持 " + EXIT_REASONS);
-        String followUp = req == null || req.getFollowUp() == null || req.getFollowUp().isBlank() ? null : req.getFollowUp().trim().toUpperCase();
-        if (followUp != null && !FOLLOW_UPS.contains(followUp)) throw new BizException(BizErrorCode.BIZ_ERROR, "followUp 仅支持 " + FOLLOW_UPS);
-        String followUpNote = req == null ? null : req.getFollowUpNote();
-
-        List<Map<String, Object>> orders = decisionMapper.selectDecisionOrders(decisionId, accountId);
-        if (orders.isEmpty()) throw new BizException(BizErrorCode.BIZ_ERROR, "未找到决策关联的委托：下单时请把 trade_order.strategy 设为 " + decisionId);
-        List<Map<String, Object>> fills = decisionMapper.selectDecisionFills(decisionId, accountId);
-        if (fills.isEmpty()) throw new BizException(BizErrorCode.BIZ_ERROR, "未找到决策关联成交（订单可能尚未成交）");
-
-        Map<String, long[]> qty = new LinkedHashMap<>(); // code -> [buyQty, sellQty]
-        Map<String, BigDecimal[]> amt = new LinkedHashMap<>(); // code -> [buyAmt, buyFee, sellAmt, sellFee]
-        double totalBuyAmt = 0, totalBuyFee = 0, totalSellAmt = 0, totalSellFee = 0;
-        for (Map<String, Object> f : fills) {
-            String code = String.valueOf(f.get("code")); String side = String.valueOf(f.get("side"));
-            int q = ((Number) f.get("qty")).intValue();
-            double amount = num(f.get("amount"));
-            double fee = num(f.get("commission")) + num(f.get("stampDuty")) + num(f.get("transferFee"));
-            long[] qs = qty.computeIfAbsent(code, k -> new long[2]);
-            BigDecimal[] as = amt.computeIfAbsent(code, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
-            if ("BUY".equals(side)) { qs[0] += q; as[0] = as[0].add(BigDecimal.valueOf(amount)); as[1] = as[1].add(BigDecimal.valueOf(fee)); totalBuyAmt += amount; totalBuyFee += fee; }
-            else if ("SELL".equals(side)) { qs[1] += q; as[2] = as[2].add(BigDecimal.valueOf(amount)); as[3] = as[3].add(BigDecimal.valueOf(fee)); totalSellAmt += amount; totalSellFee += fee; }
-        }
-        long allBuy = 0, allSell = 0;
-        for (long[] q : qty.values()) { allBuy += q[0]; allSell += q[1]; }
-        if (allBuy == 0) throw new BizException(BizErrorCode.BIZ_ERROR, "没有 BUY 成交，无法复盘");
-        if (allSell == 0) throw new BizException(BizErrorCode.BIZ_ERROR, "没有 SELL 成交（尚未卖出），无法复盘");
-        if (allBuy != allSell) throw new BizException(BizErrorCode.BIZ_ERROR, "尚有持仓未卖出：BUY " + allBuy + " 股，SELL " + allSell + " 股");
-
-        List<String> codes = new ArrayList<>(qty.keySet());
-        Map<String, Map<String, Object>> itemsByCode = new LinkedHashMap<>();
-        for (Map<String, Object> it : decisionMapper.listItems(decisionId)) itemsByCode.put(String.valueOf(it.get("code")), it);
-        Map<String, double[]> hiLo = new LinkedHashMap<>(); // code -> [minLow,maxHigh]
-        for (Map<String, Object> b : decisionMapper.selectBars(codes, decisionDate, reviewDate)) {
-            String code = String.valueOf(b.get("code")); double low = num(b.get("low")), high = num(b.get("high"));
-            double[] mm = hiLo.computeIfAbsent(code, k -> new double[]{low, high});
-            mm[0] = Math.min(mm[0], low); mm[1] = Math.max(mm[1], high);
-        }
-        Map<String, Map<String, Object>> barOnReview = new LinkedHashMap<>();
-        for (Map<String, Object> b : decisionMapper.selectBars(codes, reviewDate, reviewDate)) barOnReview.put(String.valueOf(b.get("code")), b);
-
-        List<Map<String, Object>> details = new ArrayList<>();
-        double gapWeighted = 0, gapWeight = 0, maeWeighted = 0, mfeWeighted = 0;
-        for (String code : codes) {
-            long bq = qty.get(code)[0], sq = qty.get(code)[1];
-            BigDecimal[] as = amt.get(code);
-            BigDecimal buyAmt = as[0], buyFee = as[1], sellAmt = as[2], sellFee = as[3];
-            BigDecimal netPnl = sellAmt.subtract(buyAmt).subtract(buyFee).subtract(sellFee);
-            BigDecimal netReturn = buyAmt.add(buyFee).signum() == 0 ? null : netPnl.divide(buyAmt.add(buyFee), 6, RoundingMode.HALF_UP);
-            double buyAvg = bq > 0 ? buyAmt.doubleValue() / bq : 0;
-            double sellAvg = sq > 0 ? sellAmt.doubleValue() / sq : 0;
-            double[] mm = hiLo.get(code);
-            Double mae = mm == null || buyAvg == 0 ? null : round6(mm[0] / buyAvg - 1);
-            Double mfe = mm == null || buyAvg == 0 ? null : round6(mm[1] / buyAvg - 1);
-            Map<String, Object> rb = barOnReview.get(code);
-            Double openGap = rb == null || buyAvg == 0 ? null : round6(num(rb.get("open")) / buyAvg - 1);
-            Map<String, Object> it0 = itemsByCode.get(code);
-            Map<String, Object> det = new LinkedHashMap<>();
-            det.put("code", code); det.put("name", it0 == null ? null : it0.get("name"));
-            det.put("buyQty", bq); det.put("sellQty", sq); det.put("buyAvgPrice", round4(buyAvg)); det.put("sellAvgPrice", round4(sellAvg));
-            det.put("buyAmount", buyAmt); det.put("sellAmount", sellAmt); det.put("buyFees", buyFee); det.put("sellFees", sellFee);
-            det.put("netPnl", netPnl); det.put("netReturn", netReturn); det.put("mae", mae); det.put("mfe", mfe); det.put("openGapPct", openGap);
-            details.add(det);
-            if (openGap != null) { gapWeighted += openGap * buyAmt.doubleValue(); gapWeight += buyAmt.doubleValue(); }
-            if (mae != null) maeWeighted += mae * buyAmt.doubleValue();
-            if (mfe != null) mfeWeighted += mfe * buyAmt.doubleValue();
-        }
-        BigDecimal totalBuy = BigDecimal.valueOf(totalBuyAmt), totalBuyFees = BigDecimal.valueOf(totalBuyFee);
-        BigDecimal sell = BigDecimal.valueOf(totalSellAmt), sellFees = BigDecimal.valueOf(totalSellFee);
-        BigDecimal gross = sell.subtract(totalBuy);
-        BigDecimal fees = totalBuyFees.add(sellFees);
-        BigDecimal netPnl = gross.subtract(fees);
-        BigDecimal netReturn = totalBuy.add(totalBuyFees).signum() == 0 ? null : netPnl.divide(totalBuy.add(totalBuyFees), 6, RoundingMode.HALF_UP);
-        BigDecimal b0 = decisionMapper.selectBenchmarkClose(decisionDate);
-        BigDecimal b1 = decisionMapper.selectBenchmarkClose(reviewDate);
-        BigDecimal benchReturn = b0 == null || b1 == null || b0.signum() == 0 ? null : b1.divide(b0, 8, RoundingMode.HALF_UP).subtract(BigDecimal.ONE).setScale(6, RoundingMode.HALF_UP);
-        BigDecimal excess = netReturn != null && benchReturn != null ? netReturn.subtract(benchReturn) : null;
-
-        Map<String, Object> rv = new LinkedHashMap<>();
-        rv.put("reviewId", "QRV-" + IdGeneratorUtil.getId());
-        rv.put("decisionId", decisionId); rv.put("reviewDate", reviewDate);
-        rv.put("buyAmount", totalBuy); rv.put("sellAmount", sell); rv.put("fees", fees);
-        rv.put("grossPnl", gross); rv.put("netPnl", netPnl); rv.put("netReturn", netReturn);
-        rv.put("benchmarkReturn", benchReturn); rv.put("excessReturn", excess);
-        rv.put("mae", maeWeighted == 0 ? null : round6(maeWeighted / (gapWeight == 0 ? 1 : gapWeight)));
-        rv.put("mfe", mfeWeighted == 0 ? null : round6(mfeWeighted / (gapWeight == 0 ? 1 : gapWeight)));
-        rv.put("openGapPct", gapWeight == 0 ? null : round6(gapWeighted / gapWeight));
-        rv.put("win", netPnl.signum() > 0 ? 1 : 0); rv.put("exitReason", exitReason);
-        rv.put("followUp", followUp); rv.put("followUpNote", followUpNote);
-        Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("items", details); detail.put("orderCount", orders.size()); detail.put("fillCount", fills.size());
-        rv.put("detailJson", json(detail));
-        decisionMapper.deleteReview(decisionId);
-        decisionMapper.insertReview(rv);
-        decisionMapper.updateStatus(decisionId, "CLOSED");
-        log.info("量化决策复盘完成: {} reviewDate={} netPnl={} netReturn={} excess={}", decisionId, reviewDate, netPnl, netReturn, excess);
-        return detail(decisionId);
-    }
-
     public Map<String, Object> stats(String accountId, String fromStr, String toStr) {
         LocalDate from = parseDateOrNull(fromStr, "from"); LocalDate to = parseDateOrNull(toStr, "to");
         String acc = accountId == null || accountId.isBlank() ? null : accountId.trim();
@@ -372,4 +477,7 @@ public class QuantDecisionService {
     private String json(Object o) { try { return objectMapper.writeValueAsString(o); } catch (Exception e) { return "{}"; } }
     private Object parseJson(String s) { try { return objectMapper.readValue(s, Object.class); } catch (Exception e) { return null; } }
     @SuppressWarnings("unchecked") private Map<String, Object> parseMap(String s) { Object o = parseJson(s); return o instanceof Map ? (Map<String, Object>) o : new LinkedHashMap<>(); }
+    private String trim(String s) { return s == null || s.isBlank() ? null : s.trim(); }
+    private String upperOrNull(String s) { return s == null || s.isBlank() ? null : s.trim().toUpperCase(); }
+    private LocalDateTime toLdt(Object v) { try { return AlertTime.toLdt(v); } catch (Exception e) { return null; } }
 }

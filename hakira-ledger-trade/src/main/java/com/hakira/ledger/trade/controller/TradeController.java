@@ -134,6 +134,8 @@ public class TradeController {
             @RequestParam(value = "side", required = false) String side,
             @Parameter(description = "来源过滤：FILL / MANUAL / STRATEGY", example = "MANUAL")
             @RequestParam(value = "source", required = false) String source,
+            @Parameter(description = "PHASE3-06 A2：按 decision_id 精确过滤（可选）")
+            @RequestParam(value = "decisionId", required = false) String decisionId,
             @Parameter(description = "起始交易日（含），yyyy-MM-dd", example = "2026-01-01")
             @RequestParam(value = "fromDate", required = false) String fromDate,
             @Parameter(description = "结束交易日（含），yyyy-MM-dd", example = "2026-12-31")
@@ -142,7 +144,7 @@ public class TradeController {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @Parameter(description = "每页条数，1-200", example = "20")
             @RequestParam(value = "size", defaultValue = "20") int size) {
-        return Result.returnSuccess(tradeOrderService.list(accountId, status, code, side, source, fromDate, toDate, page, size));
+        return Result.returnSuccess(tradeOrderService.list(accountId, status, code, side, source, decisionId, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "已实现盈亏日序列", description = "返回指定日期区间内每个交易日的已实现盈亏汇总。")

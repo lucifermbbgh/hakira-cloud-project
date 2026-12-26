@@ -373,6 +373,57 @@ def main():
             (good if j.get("resultCode") == 0 else bad)("GET /quant/realtime/alerts?family=MARKET_QUOTE&limit=1 → resultCode=" + str(j.get("resultCode")))
         except Exception as exc:  # noqa: BLE001
             bad(f"B2 quant market read API 异常: {exc}")
+        # PHASE3-05 B3-lite：只读检查 B3 账本/API/孤儿（无记录 WARN 不 FAIL）
+        try:
+            rows = _db_rows("SELECT COALESCE(MAX(trade_date),'') FROM quant_pipeline_run "
+                            "WHERE pipeline_definition_id='P3_B3_DAILY_LITE';")
+            tstar = rows[0][0] if rows and rows[0] and rows[0][0] else None
+            if not tstar:
+                print("[WARN] B3 daily has no recorded run yet（无内建调度；不因此 FAIL）")
+                tstar = date.today().isoformat()
+            j = api(f"/quant/bigdata/b3/overview?tradeDate={tstar}", token)
+            if j.get("resultCode") == 0 and isinstance(j.get("data"), dict):
+                good(f"GET /quant/bigdata/b3/overview?tradeDate={tstar} → resultCode=0")
+                stages = {s.get("stage"): s for s in (j["data"].get("stages") or []) if isinstance(s, dict)}
+                if any(s.get("runId") for s in stages.values()):
+                    for st in ("AUDIT_FULL", "MARKET_QUALITY_SNAPSHOT", "RECONCILE_STREAM_BATCH"):
+                        s = stages.get(st) or {}
+                        status = s.get("status")
+                        if status == "FAILED":
+                            bad(f"B3 {st} 最新 attempt FAILED attemptId={s.get('attemptId')} errorCode={s.get('errorCode')}")
+                        elif status == "RUNNING":
+                            lock = _db_rows(f"SELECT IS_USED_LOCK('hakira:b3:daily:{tstar}');")
+                            used = bool(lock and lock[0] and lock[0][0] and lock[0][0] != 'NULL')
+                            started = parse_dt(s.get("startedAt"))
+                            age = int((datetime.now() - started).total_seconds()) if started else 0
+                            if used:
+                                good(f"B3 {st} RUNNING（锁持有中；age={age}s）")
+                            elif age > 1800:
+                                bad(f"B3 {st} RUNNING 但当日锁未持有超过 30 分钟（孤儿 attempt，同 T 重跑可收口）")
+                            else:
+                                print(f"[WARN] B3 {st} RUNNING 且当日锁未持有（age={age}s；同 T 重跑可收口）")
+                        elif status in ("SUCCESS", "SKIPPED"):
+                            pass
+                        else:
+                            print(f"[WARN] B3 {st} 状态={status}")
+                else:
+                    print("[WARN] B3 尚无 stage 记录（未运行/非交易日不判 FAIL）")
+                try:
+                    rj = api(f"/quant/bigdata/b3/reconcile/summary?tradeDate={tstar}", token)
+                    if rj.get("resultCode") == 0 and isinstance(rj.get("data"), dict):
+                        und = rj["data"].get("unexplainedCount") or 0
+                        if und:
+                            print(f"[WARN] B3 流批对账 unexplainedCount={und}（NEEDS_REVIEW，需人工查证）")
+                        else:
+                            good("B3 流批对账 summary 可读（无未解释差异）")
+                    else:
+                        bad("GET /quant/bigdata/b3/reconcile/summary 异常: " + str(rj)[:200])
+                except Exception as exc:  # noqa: BLE001
+                    bad(f"B3 reconcile summary API 异常: {exc}")
+            else:
+                bad("GET /quant/bigdata/b3/overview 异常: " + str(j)[:200])
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B3 账本/API 只读检查失败: {exc}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

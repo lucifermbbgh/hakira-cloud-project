@@ -22,4 +22,10 @@ public class QuantDecisionCreateRequest {
     private Map<String, Object> exitPolicy;
     @Schema(description = "决策备注/理由")
     private String note;
+    @Schema(description = "预留实验 ID（≤40；A2 只存）")
+    private String experimentId;
+    @Schema(description = "显式回溯补录（历史 run.tradeDate!=today 必须 true）")
+    private Boolean backfill;
+    @Schema(description = "回溯原因（backfill=true 时 1..500 必填）")
+    private String backfillReason;
 }

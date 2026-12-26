@@ -15,4 +15,7 @@ public class OrderAmendRequest {
 
     @Schema(description = "新的委托数量（须为 lot 倍数且 > filled_qty）", example = "200")
     private Integer qty;
+
+    @Schema(description = "仅用于检测非法改绑：decisionId 只能在创建时设置，非空将返回 1000")
+    private String decisionId;
 }
