@@ -1,7 +1,7 @@
 # PHASE3-03 实时账簿风控与交易流水复核（B1）— 设计文档
 
 > **文档 ID：** DOC-PHASE3-03-DESIGN
-> **版本：** v1.0 · 2026-12-26
+> **版本：** v1.2 · 2026-12-26
 > **阶段：** PHASE3-03（三期 B1：实时账簿风控与交易流水复核）
 > **状态：** 📝 设计中（本轮只落盘设计；实现待 Lead/用户门禁）
 > **维护人：** hakira
@@ -12,6 +12,8 @@
 > **阶段定位：** 三期 B（大数据与实时智能）的第一垂直切片：用 B0 的事件底座，把「已有高价值审计规则 + 有状态窗口 + 订单→成交→凭证→账簿链路复核」做成可处置的实时告警产品，并提前落地 A5 的告警语义基础（去重 / 知悉 / 处置 / 关闭留痕 / 覆盖风控权限）。
 > **本轮约束：** 只新增本设计与详细设计两份文档；不改代码、不改 INDEX/ROADMAP/ARCHITECTURE、不改 API-DOCUMENT、不 commit。实现须等 PHASE3-02 门禁通过且 Lead/用户批准开工。
 > **前置交接：** PHASE3-02 B0 的事件契约 v1.0、`stream_event_record`、`stream_job_run`、`stream_dlq_event`、`data_lineage`、`/quant/bigdata/**` 只读接口与 `scripts/bigdata-ops.sh` 已按设计落地（实现完成、独立验证中，见 PHASE3-02 测试报告）。B1 不修改 B0 的 canonical 表结构与 ingest 作业。
+> **评审修订（v1.1，2026-12-26）：** 按 Lead / b0-reviewer 的 5 条 blocking + 7 条非阻塞修订：① 抑制优先、全分支安静（活跃告警在抑制期也不写 ALERT.UPDATED）；② 窗口 Agg 增加 seenEventIds 按 eventId 聚合幂等；③ as-of 用 disposition `seq` + `state_after_json` 快照重建、observations 统一按 `visible_at` 过滤；④ LIVE fresh 从 latest() 起步不回填，历史回填仅走有界 risk-replay（`origin=REPLAY` 默认视图排除）；⑤ 补 `publishedAt` / `receivedAt` 契约与四元组验收。另：`VOUCHER_BOOKING_MISMATCH` 拉入 MUST（共 12 条）；`legacy_superseded` 种子改 0、由 cutover 置 1；统一 `occurrence_key` 为唯一幂等键（`dedupeKey` 仅告警分组）；幂等插入只吸收 duplicate-key；补充人工业务流程动作映射。
+> **评审修订（v1.2，2026-12-26）：** 按 Lead v1.1 focused 复核（2 条新 blocking + 5 小项）：**N1** `AUDIT.TRADE_BOOKED` 在记账事务提交前就 publish，`VOUCHER_BOOKING_MISMATCH` 必须经 `CommitVisibilityGate`（processing grace 3000ms + 重试 `[2000,5000,10000]`）确认 `journal_entry` 已提交可见后才评估；不可见不产生 Hit，耗尽写 `alert_eval_skip(LOOKUP_NOT_VISIBLE)`；**N2** 默认可见性改按 `realtime_alert.has_live_occurrence`（存在任何 LIVE occurrence 即默认可见；REPLAY 建出的告警被 LIVE 命中后置 1，origin 仍 REPLAY）；`includeReplay`/`origin`/asOf 同步；另补 AC-21 `ORDER_FILL_CHAIN_INVALID` 与 AC-22 `VOUCHER_BOOKING_MISMATCH` 端到端、删 amountLt 残留、补 seenEventIds 生命周期/上限、as-of 串行前提与 seq 取回说明。
 
 ---
 
@@ -22,7 +24,7 @@
 B1 的交付是一条垂直链路：
 
 1. 新 Flink 作业 `STREAM_RISK_REVIEW` 直接消费 `trade-events` / `audit-events`，复用 B0 的 `EventEnvelopeNormalizer`，按事件时间/水印/窗口计算，产出命中 `AlertHit`。
-2. 规则目录 v1.0 首版 11 条：既有 2 条流规则迁移（STREAM-001/002）、3 条批规则 1:1 流化（BIG_AMOUNT / FILL_WITHOUT_VOUCHER / NEGATIVE_CASH）、1 条交易链路复核（ORDER_FILL_CHAIN_INVALID）、5 条有状态窗口规则（DUPLICATE_FILL_EVENT / MULTI_REVERSAL_5M / HIGH_RISK_OPS_5M / TRADE_BURST_1M / ACCOUNT_DAILY_AMOUNT）。**不默认 8 条批规则一次全流化**。
+2. 规则目录 v1.0 首版 12 条：既有 2 条流规则迁移（STREAM-001/002）、3 条批规则 1:1 流化（BIG_AMOUNT / FILL_WITHOUT_VOUCHER / NEGATIVE_CASH）、**2 条交易链路复核（ORDER_FILL_CHAIN_INVALID 订单→成交、VOUCHER_BOOKING_MISMATCH 凭证↔账簿）**、5 条有状态窗口规则（DUPLICATE_FILL_EVENT / MULTI_REVERSAL_5M / HIGH_RISK_OPS_5M / TRADE_BURST_1M / ACCOUNT_DAILY_AMOUNT）。**不默认 8 条批规则一次全流化**。
 3. 实时告警数据模型：`alert_rule`、`realtime_alert`、`alert_occurrence`、`alert_disposition`、`alert_suppression`、`alert_eval_skip`、`alert_event_outbox` 七张新表（`file/phase41_realtime_alert.sql`）；dedupeKey + 去重周期 + occurrence 唯一键保证「同键窗口内不重复、重放不重复」。
 4. 告警生命周期：OPEN → ACKNOWLEDGED → IN_PROGRESS → PENDING_REVIEW → RESOLVED / FALSE_POSITIVE / DUPLICATE / OVERRIDDEN；**ACK 只代表知悉**；高等级（HIGH/CRITICAL）关闭必须填结果 + 理由 + 依据并经第二人复核；**覆盖风控**需独立权限 `RISK_OVERRIDE` + 理由 + 审计；不提供删除告警；不自动改账/平仓。
 5. 统一只读视图聚合 `realtime_alert`、旧 `audit_finding`、旧 `risk_alert` 三源；旧表不改，旧生产方在切换后停写（不再双写）；已接管的旧 finding 标 superseded；旧 `risk_alert` 的旧接口继续可用。
@@ -34,7 +36,7 @@ B1 的交付是一条垂直链路：
 | # | 决定 | 说明 |
 |---|---|---|
 | D1 | 输入直连 Kafka，复用 B0 normalizer | B1 新作业使用独立 group 消费 `trade-events` + `audit-events`；`stream_event_record` 只作证据与补偿查询；不改 canonical、不写 canonical。 |
-| D2 | 规则分批：首版 11 条，不一次流化 8 条 | 2 条旧流 + 3 条批规则 1:1 + 1 条订单→成交链路 + 5 条窗口；`CASH_MISMATCH`/`COST_MISMATCH` 等归 PHASE3-05 全量审计。 |
+| D2 | 规则分批：首版 12 条，不一次流化 8 条 | 2 条旧流 + 3 条批规则 1:1 + 2 条交易链路复核（订单→成交、凭证↔账簿）+ 5 条窗口；`CASH_MISMATCH`/`COST_MISMATCH` 等归 PHASE3-05 全量审计。 |
 | D3 | 事件时间 + 自查水印 + 有界迟到 | 乱序容差 30s；空闲时按墙钟推进水印（不超过 now−30s）；窗口 tumbling；窗口关闭后迟到事件写 `alert_eval_skip`，不静默丢弃；命中在阈值首次达到时立即产生。 |
 | D4 | 判定分两层：可复算事件 vs 观测 | 纯事件规则重放可复算；依赖业务表的规则记录 `observedAt` 与观测快照，as-of 只认固化的观测（不假装能还原当时 DB）。 |
 | D5 | 去重身份与周期 | `dedupeKey = ruleCode@ruleVersion\|subjectType:subjectId`；`alert_occurrence.occurrence_key` 全局唯一是幂等裁决者；去重周期按可见时间；关单后再触发按规则 `REOPEN` 或 `ACCUMULATE`；超周期开新 cycle。 |
@@ -56,7 +58,7 @@ B1 的交付是一条垂直链路：
 
 | 目标 | 可验证的结果 |
 |---|---|
-| G1 高价值规则实时化 | 首版 11 条规则（2 旧流 + 3 批规则 1:1 + 1 订单-成交链路 + 5 窗口）在 Flink 作业上运行；注入对应异常能在目标时效内产生告警。 |
+| G1 高价值规则实时化 | 首版 12 条规则（2 旧流 + 3 批规则 1:1 + 2 条链路复核（订单→成交、凭证↔账簿） + 5 窗口）在 Flink 作业上运行；注入对应异常能在目标时效内产生告警。 |
 | G2 证据链 | 每条告警可由 `alert_occurrence` 的 `eventId` 回到 `stream_event_record`，并装配关联订单 / 成交 / 费用 / 凭证及分录 / 操作记录 / 审计日志；区分「评估时观测」与「当前值」。 |
 | G3 去重 / 抑制 / 生命周期 / 权限 | `dedupeKey` 窗口内不重复；关闭后按规则重开或累计；抑制不删历史；ACK 只代表知悉；高等级关单第二人复核；覆盖风控走独立权限；全动作留痕。 |
 | G4 统一告警视图与兼容 | 一个只读列表聚合 `realtime_alert` + `audit_finding` + `risk_alert`；旧表零改动；切换后不双写；`superseded` 旧发现可查且默认不计。 |
@@ -66,7 +68,7 @@ B1 的交付是一条垂直链路：
 
 ### 1.2 非目标（B1 明确不做）
 
-- 不流化全部 8 条批规则：`COST_MISMATCH`、`CASH_MISMATCH` 等需要全账/全局聚合的规则留 PHASE3-05；`DUPLICATE_VOUCHER`、`CROSS_PERIOD`、`VOUCHER_WITHOUT_FILL`、`REVERSAL_DAILY`、`VOUCHER_BOOKING_MISMATCH` 列为 B1 可选增量（见 §4.4），未实现不阻塞 B1。
+- 不流化全部 8 条批规则：`COST_MISMATCH`、`CASH_MISMATCH` 等需要全账/全局聚合的规则留 PHASE3-05；`DUPLICATE_VOUCHER`、`CROSS_PERIOD`、`VOUCHER_WITHOUT_FILL`、`REVERSAL_DAILY` 列为 B1 可选增量（见 §4.4），未实现不阻塞 B1。`VOUCHER_BOOKING_MISMATCH` 已在 v1.1 拉入 B1-MUST（§4.2）。
 - 不做 B2：不接入 `market-quote` / `announcement-events`，不做 watchlist、行情快照、公告事件、事件影响评估；不新增外部数据源、不付费。
 - 不做 B3 全量日终审计 / 流批全量对账 / Spark 批规则（PHASE3-05）；B1 的批流一致只覆盖已流化规则的 `parity` 报告。
 - 不做 A2 决策绑定、A3 自动日跑、A4 研究数据底座；不做「转研究 / 转决策卡」（PHASE3-06 起）。
@@ -87,7 +89,7 @@ B1 的交付是一条垂直链路：
 5. **ACK 不是解决**：状态与文案严格区分「知悉」与「已解决」；关闭必须填结果、理由与依据。
 6. **高等级例外要更重**：HIGH/CRITICAL 关闭第二人复核；覆盖风控（高等级抑制 / OVERRIDDEN）必须独立权限 + 理由 + 审计，不能是「多点一次确认」。
 7. **对旧世界只读兼容**：旧表历史不改；旧生产方切换靠配置开关，可一键回滚；统一视图是读模型，不是数据迁移。
-8. **最小增量**：尽量复用 B0 的 normalizer / ledger / replay / ops 模式；首版 11 条规则分阶段，验收不被「全部流化」绑住。
+8. **最小增量**：尽量复用 B0 的 normalizer / ledger / replay / ops 模式；首版 12 条规则分阶段，验收不被「全部流化」绑住。
 
 ### 1.4 与其他阶段的边界
 
@@ -271,9 +273,9 @@ B1 的交付是一条垂直链路：
 | `CASH_MISMATCH` | 全部 `trade_account.cash_total` 与 1002 科目余额 | 全账聚合；现有 SQL 用全局 1002 余额对每个账户，需先修口径 | **不在 B1** → PHASE3-05 |
 | `COST_MISMATCH` | 1101 科目余额合计 vs `SUM(trade_position.cost_amount)` | 全账 + 全局聚合 | **不在 B1** → PHASE3-05 |
 
-**结论：** B1 首版只流化高价值且可在当前事件契约下稳定判定的 3 条（`BIG_AMOUNT`、`FILL_WITHOUT_VOUCHER`、`NEGATIVE_CASH`）+ 迁移 2 条旧流规则；其余 5 条批规则的流式化/全量批留给 PHASE3-05；`CASH_MISMATCH` 的全局/按账户口径问题在 B1 文档中记录、不擅自修改旧 SQL。
+**结论：** B1 首版流化 3 条高价值批规则（`BIG_AMOUNT`、`FILL_WITHOUT_VOUCHER`、`NEGATIVE_CASH`）+ 迁移 2 条旧流规则 + 新增 2 条交易链路复核（`ORDER_FILL_CHAIN_INVALID` 订单→成交、`VOUCHER_BOOKING_MISMATCH` 凭证↔账簿；后者 v1.1 从可选增量拉入 MUST）+ 5 条窗口规则 = **12 条 MUST**。其余批规则：`CROSS_PERIOD` / `VOUCHER_WITHOUT_FILL` / `DUPLICATE_VOUCHER` 及新增 `REVERSAL_DAILY` 为 B1-MAY；`CASH_MISMATCH` / `COST_MISMATCH`（全账聚合、含旧全局 1002 口径缺陷）移交 PHASE3-05 全量审计；不擅自修改旧 SQL。
 
-### 4.2 B1 首版规则清单 v1.0（**B1-MUST**，共 11 条）
+### 4.2 B1 首版规则清单 v1.0（**B1-MUST**，共 12 条）
 
 | rule_code | 名称 | 族 | 级别 | 触发类型 | 主体（subject） | 条件 / 阈值（params v1.0） | 窗口（v1.0） | 去重周期 | 重开策略 | 时限 | 二次复核 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -283,6 +285,7 @@ B1 的交付是一条垂直链路：
 | `FILL_WITHOUT_VOUCHER` | 成交无凭证 | TRADE_FLOW | HIGH | GRACE_TIMER | TRADE_FILL:{fillId} | `ORDER_FILLED` 后宽限 120s（`graceMs=120000`）仍无 `trade_voucher_link(fill_id)` | 宽限 120s | 60m | REOPEN | 240m | 是 |
 | `NEGATIVE_CASH` | 账户现金为负 | CASH_RISK | CRITICAL | OBSERVATION | TRADE_ACCOUNT:{accountId} | `ORDER_FILLED` 触发；观测 `trade_account.cash_total < 0` | — | 60m | REOPEN | 30m | 是 |
 | `ORDER_FILL_CHAIN_INVALID` | 委托-成交链路不一致 | TRADE_FLOW | HIGH | OBSERVATION | TRADE_FILL:{fillId} | `ORDER_FILLED` → `trade_order`：不存在 / account·code·side 不一致 / `filled_qty>qty` 或本笔 `qty>order.qty` / LIMIT 价越界 / `amount` 与 `price×qty` 差 >0.01 / 订单状态为 REJECTED·CANCELLED | — | 60m | REOPEN | 240m | 是 |
+| `VOUCHER_BOOKING_MISMATCH` | 凭证金额与成交不一致（凭证↔账簿） | TRADE_FLOW | HIGH | OBSERVATION | JOURNAL_ENTRY:{entryId} | `AUDIT.TRADE_BOOKED` **经提交可见性门（grace 3s + 重试 `[2s,5s,10s]`）确认 journal_entry 已提交可见后**：借贷不平 / 合计与明细合计不符 / BUY 合计≠amount+fees / SELL 合计≠max(amount,costBasis)（取不到 link/fill 时跳过金额子项）；**journal_entry 不可见 → `alert_eval_skip(LOOKUP_NOT_VISIBLE)`，不产生 Hit**（详见详设 §4.7.1） | — | 60m | REOPEN | 240m | 是 |
 | `DUPLICATE_FILL_EVENT` | 同一成交重复事件 | TRADE_FLOW | HIGH | WINDOW | TRADE_FILL:{fillId} | 同一 `trade_date` 内同一 `fillId` 的 `ORDER_FILLED` 出现 ≥2 个**不同 eventId** | 1d（tradeDate）· lateness 300s | 1440m | REOPEN | 240m | 是 |
 | `MULTI_REVERSAL_5M` | 短期多次冲销 | FREQUENCY | HIGH | WINDOW | JOURNAL_ENTRY:{entityId} | 同一 entryId 的 `AUDIT.REVERSE_ENTRY` 在 5m 窗口 ≥2 次 | 5m · lateness 60s | 60m | REOPEN | 240m | 是 |
 | `HIGH_RISK_OPS_5M` | 高危操作频次异常 | FREQUENCY | HIGH | WINDOW | OPERATOR:{operator} | 同一 operator 的高危操作在 5m 窗口 ≥5 次 | 5m · lateness 60s | 60m | REOPEN | 240m | 是 |
@@ -302,17 +305,16 @@ B1 的交付是一条垂直链路：
 
 ### 4.4 可选增量规则（**B1-MAY**，不阻塞 B1 验收）
 
-以下规则在首版 11 条验收通过、进度有余量时按同一规则框架/同一作业增量开启；未完成则在 PHASE3-05 或后续版本交付，不在 B1 验收中声称完成。
+以下规则在首版 12 条验收通过、进度有余量时按同一规则框架/同一作业增量开启；未完成则在 PHASE3-05 或后续版本交付，不在 B1 验收中声称完成。
 
 | rule_code | 名称 | 级别 | 触发/条件 | 主体 | 说明 |
 |---|---|---|---|---|---|
 | `CROSS_PERIOD` | 成交与凭证跨期 | MEDIUM | `AUDIT.TRADE_BOOKED` → entityId=entryId → `trade_voucher_link(entry_id)` → `trade_fill.trade_date` 与 `journal_entry.entry_date` 的 `YYYYMM` 不同 | TRADE_FILL:{fillId} | 需 link 观测；沿用 1:1 谓词 |
 | `VOUCHER_WITHOUT_FILL` | 凭证无成交 | HIGH | `AUDIT.TRADE_BOOKED` → link → 对应 `trade_fill` 不存在 | TRADE_VOUCHER_LINK:{fillId} | 观测型 |
-| `VOUCHER_BOOKING_MISMATCH` | 凭证金额与成交不一致 | HIGH | `TRADE_BOOKED` → `journal_entry`：借贷不平 / 合计与明细不符 / BUY 合计 ≠ amount+fees / SELL 合计 ≠ max(amount, costBasis) | JOURNAL_ENTRY:{entryId} | 新增交易流水复核（1:1 不改批 SQL） |
 | `REVERSAL_DAILY` | 日内多次冲销 | HIGH | 同一 tradeDate 同一 entryId 的 `AUDIT.REVERSE_ENTRY` ≥3 | JOURNAL_ENTRY:{entityId} | 日窗口；与 `MULTI_REVERSAL_5M` 互补 |
 | `DUPLICATE_VOUCHER` | 凭证号重复 | HIGH | `TRADE_BOOKED`/`TRADE_ACCOUNT_OPENED` → `journal_entry.voucher_no` → 同 voucher_no 计数 >1 | VOUCHER:{voucherNo} | 观测型；与批 SQL 1:1（全历史计数需全表查询） |
 
-`ORDER_FILL_CHAIN_INVALID` 的检查项（REJECTED/CANCELLED 订单仍有成交、amount 与 price×qty 不符）属新增「交易流水复核」，不改变旧 8 条批规则。
+`ORDER_FILL_CHAIN_INVALID` 与 `VOUCHER_BOOKING_MISMATCH` 属新增「交易流水复核」（订单→成交→凭证→账簿），不改变旧 8 条批规则；`VOUCHER_BOOKING_MISMATCH` 已移入 B1-MUST（§4.2）。
 
 ### 4.5 批流一致（parity）口径
 
@@ -329,11 +331,11 @@ B1 的交付是一条垂直链路：
 | 字段 | 来源 | 语义 |
 |---|---|---|
 | `occurredAt` / `occurred_at` | 信封 occurredAt（B0 规范化，Asia/Shanghai） | 事件时间；窗口归属、`<水印` 迟到判定、时序展示 |
-| `publishedAt` | 信封可选 | 生产者写出时间（观测生产延迟） |
-| `receivedAt` / `received_at` | Kafka record timestamp → canonical | 观测采集延迟（仅 B0 canonical 有；B1 不重复存） |
+| `publishedAt` | 信封可选；B1 occurrence 表 `published_at`、告警 `first_published_at` | 生产者写出时间（观测生产延迟）；详情/证据返回 `publishedAt` |
+| `receivedAt` / `received_at` | Kafka record timestamp；B0 canonical、B1 occurrence 表 `received_at`、告警 `first_received_at` | 采集时间（观测采集延迟）；详情/证据返回 `receivedAt` |
 | `visibleAt` / `visible_at` | 首次成功写入 `stream_event_record`（B0）；B1 occurrence 的入库时间 `visible_at` | **as-of 边界**：一切「当时可见」以此为准；B1 的 occurrence/告警以自己的 `visible_at`/`created_at` 为可见时间 |
 | `tradeDate` / `trade_date` | `data.tradeDate` 否则 occurredAt 的上海日期（B0 规范化） | 交易日归属（日窗口分桶）；不是事件时间 |
-| `detectedAt` / `detected_at` | B1 规则处理时刻（Flink 处理时间，服务器墙钟） | 评估时间；`data_cutoff` 取此值；宽限/观测语义的时间锚点 |
+| `detectedAt` / `detected_at` | B1 规则处理时刻（Flink 处理时间，服务器墙钟） | 评估时间；`data_cutoff` 取此值；宽限/观测语义的时间锚点；**不是 as-of 边界**（as-of 过滤一律用 `visible_at` / disposition `created_at`+`seq`） |
 | `firstSeenAt` / `lastSeenAt` | `realtime_alert` | 告警/occurrence 首次与最近可见时间（B1 系统时间） |
 | `dueAt` / `due_at` | 生成时计算（`first_seen_at + due_minutes`） | 处置时限（自然时间） |
 | `dataCutoff` / `data_cutoff` | = 最近一次评估的 `detected_at` | 「该判断只使用此刻之前可见的信息」的声明 |
@@ -353,6 +355,7 @@ B1 的交付是一条垂直链路：
 **窗口**：首版使用**固定（tumbling）事件时间窗口**（边界见 §4.2 的 window 列；1m → 60s，5m → 300s，1d → 以 `tradeDate` 分桶，即 Asia/Shanghai 的自然日）。允许迟到（allowedLateness）：1m/5m 窗口 60s，日窗口 300s。
 
 - **归属**：`bucketStart = floor(occurredAtMs / windowMs) * windowMs`（分钟窗口）；日窗口 `windowKey = tradeDate`，窗口 `[tradeDate 00:00:00 +08, 次日 00:00:00 +08)`。
+- **窗口聚合幂等（v1.1）**：每个窗口 `Agg` 维护已见 `seenEventIds` 集合——同一 eventId 重复投递（Kafka at-least-once / checkpoint 回放 / REPLAY）直接忽略，count、sum、eventIds 都不变、不触发阈值。`occurrence_key` 唯一键只是命中后的兜底，不能替代聚合幂等。`DUPLICATE_FILL_EVENT` 按不同 eventId 计数，同 eventId 重复只算 1。**生命周期/上限（v1.2）**：`seenEventIds` 随窗口 Agg 在 `windowEnd+allowedLateness` 的 event-time timer 中整条删除（不跨窗口保留）；小体量前提（1m/5m 窗口 ≤ 数十条、日窗口按账户 ≤ 千级），每窗口上限 5000 条，超限不再新增并记 `metrics_json.seenEventIdsTruncated`（不静默）。
 - **命中时点（提前触发）**：所有窗口规则都是「≥ 阈值」型，**在聚合值首次达到阈值的事件到达时立刻产出一个 occurrence**（不等窗口关闭）；同一窗口后续事件只更新状态/不进新 occurrence（每窗口最多 1 个 occurrence，key `WIN:<subjectId>:<windowStart>`）。命中的 occurrence 的 `occurred_at` = 触发事件 occurredAt，`window_start/window_end` = 该窗口边界，`observed_json.window` = 首次命中时的计数/累计与 distinct eventIds。
 - **关闭与清理**：对每个 key 注册事件时间定时器 `windowEnd + allowedLateness`；水印越过时清理该窗口状态（flink State TTL 兜底）。
 - **窗口关闭后的迟到**：若事件到达时 `windowEnd + allowedLateness ≤ 当前水印`（该窗口状态已关闭），**不重开窗口、不计数、不产生/修改告警**；写 `alert_eval_skip`（`reason_code=LATE_AFTER_WINDOW_CLOSED`，含 rule/event/window/detectedAt/runId）并把 `stream_job_run.metrics_json.lateSkipCount` 加 1。这样迟到事件可查、可补算（`risk-replay`），不静默。
@@ -376,14 +379,16 @@ B1 的交付是一条垂直链路：
 - **这些规则不可用事件时间回溯复算**：历史 as-of 查询只返回已固化的 occurrence/observed 快照；不重新查当前 DB 来「重建当时」。
 - `GET …/evidence` 无 asOf 时同时返回「observed（评估时快照）」与「current（当前实时只读状态）」并显式区分；带 asOf 时**不返回 current**，只返回 `visible_at ≤ asOf` 的 occurrence/observed。
 - 读业务表失败（DB 瞬时异常）时不产生告警、不写假数据：该事件记 `alert_eval_skip`（`reason_code=LOOKUP_FAILED`，带 detail）与账本计数；下次重放可补。
+- **同事务审计事件的提交可见性（v1.2，N1）**：`TradeEventBookingService.book()` 在 `transactionTemplate` 内调 `auditService.record("TRADE_BOOKED")` → `AuditEventPublisher` 立即发 Kafka，而事务要等 lambda 返回后才提交；**收到 `AUDIT.TRADE_BOOKED` 时不得立即读库判 VOUCHER_NOT_FOUND（会稳定误报）**。`VOUCHER_BOOKING_MISMATCH`（及 MAY 中 TRADE_BOOKED 触发的 CROSS_PERIOD/VOUCHER_WITHOUT_FILL/DUPLICATE_VOUCHER）必须经 `CommitVisibilityGate`：processing-time grace 3000ms + 有界重试 `[2000,5000,10000]` 确认 `journal_entry` 已提交可见后才评估；重试耗尽仍不可见 → 不产生 Hit，写 `alert_eval_skip(LOOKUP_NOT_VISIBLE)`。`ORDER_FILLED`/`ACCOUNT_OPENED` 经 outbox 在提交后投递，无此问题。
 
 ### 5.5 as-of 只读查询
 
 `GET /quant/realtime/alerts?asOf=…` 与 `GET /quant/realtime/alerts/{alertId}?asOf=…` 提供**只读时点视图**（不修改任何数据；`asOf` 缺省即当前）：
 
-- 列表：只包含 `realtime_alert.created_at ≤ asOf` 的告警（legacy 源按各自时间字段过滤），`occurrenceCount` 仅统计 `alert_occurrence.visible_at ≤ asOf` 的记录，`lastSeenAt` 取该时点之前最后发生时间；告警**状态**按 `alert_disposition` 时间线回放（取 `created_at ≤ asOf` 的最后一条 `to_status`；无则 `OPEN`）；`owner` 取该时点前最后 `to_owner`；`closedAt/closeResult/...` 取该时点前最后关闭记录；`suppressedUntil` 取该时点有效的抑制。
-- 详情：同上 + `occurrences`/`dispositions` 仅列 `≤ asOf`；`allowedActions` 在 asOf 模式返回空（历史视图不可写）。
-- 证据：canonical 事件用 `visible_at ≤ asOf` 过滤；DB 观测只用 `detected_at ≤ asOf` 的固化 observed_json，不读 current；若某证据在 asOf 时不可见则不出现（字段为 null/缺失），不编造。
+- 列表：只包含 `realtime_alert.created_at ≤ asOf` 的告警（legacy 源按各自时间字段过滤；**默认可见性同当前视图：按 asOf 时点是否存在 LIVE occurrence（`EXISTS(alert_occurrence is_replay=0 AND visible_at ≤ asOf)`）判断**；`includeReplay=true` 取消；`origin` 仅附加过滤），`occurrenceCount` 仅统计 `alert_occurrence.visible_at ≤ asOf` 的记录，`lastSeenAt` 取该时点之前最后发生时间；**告警状态、owner、dueAt、escalated、closed、pendingReview 等一律取 `alert_disposition` 中 `created_at ≤ asOf` 且 `ORDER BY seq DESC LIMIT 1` 的 `state_after_json` 快照**（`seq` 自增为并列时间 tie-break；无 disposition → 仅当 alert.created_at ≤ asOf 视为 OPEN）。REOPEN 清空 owner/escalated/closed 由快照显式表达，**不再用 `to_owner` 非空值推断**。
+- 详情：同上 + `occurrences`（`visible_at ≤ asOf`）/`dispositions`（`created_at ≤ asOf`，按 `seq`）/`suppressions` 仅列该时点前；`allowedActions` 在 asOf 模式返回空（历史视图不可写）。
+- **唯一 as-of 边界**：occurrence 与 canonical 事件均以 **`visible_at`** 为界（`detected_at` 只显示评估时刻，不用于过滤）；disposition 用 `created_at ≤ asOf` + `seq` 取最新快照。证据：canonical 事件 `visible_at ≤ asOf`；`observations[]` 取 `alert_occurrence.visible_at ≤ asOf` 的固化 observed_json；不读 current；若某证据在 asOf 时不可见则不出现（字段为 null/缺失），不编造。
+- 每一条 disposition（含 COMMENT/CLAIM/ASSIGN/ESCALATE/SUPPRESS 等非状态动作）都记录有效 `to_status` 与 `state_after_json` 快照（见详细设计 §2.5/§5.1）；非状态动作也产生可回放的快照。**确定性前提（v1.2）**：同一告警的 disposition 都在事务内 `FOR UPDATE` 锁行串行写入，`seq`（MySQL 自增，用 generated key/`LAST_INSERT_ID()` 取回）顺序=提交顺序，故 `created_at ≤ asOf` 取最大 `seq` 的快照唯一确定。**asOf 的默认可见性**：`EXISTS(alert_occurrence is_replay=0 AND visible_at ≤ asOf)`（与当前视图的 `has_live_occurrence` 对应；`includeReplay=true` 取消；`origin` 仅附加过滤）。
 - **legacy 限制**：`audit_finding` / `risk_alert` 只有当前状态、没有状态历史，asOf 对 legacy 只按 `first_seen/created_at ≤ asOf` 过滤并展示当前状态（API 标注 `legacyAsOfLimited=true`）。
 - `asOf` 超过 `now+60s` → 1000 参数错误；格式 `yyyy-MM-ddTHH:mm:ss.SSS+08:00`（也接受 `yyyy-MM-dd HH:mm:ss` 按 Asia/Shanghai）。
 
@@ -392,7 +397,7 @@ B1 的交付是一条垂直链路：
 1. 窗口只用 `occurredAt` 归属；LIVE 水印由已见事件与当前时间减容差构成（见 §5.2）；不读「将来的事件」。
 2. 所有 as-of 过滤以 `visible_at`（canonical 与 occurrence 各自）为准；不以 `occurred_at` 代替。
 3. DB 观测值带 `observedAt` 固化；as-of 不重查 DB。
-4. 告警状态在 asOf 下由 disposition 时间线（created_at）重建，而不是用当前状态覆盖。
+4. 告警状态在 asOf 下由 disposition 最新快照（`created_at ≤ asOf`，`seq` 最大者的 `state_after_json`）重建，而不是用当前状态覆盖；`detected_at` 不参与 as-of 过滤。
 5. 规则实现禁止 `System.currentTimeMillis()` 参与除水印/观测/时限之外的条件判断（窗口归属、阈值比较用事件字段）。
 
 ---
@@ -402,23 +407,24 @@ B1 的交付是一条垂直链路：
 ### 6.1 dedupeKey、去重周期与 occurrence
 
 - **dedupeKey**：`{ruleCode}@{ruleVersion}|{subjectType}:{subjectId}`（例：`BIG_AMOUNT@1.0|TRADE_FILL:FILL-20261226-001`）。规则版本进 key：版本变化 = 新口径告警，不混在旧版本告警里。
-- **occurrence_key**（全局幂等键，`alert_occurrence` 唯一键）：`{ruleCode}@{ruleVersion}|EVT:{eventId}`（逐事件）、`…|TIMER:{sourceEventId}`（宽限计时）、`…|WIN:{subjectId}:{windowStart}`（窗口）。`INSERT IGNORE` 成功才更新告警状态/计数；重复则只加 `duplicate_count`。
+- **occurrence_key**（**唯一幂等键**，`alert_occurrence` 唯一键）：`{ruleCode}@{ruleVersion}|EVT:{eventId}`（逐事件）、`…|TIMER:{sourceEventId}`（宽限计时）、`…|WIN:{subjectId}:{windowStart}`（窗口）。`INSERT ... ON DUPLICATE KEY UPDATE occurrence_id=occurrence_id` 的 affectedRows>0（新插入）才更新告警状态/计数；重复（affectedRows==0）只加 `duplicate_count`。**只允许 duplicate-key 被吸收**（禁止裸 `INSERT IGNORE` 吞数据/约束错误，见详细设计 §4.8.1）。`dedupeKey` 只是告警分组维度，不承担幂等（总体硬规则 11 的「重复按 key 幂等」在 B1 = `occurrence_key` / eventId）。
 - **活跃告警**：同一 `dedupe_key` 只允许一个非终态告警（DB 生成列 `active_key` 唯一约束；Flink 并行度 1 保证告警创建只有单一写者）。
-- **命中进入已有活跃告警**：新 occurrence 直接挂到该告警（`occurrence_count++`、`last_seen_at`、`last_event_at`、`data_cutoff`、`expected/actual` 更新为最新）；不新建告警。
-- **命中时没有活跃告警**（最新告警为终态或不存在）：
+- **命中进入已有活跃告警（无有效抑制时）**：新 occurrence 直接挂到该告警（`occurrence_count++`、`last_seen_at`、`last_event_at`、`data_cutoff`、`expected/actual` 更新为最新）；不新建告警。有有效抑制时一律走 SUPPRESSED（见本节末尾）。
+- **命中时没有活跃告警（且无有效抑制）**（最新告警为终态或不存在）：
   - 无历史告警 → 新建 `cycle_no=1`，状态 OPEN；
   - 最新告警为终态且 `occurrence.visible_at − latest.last_seen_at ≤ dedupe_window_minutes`（按**可见时间**，不是事件时间）：
     - `reopen_policy=REOPEN`（HIGH/CRITICAL 默认）→ 同一 `alert_id` 重新打开为 OPEN（`reopen_count++`，清空 owner/closed 字段/`due_at` 重新计算为 `now + due_minutes`，写入系统 disposition `REOPENED` + outbox ALERT.UPDATED）；
     - `reopen_policy=ACCUMULATE`（MEDIUM 默认）→ 同一告警保持终态，仅追加 occurrence（`occurrence_count++`、`last_seen_at`），不重开、不发新卡；
   - 最新告警为终态且已超过去重周期 → **新告警实例**（同 `dedupe_key`，`cycle_no=latest.cycle_no+1`，新 `alert_id`，OPEN）。
 - 告警在终态期间被 `ACCUMULATE` 追加 occurrence 后，若之后再有触发且距 `last_seen_at` 超过去重周期，同样新建 cycle。
-- **抑制中的命中**：抑制期内的命中仍写 occurrence、累计 occurrence_count（observed_json 记 `suppressed=true`），但**不开新告警、不 REOPEN、不发 outbox**；抑制结束后下一次命中按上述规则正常处理。抑制只影响新告警/重开，不影响历史记录。
+- **抑制中的命中（v1.1 修正：抑制优先、全分支安静）**：存在有效抑制时，**无论是否已有活跃告警**，命中一律走 SUPPRESSED 分支——仍写 occurrence、累计 occurrence_count（observed_json 记 `suppressed=true`），但不改状态、不新开、不 REOPEN、**不发任何 outbox（包括活跃告警的 ALERT.UPDATED）**；抑制结束后下一次命中按正常规则处理。抑制优先于活跃累计/重开/新建。历史 occurrence 不删。
+- **回填可见性（v1.2，N2）**：默认列表/摘要按 `realtime_alert.has_live_occurrence=1`（存在**任何 LIVE occurrence**）过滤，而不是按 `origin`：`NEW` 时 has_live_occurrence = !isReplay；此后任何分支（ACCUMULATE_ACTIVE / ACCUMULATE_TERMINAL / REOPEN / SUPPRESSED）只要插入 `is_replay=0` 的 occurrence 就把 has_live_occurrence 置 1（永不复位）；REPLAY occurrence 不改。因此 REPLAY 建出的告警被后续 LIVE 命中后**默认视图可见（origin 仍 REPLAY）**；纯回填（无 LIVE occurrence）默认隐藏，`includeReplay=true` 才显示；`origin` 参数只按首次来源附加过滤，不控制可见性。`hasLiveOccurrence` 在列表/详情返回。
 
 ### 6.2 抑制窗口（`alert_suppression`）
 
 - 维度：`dedupe_key`（同规则同主体）；`suppressed_from=now`，`suppressed_until`（1 分钟 < 期限 ≤ now+72 小时，超过拒绝）；必填 `reason`，记录 `operator/created_at`，可 `revoked_at/by/reason`。历史告警、occurrence、disposition 不删除。
 - 权限：MEDIUM/LOW → `ALERT_DISPOSE`；**HIGH/CRITICAL → `RISK_OVERRIDE`（独立权限）** + 理由（这是「覆盖风控」的一个受控入口）；全量审计（`alert_disposition` action=SUPPRESS `override_flag=1` + `audit_log` 镜像）。
-- 生效：`AlertSink` 在决定「是否新建告警 / REOPEN」前查询未过期且未撤销的抑制；抑制期内不新建/不重开、不发 outbox；occurrence 仍记录。
+- 生效：`AlertSink` 在任何分支判定前查询未过期且未撤销的抑制；抑制有效且存在 latest 告警时一律 SUPPRESSED（包括已有活跃告警的命中）——只记 occurrence/计数且 `observed_json.suppressed=true`，不改状态、不新建/不重开、不发任何 outbox；若抑制存在但无 latest 告警（异常）按无抑制处理。
 - 撤销：`REVOKE_SUPPRESSION`（suppressionId）；权限同 SUPPRESS。撤销后下一次命中恢复正常。
 
 ### 6.3 状态机
@@ -472,6 +478,8 @@ B1 的交付是一条垂直链路：
 - `REQUEST_CLOSE` 的 `closeResult ∈ {RESOLVED, FALSE_POSITIVE, DUPLICATE, OVERRIDDEN}`，对应终态；`DUPLICATE` 必须提供另一个存在的 `duplicateOfAlertId`（不等于自己）。
 - `OVERRIDDEN` 只能通过 `closeResult=OVERRIDDEN` 走 `REQUEST_CLOSE`；无论级别都要求 `RISK_OVERRIDE`、`reason`+`basis`，且**一律进入 PENDING_REVIEW 由第二人复核**（`ALERT_CLOSE_REVIEW`，复核人≠申请人）后才是终态（见 §6.6）。
 - 所有动作 `requestId` 必填（客户端 UUID，`(alert_id, request_id)` 唯一；重复提交返回原处置，不产生重复副作用）；缺 `X-User-Name` 拒绝。
+- **动作映射（阶段计划「转人工业务流程」等对照）**：`REQUEST_RECHECK`=请求重新对账/复核原始流水（只记录，不自动执行）；「跳转改单/撤单/冲销」= 不新增业务写接口，FE-6 按 `subjectType/subjectId`（orderId/fillId/entryId）跳转既有交易/凭证页面，用户另行确认（B1 不写业务表）；「转研究/转决策卡」延后到 PHASE3-06+（不在 B1 动作集）；`COMMENT`=添加备注；`ESCALATE`=升级（无自动通知）；`CLAIM`/`ASSIGN`=认领/分派；`SUPPRESS`=抑制。
+- **快照与排序**：每条 disposition（含 COMMENT/CLAIM/ASSIGN/ESCALATE/SUPPRESS 等非状态动作）都写校验后的有效 `to_status` 与 `state_after_json` 快照；`seq` 自增（并列时间 tie-break）。as-of 回放取 `created_at ≤ asOf` 的最新 `seq` 快照，REOPEN 的清空语义也由快照显式给出（不依赖 `to_owner`）。
 
 ### 6.5 负责人、时限、知悉人
 
@@ -533,7 +541,7 @@ B1 的交付是一条垂直链路：
 
 | 分节 | 来源 | 说明 |
 |---|---|---|
-| `sourceEvents[]` | `stream_event_record` by eventId（`occurrence.source_event_ids`） | 原始事件：eventId、type、source、occurredAt、visibleAt、topic/partition/offset、rawPayload、data；不存在时 `canonicalMissing=true` 但仍列出 occurrence 中保存的 eventId/observed |
+| `sourceEvents[]` | `stream_event_record` by eventId（`occurrence.source_event_ids`） | 原始事件：eventId、type、source、occurredAt、**publishedAt、receivedAt**、visibleAt、topic/partition/offset、rawPayload、data；不存在时 `canonicalMissing=true` 但仍列出 occurrence 中保存的 eventId/observed |
 | `order` | `trade_order` by `orderId` | 订单（side/orderType/price/qty/filledQty/status/rejectReason/tradeDate） |
 | `fill` | `trade_fill` by `fillId` | 成交（price/qty/amount/costBasis/tradeDate/tradeTime） |
 | `fees` | `trade_fill`（或事件 `data` 的 `commission/stampDuty/transferFee/fees`） | 费用明细与合计；缺失 null |
@@ -561,17 +569,17 @@ B1 的交付是一条垂直链路：
 | `LEGACY_AUDIT_FINDING` | `alertKey=LEGACY_AUDIT:<findingId>`、`alertId=findingId` | `OPEN→OPEN`、`ACK→ACKNOWLEDGED`、`FALSE_POSITIVE→FALSE_POSITIVE`、`RESOLVED→RESOLVED` | `ruleCode/ruleName/severity/entityType/entityId/detail→summary/firstSeenAt/lastSeenAt/ackBy`；`occurrenceCount=null`（未知）；`owner=null`；`dueAt=null`；`legacyReadOnly=true` |
 | `LEGACY_RISK_ALERT` | `alertKey=LEGACY_RISK:<alertId>`、`alertId=alertId` | `OPEN→OPEN`、`ACKED→ACKNOWLEDGED` | `ruleCode=rule_type`、`subjectType=PORTFOLIO`、`subjectId=portfolio_id`、`accountId/code/message/metricValue/limitValue/tradeDate`；`firstSeenAt=created_at`；`lastSeenAt=null`；`occurrenceCount=null`；`owner=null`；`dueAt=null`；`legacyReadOnly=true` |
 
-- `superseded`：`alert_rule.legacy_superseded=1` 的规则（首版：STREAM-001、STREAM-002、BIG_AMOUNT、FILL_WITHOUT_VOUCHER、NEGATIVE_CASH）对应的旧 `audit_finding` 行标 `superseded=true`（API 按规则集合计算，不改旧表）。`source=ALL`（默认）**不包含** superseded 的旧 finding；`source=LEGACY_AUDIT_FINDING` 或 `includeSuperseded=true` 时返回。旧 `risk_alert` 不被接管，始终包含。
+- `superseded`：`alert_rule.legacy_superseded=1` 的规则（首版：STREAM-001、STREAM-002、BIG_AMOUNT、FILL_WITHOUT_VOUCHER、NEGATIVE_CASH）对应的旧 `audit_finding` 行标 `superseded=true`（API 按规则集合计算，不改旧表）。`source=ALL`（默认）**不包含** superseded 的旧 finding；`source=LEGACY_AUDIT_FINDING` 或 `includeSuperseded=true` 时返回。旧 `risk_alert` 不被接管，始终包含。**v1.1：`legacy_superseded` 种子初始为 0（不预置 1）；只有 cutover 真正停掉旧生产方后，才在 §7.3 的 cutover 步骤把已接管规则置 1——未 cutover 时旧 OPEN finding 仍在默认 `source=ALL` 可见；回滚时置回 0。**
 - 统一列表分页：`limit`（1–100，默认 20）+ `offset`（≥0）+ `total`（真实 COUNT，SQL UNION 查询，不伪造分页）；排序：严重级别优先（CRITICAL→HIGH→MEDIUM→LOW）、同级按 `lastSeenAt` 倒序、再按 `alertKey`。`summary` 的计数不含 superseded 旧 finding，另给 `legacySupersededExcluded`。
 - **不跨源合并**：同主体的 legacy finding 与实时告警不做自动合并/去重（切换后旧生产方停写是主要去重手段）；不修改旧处置接口的行为。
 
 ### 7.3 旧数据兼容策略与切换（cutover）
 
 1. **不改旧数据**：`audit_finding`、`audit_run`、`risk_alert`、`audit_rule` 的历史行保持不变；B1 不向 `audit_finding`/`risk_alert` 写新行。
-2. **切换前（双轨期）**：B1 作业可启动、新告警只进新表；旧消费者/批规则照旧运行。`superseded` 按「该 rule_code 是否已被 B1 接管（`alert_rule.legacy_superseded=1` 且启用）」判定，所以默认 `source=ALL` 不再展示已被接管规则的旧 finding；需要看旧行时用 `source=LEGACY_AUDIT_FINDING&includeSuperseded=true`。双轨期先完成 parity 验证，再执行停写（第 3 步）。
-3. **旧生产方停写（切换）**：对 STREAM-001/002：把 `task` 的 `AUDIT_KAFKA_ENABLED=false`（只关 task 的旧消费者；**不能关 entry 的 AUDIT_KAFKA_ENABLED**——那是审计事件发布方）。对已流化的批规则（`BIG_AMOUNT`、`FILL_WITHOUT_VOUCHER`、`NEGATIVE_CASH`）：把 `audit_rule.enabled=0`（按 rule_code，只改 enabled 配置，不改历史 finding）；未流化规则保持 enabled 让旧批继续运行。
+2. **切换前（双轨期）**：`legacy_superseded` 种子为 0，旧 finding 仍在默认 `source=ALL` 可见；B1 作业可启动、新告警只进新表；旧消费者/批规则照旧运行；先完成 parity 验证，再执行停写（第 3 步）。此时想看旧源可用 `source=LEGACY_AUDIT_FINDING`（始终包含旧行）。
+3. **旧生产方停写（切换）**：对 STREAM-001/002：把 `task` 的 `AUDIT_KAFKA_ENABLED=false`（只关 task 的旧消费者；**不能关 entry 的 AUDIT_KAFKA_ENABLED**——那是审计事件发布方）。对已流化的批规则（`BIG_AMOUNT`、`FILL_WITHOUT_VOUCHER`、`NEGATIVE_CASH`）：把 `audit_rule.enabled=0`（按 rule_code，只改 enabled 配置，不改历史 finding）；未流化规则保持 enabled 让旧批继续运行。停写完成后执行 **`UPDATE alert_rule SET legacy_superseded=1 WHERE legacy_rule_code IN ('STREAM-001','STREAM-002','BIG_AMOUNT','FILL_WITHOUT_VOUCHER','NEGATIVE_CASH')`**，默认统一视图自此隐藏这些旧 finding（`source=LEGACY_AUDIT_FINDING` / `includeSuperseded=true` 仍可查）。
 4. **验证**：切换后观察 ≥ 一个批处理周期（5 分钟）+ 新事件：`audit_finding` 不再新增已流化规则的 finding；统一视图 `source=ALL` 无 superseded 行；`source=LEGACY_AUDIT_FINDING&includeSuperseded=true` 仍可见旧行；实时告警正常。
-5. **回滚**：`AUDIT_KAFKA_ENABLED=true`（task）、`audit_rule.enabled=1`（已流化规则），停 B1 作业；旧路径恢复；新表数据保留（不删除）；统一视图恢复展示旧源。旧 `audit_finding` 行未动。
+5. **回滚**：`AUDIT_KAFKA_ENABLED=true`（task）、`audit_rule.enabled=1`（已流化规则）、**`UPDATE alert_rule SET legacy_superseded=0 WHERE legacy_rule_code IN (...)`**，停 B1 作业；旧路径恢复；新表数据保留（不删除）；统一视图恢复展示旧源（旧 finding 重新进入默认 `source=ALL`）。旧 `audit_finding` 行未动。
 6. **存量 OPEN finding**：不改状态；`source=LEGACY_AUDIT_FINDING` 可查；其旧处置接口仍可用；新实时告警重新开始（不迁移 old finding 的 ack/状态）。
 
 ---
@@ -581,14 +589,14 @@ B1 的交付是一条垂直链路：
 | 表 | 用途 | 关键约束 |
 |---|---|---|
 | `alert_rule` | 规则目录与版本（阈值/窗口/去重/时限/复核要求） | PK `(rule_code, rule_version)`；`enabled`；`legacy_rule_code`/`legacy_superseded` |
-| `realtime_alert` | 实时告警实例（按 dedupeKey + cycle） | PK `alert_id`；`UNIQUE(dedupe_key, cycle_no)`；生成列 `active_key` UNIQUE（同 dedupeKey 仅一个非终态）；`status` 八态；owner/due/close/pending_review 字段；`actual/potential_impact_json` |
-| `alert_occurrence` | 每次命中（幂等） | PK `occurrence_id`；`UNIQUE(occurrence_key)`；occurred/detected/visible/window/observed_json/run_id/is_replay/late |
-| `alert_disposition` | 处置与生命周期记录（append-only） | PK `disposition_id`；`UNIQUE(alert_id, request_id)`；action/from/to/result/reason/basis/note/operator/override_flag/suppression/duplicateOf/dueAt/to_owner |
+| `realtime_alert` | 实时告警实例（按 dedupeKey + cycle） | PK `alert_id`；`UNIQUE(dedupe_key, cycle_no)`；生成列 `active_key` UNIQUE（同 dedupeKey 仅一个非终态）；`status` 八态；owner/due/close/pending_review 字段；`actual/potential_impact_json`；**`origin`（首次来源，仅展示）、`has_live_occurrence`（存在任何 LIVE occurrence；默认可见性依据，永不复位）、`first_published_at`、`first_received_at`** |
+| `alert_occurrence` | 每次命中（幂等） | PK `occurrence_id`；**`UNIQUE(occurrence_key)` 为唯一幂等键**；occurred/**published_at/received_at**/detected/visible/window/observed_json/run_id/is_replay/late |
+| `alert_disposition` | 处置与生命周期记录（append-only） | PK `disposition_id`；**自增 `seq`（as-of 排序/tie-break）**；`UNIQUE(alert_id, request_id)`；每条都写有效 `to_status` 与 **`state_after_json` 快照**；action/from/to/result/reason/basis/note/operator/override_flag/suppression/duplicateOf/dueAt/to_owner |
 | `alert_suppression` | 抑制窗口 | PK `suppression_id`；dedupe_key/alert_id/suppressed_until/reason/operator/revoked_* |
 | `alert_eval_skip` | 超窗迟到 / 字段缺失 / 观测失败等未评估记录 | PK `skip_id`；UNIQUE `(rule_code, rule_version, event_id, reason_code)`；不静默丢弃 |
 | `alert_event_outbox` | 告警生命周期事件 outbox（→ `alert-events`） | PK `event_id`；status NEW/SENT/FAILED；retry_count；payload |
 
-- 迁移：`file/phase41_realtime_alert.sql`（ledger；`CREATE TABLE IF NOT EXISTS`，不改旧表；规则种子 v1.0 11 条 + `INSERT IGNORE` 幂等）；登记 `scripts/db-init.sh` 与 `docs/conventions/目录约定.md`（Lead 负责文档登记）。
+- 迁移：`file/phase41_realtime_alert.sql`（ledger；`CREATE TABLE IF NOT EXISTS`，不改旧表；规则种子 v1.0 12 条 + `INSERT IGNORE` 幂等）；登记 `scripts/db-init.sh` 与 `docs/conventions/目录约定.md`（Lead 负责文档登记）。
 - 权限：`file/phase41_realtime_alert_rbac.sql`（`hakira_auth`；4 个新权限 + 角色映射；手工执行，不入 db-init）。
 - 旧表 `audit_finding` / `risk_alert` / `audit_rule` / `audit_run` **不 ALTER、不写新行**（`audit_rule.enabled` 配置切换除外，属切换操作）。
 - 持久性：告警不删除；不建归档/清理（后续阶段再议）。
@@ -599,7 +607,7 @@ B1 的交付是一条垂直链路：
 
 | 方法与路径 | 权限 | 用途 |
 |---|---|---|
-| `GET /quant/realtime/alerts` | `ALERT_VIEW` | 统一只读列表（REALTIME + legacy），过滤 `source/status/severity/ruleCode/accountId/code/owner/overdue/from/to/includeSuperseded/asOf`，`limit/offset/total` |
+| `GET /quant/realtime/alerts` | `ALERT_VIEW` | 统一只读列表（REALTIME + legacy），过滤 `source/status/severity/ruleCode/accountId/code/owner/overdue/from/to/includeSuperseded/includeReplay/origin/asOf`，`limit/offset/total`；默认排除无 LIVE occurrence 的纯回填告警（`has_live_occurrence=0`；`includeReplay=true` 包含；`origin` 仅附加过滤） |
 | `GET /quant/realtime/alerts/summary` | `ALERT_VIEW` | 待处置/逾期/按级别/按规则/legacy 计数（今日决策台卡片数据） |
 | `GET /quant/realtime/alerts/{alertId}` | `ALERT_VIEW` | 实时告警详情（含 occurrence 最近 N 条、dispositions、pendingReview、closed、acknowledgers、allowedActions；支持 `asOf`） |
 | `GET /quant/realtime/alerts/{alertId}/evidence` | `ALERT_VIEW` | 证据链（原始事件/订单/成交/费用/凭证/分录/审计日志/观测；支持 `asOf`） |
@@ -635,7 +643,8 @@ B1 的交付是一条垂直链路：
 
 - `job_code=STREAM_RISK_REVIEW`，`job_version=phase3-03-v1.0.0`（示例），`logical_run_key` 如 §10.1；`attempt` 由 `(logical_run_key, attempt)` 唯一约束递增；`run_id` 形如 `SJR-…`。
 - 字段复用：`status`（PENDING/RUNNING/SUCCESS/FAILED/CANCELLED）、`flink_job_id`、`checkpoint_no/at`、`watermark_at`、`input_from_offsets`、`input_to_offsets`、`committed_offsets`、`input_count`、`output_count`（新 occurrence 数）、`duplicate_count`（重复 occurrence 忽略数）、`late_count`（B1 判定迟到的事件数）、`dlq_count`（评估跳过的事件数，含字段缺失/观测失败/非法信封）、`heartbeat_at`、`started_at/finished_at`、`error_code/error_msg`、`replay_of_run_id`、`triggered_by`、`metrics_json`。
-- `metrics_json`（B1 扩展）：`evaluatedCount`、`invalidCount`、`lateSkipCount`、`watermarkIdleAdvances`、`ruleHits`（按 ruleCode）、`alertsCreated`、`alertsReopened`、`alertsAccumulated`、`ruleCatalogVersion`。
+- `metrics_json`（B1 扩展）：`evaluatedCount`、`invalidCount`、`lateSkipCount`、`watermarkIdleAdvances`、`ruleHits`（按 ruleCode）、`alertsCreated`、`alertsReopened`、`alertsAccumulated`、`ruleCatalogVersion`、`startPolicy` 与 `freshStart`（是否无已提交位点首启）。
+- **LIVE 首启（v1.1）**：默认 `--startPolicy latest` → `committedOffsets(OffsetResetStrategy.LATEST)`；fresh group 从 latest() 起，**不回填 30 天历史**；`--startPolicy earliest` 仅显式测试/受控使用并留痕。历史回填只能走有界 `risk-replay --from/--to`（`is_replay=1`、`origin=REPLAY`，默认列表/摘要不含，`includeReplay=true` 才显示）。
 - 终态写者与 B0 同口径：**REPLAY** 前台 attached，main 在 `env.execute()` 返回/异常后写 SUCCESS/FAILED/CANCELLED 并 rethrow；**LIVE** `flink run -d`，main 只写 RUNNING，终态由 `realtime-ops.sh risk-reconcile-runs` 读 Flink REST 回写（FINISHED→SUCCESS、FAILED→FAILED、CANCELED→CANCELLED；REST 不可达且心跳 >120s → FAILED(`HEARTBEAT_TIMEOUT`)）；reconcile 只改 `status=RUNNING` 的行。
 - 心跳 ≤30s；`stale` 由读接口按 `RUNNING 且 heartbeat_at < now−120s` 计算（复用 B0 的 `GET /quant/bigdata/stream/jobs` 即可看到新 job_code —— 实现时确认该接口按 job_code 分组，B0 已按 `PARTITION BY job_code`）。
 - 不修改 B0 `stream_job_run` 表结构；如需新列走 metrics_json。
@@ -709,6 +718,7 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 | 覆盖风控独立权限 + 理由 | `RISK_OVERRIDE` 权限；`closeResult=OVERRIDDEN` 或高等级 `SUPPRESS`；`override_flag` / `overridden` 展示 |
 | 证据详情按时间顺序：原始事件 → 委托/成交 → 凭证/账簿 → 规则判断 → 用户处置 | `GET …/evidence` 固定分节（§7.1）+ `GET …/{alertId}` 的 `occurrences/dispositions` |
 | 数据截至 / 数据年龄 | 列表/详情 `dataAsOf` / `dataCutoff`；`firstSeenAt/lastSeenAt`；前端用浏览器时间算年龄，不伪造 |
+| 回填与时间四元组 | `hasLiveOccurrence`（默认可见性：存在 LIVE occurrence 即可见；`includeReplay=true` 才显示纯回填）、`origin`（首次来源，仅展示）、`firstPublishedAt/firstReceivedAt` 与 occurrence/sourceEvents 的 `publishedAt/receivedAt/occurredAt/visibleAt` 一并展示（缺失显示未知） |
 | 轮询 15–30s、隐藏暂停、失败保留旧数据 | FE-6 既有设计；API 幂等只读 |
 | legacy 统一视图 | 列表 `source=LEGACY_AUDIT_FINDING / LEGACY_RISK_ALERT` 行 `legacyReadOnly=true`，不出现处置按钮（可给旧页面链接）；`superseded` 默认排除 |
 | 空态 | 无待办 → 返回空列表/0 计数；前端显示「今天无需行动」 |
@@ -721,16 +731,16 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 
 | 步骤 | 内容 | 产出 / 自检 |
 |---|---|---|
-| 1 | DDL `phase41_realtime_alert.sql`（7 表 + 规则种子）+ RBAC 迁移 + 登记 db-init / 目录约定；dev 复跑两次确认幂等 | 表存在；种子 11 条；`audit_rule` 未被修改 |
+| 1 | DDL `phase41_realtime_alert.sql`（7 表 + 规则种子）+ RBAC 迁移 + 登记 db-init / 目录约定；dev 复跑两次确认幂等 | 表存在；种子 12 条；`audit_rule` 未被修改 |
 | 2 | Flink 规则目录 / 纯函数评估器 + 窗口 / 水印 / 宽限计时 + 单测（Flink harness） | 单测覆盖阈值/边界/迟到/窗口 |
 | 3 | `AlertSink`（occurrence 幂等 → 告警 cycle / 重开 / 抑制 / 系统 disposition / outbox）+ 单测 | 同 occurrence 重复不重复计数；dedupe 规则测试 |
 | 4 | Flink 作业入口 + 账本 + `scripts/realtime-ops.sh`（up / status / cancel / replay / reconcile）+ compose quant env | LIVE RUNNING、REPLAY 终态与幂等 |
 | 5 | quant：统一列表 / 摘要 / 详情 / 证据 / 规则 / eval-skips + 处置写（状态机 / 复核 / 覆盖 / 抑制 / 幂等）+ 权限 + outbox relay + 单测 | API 200/1000 用例；无权限被拒 |
-| 6 | 健康检查 / ci-local 扩展；注入验收（合成事件 + 测试夹具）+ parity + SLA 报告 | AC-01~18 证据 |
+| 6 | 健康检查 / ci-local 扩展；注入验收（合成事件 + 测试夹具）+ parity + SLA 报告 | AC-01~22 证据 |
 | 7 | cutover：停旧流（task `AUDIT_KAFKA_ENABLED=false`）与已流化批规则 `audit_rule.enabled=0`；核对 `cutover-status`；记录回滚步骤 | 旧 finding 不新增；统一视图 superseded 生效 |
 | 8 | Lead：API-DOCUMENT / INDEX / ROADMAP / ARCHITECTURE 同步、测试报告、验收；FE-6 联调 | 门禁 G2 证据 |
 
-- 3 周偏紧的前提：只做首版 11 条规则；可选增量（§4.4）只在步骤 1–6 都通过后考虑；不铺全量审计 / B2 / B3。
+- 3 周偏紧的前提：只做首版 12 条规则；可选增量（§4.4）只在步骤 1–6 都通过后考虑；不铺全量审计 / B2 / B3。
 - 每个步骤先可验证再往下；不把「规则全部流化」当成本阶段验收条件。
 
 ---
@@ -745,20 +755,24 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 | AC-02 | 注入 `AUDIT.REVERSE_ENTRY`（上海时间 23:00，合成）→ STREAM-001/002 告警；完成 cutover 后核对旧消费者 | 两条告警分别产生（不同 dedupeKey）；切换后 task 不再新增 STREAM-001/002 的 `audit_finding`；旧 finding 仍在（superseded 默认排除） |
 | AC-03 | `FILL_WITHOUT_VOUCHER`：注入无 link 的 `ORDER_FILLED`，等宽限 120s；以及宽限内已有 link 的反例 | 前者在宽限到期后 ≤60s 出现 HIGH 告警，证据含 link 缺失观测；后者不告警（测试库夹具/合成事件） |
 | AC-04 | `NEGATIVE_CASH`：测试夹具账户 `cash_total<0`，注入对应账户 `ORDER_FILLED` | CRITICAL 告警；`observed_json` 固化 cash_total 与 observedAt；`dataCutoff` 非空；时限按 CRITICAL |
-| AC-05 | 窗口：同一 5m 窗口 2 次 `AUDIT.REVERSE_ENTRY`（同一 entry）→ `MULTI_REVERSAL_5M`；同一 1m 窗口 10 笔 `ORDER_FILLED` → `TRADE_BURST_1M`；同 tradeDate 同 fillId 两个不同 eventId → `DUPLICATE_FILL_EVENT`；同 tradeDate 累计 amount ≥5,000,000 → `ACCOUNT_DAILY_AMOUNT`；同 operator 5 次高危 → `HIGH_RISK_OPS_5M` | 每条规则在阈值首次达到时产生 1 个 occurrence；同窗口再增事件不产生第 2 个 occurrence；`windowStart/windowEnd/observed.window` 正确 |
+| AC-05 | 窗口：同一 5m 窗口 2 次 `AUDIT.REVERSE_ENTRY`（同一 entry）→ `MULTI_REVERSAL_5M`；同一 1m 窗口 10 笔 `ORDER_FILLED` → `TRADE_BURST_1M`；同 tradeDate 同 fillId 两个不同 eventId → `DUPLICATE_FILL_EVENT`；同 tradeDate 累计 amount ≥5,000,000 → `ACCOUNT_DAILY_AMOUNT`；同 operator 5 次高危 → `HIGH_RISK_OPS_5M`；**同 eventId 重复投递两次（不足阈值）不累加、不告警；不同 eventId 达到阈值才告警** | 每条规则在阈值首次达到时产生 1 个 occurrence；同窗口再增事件不产生第 2 个 occurrence；**`seenEventIds` 聚合幂等：重复 eventId 的 count/amountSum/eventIds 不变**；`windowStart/windowEnd/observed.window` 正确 |
 | AC-06 | 窗口超窗迟到：在窗口已关闭后注入该窗口的迟到事件 | 不重开窗口、不新增/修改告警；`alert_eval_skip` 有 `LATE_AFTER_WINDOW_CLOSED` 行；ledger `metrics_json.lateSkipCount` 增加；API `eval-skips` 可查 |
 | AC-07 | 去重/重开：同规则同主体在去重窗口内多次命中 → 1 条告警且 occurrence_count 累计；关闭后在窗口内再命中：HIGH → 同 alertId REOPEN（reopen_count++，系统 `REOPENED`），MEDIUM → ACCUMULATE 保持终态并累计；超过去重周期 → 新 cycle_no 新 alertId | 满足 dedupeKey 去重；无重复卡片；`alert_occurrence` 唯一键不重复插入 |
-| AC-08 | 抑制：MEDIUM 告警 `SUPPRESS`（ALERT_DISPOSE）→ 期内命中不新开/不重开、仍记 occurrence；到期恢复；HIGH 告警用 ALERT_DISPOSE 抑制被拒（1000），持 RISK_OVERRIDE 可；`REVOKE_SUPPRESSION` 生效；历史不删 | 权限/审计/覆盖标记正确 |
+| AC-08 | 抑制：MEDIUM 告警 `SUPPRESS`（ALERT_DISPOSE）→ 期内命中（**含已有活跃告警的命中**）不新开/不重开、仍记 occurrence 与计数、`observed_json.suppressed=true`、**无任何新 outbox（含无 ALERT.UPDATED）**；到期恢复；HIGH 告警用 ALERT_DISPOSE 抑制被拒（1000），持 RISK_OVERRIDE 可；`REVOKE_SUPPRESSION` 生效；历史不删 | 权限/审计/覆盖标记正确；抑制优先于活跃累计 |
 | AC-09 | 生命周期：`ACKNOWLEDGE` → ACKNOWLEDGED（非终态）；`ACKNOWLEDGE/CLAIM/ASSIGN/START/COMMENT/ESCALATE/REQUEST_RECHECK` 均留 disposition；非法状态动作（终态除 COMMENT 外）被拒 | 状态机与动作矩阵一致；`allowedActions` 与后端一致 |
 | AC-10 | 高等级关闭：`REQUEST_CLOSE` 缺 reason/basis 被拒；补齐 → PENDING_REVIEW；同人 REVIEW_CLOSE 被拒；另一名 ALERT_CLOSE_REVIEW 用户 APPROVE → 终态；REJECT → 回原状态；撤回；非高等级（MEDIUM）直接关闭 | 终态/回退/复核字段/复核记录正确；`DUPLICATE` 必须带有效 `duplicateOfAlertId` |
 | AC-11 | 覆盖风控：无 RISK_OVERRIDE 的 `closeResult=OVERRIDDEN` 被拒；有权限 + reason + basis 后仍为 PENDING_REVIEW，须另一名 ALERT_CLOSE_REVIEW 用户 approve → OVERRIDDEN，`override_flag=1`，`audit_log` 有 `ALERT_OVERRIDE`；验证业务表/持仓/账务未被改动 | 覆盖不纳入「已解决」统计；不自动改账/平仓 |
 | AC-12 | 统一视图：dev 中已有 legacy `audit_finding` / `risk_alert` 行可见；view model 字段正确（legacy 只读、occurrenceCount=null、状态映射）；被接管规则的旧 finding 需 `includeSuperseded=true` 或 `source=LEGACY_AUDIT_FINDING` 才出现；旧表行数/checksum 在 B1 操作前后不变 | 三源归一；旧表零改动；旧接口行为不变 |
-| AC-13 | 重放幂等：`risk-replay` 同一 offset 区间两次 | 第二次不新增 occurrence/alert（duplicate_count>0）；已有告警状态/occurrenceCount 不变；REPLAY run SUCCESS + finished_at；不影响 LIVE run；`is_replay` 正确 |
-| AC-14 | 迟到 + asOf：迟到但未超窗的事件照常计入并标 `late_arrival=1`；`asOf=T` 查询在后续关闭/重开之后仍返回 T 时点状态（状态/计数/owner），证据只含 `visible_at ≤ T` 的事件，asOf 详情 `allowedActions` 为空；asOf 未来时间被拒 | as-of 只读，不改数据 |
+| AC-13 | 重放幂等：`risk-replay` 同一 offset 区间两次 | 第二次不新增 occurrence/alert（duplicate_count>0）；已有告警状态/occurrenceCount 不变；REPLAY run SUCCESS + finished_at；不影响 LIVE run；`is_replay` 正确；REPLAY 新产生的告警 `origin=REPLAY`、`has_live_occurrence=0`，默认 `/alerts` 与 summary 不含，`includeReplay=true` 才出现（AC-19）；若该告警后续获 LIVE 命中 → `has_live_occurrence=1`，默认可见 |
+| AC-14 | 迟到 + asOf：迟到但未超窗的事件照常计入并标 `late_arrival=1`；`asOf=T` 查询在 create→ack→close→reopen 后仍返回 T 时点状态（状态/计数/owner，由 disposition 最新 `seq` 的 `state_after_json` 快照给出；REOPEN 后的 owner=null/escalated=false/closed=null 可正确回放）；`detectedAt < asOf < visibleAt` 的 occurrence 不出现在 asOf 视图；证据只含 `visible_at ≤ T` 的事件/观测，asOf 详情 `allowedActions` 为空；asOf 未来时间被拒 | as-of 只读，不改数据；唯一界 = visible_at |
 | AC-15 | 权限边界：无 ALERT_VIEW → 1000；无 ALERT_DISPOSE 写被拒；legacy alertKey 经新 disposition 接口被拒（1000，只读）；无 DELETE 路由；请求缺 X-User-Name 被拒；重复 `requestId` 幂等返回 | 权限/只读/幂等 |
 | AC-16 | ≤60s：注入 ≥20 条事件可判定的高优测试事件，记录 t0→API 首见；另测宽限/窗口命中时点 | 后端 `visible_at − occurred_at` p95 ≤30s（目标）、最大 ≤60s；宽限/窗口按 §11 从评估/阈值命中起算；未达标如实记录 |
 | AC-17 | 回归与运行：17 容器 running；`b1-stream-risk-review` RUNNING；`stream_job_run` 心跳/checkpoint 新鲜；`docker-healthcheck` 退出 0；B0 的 `/quant/bigdata/**` 与 ingest 行为不变；`ci-local.sh`、`doc-lint.sh` 通过（doc-lint 对新增文档的 INDEX 未登记 warning 在 Lead 登记后消除） | 无回归；无新增 ERROR |
 | AC-18 | 批流一致：`realtime-ops.sh parity` 对 `BIG_AMOUNT` / `NEGATIVE_CASH`（以及宽限后的 `FILL_WITHOUT_VOUCHER`）在受控测试数据上比较 | 主体集合一致；差异列明原因（宽限中/观测时点/is_replay）；`--strict` 无未解释差异 |
+| AC-19 | LIVE 首启策略：无已提交位点（fresh group）启动 LIVE → 启动前写入的 `TEST-` 事件不被消费、不产生告警；启动后新事件正常产生。`risk-replay` 有界回填后产生 `origin=REPLAY` 告警；**再以同 dedupeKey 的 LIVE 事件命中（ACCUMULATE/REOPEN）测试混合可见性** | 默认 `--startPolicy latest`（不回填历史）；纯回填告警（`has_live_occurrence=0`）默认列表/摘要不含、`includeReplay=true` 出现；**LIVE 命中后 `has_live_occurrence=1`、默认视图出现（origin 仍 REPLAY）**；账本 `metrics_json.startPolicy=latest, freshStart=true`；`--startPolicy earliest` 仅显式传入时生效并留痕 |
+| AC-20 | 时间四元组：对任一注入事件，`GET .../evidence` 的 `sourceEvents[]` 与 detail 的 `occurrences[]` 同时含 `publishedAt`（publish）/`receivedAt`（collect）/`occurredAt`（event）/`visibleAt`（data as-of），且 detail 有 `firstPublishedAt`/`firstReceivedAt`/`dataAsOf` | `stream_event_record` 的 `published_at` 被 select 并输出；四元组字段非空（旧事件缺 publishedAt 时为 null 并注明）；`dataAsOf`/`dataCutoff` 与 `visibleAt` 分开；`detectedAt` 不充当 as-of 边界 |
+| AC-21 | `ORDER_FILL_CHAIN_INVALID` 端到端：注入 `ORDER_FILLED`（如 orderId 无对应 trade_order）→ 即时评估产生 HIGH 告警（`reasonCodes` 含 `ORDER_NOT_FOUND`），证据 `order=null`；以夹具造 LIMIT/CANCELLED 订单注入不一致成交 → 对应 reasonCode 命中；lookup 异常 → `LOOKUP_FAILED` skip | 命中、reasonCodes、证据缺失标注正确；不因订单不存在而静默或 500 |
+| AC-22 | `VOUCHER_BOOKING_MISMATCH` 端到端 + 提交可见性：对无 journal 的测试 entryId 注入 `AUDIT.TRADE_BOOKED` → **不产生 Hit**（耗尽后 eval-skips 有 `LOOKUP_NOT_VISIBLE`）；在重试窗口内提交夹具 unbalanced journal_entry/lines → gate 下一轮查到后正确命中 `NOT_BALANCED`；平衡凭证不命中 | 不得在 audit 已发但事务未提交时 hit；提交后重试可正确命中；无 VOUCHER_NOT_FOUND 告警 |
 
 ---
 ## 十五、风险、限制与未决
@@ -767,7 +781,7 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 
 | 风险 | 级别 | 缓解 |
 |---|---|---|
-| 3 周 W3–W5 内首版 11 条规则 + 告警/API/FE 契约偏大 | 高 | 首版只做 11 条必做规则；可选增量可延后；不碰 B2/B3；按 §13 分步可验证；cutover 可在验收后单独执行 |
+| 3 周 W3–W5 内首版 12 条规则 + 告警/API/FE 契约偏大 | 高 | 首版只做 12 条必做规则；可选增量可延后；不碰 B2/B3；按 §13 分步可验证；cutover 可在验收后单独执行 |
 | 观测型规则的「1:1」被误解为可复算 | 中 | 文档与 API 显式分层（observed vs current）；重放 `is_replay` + `observedAt`；parity 只承诺当前/受控数据集 |
 | 业务表状态在重放/观测时已变 → 与旧批结果不一致 | 中 | 观测语义写明；parity 解释差异；不把当前状态伪装成历史；3-05 全量审计收口 |
 | 无 savepoint 重启丢窗口/宽限计时 | 中 | 运维必须带 savepoint 升级（`risk-cancel --savepoint` → `risk-up --savepoint`）；补算用 `risk-replay`；风险文档化 |
@@ -776,6 +790,9 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 | 旧 `AuditStreamConsumer` 停用/回滚配置（task `AUDIT_KAFKA_ENABLED`） | 中 | 只关 task（不关 entry）；`cutover-status` 只读核对；回滚开关；旧行未动 |
 | `audit-events` 无 outbox，30 天后不可重放；legacy audit 无 eventId → DERIVED_OFFSET 不能跨 offset 去重 | 中 | 继承 B0 已知限制；B1 仅依赖保留窗口内重放；文档化 |
 | 观察期间新规则误报/噪声（阈值初值） | 中 | 首版阈值保守；试运行观察；改阈值走 rule_version；不自动通知 |
+| `AUDIT.TRADE_BOOKED` 早于记账事务提交发布 → VOUCHER_BOOKING_MISMATCH 误报 | 高（v1.2 已修） | `CommitVisibilityGate`（§4.7.1）：processing grace 3000ms + 重试 [2000,5000,10000]，确认 `journal_entry` 可见后才评估；不可见不 Hit，耗尽写 `alert_eval_skip(LOOKUP_NOT_VISIBLE)`；补单测/AC-22 |
+| LIVE 首次启动不回填 → 切换前历史异常缺口不会被自动发现 | 中 | 历史回填只走有界 `risk-replay --from/--to`（单独审批、`is_replay=1`、纯回填 `origin=REPLAY, has_live_occurrence=0` 默认视图排除）；LIVE 命中后可见；3-05 全量审计兜底 |
+| 抑制优先静默：活跃告警在抑制期内不推 `ALERT.UPDATED` | 低 | 评审确定的一致口径（抑制=安静）；occurrence/计数仍记、`observed.suppressed=true`；到期恢复；单测 + AC-08 锁定 |
 | 告警表增长、无归档 | 低 | 索引 + 首版量小；后续阶段再议归档；不删除 |
 | 无账户级数据隔离；ALERT_VIEW 即全量 | 中（安全） | 记录为未决；B1 沿用现有系统无数据范围隔离的现实；不假称已隔离 |
 | 旧 `CASH_MISMATCH` 多账户口径缺陷未修 | 中 | 不在 B1 流化，3-05 全量审计时按账户辅助维度修正并留版本 |
@@ -805,6 +822,7 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 8. **观测语义接受度**：`NEGATIVE_CASH` / `ORDER_FILL_CHAIN_INVALID` 等依赖当前业务表观测，as-of 只认固化观测——请确认此口径（不假装历史可复算）。
 9. **`alert-events` 消费者**：B1 只生产不消费；由谁消费（通知/其他服务）留给后续阶段。
 10. **历史 audit 无 outbox 的 30 天限制** 继承 B0；是否要在 3-05 补审计 outbox。
+11. **LIVE 历史回填审批**：默认 fresh 从 latest() 起不回填；是否/何时用有界 `risk-replay` 补切换前缺口、由谁审批（回填告警 `origin=REPLAY, has_live_occurrence=0`，默认视图排除，需单独确认后执行）。
 
 ---
 
@@ -812,4 +830,6 @@ FE-6（[设计](../../frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)�
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
-| v1.0 | 2026-12-26 | 首版：PHASE3-03（B1）总体设计 — 目标/非目标、现状盘点、总体架构、规则体系（首版 11 条 + 可选增量 + 8 条批规则取舍）、时间/窗口/迟到/as-of、去重/抑制/生命周期/权限、证据链/统一视图/兼容与 cutover、7 张新表、API 概要、Flink 作业与账本、≤60s 口径、FE-6 契约、实施步骤、AC-01~18、风险与未决 |
+| v1.0 | 2026-12-26 | 首版：PHASE3-03（B1）总体设计 — 目标/非目标、现状盘点、总体架构、规则体系（首版 12 条 + 可选增量 + 8 条批规则取舍）、时间/窗口/迟到/as-of、去重/抑制/生命周期/权限、证据链/统一视图/兼容与 cutover、7 张新表、API 概要、Flink 作业与账本、≤60s 口径、FE-6 契约、实施步骤、AC-01~22、风险与未决 |
+| v1.1 | 2026-12-26 | 按 Lead / b0-reviewer 独立评审修订（5 blocking + 7 non-blocking）：抑制优先且活跃告警抑制期亦不发 outbox（observed.suppressed=true）；窗口 Agg 按 seenEventIds 聚合幂等；as-of 用 `seq` + `state_after_json` 快照重建、observations 统一 `visible_at` 边界（`detected_at` 不作过滤）；LIVE fresh 从 latest() 起不回填（历史回填仅 `risk-replay`，`origin=REPLAY` 默认视图排除，`includeReplay`）；补 `publishedAt`/`receivedAt` 契约与 AC-20 四元组（AC-19 首启/回填）；`VOUCHER_BOOKING_MISMATCH` 拉入 MUST（12 条）；`legacy_superseded` 种子 0、cutover 置 1/回滚置 0；`occurrence_key` 统一为唯一幂等键；幂等插入仅吸收 duplicate-key；补人工业务流程动作映射；BIG_AMOUNT.expected 统一 threshold/comparator |
+| v1.2 | 2026-12-26 | 按 Lead v1.1 focused 复核（2 条新 blocking + 5 小项）：**N1** `AUDIT.TRADE_BOOKED` 在记账事务提交前发布 → 新增 `CommitVisibilityGate`（processing grace 3000ms + 重试 `[2000,5000,10000]` 确认 `journal_entry` 已提交可见后才评估；不可见不 Hit，耗尽 `alert_eval_skip(LOOKUP_NOT_VISIBLE)`；VOUCHER_BOOKING_MISMATCH 移除 VOUCHER_NOT_FOUND Hit）；**N2** 默认可见性改按 `realtime_alert.has_live_occurrence`（存在任何 LIVE occurrence；REPLAY 建出的告警被 LIVE 命中后置 1，origin 仍 REPLAY）；`includeReplay`/`origin`/asOf（EXISTS live occurrence `visible_at ≤ asOf`）同步；补 AC-21 ORDER_FILL_CHAIN_INVALID、AC-22 VOUCHER_BOOKING_MISMATCH 端到端；删 amountLt 残留；补 seenEventIds 生命周期/小体量前提与 5000 上限；补 as-of 的 FOR UPDATE 串行前提与 seq 取回说明 |

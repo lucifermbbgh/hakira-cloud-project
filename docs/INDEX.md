@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.39 · 2026-12-26
+> **版本：** v4.40 · 2026-12-26
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -115,7 +115,7 @@ docs/
 | PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
 | PHASE3-01 | 模拟执行口径统一（三期 A1） | 🧪 测试通过，待用户验收 | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
 | PHASE3-02 | 数据与流批平台底座（三期 B0） | 🧪 实现/独立 review 通过；Spark compose + 79 tests + healthcheck 已补；待用户验收（non-root 等偏差未关） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
-| PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | 📝 设计中（v1.0，待独立评审） | [设计](design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) |
+| PHASE3-03 | 实时账簿风控与交易流水复核（三期 B1） | ✅ 设计评审通过（v1.2；3 项非阻断待实现前修；实现待门禁） | [设计](design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.2 · 2026-12-26；阶段/FE 建议待用户确认）。
 >
@@ -356,3 +356,4 @@ docs/
 | v4.37 | 2026-12-26 | PHASE3-02 B0 实现/独立 review APPROVE、测试报告；API v3.37 十个只读接口；17 容器/phase40 登记；未验项（Spark Docker 镜像、部分 AC）显式记录 |
 | v4.38 | 2026-12-26 | B0 补验：Spark compose/JDK17/daily-close 实测；79 tests；healthcheck 补强；reconcile PENDING；--runId 清理；待用户验收 |
 | v4.39 | 2026-12-26 | 全量 E2E 12/12；B0 AC 矩阵与 Lead 补验（AC-10/18/19 新增通过，PASS 11/PARTIAL9/NV1）；Flink jar 挂载修复；登记 PHASE3-03 B1 设计与详设 v1.0 |
+| v4.40 | 2026-12-26 | PHASE3-03 B1 设计经两轮评审（v1.1 修 5 blocking、v1.2 修 N1/N2）**APPROVE**；3 项非阻断待实现前修；实现仍待用户门禁 |
