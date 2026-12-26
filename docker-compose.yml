@@ -17,6 +17,7 @@ services:
     container_name: hakira_ledger_gateway
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx384m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # gateway 引入了 nacos-config starter（bootstrap 阶段读不到 application.yml 的占位符）→ 用环境变量指定 config server
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
@@ -43,6 +44,7 @@ services:
     container_name: hakira_ledger_auth
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
       HAKIRA_NACOS_USERNAME: ""
@@ -62,6 +64,7 @@ services:
     container_name: hakira_ledger_entry
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
       HAKIRA_NACOS_USERNAME: ""
@@ -89,6 +92,7 @@ services:
     container_name: hakira_ledger_workflow
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       HAKIRA_ENTRY_URL: http://entry:9020
       WORKFLOW_CALLBACK_TOKEN: hakira-workflow-dev
@@ -108,6 +112,7 @@ services:
     container_name: hakira_ledger_stock
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）→ 不能传 username/password，否则每 5s 尝试登录 403
       HAKIRA_NACOS_USERNAME: ""
@@ -127,6 +132,7 @@ services:
     container_name: hakira_ledger_trade
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
@@ -144,6 +150,7 @@ services:
     container_name: hakira_ledger_quant
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
     ports:
       - "9045:9045"
@@ -160,6 +167,7 @@ services:
     container_name: hakira_ledger_task
     environment:
       TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms64m -Xmx320m"
       SPRING_APPLICATION_JSON: '{"hakira":{"db":{"host":"hakira_ledger_mysql:3306"},"nacos":{"host":"nacos:8848"}}}'
       # task 的 application.yml 未使用 hakira.nacos.host 占位符（Nacos 客户端默认 127.0.0.1）→ 用标准属性显式指定
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
@@ -209,7 +217,116 @@ services:
       - hakira_ledger_net
     restart: unless-stopped
 
+  # ==================== PHASE3-02 B0：Flink（JDK17 自定义镜像）====================
+  flink-volume-init:                   # 一次性 root 初始化命名卷属主；不计常驻 17
+    image: busybox:1.36
+    user: "0:0"
+    command: ["sh", "-c", "mkdir -p /flink/checkpoint /flink/savepoints && chown -R 9999:9999 /flink"]
+    volumes:
+      - hakira_ledger_flink_ckpt:/flink/checkpoint
+      - hakira_ledger_flink_savepoints:/flink/savepoints
+    networks:
+      - hakira_ledger_net
+    restart: "no"
+
+  flink-jobmanager:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.flink
+    image: hakira-ledger-flink:1.18.0-java17
+    container_name: hakira_ledger_flink_jobmanager
+    hostname: flink-jobmanager
+    command: jobmanager
+    depends_on:
+      flink-volume-init:
+        condition: service_completed_successfully
+    environment:
+      TZ: Asia/Shanghai
+      JOB_MANAGER_RPC_ADDRESS: flink-jobmanager
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      HAKIRA_DB_URL: "jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      HAKIRA_DB_USER: root
+      HAKIRA_DB_PASSWORD: root
+      CHECKPOINT_DIR: file:///flink/checkpoint
+      FLINK_PROPERTIES: |
+        jobmanager.memory.process.size: 512m
+        jobmanager.memory.off-heap.size: 64m
+        jobmanager.memory.jvm-metaspace.size: 128m
+        jobmanager.memory.jvm-overhead.min: 64m
+        state.checkpoints.dir: file:///flink/checkpoint
+        state.savepoints.dir: file:///flink/savepoints
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+    volumes:
+      - ./hakira-ledger-flink/target:/opt/flink/usrlib:ro    # 挂目录避免 mvn 重建后单文件 bind inode 过旧
+      - hakira_ledger_flink_ckpt:/flink/checkpoint
+      - hakira_ledger_flink_savepoints:/flink/savepoints
+    ports:
+      - "127.0.0.1:18081:8081"        # 宿主 8081 可能被其他进程占用；容器内 REST 仍 8081
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  flink-taskmanager:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.flink
+    image: hakira-ledger-flink:1.18.0-java17
+    container_name: hakira_ledger_flink_taskmanager
+    hostname: flink-taskmanager
+    command: taskmanager
+    depends_on:
+      flink-volume-init:
+        condition: service_completed_successfully
+      flink-jobmanager:
+        condition: service_started
+    environment:
+      TZ: Asia/Shanghai
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      HAKIRA_DB_URL: "jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      HAKIRA_DB_USER: root
+      HAKIRA_DB_PASSWORD: root
+      CHECKPOINT_DIR: file:///flink/checkpoint
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 2
+        taskmanager.memory.process.size: 768m
+        taskmanager.memory.jvm-metaspace.size: 128m
+        taskmanager.memory.jvm-overhead.min: 64m
+        taskmanager.memory.framework.heap.size: 64m
+        taskmanager.memory.framework.off-heap.size: 64m
+        taskmanager.memory.managed.size: 32m
+        taskmanager.memory.network.min: 32m
+        taskmanager.memory.network.max: 64m
+        state.checkpoints.dir: file:///flink/checkpoint
+        state.savepoints.dir: file:///flink/savepoints
+    volumes:
+      - hakira_ledger_flink_ckpt:/flink/checkpoint
+      - hakira_ledger_flink_savepoints:/flink/savepoints
+    networks:
+      - hakira_ledger_net
+    restart: unless-stopped
+
+  # 一次性 Spark 日终骨架（profile jobs；docker compose up -d 不启动；镜像 Dockerfile.sparkjob 固定 JDK17）
+  spark-job:
+    profiles: ["jobs"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sparkjob
+    environment:
+      TZ: Asia/Shanghai
+      HAKIRA_DB_URL: "jdbc:mysql://hakira_ledger_mysql:3306/hakira_ledger_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      HAKIRA_DB_USER: root
+      HAKIRA_DB_PASSWORD: root
+    networks:
+      - hakira_ledger_net
+
 networks:
   hakira_ledger_net:
     name: hakira_ledger_net
     external: true
+
+volumes:
+  hakira_ledger_flink_ckpt:
+    name: hakira_ledger_flink_ckpt
+  hakira_ledger_flink_savepoints:
+    name: hakira_ledger_flink_savepoints

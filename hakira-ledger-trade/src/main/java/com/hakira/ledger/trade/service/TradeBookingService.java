@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -47,12 +48,19 @@ public class TradeBookingService {
     private final ObjectMapper objectMapper;
     private final PortfolioRiskService portfolioRiskService;
 
+    /** 受理成交（legacy 两参入口，PHASE2-04）：trade_time 沿用 tradeDate 15:00。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> book(FillEventRequest req, String operator) {
+        return book(req, operator, null);
+    }
+
     /**
      * 受理成交（PHASE2-04 事件化）：同库事务写成交/持仓/现金 + trade_event_outbox。
      * 凭证由 entry 消费 ORDER_FILLED 事件异步生成；本方法不再直接写 journal_entry。
+     * PHASE3-01：允许调用方传 tradeTime（委托链成交 = 执行日 09:30）；为空时沿用 tradeDate 15:00 兼容旧调用。
      */
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> book(FillEventRequest req, String operator) {
+    public Map<String, Object> book(FillEventRequest req, String operator, LocalDateTime tradeTime) {
         if (req.getFillId() == null || req.getFillId().isBlank()) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "fillId 不能为空");
         }
@@ -75,6 +83,7 @@ public class TradeBookingService {
         String accountId = req.getAccountId() == null || req.getAccountId().isBlank() ? "SIM-001" : req.getAccountId();
         LocalDate tradeDate = LocalDate.parse(req.getTradeDate());
         checkPeriod(tradeDate);
+        LocalDateTime effectiveTradeTime = tradeTime != null ? tradeTime : tradeDate.atTime(15, 0);
 
         BigDecimal amount = req.getAmount() != null ? req.getAmount()
                 : req.getPrice().multiply(BigDecimal.valueOf(req.getQty()));
@@ -124,7 +133,7 @@ public class TradeBookingService {
         tradeMapper.insertOrder(req.getOrderId(), accountId, code, req.getSide(), req.getQty(), tradeDate);
         tradeMapper.insertFill(req.getFillId(), req.getOrderId(), accountId, code, req.getSide(),
                 req.getPrice(), req.getQty(), amount, costBasis, commission, stampDuty, transferFee,
-                tradeDate, tradeDate.atTime(15, 0));
+                tradeDate, effectiveTradeTime);
 
         BigDecimal costPrice = newQty == 0 ? ZERO.setScale(6)
                 : newCost.divide(BigDecimal.valueOf(newQty), 6, RoundingMode.HALF_UP);
@@ -160,7 +169,10 @@ public class TradeBookingService {
         envelope.put("eventId", eventId);
         envelope.put("type", "ORDER_FILLED");
         envelope.put("source", "trade-service");
-        envelope.put("occurredAt", OffsetDateTime.now().toString());
+        String occurredAt = OffsetDateTime.now().toString();
+        envelope.put("occurredAt", occurredAt);
+        envelope.put("publishedAt", occurredAt);
+        envelope.put("schemaVersion", "1.0");
         envelope.put("data", data);
         try {
             tradeEventMapper.insertEvent(eventId, "ORDER_FILLED", objectMapper.writeValueAsString(envelope));

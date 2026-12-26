@@ -1,18 +1,18 @@
-# FE-5 三期 A 量化执行闭环前端 — 详细设计
+# FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.0 · 2026-12-25
+> **版本：** v1.1 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
-> **阶段：** FE-5 · 三期 A 量化执行闭环前端
-> **阶段状态：** 📝 设计中（仅总体设计与详细设计，实现待批准）
+> **阶段：** FE-5 · 决策与执行闭环前端
+> **阶段状态：** 🚧 进行中（PHASE3-01 后端实现中；前端代码待接口契约）
 > **关联：** [总体设计](../design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)
 
 ---
 
 ## 一、当前交付边界
 
-本轮只确定前端实现方案，不修改 `frontend/`、不生成类型、不调用写接口、不新增测试报告。下列文件是后续实现的影响面，不代表本轮已变更。
+本轮只完成 FE 重排与 A1 接口协同准备，不修改 `frontend/`、不生成类型、不调用写接口、不新增测试报告。下列文件是后续实现的影响面，不代表本轮已变更。
 
 | 预计文件 | 后续职责 |
 |---|---|
@@ -22,7 +22,7 @@
 | `frontend/src/views/trade/TradeOrdersView.vue` | NEXT_OPEN 建单、组合/日历、列表详情、执行结果 |
 | `frontend/src/components/quant/QuantDecisionReview.vue` | 决策预览使用真实下一交易日 |
 | `frontend/tests/unit/`、`frontend/tests/e2e/` | 参数与适配单测、真实网关只读回归 |
-| A2–A5 对应页面 | 待独立契约批准后另行补充详设，不在 A1 预先实现 |
+| PHASE3-06 对应页面 | 手工决策、显式关联、复盘前置校验与 Decision 360，待该阶段契约 |
 
 后端 API 实现后运行 `npm run typegen`；`src/api/types/trade.ts` 只由生成器更新。
 
@@ -161,7 +161,7 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - 旧订单没有 signalDate/portfolioId 时显示 `--`，不自动绑定组合、不伪造信号。
 - 历史 `source=FILL` 与 15:00 成交继续只读展示；新委托链 09:30 成交由统一格式化自然呈现。
 - A1 不修改 `strategy=decisionId` 的既有约定，不在决策页新增自动下单按钮；A2 再处理强绑定。
-- 不修改既有 7 节点/79 成员/3 规则的量化回归基线；多根树修复归 A4 或独立批准的小修。
+- 不修改既有 7 节点/79 成员/3 规则的量化回归基线；多根树修复归 FE-7 / PHASE3-07。
 
 ## 八、后续测试设计（本轮不执行实现测试）
 
@@ -186,15 +186,15 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 
 最终依次执行 typegen、typecheck、unit、build、E2E、doc-lint 和 `python3 scripts/docker-healthcheck.py`，结果写入后置测试报告。
 
-## 九、A2–A5 详设预留
+## 九、后续阶段与边界
 
-- A2：先冻结 decisionId 与订单/成交关系，再实现手工决策和关联导航；不从 strategy 文本反推关系。
-- A3：只读展示调度状态、样本口径和评估结果，不在页面隐式执行整链写操作。
-- A4：按 parentCode 递归构造多根树，处理孤儿节点、空树和大数据懒加载，保留当前医药数据回归。
-- A5：按钮文案改为“知悉”，处置动作、结果、备注、去重周期与审计记录按后端契约展示；不暗示风险已解除。
+- PHASE3-06：先冻结 decisionId 与订单/成交关系，再实现手工决策和关联导航；不从 strategy 文本反推关系。无关联/未执行决策显示「执行与闭环异常」和下一步，不显示为可复盘。
+- [FE-6](../design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)：负责实时告警知悉/处置、公告复核、今日决策台和运营血缘，不在 FE-5 重复实现。
+- [FE-7](../design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)：负责多根递归行业树、因子/回测/实验与评估；FE-5 只链接对应决策或实验结果。
 
 ## 十、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-25 | FE-5 详细设计：A1 模型、真日历、组合选择、委托交互、预览修正、legacy 与测试方案 |
+| v1.1 | 2026-12-26 | 按 PHASE3-01/06 收缩边界；补复盘 precheck，实时运营与研究实验移交 FE-6/FE-7 |

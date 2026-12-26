@@ -1,8 +1,11 @@
 package com.hakira.ledger.trade.controller;
 
+import com.hakira.common.exception.BizErrorCode;
+import com.hakira.common.exception.BizException;
 import com.hakira.common.pojo.common.Result;
 import com.hakira.ledger.trade.dto.FillEventRequest;
 import com.hakira.ledger.trade.service.TradeBookingService;
+import com.hakira.ledger.trade.service.TradeOpsService;
 import com.hakira.ledger.trade.security.TradePermission;
 import com.hakira.ledger.trade.service.TradeOrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,19 +34,36 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class TradeController {
 
+    /** PHASE3-01：POST /trade/fills 已停用（固定 1000）；该开关仅在回退时临时打开（保留 TRADE_ORDER + LEGACY_FILL_BOOKED）。 */
+    private static final boolean LEGACY_FILL_BOOKING_ENABLED = false;
+
     private final TradeBookingService tradeBookingService;
     private final TradeOrderService tradeOrderService;
+    private final TradeOpsService tradeOpsService;
 
-    @Operation(summary = "成交事件记账（幂等）",
-            description = "提交一笔成交并生成借贷凭证。幂等键为 fillId：重复投递返回原凭证；请求头 X-User-Name 由网关从 JWT 注入并写入凭证操作人（直连缺省为 system）。")
+    @Operation(summary = "成交事件记账（PHASE2-01；PHASE3-01 已停用）",
+            description = "PHASE3-01 起已停用：固定返回 1000，提示 /trade/fills 已停用，请使用 /trade/orders + /trade/orders/execute；请求需 X-User-Roles 含 TRADE_ORDER（网关 JWT 注入）。历史成交流水查询保留：GET /trade/fills。")
     @PostMapping("/fills")
     public Result<Map<String, Object>> book(
-            @RequestBody(description = "成交事件：fillId、side、code、price、qty、费用与交易日；fillId 必填且幂等")
+            @RequestBody(description = "成交事件（已停用）：fillId、side、code、price、qty、费用与交易日")
             @org.springframework.web.bind.annotation.RequestBody FillEventRequest request,
             @Parameter(description = "操作人（由网关注入 X-User-Name，直连可省略）")
-            @RequestHeader(value = "X-User-Name", required = false) String operator) {
-        log.info("收到成交事件: fillId={}, code={}, side={}", request.getFillId(), request.getCode(), request.getSide());
-        return Result.returnSuccess(tradeBookingService.book(request, operator == null ? "system" : operator));
+            @RequestHeader(value = "X-User-Name", required = false) String operator,
+            @Parameter(description = "权限码（网关 JWT 注入 X-User-Roles，PHASE2-14）")
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        TradePermission.require(roles, "TRADE_ORDER");
+        if (LEGACY_FILL_BOOKING_ENABLED) {
+            // PHASE3-01 退役顺序：先补 TRADE_ORDER + LEGACY_FILL_BOOKED 审计，再停用；此分支仅供回退时打开。
+            log.info("收到成交事件（legacy 直写）: fillId={}, code={}, side={}", request.getFillId(), request.getCode(), request.getSide());
+            String op = operator == null ? "system" : operator;
+            Map<String, Object> data = tradeBookingService.book(request, op);
+            tradeOpsService.log(op, "LEGACY_FILL_BOOKED", "TRADE_FILL", request.getFillId(),
+                    "orderId=" + request.getOrderId() + " accountId=" + request.getAccountId()
+                            + " qty=" + request.getQty() + " price=" + request.getPrice());
+            return Result.returnSuccess(data);
+        }
+        throw new BizException(BizErrorCode.BIZ_ERROR,
+                "/trade/fills 已停用，请使用 /trade/orders + /trade/orders/execute");
     }
 
     @Operation(summary = "当前持仓", description = "返回模拟账户当前持仓列表（含持仓数量、成本、市值与浮动盈亏；无行情时按成本价估值）。PHASE2-12：可传 accountId 只看该账户；不传=全部账户（兼容）。")

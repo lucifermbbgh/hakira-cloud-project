@@ -1,6 +1,7 @@
 package com.hakira.ledger.entry.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hakira.common.util.IdGeneratorUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,12 +36,26 @@ public class AuditEventPublisher {
             return;
         }
         Map<String, Object> event = new LinkedHashMap<>();
+        // PHASE3-02 B0：保留旧扁平字段（AuditStreamConsumer 兼容），同时追加统一信封字段。
         event.put("operation", operation);
         event.put("entityType", entityType);
         event.put("entityId", entityId);
         event.put("detail", detail);
         event.put("operator", operator);
-        event.put("occurredAt", OffsetDateTime.now().toString());
+        String occurredAt = OffsetDateTime.now().toString();
+        event.put("occurredAt", occurredAt);
+        event.put("eventId", "AUD-" + IdGeneratorUtil.getId());
+        event.put("type", "AUDIT." + (operation == null ? "" : operation));
+        event.put("source", "entry-service");
+        event.put("schemaVersion", "1.0");
+        event.put("publishedAt", occurredAt);
+        Map<String, Object> envelopeData = new LinkedHashMap<>();
+        envelopeData.put("operation", operation);
+        envelopeData.put("entityType", entityType);
+        envelopeData.put("entityId", entityId);
+        envelopeData.put("detail", detail);
+        envelopeData.put("operator", operator);
+        event.put("data", envelopeData);
         try {
             String payload = objectMapper.writeValueAsString(event);
             kafkaTemplate.send(topic, entityId == null ? "unknown" : entityId, payload)

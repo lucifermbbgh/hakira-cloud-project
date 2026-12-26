@@ -41,7 +41,7 @@ for pair in "design:DESIGN" "detailed-design:DETAILED-DESIGN" "test:TEST-REPORT"
     [ -e "$f" ] || continue
     base=$(basename "$f")
     case "$base" in
-      FE-[0-5]-*-"$type".md) ;;
+      FE-[0-7]-*-"$type".md) ;;
       *) err "前端文件名/类型不符: frontend/$dir/$base" ;;
     esac
     grep -q '\*\*阶段：\*\*' "$f" || err "缺少前端阶段头: frontend/$dir/$base"
@@ -99,7 +99,7 @@ for phase in phase1 phase2 phase3; do
 done
 
 for n in $(find docs/frontend/design docs/frontend/detailed-design docs/frontend/test -name 'FE-*.md' 2>/dev/null \
-  | sed -E 's/.*FE-([0-5])-.*/\1/' | sort -u); do
+  | sed -E 's/.*FE-([0-7])-.*/\1/' | sort -u); do
   cnt=$(find docs/frontend/design docs/frontend/detailed-design docs/frontend/test -name "FE-$n-*.md" | wc -l | tr -d ' ')
   [ "$cnt" -ne 3 ] && warn "FE-$n 文档数量为 ${cnt}（期望 3）"
 done

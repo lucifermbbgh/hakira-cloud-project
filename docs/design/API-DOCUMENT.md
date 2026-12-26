@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.35 · 2026-12-23
+> **版本：** v3.37 · 2026-12-26
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -265,18 +265,18 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | /trade/fills | 成交受理（PHASE2-04 起异步记账：写 outbox，返回 status=ACCEPTED；幂等重复投递已记账时返回 duplicate=true + 原凭证） |
+| POST | /trade/fills | 已停用（PHASE3-01）：先校验 TRADE_ORDER，再固定返回 1000「/trade/fills 已停用，请使用 /trade/orders + /trade/orders/execute」；历史 GET /trade/fills 保留 |
 | GET | /trade/positions?accountId= | 持仓列表（含名称/市值/浮动盈亏；qtyAvailable 为 T+1 当日可卖数；PHASE2-12 可传 accountId 只看该账户，不传仍全量兼容） |
 | GET | /trade/account?accountId= | 账户总览（现金+市值=总权益） |
 | GET | /trade/instruments | 标的字典（前端下拉） |
 | GET | /trade/accounts | 模拟账户字典 |
 | GET | /trade/fills?page=&size=&code=&side=&fromDate=&toDate= | 成交流水（分页；含 code 对应的中文 name） |
-| GET | /trade/orders?page=&size=&accountId=&status=&code=&side=&source=&fromDate=&toDate= | 委托流水（分页；PHASE2-10：返回 price/orderType/tif/source/strategy/portfolioId/createdBy/rejectReason/updatedAt 等；含 name） |
-| POST | /trade/orders | 创建委托（PHASE2-10）：body accountId/code/side/qty/orderType(MARKET/LIMIT)/price/tif(GTC/DAY)/portfolioId/strategy/tradeDate → 返回详情（status=NEW）；传 portfolioId 则先做委托前风控试算，不通过 1000 返回 violations |
-| GET | /trade/orders/{orderId} | 委托详情 + fills（fillId/price/amount/fee/voucherNo/entryId） |
+| GET | /trade/orders?page=&size=&accountId=&status=&code=&side=&source=&fromDate=&toDate= | 委托流水（分页；PHASE2-10：返回 price/orderType/tif/source/strategy/portfolioId/createdBy/rejectReason/updatedAt 等；PHASE3-01 增 executionPolicy/signalDate；含 name） |
+| POST | /trade/orders | 创建委托（PHASE2-10 / PHASE3-01）：body accountId/code/side/qty/orderType(MARKET/LIMIT)/price/tif/portfolioId/strategy/tradeDate/executionPolicy/signalDate → 返回详情（status=NEW）。`executionPolicy=NEXT_OPEN`：signalDate 必填且须交易日、后端按 market_calendar 算下一交易日为 tradeDate（传入须相等）、tif 仅 DAY（缺省 DAY）、portfolioId 必填且 portfolio.account_id==accountId；空=legacy（原行为，tif 默认 GTC）。创建时 portfolio 风控试算不过 → 1000，不落单 |
+| GET | /trade/orders/{orderId} | 委托详情 + fills（fillId/price/amount/fee/voucherNo/entryId）；增 executionPolicy/signalDate（legacy 为 null） |
 | POST | /trade/orders/{orderId}/cancel | 撤单：PHASE2-12 起 NEW / PARTIALLY_FILLED 均可撤剩余 → CANCELLED（filled_qty/filled_amount 保留）；其他状态返回 1000 |
-| POST | /trade/orders/execute?tradeDate=&accountId=&participationRate=0.10 | 按日撮合（PHASE2-12：NEW/PARTIALLY_FILLED，支持部分成交）：按 volume×participationRate 按手取整为单日上限；市价=开盘价、限价触达=min(开,限价)/max(开,限价)；GTC 可续撮、DAY 未成完当日记 EXPIRED；成交走 book()→凭证 |
-| PATCH | /trade/orders/{orderId} | 改单（PHASE2-12）：NEW/PARTIALLY_FILLED 可改；body {price?,qty?}：price 仅 LIMIT 正数；qty 为 lot 倍数且须 > filled_qty |
+| POST | /trade/orders/execute?tradeDate=&accountId=&participationRate=0.10 | 按日撮合（PHASE2-12 / PHASE3-01：NEW/PARTIALLY_FILLED，支持部分成交）：单日上限 = floor(volume×participationRate/lot)×lot − 本委托当日 trade_fill.qty 合计（重复 execute 同日幂等）；NEXT_OPEN 仅扫 trade_date=执行日，当日期末未成完（含部分成交剩余）→ EXPIRED；legacy 仍 trade_date≤执行日（GTC 续撮、DAY 当日期末 EXPIRED）；成交 trade_time=执行日 09:30，每笔写 ORDER_FILLED ops；accountId 传入时过期范围仅本账户；成交走 book()→凭证 |
+| PATCH | /trade/orders/{orderId} | 改单（PHASE2-12 / PHASE3-01）：NEW/PARTIALLY_FILLED 可改；body {price?,qty?}：price 仅 LIMIT 正数；qty 为 lot 倍数且须 > filled_qty；有 portfolioId 的委托按生效价量重新风控试算，不过不改单；executionPolicy/signalDate/tradeDate 不可改（传了忽略） |
 | POST | /trade/positions/unlock?tradeDate=&accountId= | T+1 日终解锁：qty_available=qty_total（幂等；不产生凭证；交易日 15:05 自动调度同名逻辑） |
 | POST | /trade/accounts | 交易账户开户（PHASE2-12）：body {accountId,name,initialCash} → trade_account + TRADE_ACCOUNT 辅助值 + ACCOUNT_OPENED outbox 事件 → entry 生成 1002/4001 开户凭证（带 TRADE_ACCOUNT 辅助维度） |
 | GET | /trade/pnl/daily?fromDate=&toDate=&accountId= | 已实现盈亏日序列（PHASE2-12 可传 accountId 过滤；不传全量兼容） |
@@ -313,10 +313,11 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /market/jobs?page=&size= | 采集任务（日线/分钟/指数任务含 targetCode 与 targetName） |
 | GET | /market/datasets?dataType= | 数据集版本（dataType：DAILY / MINUTE / INDEX） |
 
-> 交易操作权限说明（PHASE2-14，2026-12-22）：写操作需网关 JWT 的 `roles` 声明携带权限码（网关以 `X-User-Roles` 传给 trade，缺失即拒绝）：`POST /trade/orders`、`POST /trade/orders/{id}/cancel`、`PATCH /trade/orders/{id}`、`POST /trade/orders/execute`、`POST /trade/positions/unlock` 需 **TRADE_ORDER**；`POST /trade/accounts` 需 **TRADE_ACCOUNT**；`POST /trade/strategy/runs` 需 **TRADE_STRATEGY**。角色默认：ADMIN 全有；TRADER 只有 TRADE_ORDER。权限变更后需重新登录（JWT 权限声明登录时生成）。读接口仍为登录即可；`POST /trade/fills` 内部记账入口未加权限码。可观测性：`GET /trade/ops/logs`、`/trade/ops/overview`。
+> 交易操作权限说明（PHASE2-14，2026-12-22）：写操作需网关 JWT 的 `roles` 声明携带权限码（网关以 `X-User-Roles` 传给 trade，缺失即拒绝）：`POST /trade/orders`、`POST /trade/orders/{id}/cancel`、`PATCH /trade/orders/{id}`、`POST /trade/orders/execute`、`POST /trade/positions/unlock` 需 **TRADE_ORDER**；`POST /trade/accounts` 需 **TRADE_ACCOUNT**；`POST /trade/strategy/runs` 需 **TRADE_STRATEGY**。角色默认：ADMIN 全有；TRADER 只有 TRADE_ORDER。权限变更后需重新登录（JWT 权限声明登录时生成）。读接口仍为登录即可；`POST /trade/fills` 已于 PHASE3-01 停用（先校验 TRADE_ORDER，后返回 1000；GET 保留）。可观测性：`GET /trade/ops/logs`、`/trade/ops/overview`。
 > 策略运行结果说明（PHASE2-13，2026-12-22）：`strategy_run` 表（汇总列 + payload_json）；7 个 run 已发布：6 个 BACKTEST（3 策略×120/500 交易日）+ 1 个 PAPER（PHASE2-09 模拟盘）；`equity` 行含 date/equity/cash/strategyNav/benchmarkNav/benchmarkClose/exposure，`fills` 行含 fillId/orderId/tradeDate/time/code/side/price/qty/amount/totalFee，`decisions` 为 [{date,event,detail}]；列表无分页 total（limit≤100）。发布脚本 `trade-sim/publish_strategy.py`。
 > 交易执行语义说明（PHASE2-12，2026-12-22）：T+1——买入当日 `qty_available` 不增加（新仓 0），卖出校验/扣减可用数量，交易日 15:05 自动解锁 + `POST /trade/positions/unlock`；委托新增状态 `PARTIALLY_FILLED`，`execute` 按 `floor(volume×participationRate/lot)×lot` 单日上限部分成交（默认 0.10），多次成交 fillId=`FILL-{orderId}-{n}`；`trade_order` 新增 `filled_amount`/`avg_fill_price`；多账户——`TRADE_ACCOUNT` 辅助维度写入全部交易凭证分录（旧无维度凭证按 SIM-001 兼容归属，不改 hash），`/trade/reconcile`、`/trade/account`、`/trade/positions`、`/trade/pnl/daily` 改为账户级；开户见 `POST /trade/accounts` + `ACCOUNT_OPENED` 事件。详见 `docs/design/phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md`。
 > 委托管理说明（PHASE2-10，2026-12-22）：`trade_order` 扩展 source(FILL/MANUAL/STRATEGY)/strategy/tif/portfolio_id/created_by/updated_at；状态 NEW→FILLED/CANCELLED/REJECTED/EXPIRED。execute 逐笔按 `market_daily_bar` 撮合（无行情/非 NORMAL 跳过；DAY 当日未成交→EXPIRED；资金/持仓不足→REJECTED）；成交 fillId=`FILL-`+orderId，复用 `TradeBookingService.book()` 生成凭证；带 portfolioId 的委托执行前再风控试算。字段口径详见 `docs/design/phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md`。
+> **PHASE3-01 执行口径说明（2026-12-26）**：`executionPolicy=NEXT_OPEN` + `signalDate`（T 收盘→T+1 开盘）；tradeDate 由后端按 `market_calendar` 算（未传信号日 / 下一交易日不存在 → 1000）；tif 只许 DAY（缺省 DAY），portfolioId 必填且组合须归属 account；创建/改单/执行三处做 portfolio 风控。`execute` 的 `accountId` 同时限定扫描与日终 EXPIRED 的 UPDATE 范围（不传则全量，保持兼容）；legacy（execution_policy NULL）不套用 NEXT_OPEN 限制。NEXT_OPEN 成交 trade_time=09:30（legacy 历史 15:00 不动），逐笔 `ORDER_FILLED` ops；同日参与率额度按 trade_fill 当日累计扣减。迁移 `file/phase39_trade_execution_convention.sql`。详见 `docs/design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md`。
 > 组合与风控说明（PHASE2-06，2026-12-16）：权重用 0~1 小数；当前价取最新日线收盘（无行情回退持仓最后价/成本价）；总权益 = 账户现金 + 持仓市值；止损/止盈按 (当前价−成本价)/成本价 与生效阈值比较（成分级优先，否则组合默认）；再平衡按 targetQty=floor(权益×目标权重/价格/每手)×每手；告警规则 MAX_SINGLE_WEIGHT(HIGH)/MAX_TOTAL_POSITION(MEDIUM)/STOP_LOSS(HIGH)/TAKE_PROFIT(LOW)，委托前试算另有 MAX_ORDER_AMOUNT/INSUFFICIENT_CASH/INSUFFICIENT_POSITION；成交后自动触发评估（只告警不阻断成交）；示例组合 PF-001 见 `file/phase26_portfolio_risk.sql`。
 > 交易事件说明（PHASE2-04，2026-12-15）：`POST /trade/fills` 响应新增 `status`（ACCEPTED/BOOKED）；凭证由 entry 消费 Kafka `trade-events` 异步生成（幂等键 eventId + fillId），可在 `trade_voucher_link` / 重复投递 / `/trade/reconcile` 获取结果；`/trade/outbox/**` 为运维接口（Knife4j 分组「交易事件」）。
 > 行情接口说明（PHASE2-05，2026-12-15）：`adjust=none` 返回未复权原值；`hfq` 股票按乘以后复权因子、ETF 按累计分红加；`qfq` 股票按 `f_t/f_latest`、ETF 按 `−(u_latest−u_t)`；非法 adjust 或日期返回 1000。响应项含 `preClose`/`turnoverRate`/`tradeStatus`，复权时附 `adjustFactor`（股票）或 `cumDividend`（ETF）。
@@ -409,6 +410,22 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > 决策→交易关联约定：下单时把 `trade_order.strategy` 设为 `decision_id`（不新增关联表）；review 仅按该 strategy 查成交，不猜。exitReason：TAKE_PROFIT_NET / STOP_LOSS / TIME_EXIT / MANUAL；followUp：BULLISH/HOLD/BEARISH/NO_ACTION（只是观点，不做空）。2026-12-23 实测：12-18 决策→12-21 买→12-22 卖，6 只成交，净 +74.30 元、费后 +0.14%、超额 +1.00%。
 
+### 3.10 大数据平台 B0 只读接口（PHASE3-02）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/bigdata/stream/jobs | 流作业每个 job_code 的最新 attempt + stale（RUNNING 且心跳>120s） |
+| GET | /quant/bigdata/stream/runs?jobCode=&status=&limit= | 流作业 attempt 列表（limit 1–100，默认 20；返回 items/limit/total） |
+| GET | /quant/bigdata/stream/runs/{runId} | 流作业 attempt 详情（input/committed offsets、checkpoint、stale、metrics） |
+| GET | /quant/bigdata/stream/events/{eventId} | canonical 事件证据（stream_event_record + data + lineage） |
+| GET | /quant/bigdata/stream/dlq?status=OPEN&limit= | DLQ 列表；status OPEN/RESOLVED/ALL（默认 OPEN）；含 resolvedAt/by/reason |
+| GET | /quant/bigdata/snapshots?type=&tradeDate=&limit= | 数据快照列表（limit 1–100，默认 20） |
+| GET | /quant/bigdata/snapshots/{snapshotId} | 快照详情（asOf/rowCount/checksum/qualityStatus/status/sourceRefsJson/lineage） |
+| GET | /quant/bigdata/quality?dataset=&targetDate=&limit= | 日终质量结果 |
+| GET | /quant/bigdata/pipeline-runs?pipelineDefinitionId=&tradeDate=&limit= | 日终 pipeline 账本列表 |
+| GET | /quant/bigdata/pipeline-runs/{runId} | pipeline 逻辑 run + attempts（metrics/errorCode/outputSnapshotId） |
+
+> B0（PHASE3-02）全部 `/quant/bigdata/**` 只读，需 `X-User-Roles` 含 `QUANT_VIEW`（ADMIN 已授）；无 HTTP 写/重放接口。起流/重放/日终/对账/解决 DLQ 走 `scripts/bigdata-ops.sh`（记账本 triggered_by）。事件写/快照数据由 Flink/Spark 内部产生。
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -506,3 +523,5 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.33 | 2026-12-22 | PHASE2-14 RBAC（TRADE_ORDER/TRADE_ACCOUNT/TRADE_STRATEGY 写操作权限校验）+ 可观测性 GET /trade/ops/logs、/trade/ops/overview |
 | v3.34 | 2026-12-23 | PHASE2-18 量化研究域：/quant/**（行业/指标/规则/运行）12 接口；TRIGGER/SCORE；quant_* 表 |
 | v3.35 | 2026-12-23 | PHASE2-19 决策记录与 T+1 复盘：/quant/decisions/** 8 接口；quant_decision* 表；strategy=decision_id 关联；preview/review/stats |
+| v3.36 | 2026-12-26 | PHASE3-01 模拟执行口径统一：NEXT_OPEN/signalDate、真日历下一交易日、tif=DAY、强制 portfolio & account 归属风控、同日参与率幂等、日终 EXPIRED、09:30 trade_time、ORDER_FILLED ops、POST /trade/fills 停用 |
+| v3.37 | 2026-12-26 | PHASE3-02 B0 只读 API：/quant/bigdata/** 10 接口（stream jobs/runs/events/dlq、snapshots、quality、pipeline-runs）；QUANT_VIEW |

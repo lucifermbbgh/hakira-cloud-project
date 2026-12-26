@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.33 · 2026-12-26
+> **版本：** v4.37 · 2026-12-26
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -35,7 +35,7 @@ docs/
 │   ├── API-DOCUMENT.md
 │   ├── phase1/PHASE1-01..16-*-DESIGN.md
 │   ├── phase2/PHASE2-01..20-*-DESIGN.md
-│   └── phase3/PHASE3-01-*-DESIGN.md + QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md + BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md + THIRD-PHASE-STAGE-PLAN-DESIGN.md
+│   └── phase3/PHASE3-01-*-DESIGN.md + PHASE3-02-*-DESIGN.md + QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md + BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md + THIRD-PHASE-STAGE-PLAN-DESIGN.md
 ├── detailed-design/              详细设计（含 phase1/phase2/phase3）
 ├── test/                         测试报告（含 phase1/phase2/phase3）
 ├── conventions/                  强制规范（5）
@@ -113,7 +113,8 @@ docs/
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | ✅ v1.0 后端已完成（后端 + 量化研究/决策复盘前端已验收） | [设计](design/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-DESIGN.md) |
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | ✅ v1.0 已完成并验证（已验收） | [设计](design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md) |
 | PHASE2-20 | 二期验收与收口 | ✅ v1.0 验收通过 | [设计](design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md) |
-| PHASE3-01 | 模拟执行口径统一（三期 A1） | 📝 设计中（设计已确认，待实现） | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) |
+| PHASE3-01 | 模拟执行口径统一（三期 A1） | 🧪 测试通过，待用户验收 | [设计](design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
+| PHASE3-02 | 数据与流批平台底座（三期 B0） | 🚧 实现完成，独立 review APPROVE；验收证据未齐（待用户验收） | [设计](design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.2 · 2026-12-26；阶段/FE 建议待用户确认）。
 >
@@ -164,6 +165,7 @@ docs/
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | [详细设计](detailed-design/phase2/PHASE2-19-QUANT-DECISION-REVIEW-DETAILED-DESIGN.md) |
 | PHASE2-20 | 二期验收与收口 | [详细设计](detailed-design/phase2/PHASE2-20-PHASE2-ACCEPTANCE-DETAILED-DESIGN.md) |
 | PHASE3-01 | 模拟执行口径统一（三期 A1） | [详细设计](detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) |
+| PHASE3-02 | 数据与流批平台底座（三期 B0） | [详细设计](detailed-design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) |
 
 ---
 
@@ -207,8 +209,8 @@ docs/
 | PHASE2-18 | 量化研究域：行业分类/指标字典/规则配置 | [测试报告](test/phase2/PHASE2-18-QUANT-RESEARCH-DOMAIN-TEST-REPORT.md)（已验收） |
 | PHASE2-19 | 量化决策记录与 T+1 复盘 | [测试报告](test/phase2/PHASE2-19-QUANT-DECISION-REVIEW-TEST-REPORT.md)（已验收） |
 | PHASE2-20 | 二期验收与收口 | [测试报告](test/phase2/PHASE2-20-PHASE2-ACCEPTANCE-TEST-REPORT.md)（✅ 验收通过） |
-
-> PHASE3-01 的测试报告待实现/测试后登记（用户 2026-12-25 确认：先落盘设计+详细设计，实现待批准）。
+| PHASE3-01 | 模拟执行口径统一 | [测试报告](test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md)（🧪 测试通过，待用户验收） |
+| PHASE3-02 | 数据与流批平台底座（B0） | [测试报告](test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)（🧪 实现/review 通过；验收证据未齐） |
 
 ---
 
@@ -241,8 +243,12 @@ docs/
 | [FE-4 系统管理总体设计](frontend/design/FE-4-SYSTEM-GOVERNANCE-DESIGN.md) | 用户、角色权限和字典工作台 |
 | [FE-4 系统管理详细设计](frontend/detailed-design/FE-4-SYSTEM-GOVERNANCE-DETAILED-DESIGN.md) | RBAC、用户白名单和只读字典设计 |
 | [FE-4 系统管理测试报告](frontend/test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) | 系统管理真实验收与安全边界 |
-| [FE-5 三期 A 量化执行闭环总体设计](frontend/design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) | NEXT_OPEN 委托、真日历、组合风控与三期 A 前端边界；实现待批准 |
-| [FE-5 三期 A 量化执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托模型、组合选择、执行结果、预览日期与测试设计 |
+| [FE-5 决策与执行闭环总体设计](frontend/design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) | PHASE3-01/06：NEXT_OPEN 委托、真日历、组合风控、手工决策与显式绑定 |
+| [FE-5 决策与执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托模型、组合选择、执行结果、预览日期、复盘 precheck 与测试设计 |
+| [FE-6 实时风险与运营中心总体设计](frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) | 今日决策台、账簿/交易复核、行情/公告事件、风险处置与运营追溯 |
+| [FE-6 实时风险与运营中心详细设计](frontend/detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) | 今日卡片、轮询/时效、处置状态、公告复核与测试设计 |
+| [FE-7 研究与实验工作台总体设计](frontend/design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) | 数据快照、因子/回测、实验预登记、评估报告与多根树 |
+| [FE-7 研究与实验工作台详细设计](frontend/detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) | 研究向导、样本纪律、证据链、递归树与测试设计 |
 
 > 前端工程进度以 `frontend/README.md` 为准。
 
@@ -277,7 +283,7 @@ docs/
 | 审计 | ✅ 留痕 + 追溯 + 8 条规则 + 统计看板 |
 | 权限 | ✅ RBAC 后端（角色/权限/用户角色/me） |
 | 前端 | 一期完成；二期交易域功能已接入，43 项单测与 8 条 E2E 通过；task SSL 已修复；healthcheck 盘前判定已修正（PHASE2-16），当前全绿 |
-| 三期 A / 三期 B | 第三期总体设计 v1.1 + 三期 B 设计 + 阶段步骤与排期（PHASE3-01～11 拟定，20 周基线 16+4，待确认）；PHASE3-01 设计+详细设计；实现待批准 |
+| 三期 A / 三期 B | 阶段计划已确认（PHASE3-01～11，20 周基线 16+4）；PHASE3-01 实现/测试通过、待用户验收；PHASE3-02 B0 实现+独立 review APPROVE，验收证据未齐（Spark Docker 路径等）、待用户验收；FE-5/6/7 文档已重排 |
 | 文档治理 | ✅ 单一路线图 + 设计/测试承载 + 约定 + doc-lint + pre-commit；新增非设计/测试文档需用户确认 |
 
 ---
@@ -342,3 +348,7 @@ docs/
 | v4.31 | 2026-12-26 | 三期编号 3-01～11 与阶段步骤/16 周排期草案；把 B 专文改称「设计」并归为总体设计子域（非第二份总体设计）；待用户确认 |
 | v4.32 | 2026-12-26 | 按 Kimi review 修正：A2 提前为 3-06、B3 缩为 3-05（B3-lite）、全市场批移入 3-08；20 周基线（16 功能 + 4 缓冲） |
 | v4.33 | 2026-12-26 | 用户确认阶段计划/20 周基线/FE 重排/数据源官方公告+公开 POC（暂不付费）；开始 W1（PHASE3-01 实现、PHASE3-02 设计/开发） |
+| v4.34 | 2026-12-26 | 登记 FE-6/FE-7 设计与详细设计；FE-5 收缩为 PHASE3-01/06 决策与执行闭环 |
+| v4.35 | 2026-12-26 | 登记 PHASE3-02 B0 总体设计/详细设计 v1.1（设计评审中）；阶段计划已确认、W1 开发开始 |
+| v4.36 | 2026-12-26 | PHASE3-01 实现/测试/独立 review 通过、待用户验收；B0 v1.2 评审通过并实现中；FE-5/6/7 重排；API v3.36/typegen |
+| v4.37 | 2026-12-26 | PHASE3-02 B0 实现/独立 review APPROVE、测试报告；API v3.37 十个只读接口；17 容器/phase40 登记；未验项（Spark Docker 镜像、部分 AC）显式记录 |

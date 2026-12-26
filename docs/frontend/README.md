@@ -1,7 +1,7 @@
 # 前端工程文档与交付进度
 
 > **文档 ID：** DOC-FE-INDEX
-> **版本：** v3.2 · 2026-12-25
+> **版本：** v3.3 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
 > **关联：** [../INDEX.md](../INDEX.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
@@ -28,7 +28,7 @@ docs/frontend/
 └── test/FE-{N}-{TOPIC}-TEST-REPORT.md
 ```
 
-前端使用 FE-0 至 FE-5，不补零；后端使用 PHASE1/PHASE2/PHASE3 编号。每个结构性迭代形成三件套，测试完成后更新进度。
+前端使用 FE-0 至 FE-7，不补零；后端使用 PHASE1/PHASE2/PHASE3 编号。每个结构性迭代形成三件套，测试完成后更新进度。三期前端重排已获用户批准：FE-5 决策与执行、FE-6 实时风险与运营、FE-7 研究与实验。
 
 ## 三、一期交付进度
 
@@ -57,13 +57,15 @@ FE-1 已扩展行情研究、7 个策略运行与净值/成交/决策、多账�
 
 前端已加入统一 Compose，以 `hakira_ledger_frontend` Nginx 容器提供 5173 服务，生产构建与 SPA 回退已验证。
 
-## 六、三期 A 前端（FE-5）
+## 六、三期前端（FE-5–FE-7）
 
-| 阶段 | 范围 | 状态 | 交付证据 |
+| 阶段 | 范围与对应后端阶段 | 状态 | 交付证据 |
 |---|---|---|---|
-| FE-5 | 三期 A 量化执行闭环：NEXT_OPEN 委托、真日历与组合风控、决策/成交/复盘、评估、行业树和告警处置 | 📝 设计中；A1 对应 PHASE3-01，实现待批准 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · 测试报告后置 |
+| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360 | 🚧 进行中；A1 后端实现中，前端等待接口/DTO | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · 测试报告后置 |
+| FE-6 | 实时风险与运营中心：PHASE3-03 账簿/交易复核、PHASE3-04 持仓行情/公告事件、PHASE3-10 运营追溯；负责今日决策台页面壳与统一卡片协议 | 📝 设计中；第一垂直切片优先，接口待对应阶段契约 | [设计](design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [详细设计](detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · 测试报告后置 |
+| FE-7 | 研究与实验工作台：PHASE3-07 时点数据/因子目录/多根树、PHASE3-08 因子验证/回测/实验预登记、PHASE3-09 评估报告 | 📝 设计中；接口待对应阶段契约 | [设计](design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) · [详细设计](detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) · 测试报告后置 |
 
-FE-5 不拆临时子编号。本轮只落盘总体设计与详细设计，不修改前端代码、不执行业务写操作、不启动三期 B；A2–A5 等各自后端契约与实现批准后进行。
+W1 前端只准备 PHASE3-01 的 NEXT_OPEN 适配，待后端接口/DTO 落盘后再 typegen 和改代码。FE-6/FE-7 本轮只建立设计与边界，不虚构未定接口、不修改前端代码、不执行业务写操作。今日决策台以「验证一个想法 / 担心持仓风险 / 复核一笔交易或账务」分别连接 FE-7、FE-6 和对应证据页。
 
 ## 七、持续迭代与协作
 
@@ -85,3 +87,4 @@ FE-5 不拆临时子编号。本轮只落盘总体设计与详细设计，不修
 | v3.0 | 2026-12-23 | 量化研究可视化与前端 Docker 部署完成；47 单测、10 E2E 通过 |
 | v3.1 | 2026-12-24 | 决策、T+1 预览与复盘报告验收；51 单测、11 E2E 通过 |
 | v3.2 | 2026-12-25 | 开放 FE-5 编号；新增三期 A 前端总体设计与详细设计，实现和测试报告待批/后置 |
+| v3.3 | 2026-12-26 | 用户批准 FE-5/6/7 重排；FE-5 收缩为决策与执行，新增 FE-6/FE-7 设计边界 |

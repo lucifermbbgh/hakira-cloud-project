@@ -1,7 +1,7 @@
 # 项目路线图（ROADMAP）
 
 > **文档 ID：** DOC-ROADMAP
-> **版本：** v1.6 · 2026-12-26
+> **版本：** v1.7 · 2026-12-26
 > **状态：** 活跃
 > **说明：** 本文件只保留阶段顺序图与系统依赖图；设计、进度、验收、排期由各阶段设计/测试文档与 ARCHITECTURE 承载。
 
@@ -25,7 +25,7 @@ PHASE2-05 → PHASE2-04 → PHASE2-01 → PHASE2-06（基础依赖）
   → PHASE2-13 → PHASE2-14 → PHASE2-15 → PHASE2-16 → PHASE2-17 → PHASE2-18 → PHASE2-19 → PHASE2-20（验收与收口）
 ~~~
 
-### 三期（2026-12-26 拟定 PHASE3-01～11；待用户确认）
+### 三期（2026-12-26 用户已确认 PHASE3-01～11）
 
 ~~~text
 PHASE3-01 模拟执行口径统一（A1，设计已落盘；与 3-02 并行）
@@ -42,7 +42,7 @@ PHASE3-02 数据与流批平台底座（B0，大数据第一重点）
   → PHASE3-11 三期总验收（含 4 周缓冲）
 ~~~
 
-> 阶段步骤/交付/验收/**20 周排期（16 周功能 + 4 周缓冲）**：[第三期阶段步骤与排期 — 设计文档](../design/phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md)（2026-12-26 v1.1 拟定，待用户确认）。
+> 阶段步骤/交付/验收/**20 周排期（16 周功能 + 4 周缓冲）**：[第三期阶段步骤与排期 — 设计文档](../design/phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md)（2026-12-26 用户已确认；v1.2 进行中）。
 > 总体设计：[第三期 量化研究分析与大数据平台 — 总体设计](../design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)；[三期 B 大数据与实时智能 — 设计](../design/phase3/BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md)。
 
 ## 二、系统依赖图

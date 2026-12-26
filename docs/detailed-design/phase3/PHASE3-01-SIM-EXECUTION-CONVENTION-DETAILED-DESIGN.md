@@ -1,8 +1,8 @@
 # PHASE3-01 模拟执行口径统一 — 详细设计
 
-> **版本：** v1.0 · 2026-12-25
+> **版本：** v1.1 · 2026-12-26
 > **阶段：** PHASE3-01（三期 A1：模拟执行口径统一）
-> **状态：** 📝 设计中（设计已获用户确认 2026-12-25；实现待批准）
+> **状态：** 🚧 实现中（设计已获用户确认 2026-12-25；2026-12-26 用户批准开发；实现评审中）
 > **上游：** [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md)
 > **关联：** [PHASE2-10 详细设计](../phase2/PHASE2-10-ORDER-MANAGEMENT-DETAILED-DESIGN.md) · [PHASE2-12 详细设计](../phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DETAILED-DESIGN.md)
 
@@ -141,9 +141,9 @@ fillQty = min(remaining, cap − used)   // ≤0 → skipped「当日参与率�
    - 参与率/费用/涨跌停/停牌/资金/持仓/T+1/风控复算/部分成交/`FILL-{orderId}-{n}` 全沿用现实现。
 3. 成交计时：调用 `tradeBookingService.book(fill, op, date.atTime(9,30))`（新重载）；两参入口继续 15:00（legacy 兼容）。
 4. 收尾（顺序）：
-   - 先取并 EXPIRED NEXT_OPEN 的 NEW/PARTIALLY_FILLED 剩余（`trade_date <= 执行日` 即等于执行日）：
-     `UPDATE trade_order SET status='EXPIRED', reject_reason='NEXT_OPEN 当日未成交（剩余未成交）' WHERE execution_policy='NEXT_OPEN' AND status IN ('NEW','PARTIALLY_FILLED') AND trade_date <= #{tradeDate}`；
-   - 原 DAY 过期 SQL 加 `AND execution_policy IS NULL`（避免再碰 NEXT_OPEN）；
+   - 先取并 EXPIRED NEXT_OPEN 的 NEW/PARTIALLY_FILLED 剩余（`trade_date <= 执行日`）：`accountId` 传入时只处理本账户，`accountId` 为空/缺省时保持原全量语义。查询与 UPDATE 必须使用同一个 account 过滤条件（否则会静默过期其他账户的当日到期单）：
+     `UPDATE trade_order SET status='EXPIRED', reject_reason='NEXT_OPEN 当日未成交（剩余未成交）' WHERE execution_policy='NEXT_OPEN' AND status IN ('NEW','PARTIALLY_FILLED') AND trade_date <= #{tradeDate} [AND account_id = #{accountId}]`；
+   - 原 DAY 过期 SQL 加 `AND execution_policy IS NULL`（避免再碰 NEXT_OPEN）且同样加 optional `AND account_id = #{accountId}`（与查询条件保持一致）；
    - 结果仍返回 `scanned/filled/rejected/skipped/expired` 与 counts；expired 列表新增 NEXT_OPEN 的条目（含 orderId/code/side/qty/reason）。
 5. 每笔成交成功后写 ops：`ORDER_FILLED`（operator、orderId、fillId、qty、price、amount、fees、status）；失败/拒绝沿用返回列表与 reject_reason，不新增强制 ops。
 
@@ -171,7 +171,7 @@ fillQty = min(remaining, cap − used)   // ≤0 → skipped「当日参与率�
   - `execute_plan()`：仍按 SELL 先/ BUY 后；对每个计划（signal_day=上一交易日）创建订单 → 执行 → 从 `filled[] / rejected[] / skipped[] / expired[]` 取结果回填 `results`（状态映射：FILLED/PARTIALLY_FILLED/REJECTED/SKIPPED/EXPIRED）；无 bar 维持 `SKIPPED_NO_BAR`；
   - 由于 execute 按 account 扫描所有 open 单，建议**先创建并执行卖单，再创建并执行买单**（保证先卖后买的现金/风控顺序），逐笔或分批均可；
   - `dry-run` 的 `execute_shadow()` 不变；`PaperApi.book()` 删除或标 deprecated（不再被调用）；
-  - `signal_day` 取 `days[i-1]`（backfill）或 state.last_run_date（daily）；daily 同日幂等逻辑保持不变。
+  - `signal_day` 取 `days[i-1]`（backfill）或 all_dates 中 `day` 的前一交易日（daily，不盲用 state.last_run_date；若与 state.last_run_date 不一致打 WARN 但用前一交易日，防漏跑时 nextTradingDay≠day 导致 execute 扫不到）；daily 同日幂等逻辑保持不变。
 
 ## 六、测试设计与验收命令
 
@@ -229,3 +229,4 @@ cd frontend && npm run typecheck && npm run test:unit && npm run build && npm ru
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-25 | 首版：PHASE3-01 详细设计（DDL、API 校验、Service 伪代码、run_paper 迁移、测试/验收、实施顺序） |
+| v1.1 | 2026-12-26 | 实现评审修复：execute 日终 EXPIRED 的 UPDATE 必须与查询同一 account 过滤（accountId 非空仅本账户）；run_paper daily signal_day 取真实前一交易日（防漏跑）；状态进入实现中 |

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -134,6 +135,45 @@ def main():
                 bad("无法从 /market/calendar 读取最近交易日")
         except Exception as exc:  # noqa: BLE001
             bad(f"gateway 只读接口异常: {exc}")
+
+    # PHASE3-02 B0：Flink 容器/JDK17/LIVE 作业 + B0 账本 API
+    flink_missing = [n for n in ("hakira_ledger_flink_jobmanager", "hakira_ledger_flink_taskmanager")
+                     if states.get(n) != "running"]
+    if flink_missing:
+        bad("Flink 容器未运行: " + ", ".join(flink_missing))
+    else:
+        good("B0 Flink 容器 2/2 running（flink_jobmanager/flink_taskmanager）")
+    try:
+        rc, jv = sh(["docker", "exec", "hakira_ledger_flink_jobmanager", "java", "-version"])
+        if 'version "17.' in (jv or ""):
+            good("Flink 镜像 java -version = 17")
+        else:
+            bad("Flink 镜像不是 JDK17（应固定 flink:1.18.0-scala_2.12-java17 或 Dockerfile.flink）: " + (jv or "")[:120])
+    except Exception as exc:  # noqa: BLE001
+        bad(f"Flink java -version 检查异常: {exc}")
+    try:
+        flink_base = (os.getenv("FLINK_REST_URL") or "http://127.0.0.1:18081").rstrip("/")
+        with urllib.request.urlopen(flink_base + "/jobs/overview", timeout=10) as r:
+            fj = json.loads(r.read().decode("utf-8"))
+        live = [j for j in fj.get("jobs", [])
+                if j.get("name") == "b0-stream-ingest-normalize" and j.get("state") == "RUNNING"]
+        if live:
+            good("B0 Flink LIVE job RUNNING: " + live[0].get("jid", ""))
+        else:
+            bad("B0 Flink LIVE job 未 RUNNING（b0-stream-ingest-normalize）")
+    except Exception as exc:  # noqa: BLE001
+        bad(f"Flink REST 不可达({flink_base}): {exc}")
+    if token:
+        try:
+            j = api("/quant/bigdata/stream/runs?jobCode=STREAM_INGEST_NORMALIZE&status=RUNNING&limit=20", token)
+            arr = (j.get("data") or {}).get("items") or []
+            runrow = next((x for x in arr if x.get("runMode") == "LIVE" and not x.get("stale")), None)
+            if j.get("resultCode") == 0 and runrow:
+                good(f"GET /quant/bigdata/stream/runs → LIVE RUNNING checkpoint={runrow.get('checkpointNo')}")
+            else:
+                bad("GET /quant/bigdata/stream/runs 未返回健康 LIVE 运行: " + str(j)[:200])
+        except Exception as exc:  # noqa: BLE001
+            bad(f"B0 quant API 异常: {exc}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

@@ -41,4 +41,10 @@ public class OrderCreateRequest {
 
     @Schema(description = "委托交易日 yyyy-MM-dd（默认今天；撮合按该日开盘/限价触达）", example = "2026-12-14")
     private String tradeDate;
+
+    @Schema(description = "执行时机（PHASE3-01）：NEXT_OPEN=信号日下一交易日开盘成交（只支持该值）；空=legacy 既有行为（tradeDate 即执行日，tif 默认 GTC，portfolioId 可选）", example = "NEXT_OPEN")
+    private String executionPolicy;
+
+    @Schema(description = "信号日 T yyyy-MM-dd（executionPolicy=NEXT_OPEN 时必填，须为交易日；后端按 market_calendar 计算下一交易日作为执行日）", example = "2026-12-25")
+    private String signalDate;
 }

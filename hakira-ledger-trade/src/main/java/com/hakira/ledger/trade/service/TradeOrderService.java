@@ -10,6 +10,7 @@ import com.hakira.ledger.trade.dto.order.OrderAmendRequest;
 import com.hakira.ledger.trade.dto.portfolio.RiskCheckRequest;
 import com.hakira.ledger.trade.dto.portfolio.RiskCheckResponse;
 import com.hakira.ledger.trade.dto.portfolio.Violation;
+import com.hakira.ledger.trade.mapper.PortfolioMapper;
 import com.hakira.ledger.trade.mapper.TradeMapper;
 import com.hakira.ledger.trade.mapper.TradeOrderMapper;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,9 @@ import java.util.Map;
  * 本服务只维护委托状态机：NEW → FILLED / CANCELLED / REJECTED / EXPIRED。
  * 撮合口径：市价单按执行日开盘价；限价买 low≤限价（成交价=min(开盘,限价)）、
  * 限价卖 high≥限价（成交价=max(开盘,限价)）；无行情/涨跌停不成交；DAY 当日未成交→EXPIRED。
+ * PHASE3-01（NEXT_OPEN）：signalDate=T → 后端按 market_calendar 计算下一交易日为执行日；只许 tif=DAY、
+ * 必须 portfolioId 且归属 account、创建/改单/执行三处风控；execute 只在 trade_date=执行日 当日撮合，
+ * 当日末剩余（含部分成交剩余）→ EXPIRED；同日额度按 trade_fill 当日累计扣减（重复 execute 幂等）。
  */
 @Service
 @Slf4j
@@ -40,12 +44,14 @@ import java.util.Map;
 public class TradeOrderService {
 
     private static final BigDecimal ZERO = new BigDecimal("0.00");
+    private static final String NEXT_OPEN_EXPIRED_REASON = "NEXT_OPEN 当日未成交（剩余未成交）";
 
     private final TradeOrderMapper orderMapper;
     private final TradeMapper tradeMapper;
     private final TradeBookingService tradeBookingService;
     private final PortfolioRiskService portfolioRiskService;
     private final TradeOpsService tradeOpsService;
+    private final PortfolioMapper portfolioMapper;
 
     public PageResult<Map<String, Object>> list(String accountId, String status, String code, String side,
                                                 String source, String fromDate, String toDate,
@@ -112,22 +118,72 @@ public class TradeOrderService {
             }
             price = price.setScale(4, RoundingMode.HALF_UP);
         }
-        String tif = req.getTif() == null || req.getTif().isBlank() ? "GTC" : req.getTif().trim().toUpperCase();
-        if (!"GTC".equals(tif) && !"DAY".equals(tif)) {
-            throw new BizException(BizErrorCode.BIZ_ERROR, "tif 只支持 GTC/DAY");
+        String executionPolicy = upperOrNull(req.getExecutionPolicy());
+        if (executionPolicy != null && !"NEXT_OPEN".equals(executionPolicy)) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "executionPolicy 只支持 NEXT_OPEN");
         }
+        boolean nextOpen = "NEXT_OPEN".equals(executionPolicy);
+        String tif;
         LocalDate tradeDate;
-        try {
-            tradeDate = req.getTradeDate() == null || req.getTradeDate().isBlank()
-                    ? LocalDate.now() : LocalDate.parse(req.getTradeDate().trim());
-        } catch (DateTimeParseException e) {
-            throw new BizException(BizErrorCode.BIZ_ERROR, "tradeDate 格式应为 yyyy-MM-dd");
-        }
-        Integer calOpen = orderMapper.selectCalendarIsOpen(tradeDate);
-        if (calOpen == null || calOpen == 0) {
-            throw new BizException(BizErrorCode.BIZ_ERROR, "非交易日（或不在交易日历内）: " + tradeDate);
-        }
+        LocalDate signalDate = null;
         String portfolioId = trim(req.getPortfolioId());
+        if (nextOpen) {
+            String signalDateText = trim(req.getSignalDate());
+            if (signalDateText == null) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "executionPolicy=NEXT_OPEN 时 signalDate 必填");
+            }
+            try {
+                signalDate = LocalDate.parse(signalDateText);
+            } catch (DateTimeParseException e) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "signalDate 格式应为 yyyy-MM-dd");
+            }
+            Integer signalOpen = orderMapper.selectCalendarIsOpen(signalDate);
+            if (signalOpen == null || signalOpen != 1) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "signalDate 不是交易日: " + signalDate);
+            }
+            LocalDate nextDate = orderMapper.selectNextTradingDate(signalDate);
+            if (nextDate == null) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "signalDate 之后没有下一交易日");
+            }
+            String tradeDateText = trim(req.getTradeDate());
+            if (tradeDateText != null) {
+                LocalDate requested;
+                try {
+                    requested = LocalDate.parse(tradeDateText);
+                } catch (DateTimeParseException e) {
+                    throw new BizException(BizErrorCode.BIZ_ERROR, "tradeDate 格式应为 yyyy-MM-dd");
+                }
+                if (!nextDate.equals(requested)) {
+                    throw new BizException(BizErrorCode.BIZ_ERROR, "tradeDate 必须等于信号日下一交易日: " + nextDate);
+                }
+            }
+            tradeDate = nextDate;
+            tif = req.getTif() == null || req.getTif().isBlank() ? "DAY" : req.getTif().trim().toUpperCase();
+            if (!"DAY".equals(tif)) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "executionPolicy=NEXT_OPEN 仅支持 tif=DAY");
+            }
+            if (portfolioId == null) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "executionPolicy=NEXT_OPEN 必须提供 portfolioId");
+            }
+            assertPortfolioBelongsTo(portfolioId, accountId);
+        } else {
+            if (trim(req.getSignalDate()) != null) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "signalDate 只能用于 executionPolicy=NEXT_OPEN");
+            }
+            tif = req.getTif() == null || req.getTif().isBlank() ? "GTC" : req.getTif().trim().toUpperCase();
+            if (!"GTC".equals(tif) && !"DAY".equals(tif)) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "tif 只支持 GTC/DAY");
+            }
+            try {
+                tradeDate = trim(req.getTradeDate()) == null ? LocalDate.now() : LocalDate.parse(req.getTradeDate().trim());
+            } catch (DateTimeParseException e) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "tradeDate 格式应为 yyyy-MM-dd");
+            }
+            Integer calOpen = orderMapper.selectCalendarIsOpen(tradeDate);
+            if (calOpen == null || calOpen == 0) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "非交易日（或不在交易日历内）: " + tradeDate);
+            }
+        }
         if (portfolioId != null) {
             RiskCheckRequest checkReq = new RiskCheckRequest();
             checkReq.setCode(code);
@@ -143,11 +199,13 @@ public class TradeOrderService {
         String source = strategy == null ? "MANUAL" : "STRATEGY";
         String orderId = "ORD-" + IdGeneratorUtil.getId();
         orderMapper.insertNewOrder(orderId, accountId, code, side, orderType, price, req.getQty(), tradeDate, source,
-                strategy, tif, portfolioId, operator == null ? "system" : operator);
-        log.info("委托已创建: orderId={}, {} {} {} {} {}", orderId, side, code, req.getQty(), orderType, tradeDate);
+                strategy, tif, portfolioId, operator == null ? "system" : operator, executionPolicy, signalDate);
+        log.info("委托已创建: orderId={}, {} {} {} {} {} policy={} signalDate={}",
+                orderId, side, code, req.getQty(), orderType, tradeDate, executionPolicy, signalDate);
         tradeOpsService.log(operator == null ? "system" : operator, "ORDER_CREATED", "TRADE_ORDER", orderId,
                 side + " " + code + " qty=" + req.getQty() + " type=" + orderType + " price=" + price
-                        + " tif=" + tif + " strategy=" + strategy + " portfolio=" + portfolioId);
+                        + " tif=" + tif + " strategy=" + strategy + " portfolio=" + portfolioId
+                        + " executionPolicy=" + executionPolicy + " signalDate=" + signalDate);
         return detail(orderId);
     }
 
@@ -180,7 +238,11 @@ public class TradeOrderService {
         return detail(orderId);
     }
 
-    /** 改单（PHASE2-12）：仅 NEW / PARTIALLY_FILLED，可改 LIMIT price 与 qty（qty 必须 > filled_qty）。 */
+    /**
+     * 改单（PHASE2-12 / PHASE3-01）：仅 NEW / PARTIALLY_FILLED，可改 LIMIT price 与 qty（qty 必须 > filled_qty）。
+     * 有 portfolioId 的委托（含全部 NEXT_OPEN）改单前按「生效价量」重新风控试算，不通过不改单；
+     * 改单不接受 executionPolicy/signalDate/tradeDate（由后端写入/不由本接口修改）。
+     */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> amend(String orderId, OrderAmendRequest req, String operator) {
         Map<String, Object> row = orderMapper.selectOrder(orderId);
@@ -196,18 +258,23 @@ public class TradeOrderService {
         if (!changePrice && !changeQty) {
             throw new BizException(BizErrorCode.BIZ_ERROR, "改单需至少提供 price 或 qty 之一");
         }
+        String orderType = String.valueOf(row.get("orderType"));
+        String code = String.valueOf(row.get("code"));
+        String side = String.valueOf(row.get("side"));
+        BigDecimal newPrice = null;
         if (changePrice) {
-            if (!"LIMIT".equals(String.valueOf(row.get("orderType")))) {
+            if (!"LIMIT".equals(orderType)) {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "仅限价委托可改价（MARKET 市价单不支持）");
             }
             if (req.getPrice().signum() <= 0) {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "改单价格必须为正");
             }
-            orderMapper.updateOrderPrice(orderId, req.getPrice().setScale(4, RoundingMode.HALF_UP));
+            newPrice = req.getPrice().setScale(4, RoundingMode.HALF_UP);
         }
+        int filledQty = row.get("filledQty") == null ? 0 : ((Number) row.get("filledQty")).intValue();
+        Integer newQty = null;
         if (changeQty) {
-            int filledQty = row.get("filledQty") == null ? 0 : ((Number) row.get("filledQty")).intValue();
-            Map<String, Object> inst = orderMapper.selectInstrument(String.valueOf(row.get("code")));
+            Map<String, Object> inst = orderMapper.selectInstrument(code);
             int lot = number(inst == null ? null : inst.get("lotSize"), 100);
             if (req.getQty() <= filledQty) {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "改单数量必须大于已成交数量: " + filledQty);
@@ -215,7 +282,29 @@ public class TradeOrderService {
             if (req.getQty() % lot != 0) {
                 throw new BizException(BizErrorCode.BIZ_ERROR, "数量必须是 " + lot + " 的整数倍");
             }
-            orderMapper.updateOrderQty(orderId, req.getQty());
+            newQty = req.getQty();
+        }
+        String portfolioId = row.get("portfolioId") == null ? null : trim(String.valueOf(row.get("portfolioId")));
+        if (portfolioId != null) {
+            int oldQty = row.get("qty") == null ? 0 : ((Number) row.get("qty")).intValue();
+            RiskCheckRequest checkReq = new RiskCheckRequest();
+            checkReq.setCode(code);
+            checkReq.setSide(side);
+            checkReq.setQty(newQty != null ? newQty : oldQty);
+            if ("LIMIT".equals(orderType)) {
+                checkReq.setPrice(newPrice != null ? newPrice
+                        : (row.get("price") == null ? null : decimal(row.get("price"))));
+            }
+            RiskCheckResponse check = portfolioRiskService.check(portfolioId, checkReq);
+            if (!Boolean.TRUE.equals(check.getAllowed())) {
+                throw new BizException(BizErrorCode.BIZ_ERROR, "风控试算未通过: " + violations(check.getViolations()));
+            }
+        }
+        if (newPrice != null) {
+            orderMapper.updateOrderPrice(orderId, newPrice);
+        }
+        if (newQty != null) {
+            orderMapper.updateOrderQty(orderId, newQty);
         }
         log.info("委托已改单: orderId={}, operator={}, price={}, qty={}", orderId, operator, req.getPrice(), req.getQty());
         tradeOpsService.log(operator == null ? "system" : operator, "ORDER_AMENDED", "TRADE_ORDER", orderId,
@@ -226,8 +315,10 @@ public class TradeOrderService {
     /**
      * 按交易日撮合（PHASE2-12）：支持部分成交。
      * 市价单按当日开盘价；限价单按触达（买 low≤限价，卖 high≥限价）。
-     * 单日成交量上限 = floor(volume × participationRate / lot) × lot；fillQty = min(剩余量, 上限)。
-     * 未成交完：GTC 保持 NEW/PARTIALLY_FILLED 后续再撮；DAY → EXPIRED。
+     * 单日成交量上限 = floor(volume × participationRate / lot) × lot，再扣除该委托当日已成交量（PHASE3-01）。
+     * NEXT_OPEN 仅当 trade_date=执行日 才被扫描，当日末未成完（含部分成交剩余）→ EXPIRED；
+     * legacy（execution_policy IS NULL）：trade_date≤执行日，GTC 保持 NEW/PARTIALLY_FILLED 后续再撮，DAY → EXPIRED。
+     * 委托链成交 trade_time = 执行日 09:30，并逐笔写 ORDER_FILLED ops。
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> execute(String tradeDateStr, String accountId, String operator, BigDecimal participationRate) {
@@ -297,11 +388,17 @@ public class TradeOrderService {
             BigDecimal capBd = BigDecimal.valueOf(vol).multiply(rate)
                     .divide(BigDecimal.valueOf(lot), 0, RoundingMode.DOWN)
                     .multiply(BigDecimal.valueOf(lot));
-            int fillQty = (int) Math.min((long) remaining, capBd.longValue());
-            if (fillQty <= 0) {
-                skipped.add(skip(o, "成交量参与率限额为 0（volume=" + vol + ", rate=" + rate + "）"));
+            // PHASE3-01 同日成交额度幂等：cap − 该委托当日已成交数量（trade_fill 当日 SUM(qty)）
+            long cap = capBd.longValue();
+            int usedQty = orderMapper.sumFillQtyOnDate(orderId, date);
+            long remainingCap = cap - usedQty;
+            if (remainingCap <= 0) {
+                skipped.add(skip(o, cap <= 0
+                        ? "成交量参与率限额为 0（volume=" + vol + ", rate=" + rate + "）"
+                        : "当日参与率额度已用尽（volume=" + vol + ", rate=" + rate + ", used=" + usedQty + "）"));
                 continue;
             }
+            int fillQty = (int) Math.min((long) remaining, remainingCap);
             BigDecimal amount = fillPrice.multiply(BigDecimal.valueOf(fillQty)).setScale(2, RoundingMode.HALF_UP);
             BigDecimal commission = amount.multiply(decimal(inst.get("commissionRate"))).setScale(2, RoundingMode.HALF_UP);
             BigDecimal minComm = decimal(inst.get("commissionMin"));
@@ -361,13 +458,17 @@ public class TradeOrderService {
             fill.setStampDuty(stampDuty);
             fill.setTransferFee(transferFee);
             fill.setTradeDate(date.toString());
-            Map<String, Object> bookResult = tradeBookingService.book(fill, op);
+            // PHASE3-01：委托链成交 trade_time = 执行日 09:30（legacy 15:00 由两参重载兼容）
+            Map<String, Object> bookResult = tradeBookingService.book(fill, op, date.atTime(9, 30));
             int newFilledQty = filledQty + fillQty;
             BigDecimal prevFilledAmount = o.get("filledAmount") == null ? ZERO : decimal(o.get("filledAmount"));
             BigDecimal newFilledAmount = prevFilledAmount.add(amount);
             BigDecimal avg = newFilledAmount.divide(BigDecimal.valueOf(newFilledQty), 6, RoundingMode.HALF_UP);
             String newStatus = newFilledQty >= qty ? "FILLED" : "PARTIALLY_FILLED";
             orderMapper.updateOrderFill(orderId, newFilledQty, newFilledAmount, avg, newStatus, null);
+            tradeOpsService.log(op, "ORDER_FILLED", "TRADE_ORDER", orderId,
+                    "fillId=" + fill.getFillId() + " qty=" + fillQty + " price=" + fillPrice
+                            + " amount=" + amount + " fees=" + fees + " newStatus=" + newStatus);
             Map<String, Object> rec = new LinkedHashMap<>(o);
             rec.put("filledQty", newFilledQty);
             rec.put("filledAmount", newFilledAmount);
@@ -386,8 +487,22 @@ public class TradeOrderService {
             log.info("委托成交: orderId={}, fillId={}, {} {} @{} → filledQty={}/{} status={}",
                     orderId, fill.getFillId(), side, fillQty, fillPrice, newFilledQty, qty, newStatus);
         }
-        List<Map<String, Object>> expired = orderMapper.selectDayOrdersToExpire(date, acc);
-        orderMapper.expireDayOrders(date, "当日有效未成交（DAY）");
+        // PHASE3-01：NEXT_OPEN 只当日有效，未成交/部分成交剩余当日末 EXPIRED（不许延期补吃）；legacy 的 DAY 过期只处理 execution_policy IS NULL
+        List<Map<String, Object>> expired = new ArrayList<>();
+        List<Map<String, Object>> nextOpenExpired = orderMapper.selectNextOpenOrdersToExpire(date, acc);
+        if (nextOpenExpired != null) {
+            for (Map<String, Object> row : nextOpenExpired) {
+                Map<String, Object> m = new LinkedHashMap<>(row);
+                m.put("reason", NEXT_OPEN_EXPIRED_REASON);
+                expired.add(m);
+            }
+        }
+        orderMapper.expireNextOpenOrders(date, NEXT_OPEN_EXPIRED_REASON, acc);
+        List<Map<String, Object>> dayExpired = orderMapper.selectDayOrdersToExpire(date, acc);
+        if (dayExpired != null) {
+            expired.addAll(dayExpired);
+        }
+        orderMapper.expireDayOrders(date, "当日有效未成交（DAY）", acc);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tradeDate", date.toString());
         result.put("accountId", acc);
@@ -434,6 +549,15 @@ public class TradeOrderService {
         m.put("qty", o.get("qty"));
         m.put("reason", reason);
         rejected.add(m);
+    }
+
+    /** PHASE3-01 NEXT_OPEN 强制：portfolio 必须存在且 portfolio.account_id == 订单 accountId。 */
+    private void assertPortfolioBelongsTo(String portfolioId, String accountId) {
+        Map<String, Object> portfolio = portfolioMapper.selectPortfolio(portfolioId);
+        if (portfolio == null || portfolio.get("accountId") == null
+                || !accountId.equals(String.valueOf(portfolio.get("accountId")))) {
+            throw new BizException(BizErrorCode.BIZ_ERROR, "portfolioId 不属于该 account: " + portfolioId);
+        }
     }
 
     private String violations(List<Violation> list) {

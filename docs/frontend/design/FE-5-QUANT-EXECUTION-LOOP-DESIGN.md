@@ -1,18 +1,18 @@
-# FE-5 三期 A 量化执行闭环前端 — 总体设计
+# FE-5 决策与执行闭环前端 — 总体设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
-> **版本：** v1.0 · 2026-12-25
+> **版本：** v1.1 · 2026-12-26
 > **状态：** 活跃
 > **维护人：** Kimi
-> **阶段：** FE-5 · 三期 A 量化执行闭环前端
-> **阶段状态：** 📝 设计中（仅总体设计与详细设计，实现待批准）
-> **关联：** [前端进度](../README.md) · [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)
+> **阶段：** FE-5 · 决策与执行闭环前端
+> **阶段状态：** 🚧 进行中（PHASE3-01 后端实现中；前端代码待接口契约）
+> **关联：** [前端进度](../README.md) · [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [FE-6 设计](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [FE-7 设计](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)
 
 ---
 
 ## 一、目标与原则
 
-FE-5 承载三期 A 的前端工作，首个实现候选对应 PHASE3-01。前端目标是把「信号 → 委托 → 执行 → 成交 → 复盘」中的执行口径展示清楚，并保证页面不会绕过权限、组合风控或交易日历。
+FE-5 承载三期「决策与执行闭环」前端，对应 PHASE3-01 模拟执行口径统一与 PHASE3-06 决策闭环 2.0。前端目标是把「信号/人工意图 → 决策 → 委托 → 执行 → 成交 → 复盘」展示清楚，并保证页面不会绕过权限、组合风控、交易日历或显式关联。
 
 - 正式模拟使用 `executionPolicy=NEXT_OPEN`：T 日收盘信号在下一交易日执行；执行日以 `market_calendar` 和后端响应为准。
 - `executionPolicy` 与 `orderType` 分开表达。`NEXT_OPEN + MARKET` 才是开盘价正式评估样本；LIMIT 的触价成交单独标识。
@@ -28,21 +28,18 @@ FE-5 承载三期 A 的前端工作，首个实现候选对应 PHASE3-01。前�
 | `trade.ts` | 新执行字段尚未建模；execute 响应为 unknown | 接口实现后 typegen，并补运行时模型和请求校验 |
 | `QuantDecisionReview.vue` | 预览默认日期为决策日加一个自然日 | 改为真实下一交易日；日历缺失时明确报错，禁止自然日回退 |
 | `TradeFillsView.vue` | 只读成交分页查询 | 保持 GET 与页面，不增加 POST /trade/fills 调用 |
-| `QuantDecisionReview.vue` | 只有从运行创建决策和 strategy 字符串约定 | A2 再设计手工决策与强绑定，不在 A1 提前实现 |
-| `QuantCatalog.vue` | 只取第一个根且只拼直接子节点 | A4 改为多根、递归树并保留现有医药基线 |
-| `PortfolioRiskView.vue` | 告警只有确认操作 | A5 再扩展知悉、处置动作、结果、备注与去重周期 |
+| `QuantDecisionReview.vue` | 只有从运行创建决策和 strategy 字符串约定；无委托决策也可误点复盘 | PHASE3-06 做手工决策、显式绑定、复盘前置校验与 Decision 360，不在 A1 提前实现 |
 
 ## 三、FE-5 范围与批次
 
 | 批次 | 前端范围 | 当前状态与边界 |
 |---|---|---|
-| A1 / PHASE3-01 | NEXT_OPEN 委托、组合选择、日历、执行结果、决策预览日期修正、legacy 展示 | 本次只完成设计与详细设计；后端实现和前端实现均待批准 |
-| A2 | 手工决策入口、decision→order/fill→review 强绑定、关联查询与导航 | 等独立契约批准；不把 strategy 字符串当作长期外键 |
-| A3 | 日跑状态、评估样本与报告展示 | 等 A1/A2 口径稳定；不在前端自动触发业务写链 |
-| A4 | 官方行业与全市场数据展示、多根递归行业树 | 等数据契约；多根树可作为独立小修提前实施 |
-| A5 | 告警知悉与处置留痕、关联处置入口 | 复用 A1/A2 正式委托链；ACK 不等于风险解除 |
+| A1 / PHASE3-01 | NEXT_OPEN 委托、组合选择、日历、执行结果、决策预览日期修正、legacy 展示 | W1 后端实现中；前端等接口/DTO 落盘后 typegen 和适配 |
+| A2 / PHASE3-06 | 手工决策入口、decision→order/fill→review 强绑定、复盘 precheck、Decision 360 | 待该阶段契约；不把 strategy 字符串当作长期外键 |
 
-三期 B、分钟/实时交易、CLOSE 订单、通用参数中心、PDF/Markdown 导出均不在 FE-5 当前实现范围。不修改 PHASE2 已验收页面结论和历史业务数据。
+实时账簿/交易复核、持仓与公告事件、告警处置和日跑运营归 [FE-6](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)；时点行业、因子验证、回测、实验预登记、评估报告和多根递归树归 [FE-7](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)。FE-5 只通过 Decision 360 与上述页面互链，不重复建设。
+
+分钟/高频交易、CLOSE 订单、自动买卖/改账、通用参数中心均不在 FE-5 范围。不修改 PHASE2 已验收页面结论和历史业务数据。
 
 ## 四、A1 页面设计
 
@@ -112,3 +109,4 @@ FE-5 承载三期 A 的前端工作，首个实现候选对应 PHASE3-01。前�
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-25 | FE-5 三期 A 前端总体设计；A1 NEXT_OPEN 页面、日历、组合与兼容方案；实现待批准 |
+| v1.1 | 2026-12-26 | FE-5 收缩为 PHASE3-01/06 决策与执行闭环；实时运营、研究实验分别移交 FE-6/FE-7 |

@@ -1,0 +1,4 @@
+<configuration>
+    <!-- 单测静默业务日志：避免 surefire 控制台捕获在 JDK21 上的 StackWalker 初始化问题 -->
+    <root level="OFF"/>
+</configuration>

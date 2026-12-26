@@ -25,7 +25,7 @@ import java.util.Map;
 /**
  * PHASE2-10 委托管理接口：下单、撤单、详情、按日撮合执行。
  */
-@Tag(name = "委托管理", description = "PHASE2-10 委托：下单（MARKET/LIMIT·GTC/DAY）→ 撤单 → 按日撮合 → 成交入账（复用 /trade/fills 链路）")
+@Tag(name = "委托管理", description = "PHASE2-10 / PHASE3-01 委托：下单（MARKET/LIMIT · NEXT_OPEN/legacy · GTC/DAY）→ 撤单/改单 → 按日撮合 → 成交入账")
 @RestController
 @RequestMapping("/trade/orders")
 @RequiredArgsConstructor
@@ -33,8 +33,11 @@ public class TradeOrderController {
 
     private final TradeOrderService tradeOrderService;
 
-    @Operation(summary = "创建委托（PHASE2-10）",
-            description = "创建一笔模拟委托：市价单（next 执行日开盘价成交）或限价单（low≤限价/ high≥限价）；tif=GTC（默认）/DAY。传入 portfolioId 时先做委托前风控试算，不通过则拒绝创建。委托状态 NEW，用 POST /trade/orders/execute 撮合。")
+    @Operation(summary = "创建委托（PHASE2-10 / PHASE3-01 NEXT_OPEN）",
+            description = "创建一笔模拟委托：市价单（执行日开盘价成交）或限价单（low≤限价/ high≥限价）。"
+                    + "executionPolicy=NEXT_OPEN 时 signalDate 必填且须为交易日，后端按 market_calendar 计算下一交易日作为 tradeDate（传了须相等），tif 只许 DAY（缺省 DAY），portfolioId 必填且 portfolio.account_id 须等于 accountId；"
+                    + "executionPolicy 为空=legacy（tradeDate 即执行日，tif 默认 GTC，portfolioId 可选；单传 signalDate 拒绝）。"
+                    + "传 portfolioId 时（NEXT_OPEN 强制）先做委托前风控试算，不通过则拒绝创建（不落单）。委托状态 NEW，用 POST /trade/orders/execute 撮合。")
     @PostMapping
     public Result<Map<String, Object>> create(
             @RequestBody OrderCreateRequest request,
@@ -46,14 +49,14 @@ public class TradeOrderController {
         return Result.returnSuccess(tradeOrderService.create(request, operator == null ? "system" : operator));
     }
 
-    @Operation(summary = "委托详情（含成交/凭证）", description = "按 orderId 查询委托详情，附该委托的成交与凭证号。")
+    @Operation(summary = "委托详情（含成交/凭证）", description = "按 orderId 查询委托详情，附该委托的成交与凭证号；返回 executionPolicy / signalDate（legacy 为 null）。")
     @GetMapping("/{orderId}")
     public Result<Map<String, Object>> detail(
             @Parameter(description = "委托 ID", example = "ORD-20261222180000000001") @PathVariable("orderId") String orderId) {
         return Result.returnSuccess(tradeOrderService.detail(orderId));
     }
 
-    @Operation(summary = "撤单（仅 NEW）", description = "将待成交（NEW）委托置为 CANCELLED；已成交/已撤/已过期返回 1000。")
+    @Operation(summary = "撤单（NEW / PARTIALLY_FILLED）", description = "将待成交（NEW）或部分成交（PARTIALLY_FILLED）的剩余委托置为 CANCELLED（保留已成交部分）；已成交/已撤/已过期返回 1000。")
     @PostMapping("/{orderId}/cancel")
     public Result<Map<String, Object>> cancel(
             @Parameter(description = "委托 ID") @PathVariable("orderId") String orderId,
@@ -65,7 +68,8 @@ public class TradeOrderController {
         return Result.returnSuccess(tradeOrderService.cancel(orderId, operator == null ? "system" : operator));
     }
 
-    @Operation(summary = "改单（PHASE2-12）", description = "仅 NEW / PARTIALLY_FILLED 可改；可改 LIMIT price 与 qty（qty 须为 lot 倍数且 > filled_qty）。")
+    @Operation(summary = "改单（PHASE2-12 / PHASE3-01）", description = "仅 NEW / PARTIALLY_FILLED 可改；可改 LIMIT price 与 qty（qty 须为 lot 倍数且 > filled_qty）。"
+            + "改单不接受 executionPolicy / signalDate / tradeDate；有 portfolioId 的委托（含全部 NEXT_OPEN）按生效价量重新做组合风控试算，不通过返回 1000 且不改单。")
     @PatchMapping("/{orderId}")
     public Result<Map<String, Object>> amend(
             @Parameter(description = "委托 ID") @PathVariable("orderId") String orderId,
@@ -78,8 +82,12 @@ public class TradeOrderController {
         return Result.returnSuccess(tradeOrderService.amend(orderId, request, operator == null ? "system" : operator));
     }
 
-    @Operation(summary = "按交易日撮合执行委托（PHASE2-12 部分成交）",
-            description = "对 status=NEW 且 trade_date≤tradeDate 的委托按该日行情撮合：市价单=开盘价；限价买 low≤限价→min(开,限价)，限价卖 high≥限价→max(开,限价)；成交后复用成交入账（凭证异步）；无行情/非 NORMAL 跳过；DAY 当日未成交→EXPIRED；资金不足/持仓不足→REJECTED。")
+    @Operation(summary = "按交易日撮合执行委托（PHASE2-12 部分成交 / PHASE3-01 NEXT_OPEN）",
+            description = "按该日行情撮合：市价单=开盘价；限价买 low≤限价→min(开,限价)，限价卖 high≥限价→max(开,限价)；成交 trade_time=执行日 09:30 并逐笔写 ORDER_FILLED ops。"
+                    + "NEXT_OPEN 仅扫描 trade_date=executionDate 的委托（signalDate=T → 下一交易日才可成交），当日末未成完（含部分成交剩余）→EXPIRED；"
+                    + "legacy 扫描 trade_date≤executionDate（GTC 可续撮，DAY 当日末过期）。"
+                    + "单日成交量上限 cap=floor(volume×participationRate/lot)×lot，再扣除该委托当日 trade_fill.qty 之和（同日重复 execute 幂等，不突破参与率额度）。"
+                    + "无行情/非 NORMAL 跳过；资金不足/持仓不足/执行前风控未通过→REJECTED（已有部分成交保留 PARTIALLY_FILLED 并记原因）。")
     @PostMapping("/execute")
     public Result<Map<String, Object>> execute(
             @Parameter(description = "执行日 yyyy-MM-dd（默认今天）", example = "2026-12-14")

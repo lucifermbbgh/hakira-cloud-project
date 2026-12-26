@@ -1,4 +1,8 @@
 # ============================================================
+# 【历史·不再启动】本文件是 PHASE1-06 的大数据集群草稿，已于 PHASE3-02 被根 docker-compose.yml 的
+# Flink JM/TM + 一次性 spark-job 取代；不要单独 docker compose -f 此文件 up。
+# 保留仅作历史参考。
+# ============================================================
 # hakira-cloud-project 大数据分析集群（Phase 6）
 # Flink 集群（1 JobManager + 1 TaskManager）
 # Spark 集群（1 Master + 1 Worker）

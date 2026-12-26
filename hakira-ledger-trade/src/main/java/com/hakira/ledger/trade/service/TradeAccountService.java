@@ -68,7 +68,10 @@ public class TradeAccountService {
         envelope.put("eventId", eventId);
         envelope.put("type", "ACCOUNT_OPENED");
         envelope.put("source", "trade-service");
-        envelope.put("occurredAt", OffsetDateTime.now().toString());
+        String occurredAt = OffsetDateTime.now().toString();
+        envelope.put("occurredAt", occurredAt);
+        envelope.put("publishedAt", occurredAt);
+        envelope.put("schemaVersion", "1.0");
         envelope.put("data", data);
         try {
             tradeEventMapper.insertEvent(eventId, "ACCOUNT_OPENED", objectMapper.writeValueAsString(envelope));

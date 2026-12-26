@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.31 · 2026-12-26
+> **版本：** v1.32 · 2026-12-26
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -438,13 +438,14 @@ journal_entry / 对账 / 审计
 
 | 阶段 | 主题 | 状态 | 设计 |
 |------|------|------|------|
-| PHASE3-01 | 模拟执行口径统一（A1） | 📝 设计中（设计已确认，待实现） | [设计](phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) |
+| PHASE3-01 | 模拟执行口径统一（A1） | 🧪 测试通过，待用户验收（独立 review APPROVE） | [设计](phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) |
+| PHASE3-02 | 数据与流批平台底座（B0） | 🚧 实现完成，独立 review APPROVE；验收证据未齐（待用户验收） | [设计](phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md) |
 
-三期 A 已启动：A1 = PHASE3-01；**三期 B 大数据与实时智能已由用户 2026-12-26 列为三期第一重点**（不再是「等触发」）。2026-12-26 拟定阶段编号 **PHASE3-01～11**（v1.1 已按 Kimi review 修正；待用户确认）：3-02 数据/流批底座 → 3-03 实时账簿风控 → 3-04 行情/公告事件 → 3-05 日终规模化底座（B3-lite）→ 3-06 决策闭环 2.0（A2 提前）→ 3-07 研究数据底座 → 3-08 因子验证/回测/全市场批/预登记 → 3-09 评估 → 3-10 日跑 → 3-11 总验收；20 周基线（16 功能 + 4 缓冲）。
+三期 A 已启动：A1 = PHASE3-01；**三期 B 大数据与实时智能已由用户 2026-12-26 列为三期第一重点**（不再是「等触发」）。用户 2026-12-26 已确认阶段编号 **PHASE3-01～11**、20 周基线、FE 重排与官方公告+公开 POC 数据源：3-02 数据/流批底座 → 3-03 实时账簿风控 → 3-04 行情/公告事件 → 3-05 日终规模化底座（B3-lite）→ 3-06 决策闭环 2.0（A2 提前）→ 3-07 研究数据底座 → 3-08 因子验证/回测/全市场批/预登记 → 3-09 评估 → 3-10 日跑 → 3-11 总验收；20 周基线（16 功能 + 4 缓冲）。
 
-- 总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.2 · 2026-12-26；阶段/FE 建议待用户确认）。
+- 总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.4 · 2026-12-26；阶段/FE 已获用户确认）。
 - 三期 B 子域设计：[三期 B 大数据与实时智能 — 设计](phase3/BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md)。
-- 阶段步骤/交付/验收/排期：[第三期阶段步骤与排期 — 设计文档](phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md)（2026-12-26 拟定，待用户确认）。
+- 阶段步骤/交付/验收/排期：[第三期阶段步骤与排期 — 设计文档](phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md)（2026-12-26 用户已确认；v1.2 进行中）。
 
 ### 6.3 业务能力清单
 
@@ -595,3 +596,4 @@ hakira-cloud-project/
 | v1.29 | 2026-12-26 | 用户将大数据与实时智能列为三期第一重点：新增《三期 B 大数据与实时智能 — 设计》；总体设计 v1.1（产品目标/阶段/FE 重排） |
 | v1.30 | 2026-12-26 | 拟定三期 PHASE3-01～11 阶段序列与 16 周排期；阶段步骤与排期设计文档登记；B 设计改称子域设计 |
 | v1.31 | 2026-12-26 | 按 Kimi review 修正阶段依赖（A2→3-06、B3-lite→3-05、全市场批→3-08）；20 周基线（16+4 缓冲） |
+| v1.32 | 2026-12-26 | W1：PHASE3-01 实现/测试通过；PHASE3-02 B0 实现/独立 review APPROVE（验收证据未齐）；17 容器、Flink/Spark B0、FE-5/6/7 重排 |

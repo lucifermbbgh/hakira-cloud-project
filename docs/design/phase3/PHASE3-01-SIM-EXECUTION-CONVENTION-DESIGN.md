@@ -1,8 +1,8 @@
 # PHASE3-01 模拟执行口径统一 — 设计文档
 
-> **版本：** v1.1 · 2026-12-25
+> **版本：** v1.2 · 2026-12-26
 > **阶段：** PHASE3-01（三期 A1：模拟执行口径统一）
-> **状态：** 📝 设计中（设计已获用户确认 2026-12-25；实现待批准）
+> **状态：** 🚧 实现/验收中（设计已获用户确认 2026-12-25；2026-12-26 用户批准开发）
 > **模块：** hakira-ledger-trade（TradeOrderService、TradeOrderController、TradeOrderMapper、TradeController）、trade-sim/run_paper.py、`file/phase39_trade_execution_convention.sql`
 > **上游：** [第三期启动交接](../../requirements/THIRD-PHASE-HANDOFF-2026-12-25.md) · [PHASE2-20 验收设计](../phase2/PHASE2-20-PHASE2-ACCEPTANCE-DESIGN.md)
 > **关联：** [详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [PHASE2-10 委托管理](../phase2/PHASE2-10-ORDER-MANAGEMENT-DESIGN.md) · [PHASE2-12 执行语义](../phase2/PHASE2-12-TRADE-EXECUTION-SEMANTICS-DESIGN.md) · [PHASE2-19 决策复盘](../phase2/PHASE2-19-QUANT-DECISION-REVIEW-DESIGN.md)
@@ -174,3 +174,4 @@ NEW / PARTIALLY_FILLED 的剩余 → EXPIRED（保留 filled_qty / filled_amount
 |---|---|---|
 | v1.0 | 2026-12-25 | 首版：PHASE3-01 A1 设计（NEXT_OPEN 口径、NEXT_OPEN 边界、强制 portfolio 风控、/trade/fills 退役、run_paper 迁移、测试与验收） |
 | v1.1 | 2026-12-25 | 增加三期 A 总体设计（联合设计）互链；确认 A1 只覆盖执行口径 |
+| v1.2 | 2026-12-26 | 用户确认开发；实现评审修复 execute 日终 EXPIRED 的 account 范围（详见详细设计 v1.1） |

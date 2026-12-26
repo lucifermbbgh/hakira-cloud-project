@@ -1,4 +1,4 @@
-"""PHASE2-09 模拟盘执行闭环：策略 → 风控试算 → 成交入账(Java) → 凭证/对账 → 存证。
+"""PHASE2-09 / PHASE3-01 模拟盘执行闭环：策略 → 委托（NEXT_OPEN）→ 按日撮合(Java) → 凭证/对账 → 存证。
 
 用法（在 trade-sim/ 目录执行；需 trade 9040 / entry 9020 在线且行情已采集）：
     python3 run_paper.py backfill --days 120            # 按历史交易日逐日执行（真实行情、真实入账）
@@ -6,10 +6,11 @@
     python3 run_paper.py daily                          # 每日运行（读取最新交易日；执行上次信号 → 生成新信号）
     python3 run_paper.py daily --date 2026-12-22
 
-机制：
+机制（PHASE3-01 起走委托链，原 POST /trade/fills 已停用）：
 - 复刻 PHASE2-08 策略（默认 etf_momentum）：t 日收盘后用 ≤t 的行情计算信号，形成下一交易日（t+1）开盘执行的计划；
-- 执行计划：先卖后买；用执行日开盘价为成交价；每笔先调 Java 委托前风控试算（/trade/portfolio/PF-PAPER/risk/check）；
-  通过则 POST /trade/fills（幂等 fillId=PAPER-YYYYMMDD-NNNN），由 trade 入 outbox → Kafka → entry 生成凭证；
+- 执行计划：先卖后买；每笔 POST /trade/orders（executionPolicy=NEXT_OPEN，signalDate=上一交易日，portfolioId=组合，tif=DAY），
+  再 POST /trade/orders/execute?tradeDate=<执行日>（trade_time=09:30、按开盘价成交、未成完当日末 EXPIRED）；
+  结果按 filled/rejected/skipped/expired 映射；直连调用带 X-User-Roles: TRADE_ORDER；
 - 每日再从 Java 组合详情（/trade/portfolio/PF-PAPER）读取现金/持仓，作为下一日决策的账户状态（Java 为唯一事实来源）；
 - 结束：轮询 /trade/reconcile?accountId=SIM-001 直到现金/成本/损益差额为 0（凭证已由 entry 记入）；
   然后 /chain/anchor（新凭证+审计事件）→ 补齐期间快照 → /chain/reconcile → /chain/verify。
@@ -27,6 +28,7 @@ import urllib.request
 from datetime import date, datetime, time as dtime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 from backtest import max_drawdown
 from market_data import (DEFAULT_BASE_URL, MarketDataError, fetch_daily_bars, fetch_index_bars,
@@ -83,9 +85,32 @@ class PaperApi:
             raise ApiError(f"风控试算失败: {r.get('errorInfo')}")
         return r["data"]
 
-    def book(self, fill: dict) -> dict:
-        return _http_json("POST", f"{self.trade_url}/trade/fills", fill,
-                          headers={"X-User-Name": self.operator})
+    def _trade_headers(self) -> dict:
+        return {"X-User-Name": self.operator, "X-User-Roles": "TRADE_ORDER"}
+
+    def create_order(self, code: str, side: str, qty: int, signal_date,
+                     portfolio_id: str = None, order_type: str = "MARKET", tif: str = "DAY") -> dict:
+        """PHASE3-01 NEXT_OPEN 委托：signalDate=上一交易日，后端按 market_calendar 计算执行日。"""
+        sd = signal_date.isoformat() if hasattr(signal_date, "isoformat") else str(signal_date)
+        body = {"accountId": self.account_id, "portfolioId": portfolio_id or self.portfolio_id,
+                "code": code, "side": side, "qty": int(qty), "orderType": order_type, "tif": tif,
+                "executionPolicy": "NEXT_OPEN", "signalDate": sd}
+        r = _http_json("POST", f"{self.trade_url}/trade/orders", body, headers=self._trade_headers())
+        if r.get("resultCode") != 0:
+            raise ApiError(f"创建委托失败: {r.get('errorInfo')}")
+        return r["data"]
+
+    def execute_orders(self, day, participation_rate=None) -> dict:
+        """按执行日撮合该账户的全部可撮合委托（NEXT_OPEN 只在当日；同日额度幂等）。"""
+        ds = day.isoformat() if hasattr(day, "isoformat") else str(day)
+        params = {"tradeDate": ds, "accountId": self.account_id}
+        if participation_rate is not None:
+            params["participationRate"] = str(participation_rate)
+        r = _http_json("POST", f"{self.trade_url}/trade/orders/execute?{urlencode(params)}", None,
+                       headers=self._trade_headers())
+        if r.get("resultCode") != 0:
+            raise ApiError(f"委托撮合失败: {r.get('errorInfo')}")
+        return r["data"]
 
     def reconcile(self) -> dict:
         r = _http_json("GET", f"{self.trade_url}/trade/reconcile?accountId={self.account_id}")
@@ -305,55 +330,123 @@ def _money(v: Decimal) -> Decimal:
 
 # ==================== 执行 ====================
 
-def execute_plan(api: PaperApi, plan, day: date, daily, instruments, results: list):
-    """在 day 开盘执行上一交易日收盘生成的计划：先卖后买；每笔先风控试算再 POST /trade/fills。"""
-    ordered = [o for o in plan if o["side"] == "SELL"] + [o for o in plan if o["side"] == "BUY"]
-    for i, o in enumerate(ordered):
+def previous_trading_day(daily, day: date):
+    """按已加载的日线日期找 day 之前的最近交易日（正常由调用方传 signal_day；仅作回退）。"""
+    days = sorted({b.trade_date for rows in daily.values() for b in rows if b.trade_date < day})
+    return days[-1] if days else None
+
+
+def daily_signal_day(last_run_date, all_dates, day: date):
+    """daily 的 signalDate 取执行日的前一交易日（all_dates 日序），不盲用可能过期的 state.last_run_date。
+
+    漏跑过交易日后 state.last_run_date 可能早于执行日前一交易日：此时若用它当 signalDate，
+    后端 nextTradingDay(signalDate) != day，execute 扫不到该单而当日末 EXPIRED。
+    state.last_run_date 与前一交易日不一致时打 WARN，signalDate 一律取真实的前一交易日。
+    """
+    prior = sorted({d for d in all_dates if d < day})
+    if not prior:
+        return None
+    prev = prior[-1]
+    stated = last_run_date
+    if isinstance(stated, str) and stated:
+        try:
+            stated = date.fromisoformat(stated)
+        except ValueError:
+            stated = None
+    if stated is not None and stated != prev:
+        print(f"[WARN] state.last_run_date={stated} 与执行日前一交易日 {prev} 不一致（可能漏跑）；signalDate 用 {prev}")
+    return prev
+
+
+def execute_plan(api: PaperApi, plan, day: date, daily, instruments, results: list,
+                 signal_day: date = None, participation_rate=None):
+    """在 day 开盘执行上一交易日收盘生成的计划（PHASE3-01 委托链）。
+
+    先卖后买：每一侧先 POST /trade/orders（NEXT_OPEN，signalDate=上一交易日，portfolioId=组合，tif=DAY），
+    再 POST /trade/orders/execute?tradeDate=day（NEXT_OPEN 只在执行日当日撮合，未成完当日末 EXPIRED）。
+    结果按 filled[] / rejected[] / skipped[] / expired[] 映射为 FILLED / PARTIALLY_FILLED /
+    REJECTED / SKIPPED / EXPIRED；当日无行情维持 SKIPPED_NO_BAR（不创建委托）。
+    """
+    if signal_day is None:
+        signal_day = previous_trading_day(daily, day)
+    for side in ("SELL", "BUY"):
+        phase = [o for o in plan if o["side"] == side]
+        if phase:
+            _execute_phase(api, phase, day, daily, results, signal_day, participation_rate)
+    return results
+
+
+def _execute_phase(api: PaperApi, phase, day: date, daily, results: list, signal_day, participation_rate=None):
+    """创建并撮合一侧（SELL 或 BUY）的计划：POST /trade/orders → POST /trade/orders/execute。"""
+    created = []
+    for o in phase:
         code, side, qty = o["code"], o["side"], int(o["qty"])
-        bar = day_bar(daily, code, day)
-        rec = {"date": day.isoformat(), "code": code, "side": side, "qty": qty}
-        if bar is None:
+        rec = {"date": day.isoformat(), "code": code, "side": side, "qty": qty,
+               "signalDate": signal_day.isoformat() if hasattr(signal_day, "isoformat") else signal_day}
+        if day_bar(daily, code, day) is None:
             rec["status"] = "SKIPPED_NO_BAR"
             results.append(rec)
             continue
-        price = bar.open
-        rec["price"] = str(price)
+        if signal_day is None:
+            rec["status"] = "CREATE_FAILED"
+            rec["error"] = "无法确定 signalDate（缺少上一交易日）"
+            results.append(rec)
+            continue
         try:
-            chk = api.risk_check(code, side, qty, price)
+            order = api.create_order(code, side, qty, signal_day)
         except ApiError as exc:
-            rec["status"] = "RISK_CHECK_ERROR"
-            rec["error"] = str(exc)[:200]
+            message = str(exc)
+            rec["status"] = "RISK_REJECTED" if "风控试算未通过" in message else "CREATE_FAILED"
+            rec["error"] = message[:200]
             results.append(rec)
             continue
-        if not chk.get("allowed"):
-            rec["status"] = "RISK_REJECTED"
-            rec["violations"] = [v.get("ruleType") for v in (chk.get("violations") or [])]
-            results.append(rec)
-            continue
-        amount = _money(price * D(qty))
-        commission, stamp, transfer = FeeEngine(instruments[code]).calc(side, amount)
-        fill = {"fillId": f"PAPER-{day.strftime('%Y%m%d')}-{i + 1:04d}",
-                "orderId": f"PAPER-ORD-{day.strftime('%Y%m%d')}-{i + 1:04d}",
-                "accountId": api.account_id, "code": code, "side": side,
-                "price": str(price), "qty": qty, "amount": str(amount),
-                "commission": str(commission), "stampDuty": str(stamp), "transferFee": str(transfer),
-                "tradeDate": day.isoformat()}
-        try:
-            resp = api.book(fill)
-        except ApiError as exc:
-            rec["status"] = "BOOK_ERROR"
-            rec["error"] = str(exc)[:200]
-            results.append(rec)
-            continue
-        if resp.get("resultCode") != 0:
-            rec["status"] = "BOOK_FAILED"
-            rec["error"] = str(resp.get("errorInfo"))[:200]
-            results.append(rec)
-            continue
-        data = resp.get("data") or {}
-        rec.update({"status": "ACCEPTED", "fillId": fill["fillId"],** fill,
-                    "duplicate": bool(data.get("duplicate")), "resultEntryId": data.get("entryId")})
+        rec["orderId"] = order.get("orderId")
+        rec["tradeDate"] = order.get("tradeDate")
+        rec["executionPolicy"] = order.get("executionPolicy")
         results.append(rec)
+        created.append(rec)
+    if not created:
+        return results
+    try:
+        data = api.execute_orders(day, participation_rate)
+    except ApiError as exc:
+        for rec in created:
+            rec["status"] = "EXECUTE_FAILED"
+            rec["error"] = str(exc)[:200]
+        return results
+    filled = {str(x.get("orderId")): x for x in (data.get("filled") or [])}
+    rejected = {str(x.get("orderId")): x for x in (data.get("rejected") or [])}
+    skipped = {str(x.get("orderId")): x for x in (data.get("skipped") or [])}
+    expired = {str(x.get("orderId")): x for x in (data.get("expired") or [])}
+    for rec in created:
+        oid = str(rec.get("orderId"))
+        f, r, s, e = filled.get(oid), rejected.get(oid), skipped.get(oid), expired.get(oid)
+        if f:
+            rec.update({"status": f.get("status") or "FILLED",
+                        "fillId": f.get("fillId"), "fillQty": f.get("fillQty"),
+                        "fillPrice": f.get("fillPrice"), "price": str(f.get("fillPrice")),
+                        "amount": f.get("amount"), "commission": f.get("commission"),
+                        "stampDuty": f.get("stampDuty"), "transferFee": f.get("transferFee"),
+                        "filledQty": f.get("filledQty"), "filledAmount": f.get("filledAmount"),
+                        "avgFillPrice": f.get("avgFillPrice"),
+                        "entryId": f.get("entryId"), "voucherNo": f.get("voucherNo")})
+            if e:
+                rec["orderStatus"] = "EXPIRED"
+                rec["expiredQty"] = int(rec["qty"]) - int(f.get("filledQty") or 0)
+                rec["reason"] = e.get("reason")
+        elif r:
+            rec["status"] = "REJECTED"
+            rec["error"] = r.get("reason")
+        elif s:
+            rec["status"] = "SKIPPED"
+            rec["reason"] = s.get("reason")
+            if e:
+                rec["orderStatus"] = "EXPIRED"
+        elif e:
+            rec["status"] = "EXPIRED"
+            rec["reason"] = e.get("reason")
+        else:
+            rec["status"] = "UNFILLED"
     return results
 
 
@@ -499,7 +592,7 @@ def summarize(api, args, codes, days, equity_rows, fills, results, bench_close_m
     b0 = bench_close_map.get(days[0]) if days else None
     b1 = bench_close_map.get(days[-1]) if days else None
     bench_ret = (float(b1) / float(b0) - 1) if (b0 and b1) else None
-    accepted = [r for r in results if r.get("status") in ("ACCEPTED", "FILLED")]
+    accepted = [r for r in results if r.get("status") in ("ACCEPTED", "FILLED", "PARTIALLY_FILLED")]
     return {
         "mode": args.mode,
         "strategy": args.strategy,
@@ -543,13 +636,14 @@ def run_backfill(args):
     plan, decisions, fills, results, equity_rows = [], [], [], [], []
     bench_close_map = {b.trade_date: b.close for b in bench_bars}
     print(f"[backfill] {args.strategy} 窗口 {days[0]}~{days[-1]}（{len(days)} 交易日） 账户 {args.account} 组合 {args.portfolio}" + (" [dry-run]" if args.dry_run else ""))
-    for day in days:
+    for i, day in enumerate(days):
+        prev_day = days[i - 1] if i > 0 else None
         day_results = []
         if plan:
             if args.dry_run:
                 execute_shadow(api, shadow, plan, day, daily, instruments, day_results)
             else:
-                execute_plan(api, plan, day, daily, instruments, day_results)
+                execute_plan(api, plan, day, daily, instruments, day_results, signal_day=prev_day)
             for r in day_results:
                 results.append(r)
                 fills.append(r)
@@ -579,7 +673,7 @@ def run_backfill(args):
         else:
             # PHASE2-12：日终解锁 T+1 可卖数量（否则次日卖单被 qty_available=0 挡住）
             api.unlock_positions(day)
-        executed = len([r for r in day_results if r.get("status") in ("ACCEPTED", "FILLED")])
+        executed = len([r for r in day_results if r.get("status") in ("ACCEPTED", "FILLED", "PARTIALLY_FILLED")])
         if executed or plan:
             print(f"  {day} 成交 {executed} 笔；下一日计划 {[(o['side'], o['code'], o['qty']) for o in plan][:6]}")
     finalize_out = {}
@@ -627,7 +721,8 @@ def run_daily(args):
     if plan and args.dry_run:
         print("[ERROR] daily 暂不支持 --dry-run（请用 backfill --dry-run 验证）"); return 2
     if plan:
-        execute_plan(api, plan, day, daily, instruments, results)
+        signal_day = daily_signal_day(st.get("last_run_date"), all_dates, day)
+        execute_plan(api, plan, day, daily, instruments, results, signal_day=signal_day)
         for r in results:
             fills.append(r)
             decisions.append({"date": day.isoformat(), "event": "execution", "detail": r})
@@ -665,7 +760,7 @@ def run_daily(args):
     os.makedirs(os.path.join(out_dir, "runs"), exist_ok=True)
     with open(os.path.join(out_dir, "runs", f"{day.isoformat()}.json"), "w", encoding="utf-8") as fh:
         json.dump(run_row, fh, ensure_ascii=False, indent=2)
-    print(f"[daily] {day}：执行 {len([r for r in results if r.get('status') == 'ACCEPTED'])} 笔；下一日计划 {[(o['side'], o['code'], o['qty']) for o in new_plan][:6]}；权益 {eq:.2f}")
+    print(f"[daily] {day}：执行 {len([r for r in results if r.get('status') in ('ACCEPTED', 'FILLED', 'PARTIALLY_FILLED')])} 笔；下一日计划 {[(o['side'], o['code'], o['qty']) for o in new_plan][:6]}；权益 {eq:.2f}")
     if finalize_out:
         print("[daily] finalize:", json.dumps(finalize_out, ensure_ascii=False)[:700])
     print("[PASS] daily 完成（计划已保存到 state.json）")
