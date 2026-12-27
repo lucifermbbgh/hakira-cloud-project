@@ -117,7 +117,7 @@ function logout(): void {
   .system-badge { justify-content: center; margin-inline: 0; }
   .navigation__item { display: flex; justify-content: center; padding: 8px; }
   .navigation__beam { right: -13px; }
-  .read-only-badge, .archive-os-link { display: none; }
+  .read-only-badge { display: none; }
 }
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: 64px minmax(0, 1fr); }

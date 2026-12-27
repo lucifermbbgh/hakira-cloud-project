@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.51 · 2026-12-27
+> **版本：** v4.52 · 2026-12-27
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -119,7 +119,7 @@ docs/
 | PHASE3-04 | 持仓/关注行情与官方公告事件中心（三期 B2） | 🧪 实现/独立实现 review APPROVE（v1.2；flink 206 / quant 114 / collector 147；B2 LIVE RUNNING；AC PASS3/PARTIAL11/NV1；待用户验收） | [设计](design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [测试报告](test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md) |
 | PHASE3-05 | 日终规模化底座：全量审计、行情质量/快照、流批对账（三期 B3-lite） | 🧪 实现+迁移+首跑 + 57 Spark tests；独立实现 review APPROVE（blocking 已关闭）；待用户验收 | [设计](design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DESIGN.md) · [测试报告](test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md) |
 | PHASE3-06 | 决策闭环 2.0：手工决策与强绑定；含决策说明书/复盘审核（三期 A2） | 🧪 实现+迁移+旧数据只读 smoke；独立实现 review APPROVE（360 fixes）；待用户验收 | [设计](design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) · [测试报告](test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md) |
-| PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（三期 A4/R1） | 🧪 实现 + phase44 迁移 + 首次 DatasetBuild SUCCESS（reuse 成功）；独立实现 review 待审；待用户验收 | [设计](design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [测试报告](test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md) |
+| PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（三期 A4/R1） | 🧪 实现 + phase44 迁移 + 首次 DatasetBuild SUCCESS（reuse 成功）；独立实现 review APPROVE（2 blocking 关闭）；待用户验收 | [设计](design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [测试报告](test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md) |
 | PHASE3-08 | 因子验证、策略回测、全市场批与实验预登记（三期 R2/B3-scale） | 📝 设计 v1.0 完稿（待独立评审） | [设计](design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
@@ -387,3 +387,4 @@ docs/
 | v4.49 | 2026-12-27 | PHASE3-05 B3-lite、PHASE3-06 A2 实现/迁移/首跑；B3/A2 测试报告；登记 PHASE3-07 设计 v1.0 |
 | v4.50 | 2026-12-27 | B3 57 tests（含 17 集成）→ review APPROVE；A2 360 修复 → review APPROVE；PHASE3-07 设计 v1.2 评审通过 |
 | v4.51 | 2026-12-27 | PHASE3-07 实现/phase44 迁移/首次 DatasetBuild 1,236,166 行 SUCCESS；登记 PHASE3-08 设计 v1.0 |
+| v4.52 | 2026-12-27 | PHASE3-07 实现 review APPROVE（Universe 2 blocking 关闭）；quant 191 tests；PHASE3-08 设计 v1.1 |

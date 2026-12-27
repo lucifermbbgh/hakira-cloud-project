@@ -118,7 +118,13 @@ public final class MarketSupport {
         s.put("prevClose", fixed4(row.get("prevClose")));
         s.put("changePct", fixed4(row.get("changePct")));
         Object vol = row.get("volume");
-        s.put("volume", vol instanceof Number n ? n.longValue() : vol == null ? null : Long.parseLong(String.valueOf(vol)));
+        if (vol instanceof Number n) {
+            s.put("volume", n.longValue());
+        } else if (vol == null) {
+            s.put("volume", null);
+        } else {
+            s.put("volume", Long.parseLong(String.valueOf(vol)));
+        }
         s.put("volumeUnit", "LOT");
         s.put("amount", fixed2(row.get("amount")));
         s.put("high", fixed4(row.get("high")));

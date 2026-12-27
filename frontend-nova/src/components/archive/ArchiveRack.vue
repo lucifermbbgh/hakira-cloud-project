@@ -28,7 +28,7 @@ function handleKeydown(event: KeyboardEvent): void {
   if (event.key === 'ArrowRight') { event.preventDefault(); moveCategory(1) }
   if (event.key === 'ArrowUp') { event.preventDefault(); moveFile(-1) }
   if (event.key === 'ArrowDown') { event.preventDefault(); moveFile(1) }
-  if (event.key === 'Enter' && props.activeFile) { event.preventDefault(); emit('access') }
+  if (event.key === 'Enter' && event.target === event.currentTarget && props.activeFile) { event.preventDefault(); emit('access') }
 }
 </script>
 

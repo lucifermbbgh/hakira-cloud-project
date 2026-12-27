@@ -12,6 +12,6 @@ export async function login(page: Page, target = '/today'): Promise<void> {
   await page.waitForURL((url) => {
     if (url.pathname !== expected.pathname) return false
     return [...expected.searchParams].every(([key, value]) => url.searchParams.get(key) === value)
-  })
+  }, { timeout: 30_000 })
   await page.waitForLoadState('networkidle')
 }

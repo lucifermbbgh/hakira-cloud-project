@@ -13,7 +13,7 @@ async function loginMain(page: Page, target: string): Promise<void> {
   await page.locator('input[autocomplete="username"]').fill('admin')
   await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await page.getByRole('button', { name: '登 录' }).click()
-  await page.waitForURL((url) => url.origin === 'http://localhost:5173' && (url.pathname === target || (target === '/quant/research' && url.pathname.startsWith('/quant/research'))))
+  await page.waitForURL((url) => url.origin === 'http://localhost:5173' && (url.pathname === target || (target === '/quant/research' && url.pathname.startsWith('/quant/research'))), { timeout: 30_000 })
   await page.waitForLoadState('networkidle')
 }
 

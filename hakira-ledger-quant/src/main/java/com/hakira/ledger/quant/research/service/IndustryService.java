@@ -26,10 +26,11 @@ public class IndustryService {
     public Map<String, Object> listSnapshots(String standardCode, String status, Integer limitRaw, Integer offsetRaw) {
         int limit = ResearchSupport.parseLimit(limitRaw, 20, 200);
         int offset = ResearchSupport.parseOffset(offsetRaw);
+        String st = status == null || status.isBlank() ? "PUBLISHED" : status.trim();
         List<Map<String, Object>> items = new ArrayList<>();
-        for (Map<String, Object> r : repo.listSnapshots(standardCode, status, limit, offset)) items.add(snapshotSummary(r));
+        for (Map<String, Object> r : repo.listSnapshots(standardCode, st, limit, offset)) items.add(snapshotSummary(r));
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("items", items); out.put("total", repo.countSnapshots(standardCode, status));
+        out.put("items", items); out.put("total", repo.countSnapshots(standardCode, st));
         out.put("limit", limit); out.put("offset", offset);
         return out;
     }
@@ -159,18 +160,24 @@ public class IndustryService {
         return IndustryTreeBuilder.build(snapshotId, nodes, direct);
     }
 
-    /** 供 universe 创建使用的解析：显式 snapshot 必须 as_of <= asOf；无快照报错（不回落）。 */
+    /** 供 universe 创建使用的解析：显式 snapshot 必须属于 expected standard（默认 SW2021）、PUBLISHED 且 as_of <= asOf；无快照报错（不回落）。 */
     public Map<String, Object> resolveForCreation(String standardCode, LocalDate asOf, String snapshotId) {
+        String expectedStandard = standardCode == null || standardCode.isBlank() ? DEFAULT_STANDARD : standardCode.trim();
         Map<String, Object> snap;
         if (snapshotId != null && !snapshotId.isBlank()) {
             snap = repo.snapshotById(snapshotId.trim());
             if (snap == null) throw ResearchSupport.bad("INDUSTRY_SNAPSHOT_NOT_FOUND", snapshotId);
+            if (!"PUBLISHED".equals(ResearchSupport.str(snap.get("status")))) {
+                throw ResearchSupport.bad("INDUSTRY_SNAPSHOT_NOT_AVAILABLE", "snapshot 非 PUBLISHED: " + snapshotId);
+            }
+            if (!expectedStandard.equals(ResearchSupport.str(snap.get("standard_code")))) {
+                throw ResearchSupport.bad("INDUSTRY_SNAPSHOT_NOT_FOUND", "snapshot standard mismatch: snapshot=" + snap.get("standard_code") + ", expected=" + expectedStandard);
+            }
             LocalDate sAsOf = ResearchSupport.toLocalDate(snap.get("as_of_date"));
             if (sAsOf != null && sAsOf.isAfter(asOf)) throw ResearchSupport.bad("INDUSTRY_SNAPSHOT_FUTURE", snapshotId);
         } else {
-            String std = standardCode == null || standardCode.isBlank() ? DEFAULT_STANDARD : standardCode.trim();
-            snap = repo.resolveSnapshot(std, asOf);
-            if (snap == null) throw ResearchSupport.bad("INDUSTRY_SNAPSHOT_NOT_AVAILABLE", "standard=" + std + ",asOf=" + asOf);
+            snap = repo.resolveSnapshot(expectedStandard, asOf);
+            if (snap == null) throw ResearchSupport.bad("INDUSTRY_SNAPSHOT_NOT_AVAILABLE", "standard=" + expectedStandard + ",asOf=" + asOf);
         }
         return snap;
     }
@@ -290,9 +297,9 @@ public class IndustryService {
 
     public List<Map<String, Object>> latestSnapshotSummaries(int limit) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> r : repo.listSnapshots(null, null, limit, 0)) out.add(snapshotSummary(r));
+        for (Map<String, Object> r : repo.listSnapshots(null, "PUBLISHED", limit, 0)) out.add(snapshotSummary(r));
         return out;
     }
 
-    public long countSnapshots() { return repo.countSnapshots(null, null); }
+    public long countSnapshots() { return repo.countSnapshots(null, "PUBLISHED"); }
 }

@@ -1,8 +1,8 @@
 # PHASE3-07 研究数据底座（A4/R1）— 测试报告
 
-> **版本：** v1.0 · 2026-12-27
+> **版本：** v1.1 · 2026-12-27
 > **阶段：** PHASE3-07（三期 A4/R1）
-> **状态：** 🧪 实现 + phase44 迁移 + 首个 DatasetBuild 成功；独立实现 review 待完成；待用户验收
+> **状态：** 🧪 实现 + phase44 迁移 + 首个 DatasetBuild 成功；独立实现 review **APPROVE**（2 blocking 已关闭）；待用户验收
 > **依据：** [设计](../../design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md)（v1.2） · [详细设计](../../detailed-design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DETAILED-DESIGN.md)（v1.2）
 
 ## 一、交付
@@ -15,7 +15,7 @@
 
 ## 二、已跑证据
 
-- 测试：quant **186**（research 26 新测试）、spark **88**（B3 57 + research 31 新，含 8 job integration）、trade 36、flink 206；全绿；`ci-local --no-smoke`（最终收口后复跑）；BUILD/TEST OK。
+- 测试：quant **191**（research 31 新测试）、spark **88**（B3 57 + research 31 新，含 8 job integration）、trade 36、flink 206；全绿；`ci-local --no-smoke` 在 review 修复前跑过一次 BUILD/TEST OK；fix 后 quant 191 tests 全绿。
 - phase44 在临时 schema 两遍幂等并 DROP；dev 备份后执行两遍成功；旧基线 `quant_industry_node 7 / member 79 / quant_rule 3 / quant_metric 9 / quant_metric_value 1422` 不变；2 个快照（旧种子 7/79；多根 MANUAL_SEED 11/88/2 根/深度3）。
 - 部署：重建 quant + spark-job；`GET /quant/research/overview` resultCode=0（industry snapshots、latestDatasetBuild 等）。
 - 首次 `research-ops.sh dataset-build --as-of 2026-12-25 --from 2026-01-05 --triggered-by lead`：**SUCCESS**，`DSV-20261225-0001`，rowCount **1,236,166**，qualityStatus PASS，checksum `70c83ad9733558c53be54837f7bca69192f5753d46ed6dc5b25dd8eb7944837a`，dateFrom 2026-01-05 → dateTo 2026-12-25，attempt 1。
@@ -29,7 +29,8 @@
 
 ## 四、未验 / 风险
 
-- 独立实现 review（task-40）尚未完成；PHASE3-08 设计 v1.0 review 也尚未完成。
+- 独立实现 review（task-40）**APPROVE**（2 blocking 关闭：Universe 显式 snapshot standardCode/PUBLISHED 校验；并发 DuplicateKeyException 后重读 reused=true；补测试）。`IndustryService.listSnapshots` status 默认 PUBLISHED。Lead 又修 `MarketSupport.snapshotView` volume=null 的数值三元解箱 NPE。
+- PHASE3-08 设计 v1.1 的 review 进行中（不计入 3-07）。
 - AC-01~20 未逐项矩阵；未真实调用 industry-import（已用临时 schema 做 CLI 验证）、未在 dev 创建 universe/factor-batch、未跑全量因子计算/基准接口；未做多根树 UI/FE-7 E2E。
 - 全历史（2018 起 ~950 万行）dataset-build 耗时未测（本次仅 2026-01-05 起 1.24M 行）；官方申万授权/历史文件未获得，仅有 MANUAL_SEED 非官方种子；多根参考快照为测试夹具。
 - healthcheck 的 research 相关检查为新增，真正的 FAILED/陈旧分支未在 dev 现场触发。
@@ -39,3 +40,4 @@
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-07 实现/迁移/首次 DatasetBuild/复用；review 待完成；记录 Nacos memory 事件与 512m 临时修正 |
+| v1.1 | 2026-12-27 | 实现 review APPROVE（Universe 2 blocking 已关闭）；quant 191 tests |

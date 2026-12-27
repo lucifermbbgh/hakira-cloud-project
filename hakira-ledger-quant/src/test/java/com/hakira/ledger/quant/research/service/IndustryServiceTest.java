@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -92,5 +93,38 @@ class IndustryServiceTest extends SurefireWarmupBase {
         assertTrue(ex.getMessage().contains("INDUSTRY_CODE_NOT_REACHABLE"));
         BizException ex2 = assertThrows(BizException.class, () -> service.members("NOPE", "SW2021", "2026-12-25", null, true));
         assertTrue(ex2.getMessage().contains("INDUSTRY_CODE_NOT_FOUND"));
+    }
+
+    @Test
+    void resolveForCreationRejectsCrossStandardAndUnpublishedExplicitSnapshot() {
+        Map<String, Object> s = snap("S9", LocalDate.of(2026, 12, 23), LocalDateTime.of(2026, 12, 23, 22, 7, 59));
+        when(repo.snapshotById("S9")).thenReturn(s);
+        assertSame(s, service.resolveForCreation(null, LocalDate.of(2026, 12, 25), "S9"));
+        BizException cross = assertThrows(BizException.class,
+                () -> service.resolveForCreation("SW2030", LocalDate.of(2026, 12, 25), "S9"));
+        assertTrue(cross.getMessage().contains("INDUSTRY_SNAPSHOT_NOT_FOUND"));
+        Map<String, Object> other = snap("S7", LocalDate.of(2026, 12, 23), LocalDateTime.of(2026, 12, 23, 22, 7, 59));
+        other.put("standard_code", "OTHER");
+        when(repo.snapshotById("S7")).thenReturn(other);
+        BizException defaultCross = assertThrows(BizException.class,
+                () -> service.resolveForCreation(null, LocalDate.of(2026, 12, 25), "S7"));
+        assertTrue(defaultCross.getMessage().contains("INDUSTRY_SNAPSHOT_NOT_FOUND"));
+        Map<String, Object> draft = snap("S8", LocalDate.of(2026, 12, 23), LocalDateTime.of(2026, 12, 23, 22, 7, 59));
+        draft.put("status", "DRAFT");
+        when(repo.snapshotById("S8")).thenReturn(draft);
+        BizException unpublished = assertThrows(BizException.class,
+                () -> service.resolveForCreation("SW2021", LocalDate.of(2026, 12, 25), "S8"));
+        assertTrue(unpublished.getMessage().contains("INDUSTRY_SNAPSHOT_NOT_AVAILABLE"));
+    }
+
+
+    @Test
+    void listSnapshotsDefaultsToPublished() {
+        when(repo.listSnapshots(null, "PUBLISHED", 20, 0)).thenReturn(List.of());
+        when(repo.countSnapshots(null, "PUBLISHED")).thenReturn(0L);
+        Map<String, Object> out = service.listSnapshots(null, null, null, null);
+        assertEquals(0L, out.get("total")); assertEquals(20, out.get("limit")); assertEquals(0, out.get("offset"));
+        verify(repo).listSnapshots(null, "PUBLISHED", 20, 0);
+        verify(repo).countSnapshots(null, "PUBLISHED");
     }
 }

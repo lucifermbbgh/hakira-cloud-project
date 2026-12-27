@@ -1,9 +1,9 @@
 # PHASE3-08 因子验证、策略回测、全市场批与实验预登记（R2 + B3-scale）— 设计文档
 
 > **文档 ID：** DOC-PHASE3-08-DESIGN
-> **版本：** v1.0 · 2026-12-27
+> **版本：** v1.1 · 2026-12-27
 > **阶段：** PHASE3-08 · 因子验证、策略回测、全市场批与实验预登记（R2 + B3-scale）
-> **状态：** 📝 设计中（v1.0 待评审；未实现）
+> **状态：** 📝 设计中（v1.1 按 Lead 独立 review 修订；未实现）
 > **维护人：** hakira
 > **模块：** hakira-ledger-quant（R2 研究验证/回测/实验 API）· hakira-ledger-spark（R2 FactorPanel / Validation / Correlation / Backtest 作业）· `file/phase45_research_validation_backtest.sql`（拟）· `scripts/research-ops.sh`（扩展）· FE-7（Kimi）
 > **上游：** [第三期阶段步骤与排期 — 设计](THIRD-PHASE-STAGE-PLAN-DESIGN.md) · [第三期 量化研究分析与大数据平台 — 总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [三期 B 大数据与实时智能 — 设计](BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md)
@@ -12,6 +12,7 @@
 
 > **本轮约束：** 只新增本设计与对应详细设计两份文档；不改 INDEX / ARCHITECTURE / ROADMAP / API-DOCUMENT / 代码 / 旧数据，不 commit。DDL、类名、接口路径、SQL 文件名、ops 子命令均为实现建议，实际以实现评审与 Lead 分配为准；实现须待评审通过和 Lead 开工确认。
 > **设计基线（2026-12-27 只读核查）：** PHASE3-07 设计 v1.2 已 APPROVE；其实现（a4 任务）进行中，`file/phase44_research_data_foundation.sql` 已落盘但 **dev 尚未应用**（`quant_dataset_version` / `quant_universe_snapshot` / `quant_factor_batch` 等表在 `hakira_ledger_dev` 尚不存在），因此本设计以 3-07 契约为准、不假设 dev 已有该数据。既有事实基线：`quant_metric` 9 / `quant_metric_value` 1422 / `quant_rule` 3 / `quant_rule_run` 4 / `quant_decision` 2；`market_instrument` 6972（STOCK 5223、ETF 1749）；`market_daily_bar` 10,968,625（2018-01-02～2026-12-25）；`trade_instrument` 87（默认费率：佣金 0.00025、最低 5、卖出印花 0.0005、过户 0.00001、lot 100）；`quant_decision.experiment_id` 已有可空列（A2 只存不校验）。以上为设计依据，不是验收阈值。
+> **v1.1 修订（2026-12-27）：** 处理 Lead review 4 blocking + 非阻断：① FactorPanel parity 唯一算法（Java double 语义 + BigDecimal.valueOf(double).setScale(6) / 250 天窗口 / 五枚举 reasonCode / VEC-9-60 固定向量）；② 回测单一聚合顺序（逐仓 round2→positionValue→equity；initialEquity 同序）；③ K 索引统一（D 行数 K+1、E_0..E_K、年化/波动用 K）；④ §3.0 INDUSTRY 共用窗口守卫落到 FactorPanel/FactorValidation/Backtest 三处并补负例；⑤ mk `GET_LOCK` 必选（含 Experiment definitionHash 并发）、trade UK 生成规则、行业 warnings→报告、floor 分组说明；测试/AC 同步。
 
 ---
 
@@ -41,7 +42,7 @@
 | D5 | **回测与 NEXT_OPEN 执行同口径** | `executionPolicy=NEXT_OPEN`、`orderType=MARKET`、`tif=DAY`（回测参数只接受该组合，其它 1000）；执行价 = 执行日 open；仅 `trade_status=NORMAL` 可成交，否则当日过期；参与率 cap = `floor(volume × participationRate / lot) × lot`（lot=100），超 cap 部分当日过期；**先卖后买**，卖单 code 升序、买单 rank 升序+code 升序；现金不足的买单整笔 REJECTED；费用沿用 PHASE3-01/交易链（默认佣金 0.00025 最低 5、卖出印花 0.0005、过户 0.00001、HALF_UP 2 位）；T+1 由「T 收盘信号 → T+1 开盘执行」天然满足。回测无账户/组合风控/凭证/账链，**不写 trade/entry**。 |
 | D6 | **费用/参与率/基准/初始状态/engineVersion 全部入参并入 checksum** | 缺省：participationRate=0.10、feeModel=`RESEARCH_FEE_V1`（同交易默认费率，lot=100 固定）、benchmark=`IDX-000300`+`INDEX_CLOSE_V1`。基准 v1 只接受 `quant_benchmark` 中 `INDEX_CLOSE_V1` 类型（行业等权基准留给后续扩展）；基准缺失直接 FAILED `BENCHMARK_DATA_INCOMPLETE`，不补 0。 |
 | D7 | **时点与防未来（硬规则）** | 信号只用 ≤t 的 bar；FactorPanel 每个 t 只用 ≤t 数据；数据集/股票池冻结在 T0。`ALL_A_SHARE` 的幸存者偏差、T0 股票池、无 visible_at 等限制必须写入 `limitations`/`warnings`，不隐藏。`INDUSTRY` universe 的窗口研究仅在**所用行业快照 `as_of_date ≤ startDate` 且窗口内没有更晚生效的行业快照**时允许（否则 1000）；禁止用当前成分回溯历史。行业快照非官方/capturedAt 晚于时点的 warning 原样带出。 |
-| D8 | **因子验证口径固定（v1）** | 远期收益 `r(t,h) = close(t+h) / open(t+1) − 1`（t+1 须有 bar 且 `trade_status=NORMAL`、open>0；t+h 须有 close>0；h 为从 t 起数的交易日数，h=1 → T+1 收盘）；IC=Pearson，RankIC=Spearman（并列取平均秩）；分层 Q1..Qq 按 factor 升序、code 升序确定，组号 `floor(i×q/n)+1`，组收益=等权平均；衰减 = 同一请求多 horizon 汇总；相关性 = 同日跨股票 Spearman 的均值。样本不足 → `sampleStatus=INSUFFICIENT`（200 返回、带 warning，**不叫验证通过**）。 |
+| D8 | **因子验证口径固定（v1）** | 远期收益 `r(t,h) = close(t+h) / open(t+1) − 1`（t+1 须有 bar 且 `trade_status=NORMAL`、open>0；t+h 须有 close>0；h 为从 t 起数的交易日数，h=1 → T+1 收盘）；IC=Pearson，RankIC=Spearman（并列取平均秩）；分层 Q1..Qq 按 factor 升序、code 升序确定；i 为排序后 0-based 位置，1-based 组号 `floor(i×q/n)+1`（Q1=最低组），组收益=等权平均；衰减 = 同一请求多 horizon 汇总；相关性 = 同日跨股票 Spearman 的均值。样本不足 → `sampleStatus=INSUFFICIENT`（200 返回、带 warning，**不叫验证通过**）。 |
 | D9 | **StrategyVersion 与 BacktestRun 分层** | StrategyVersion = 不可变信号定义（SCORE/TRIGGER 规则项、topN、weighting、rebalance、exitPolicy；可引用 `quant_rule` 作为来源但复制为自身 spec）。BacktestRun = 执行上下文（dataset/universe/factorPanelIds/窗口/initialPortfolioState/费用/参与率/基准/engineVersion）。两表 `definition_hash`/`input_checksum` 固定；相同定义/相同输入复用；`reproduceOf` 允许同输入另建复跑对照。 |
 | D10 | **实验预登记 = 一次冻结的 REGISTERED 记录** | 字段：hypothesis、falsificationCondition、window、dataset/universe/strategy/backtest、benchmark、primaryMetric、successCriteria `{operator, threshold}`、minSamples（**硬下限 20**，<30 给 warning，建议 30）、sampleUnit=`DECISION_CYCLE`、exclusionRules、stoppingRules、autoConfirmAllowed（默认 false）。`POST /experiments` 直接 `REGISTERED`，不存 DRAFT；**无修改/删除接口**；新版本=`new-version` 新 experimentId（同 group、version+1、previous 指向旧、definitionHash 必须不同）。 |
 | D11 | **experiment 与决策的关联沿用 A2 的 `quant_decision.experiment_id`（不改列）** | 3-08 新建决策（RULE/MANUAL）时若带 `experimentId`：必须存在且 `status=REGISTERED` 且 `decision_date ≥ DATE(registered_at)`，否则 1000；旧行不改、读取时如实标未知。样本分母/评估归 3-09；3-08 只提供 `GET /experiments/{id}/decisions` 只读与 `linkedDecisionCount`。 |
@@ -223,13 +224,15 @@ quant_research_report（reportType, refId, reportHash, payload/markdown）
 - 不可变：StrategyVersion、已登记 Experiment、最终 ResearchReport、SUCCESS 的 FactorPanel/Validation/Correlation/Backtest 结果均不更新；修订=新对象（Experiment 新版本；复跑=新对象 `reproduceOf`；面板/验证/回测的失败重试=同对象新 attempt，不覆盖 SUCCESS）。
 - 3-07 FactorBatch 与此链并存：3-07 单日 Java 小批仍是其自身接口；3-08 的验证/回测只读 FactorPanel（不读 3-07 FactorBatch，避免混用两种运行时）。
 
-**窗口内的 universe 适用性（3-08 额外守卫）：**
+**窗口内的 universe 适用性（3-08 共用守卫 §3.0；FactorPanel / FactorValidation / Backtest 三处同一实现）：**
+
+窗口 `[winFrom, winTo]`：FactorPanel 与 FactorValidation 用 `dateFrom..dateTo`；Backtest 用 `startDate..endDate`。
 
 - 必须先满足 3-07：dataset `PUBLISHED` 且 `quality_status∈{PASS,WARN}`；universe `PUBLISHED`；`universe.as_of_date == dataset.as_of_date`；因子面板 `SUCCESS` 且 dataset/universe 与请求一致。
-- `ALL_A_SHARE`：允许；limitations 必含 `UNIVERSE_FROZEN_AT_ASOF`（T0 当前标的表、幸存者偏差）与 3-07 universe 的 limitations。
-- `INDUSTRY`：要求 universe 使用的 `industrySnapshotId` 的 `as_of_date ≤ startDate`，且在同一 standard 下不存在 `as_of_date ∈ (industrySnapshotAsOf, endDate]` 的 PUBLISHED 快照（否则 1000 `INDUSTRY_SNAPSHOT_CHANGES_IN_WINDOW`）；不满足前半 → 1000 `INDUSTRY_SNAPSHOT_NOT_EFFECTIVE_AT_WINDOW_START`。快照非官方 → warning `INDUSTRY_SNAPSHOT_NON_OFFICIAL`；capturedAt 晚于窗口内某 t → 沿用 3-07 对象 warning `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`。
+- `ALL_A_SHARE`：允许；limitations 继承 3-07 universe 清单（含 `UNIVERSE_FROZEN_AT_ASOF`、`SURVIVORSHIP_BIAS_RISK` 等；缺则 3-08 补齐，不删原项）。
+- `INDUSTRY`：**三处请求都必须**校验 universe 的 `industrySnapshotId` 对应快照：`industrySnapshot.as_of_date ≤ winFrom`（否则 1000 `INDUSTRY_SNAPSHOT_NOT_EFFECTIVE_AT_WINDOW_START`），且同 standard 下 `(industrySnapshot.as_of_date, winTo]` 无 PUBLISHED 快照（否则 1000 `INDUSTRY_SNAPSHOT_CHANGES_IN_WINDOW`）；通过后给 warnings（对象数组）：`authority != LICENSED_OFFICIAL` / `is_official=0` → `{code:INDUSTRY_SNAPSHOT_NON_OFFICIAL}`；`DATE(captured_at) > winFrom` → `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF, capturedAt}`；limitations 继承 universe 清单。
 - 非 `ALL_A_SHARE`/`INDUSTRY` 的 universe kind：1000 `UNIVERSE_KIND_NOT_SUPPORTED`。
-- 所有窗口研究 `limitations`/`warnings` 都返回；报告必须展示，不能省略。
+- 守卫的 `warnings`/`limitations` 必须进入 panel/validation/correlation/backtest 响应与 Research Report（报告不得丢弃 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`）；负例与错误码见详设 §3.0、AC-10/AC-18。
 
 ---
 
@@ -250,14 +253,14 @@ quant_research_report（reportType, refId, reportHash, payload/markdown）
 | 复用 | inputChecksum SUCCESS | inputChecksum 的未失败对象（REQUESTED/RUNNING/SUCCESS）复用 |
 | 谁消费 | 3-07 因子研究页 | 3-08 validation / correlation / backtest |
 
-- **不废弃、不修改** 3-07 FactorBatch；3-08 的验证/回测只读取 FactorPanel（不混用两种引擎）。3-07 的 `definition_hash` / `FACTOR_DEF_V1`、reasonCode、异常规则（稳健 z：n≥5、MAD>0、`abs(0.6745×(x−median)/MAD)>8` → `EXTREME_ROBUST_Z`，只标不改值）是唯一口径；Spark 引擎必须与其 parity（AC-02）。
-- 时间范围：`dateFrom..dateTo` 均为交易日且在 dataset `[date_from, as_of_date]` 内；计算 t 日因子时只用 `trade_date ≤ t` 的 `market_daily_bar`，且必须能取到足够的回看窗口（不足→ MISSING）。
+- **不废弃、不修改** 3-07 FactorBatch；3-08 的验证/回测只读取 FactorPanel（不混用两种引擎）。3-07 的 `definition_hash` / `FACTOR_DEF_V1`、reasonCode、异常规则（稳健 z：n≥5、MAD>0、`abs(0.6745×(x−median)/MAD)>8` → `EXTREME_ROBUST_Z`，只标不改值）是唯一口径；parity 的唯一算法 = 复刻 3-07 Java `FactorCalculator` 的 **double 中间运算**、最终 `BigDecimal.valueOf(double).setScale(6, HALF_UP)`（不得用 BigDecimal 中间计算）；逐 t bar 窗口同 3-07（`max(dataset.date_from, t−250 天)..t`）；reasonCode 五枚举 = `INSUFFICIENT_HISTORY` / `NO_BAR_ON_T` / `INVALID_CLOSE_ON_T` / `FORMULA_NOT_AVAILABLE` / `NON_FINITE_VALUE`；固定向量 `VEC-9-60` 见详设 §3.4（AC-02）。
+- 时间范围：`dateFrom..dateTo` 均为交易日且在 dataset `[date_from, as_of_date]` 内；计算 t 日因子时只用 `trade_date ≤ t` 的 `market_daily_bar`，逐 t 取 250 天窗口且 `validBars` 口径与 3-07 相同（不足 `minHistory` → `INSUFFICIENT_HISTORY` 等，详见详设 §3.3）。
 
 ### 4.2 网格、状态、计数与限制
 
 - 每面板固定一个 metric `(metricCode, metricVersion, definitionHash)`；dataset / universe 必须与请求完全一致且 PUBLISHED（universe.as_of_date == dataset.as_of_date）。
 - 网格 = 区间内每个交易日 × universe 每个 item：`row_count = trade_day_count × universe_size`；`ok_count + missing_count + invalid_count = row_count`；`coverage_ratio = ok_count / row_count`（6 位）；`anomaly_count` 只标不改值。
-- 值表：`OK` 才有 `value`（6 位）；`MISSING` / `INVALID` 的 value 为 NULL（不写 0），带 `reason_code`（沿用 3-07 reasonCode 语义：`INSUFFICIENT_HISTORY` / `NO_BAR_ON_T` / `INVALID_CLOSE` 等）；`anomaly_flags_json` 沿用 `EXTREME_ROBUST_Z`。
+- 值表：`OK` 才有 `value`（6 位）；`MISSING` / `INVALID` 的 value 为 NULL（不写 0），带 `reason_code`；五枚举固定为 `INSUFFICIENT_HISTORY`（MISSING）/ `NO_BAR_ON_T`（MISSING）/ `INVALID_CLOSE_ON_T`（INVALID）/ `FORMULA_NOT_AVAILABLE`（MISSING）/ `NON_FINITE_VALUE`（INVALID）（与 3-07 `FactorBatchService` 同序同码）；`anomaly_flags_json` 沿用 `EXTREME_ROBUST_Z`。
 - 缺失原因聚合 `missing_reasons_json`；`stats_json` 记 `engineVersion/anomalyRuleVersion/anomalyCount` 等（不落大体量逐日统计；逐日异常在 value 行）。
 - 不新增「复权/净利润」等口径；面板沿用 3-07 的原始日线口径与「不复权」限制；`limitations` 响应从 dataset/universe 继承并追加 `RESEARCH_PANEL_SPARK_FORMULA_PARITY_REQUIRED` 等。
 
@@ -288,7 +291,7 @@ quant_research_report（reportType, refId, reportHash, payload/markdown）
 | IC_t,h | 横截面 Pearson：`corr(x_i, r_i(t,h))`，n≥minObs；值 8 位存储；null 不写 0 |
 | RankIC_t,h | x 与 r 的 Spearman：对两者取**平均秩（ties average）**后的 Pearson（等价于秩相关） |
 | 汇总（每 horizon） | nDates（IC 非空日数）、nObs（这些日的样本和）、mean/median/std（样本标准差，n−1）、ICIR=mean/std（std 0/无→null）、positiveRatio=IC>0 日占比；RankIC 同理 |
-| 分层收益 | 对每个 t,h：按 (value 升序, code 升序) 排序，`group(i) = floor(i×q/n)+1`（i 从 0）；每组等权平均 forwardReturn → Q1..Qq；`topReturn=Qq`、`bottomReturn=Q1`、`longShort=Qq−Q1`；跨日聚合=各组的日收益均值；n<max(minObs,q) 的日不计算分层 |
+| 分层收益 | 对每个 t,h：按 (value 升序, code 升序) 排序；i 为排序后 **0-based** 位置，1-based 组号 = `floor(i×q/n)+1`（0-based group=floor(i×q/n)，Q1=group0 最低组）→ Q1..Qq；每组等权平均 forwardReturn；`topReturn=Qq`、`bottomReturn=Q1`、`longShort=Qq−Q1`；跨日聚合=各组的日收益均值；n<max(minObs,q) 的日不计算分层 |
 | 衰减 | 同一请求的多个 horizon 汇总即 horizon 衰减：看 meanIC/meanRankIC 与 longShort 随 horizon 变化；不另定义时间滞后 IC（后续可扩展） |
 | 相关性 | `FactorCorrelation`：两个 panel（同 dataset/universe；date 范围取交集，可由请求缩窄）逐日取二者都 OK 的代码、Spearman，n≥minObs；汇总 nDates/mean/std/min/max/positiveRatio + `daily_corr_json` |
 | 样本状态 | horizon 级：`ADEQUATE` 当 nDates≥minDates；否则 `INSUFFICIENT`。验证头级：所有 horizon 都 ADEQUATE 才 ADEQUATE；`warnings` 带 `{code:INSUFFICIENT_SAMPLE}` 等对象 |
@@ -315,7 +318,7 @@ quant_research_report（reportType, refId, reportHash, payload/markdown）
 | `factorPanelIds[]` | 必填 | 必须**恰好覆盖**策略用到的每个 `(metricCode,metricVersion,definitionHash)`，每个 panel SUCCESS、同 dataset/universe、覆盖 [start,end]；不匹配 1000 `FACTOR_PANEL_SET_MISMATCH` |
 | `startDate` / `endDate` | 必填 | 交易日；`start<end`；都在 dataset 范围内；至少 2 个交易日（否则 `BACKTEST_WINDOW_TOO_SHORT`） |
 | `benchmark` | 缺省 `{benchmarkCode: IDX-000300, methodVersion: INDEX_CLOSE_V1}` | 必须是 `quant_benchmark` 的 ACTIVE INDEX 基准且 methodVersion 一致；v1 不支持行业等权（1000 `UNSUPPORTED_BENCHMARK_TYPE`） |
-| `initialPortfolioState` | 必填 | `{cash: decimal(18,2) ≥ 0, positions:[{code, qty>0 且 100 的倍数, avgCost>0}]}`；code 必须在 universe items；start 日必须有 close>0（否则 1000）；初始权益 = cash + Σqty×close(start)（2 位） |
+| `initialPortfolioState` | 必填 | `{cash: decimal(18,2) ≥ 0, positions:[{code, qty>0 且 100 的倍数, avgCost>0}]}`；code 必须在 universe items；start 日必须有 close>0（否则 1000）；初始权益 = cash + Σ_c round(qty_c×close(start)_c, 2)（逐仓先 round2 再求和，不再二次 round；= equity_0） |
 | `participationRate` | 缺省 0.10 | (0,1]；cap=floor(volume×rate/100)×100；与 Java `execute` 默认一致 |
 | `feeModel` | 缺省 `RESEARCH_FEE_V1` | `{commissionRate:0.00025, commissionMin:5.00, stampDutyRate:0.0005(仅卖), transferFeeRate:0.00001, lotSize:100}`；可传覆盖但必须验范围并整体入 checksum；lot 固定 100（v1） |
 | `executionPolicy/orderType/tif` | 固定 `NEXT_OPEN/MARKET/DAY` | 传其它 → 1000 `BACKTEST_EXECUTION_NOT_SUPPORTED`；`engineVersion` 缺省 `spark-backtest-v1` |
@@ -325,21 +328,21 @@ quant_research_report（reportType, refId, reportHash, payload/markdown）
 ### 6.3 回测执行（与 NEXT_OPEN 同口径）
 
 ```text
-D[0]=startDate ... D[N-1]=endDate（交易日）；初始状态在 D[0] close 估值
-对 i = 0..N-2：
-  a) 用 D[i] open 执行 D[i-1] 产生的待执行委托（先卖后买）
-  b) 以 D[i] close 估值：equity_i = cash + Σ qty×lastPrice(D[i])；记录权益/持仓
-  c) 若 i 是调仓日：用 ≤D[i] 的 panel 信号计算 SCORE/TRIGGER→topN→权重→目标持仓
-     否则：目标=现持仓（仅考虑退出规则）
+D[0]=startDate ... D[K]=endDate（交易日；K=交易日索引差≥1，D 共 K+1 行）；初始状态在 D[0] close 估值
+对 i = 0..K：
+  a) 用 D[i] open 执行 D[i-1] 产生的待执行委托（先卖后买；i=0 无）
+  b) 以 D[i] close 估值：逐仓 marketValue=round2(qty×lastPrice(D[i])) → positionValue=ΣmarketValue → equity_i=cash+positionValue（详设 §5.9 单一聚合）；记录权益/持仓
+  c) 若 i<K 且 i 是调仓日：用 ≤D[i] 的 panel 信号计算 SCORE/TRIGGER→topN→权重→目标持仓
+     否则（i<K）：目标=现持仓（仅考虑退出规则）
   d) 退出规则在 D[i] close 判定（stopLoss/takeProfit/maxHold，含费用 avgCost）；命中→剔除目标
   e) 目标数量=floor(targetWeight×equity_i / close(D[i]) / 100)×100；
-     与现持仓差→生成 D[i+1] open 的 BUY/SELL 委托（BUY 记 rank，SELL 记原因）
-D[N-1] close：最后估值（不再发信号）；计算 metrics/resultHash
+     与现持仓差→生成 D[i+1] open 的 BUY/SELL 委托（BUY 记 rank，SELL 记原因）；i=K 不发新信号
+D[K] close：最后估值；计算 metrics/resultHash（K=D 行数−1；年化用 250/K）
 ```
 
 - **委托执行（在 e 开盘）**：卖单 code 升序 → 买单 rank 升序、code 升序。每条委托：`bar(e)` 缺失 → EXPIRED（`NO_BAR`）；`trade_status≠NORMAL` → EXPIRED（`NON_NORMAL_TRADE_STATUS`）；`open` 缺失/≤0 → EXPIRED；`cap=floor(volume×rate/100)×100`（0 → EXPIRED `VOLUME_CAP_ZERO`）；`filled=min(requested, cap, heldQty 对卖单)`；`price=open(e)`；`amount=round(price×filled,2)`；费用按默认费率 2 位 HALF_UP；`filled<requested` → PARTIALLY_FILLED 且 `expiredQty=requested−filled`（`reasonCode=PARTICIPATION_CAP`）；卖单余量当日作废。买单 `cash < amount+fees` → 整笔 REJECTED（`INSUFFICIENT_CASH`）。`filled==0` → 无成交（状态见 §5.8 详设）。
 - **T+1**：所有委托来自上一交易日收盘信号、次一交易日开盘执行；在 e 开盘买入的股票只能在 e 收盘及以后产生卖出信号、e+1 开盘成交 → 当日买入当日不可卖，T+1 自然满足。初始持仓视为已解锁。
-- **估值**：当日无 bar 用最近可得 close（`priceDate` 记录）；停牌日不触发退出信号；`equity` 按各持仓 `qty×valuationPrice` + cash（HALF_UP 2 位）。
+- **估值（单一聚合顺序）**：当日无 bar 用最近可得 close（`priceDate` 记录）；停牌日不触发退出信号；逐仓 `marketValue=round(qty×valuationPrice,2)` → `positionValue=ΣmarketValue`（2 位不再舍入）→ `equity=cash+positionValue`（不再二次 round）。`initialEquity` 同序。不得用 `positionValue=equity−cash` 反推。
 - **禁止**使用 `D[i]` 之后的任何 bar 来算 D[i] 的 target（退出规则使用 D[i] close 合法）；不使用 t 当日 open 成交；不得读取 >T0 的数据。
 - **avgCost**：含买入费用的加权平均成本价（6 位）用于 exitPolicy 的涨跌阈值；卖出不改变剩余 avgCost；清仓后重开重新计 `entryDate`。`maxHoldDays` 从首次建仓执行日计（加仓不重置）。
 - **回测不写交易链**：无账户、无风控/凭证/链；仅用于研究对照。费用/价格口径与 Java 相同不代表回测=模拟盘执行。
@@ -347,7 +350,7 @@ D[N-1] close：最后估值（不再发信号）；计算 metrics/resultHash
 ### 6.4 基准、绩效与复现
 
 - **基准**（INDEX_CLOSE_V1）：在 dataset 范围内取该指数每个交易日 close；`benchmarkDailyReturn_t = close_t / close_prev − 1`（close_prev = 前一可得交易日，3-07 口径）；`benchmarkValue` 从 start=1 开始累乘；任一 D[i]（i≥1）缺 close 或无前值 → 整次 FAILED `BENCHMARK_DATA_INCOMPLETE`（不补 0）。
-- **关键绩效**（metrics_json，`r2-backtest-metrics-v1`）：`initialEquity/finalEquity/totalReturn/annualizedReturn(250 日)/annualizedVolatility(样本标准差×√250)/maxDrawdown(正幅 0..1，区间峰谷日期)/benchmarkTotalReturn/excessTotalReturn/turnoverRatio(单边=(买额+卖额)/(2×平均权益))/totalFees/feeRatio(totalfees/平均权益)/buyAmount/sellAmount/trade 计数（filled/partial/expired/rejected/skipped）/holdingsCountEnd/cashEnd`；全部数值按定义舍入（比率 10 位、金额 2 位 HALF_UP）。
+- **关键绩效**（metrics_json，`r2-backtest-metrics-v1`）：`initialEquity/finalEquity/totalReturn/annualizedReturn(250 日)/annualizedVolatility(样本标准差×√250)/maxDrawdown(正幅 0..1，区间峰谷日期)/benchmarkTotalReturn/excessTotalReturn/turnoverRatio(单边=(买额+卖额)/(2×平均权益))/totalFees/feeRatio(totalfees/平均权益)/buyAmount/sellAmount/trade 计数（filled/partial/expired/rejected/skipped）/holdingsCountEnd/cashEnd`；全部数值按定义舍入（比率 10 位、金额 2 位 HALF_UP）。收益区间数 `K = 交易日索引(end) − 交易日索引(start) = D 行数 − 1`，`E_0..E_K` 共 K+1 行；`annualizedReturn=(E_K/E_0)^(250/K)−1`、`annualizedVolatility` 用 dailyReturn(1..K)（K<2 → null）、`finalEquity=E_K`、`averageEquity` 为 E_0..E_K 均值。
 - **resultHash**：`R2_BACKTEST_RESULT_V1` canonical 文本（inputChecksum + metrics + 有序 equity 行 + 有序 trade 行）的 SHA-256；同 inputChecksum 的两次成功对象必须 resultHash 相等（复跑对照），不一致为缺陷，不覆盖旧 run。
 - **复跑**：`POST /backtests` 同 inputChecksum 默认返回现有未失败对象（reused=true）；要另建对照需带 `reproduceOf=<existingId>`（引用必须 SUCCESS、同 inputChecksum），生成新 backtestId 且 resultHash 应相同；列表可按 inputChecksum/status 查。
 
@@ -470,12 +473,13 @@ D[N-1] close：最后估值（不再发信号）；计算 metrics/resultHash
 2. **FactorPanel**：网格恰为 universe × 区间交易日；每格恰一行；`ok+missing+invalid=row_count`；值只在 OK 有值，MISSING/INVALID 为 NULL；异常只标不改值；同一 inputChecksum 的未失败对象复用；非 SUCCESS 值不可被消费；只读 ≤t 数据。
 3. **验证/相关性**：forwardReturn 只用 t+1 开盘入场、t+h 收盘退出；`minObs` 不足不计算 IC（不补 0）；IC/Rank/分层聚合可由 daily 行重算；样本不足标 INSUFFICIENT；数值/计数与 independent 手算/脚本一致；窗口/日历/交易日不越界。
 4. **Strategy**：不可变；definitionHash 由规范化 spec 决定；同 hash 复用；引用 metric version 精确（不存在/哈希不符 1000）；`previousStrategyVersionId` 不改旧对象。
-5. **回测**：NEXT_OPEN 同口径；无 t 日成交；所有委托来自上一日 close 信号；执行价=open；费用/参与率/整手/现金/过期/REJECTED 规则与设计一致；T+1；权益=现金+持仓市值；同 inputChecksum 两次成功 resultHash 相等；旧 SUCCESS 不被覆盖；FAILED 重试不产生重复行。
+5. **回测**：NEXT_OPEN 同口径；无 t 日成交；所有委托来自上一日 close 信号；执行价=open；费用/参与率/整手/现金/过期/REJECTED 规则与设计一致；T+1；**单一聚合**：逐仓 round2 → positionValue=Σ → equity=cash+positionValue（initialEquity 同序；`equity=cash+positionValue`、`positionValue=ΣmarketValue` 精确无容差）；`K=D 行数−1`；同一 `(signal_date,code,side)` 委托至多一行（`uk_bt_trade`）；同 inputChecksum 两次成功 resultHash 相等；旧 SUCCESS 不被覆盖；FAILED 重试不产生重复行。
 6. **实验**：REGISTERED 后无修改接口；新版本新 id、同 group、version+1、previous 指向旧、definitionHash 不同；minSamples≥20（<30 warning）；未知排除/停止键/主指标 1000；3-06 决策校验只在新建时拒绝非法 experimentId（旧行不改）。
 7. **报告**：只对终态对象生成；payload 含 refs/limitations/disclaimer；`conclusion.level=DESCRIPTIVE_ONLY`、`verdict=null`；无「有效/通过」结论；reportHash 幂等；不可修改。
 8. **安全边界**：GET 不写；POST 要 QUANT_MANAGE + X-User-Name；写有 audit_log；只写 3-08 白名单表 + 账本 + audit_log；不写其它表；无新容器/主题/权限码；迁移可重复执行。
 9. **账本**：每个对象独立 pipeline_definition_id + stage；attempt 唯一 `(run_id, attempt)`；旧 attempt 只读；RUNNING 孤儿收口 `ORPHANED_ATTEMPT`；同对象 SUCCESS 不重跑（ops 退 0）。
 10. **诚实性**：无「验证通过/策略有效」；`sampleStatus` 仅描述性；3-08 不代替 3-09 评估；报告/文案统一。
+11. **守卫/并发/告警传递**：INDUSTRY 共用窗口守卫在 FactorPanel、FactorValidation、Backtest 三处执行同一规则（as_of≤winFrom + 窗口内无更晚 PUBLISHED 快照）并导致同样 1000 错误码；所有无唯一约束的自然键创建路径必须 `GET_LOCK` mk 锁（含 Experiment 同 definitionHash）；行业 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF` warnings 必须传递到响应与 Research Report。
 
 ---
 
@@ -516,23 +520,23 @@ type R2ResearchReportRef = { reportId; reportType; refId; title; reportHash; gen
 | ID | 场景 | 期望 |
 |---|---|---|
 | AC-01 | 全市场因子面板：3-07 dataset+universe（ALL_A_SHARE，如 2026-12-25；>1000 代码）、1 个 metric、3 个交易日窗口 → POST factor-panels → ops factor-panel-build | 面板 SUCCESS，engine=spark-factor-v1；`rowCount = universeSize × tradeDayCount`（>1000 不被 3-07 上限拒）；`ok+missing+invalid=rowCount`；每格一行；coverage/缺失原因/异常可查；GET 值分页一致；无 5000 上限误报 |
-| AC-02 | Spark/Java parity：79 代码 universe（3-07 文档示例）@2026-12-25，对 9 个 v1 metric 的 Java FactorBatch 与 Spark FactorPanel（1 日）比较 | 逐格 value（6 位）、valueStatus、reasonCode、anomalyFlags 完全一致（value 相等；NULL 位置相同）；coverage/count 一致；同时覆盖 3-07 AC-15 的短历史/无 bar/异常夹具（MISSING/INVALID，不写 0） |
-| AC-03 | FactorPanel 校验/幂等/失败：重复 POST 同输入；改 engine/universe/date；未知 metric/version；dataset 非 PUBLISHED；universe 与 dataset as_of 不一；空 universe；超上限；失败重试 | 同输入返回同 panelId reused=true（不新增值/新批）；不同输入新 panel；非法 1000 对应 reasonCode；FAILED 无半可用值、重试同对象新 attempt（成功后有完整网格且不重复行）；旧 SUCCESS 不可改 |
+| AC-02 | Spark/Java parity：79 代码 universe（3-07 文档示例）@2026-12-25，对 9 个 v1 metric 的 Java FactorBatch 与 Spark FactorPanel（1 日）比较 | 逐格 value（6 位）、valueStatus、reasonCode、anomalyFlags 完全一致（value 相等；NULL 位置相同）；coverage/count 一致；同时覆盖 3-07 AC-15 的短历史/无 bar/异常夹具（MISSING/INVALID，不写 0）；固定向量 `VEC-9-60` 的 9 指标逐项相等（详设 §3.4）；边界原因码与 3-07 一致（`NO_BAR_ON_T` / `INVALID_CLOSE_ON_T` / `INSUFFICIENT_HISTORY` 等；250 天窗口 / validBars 口径） |
+| AC-03 | FactorPanel 校验/幂等/失败：重复 POST 同输入；改 engine/universe/date；未知 metric/version；dataset 非 PUBLISHED；universe 与 dataset as_of 不一；空 universe；超上限；失败重试 | 同输入返回同 panelId reused=true（不新增值/新批）；不同输入新 panel；非法 1000 对应 reasonCode；FAILED 无半可用值、重试同对象新 attempt（成功后有完整网格且不重复行）；旧 SUCCESS 不可改；并发同输入 POST → GET_LOCK 后仅 1 REQUESTED/其余 reused（锁超时 `CONCURRENT_CREATE_RETRY`）；INDUSTRY 窗口守卫负例 → 1000 `INDUSTRY_SNAPSHOT_*` 不写行 |
 | AC-04 | IC/RankIC 手算：小面板（如 10 代码 × 2 日，含 ties）horizon=1 | 逐日 Pearson/Spearman（平均秩）与独立 Python/SQL 手算一致（容差≤1e-6，存储 8 位）；n 正确；ties 平均秩正确；零方差 → rankIC null 且 reason=NO_VARIANCE 不写 0 |
 | AC-05 | forward return / 交易日历 / 过滤：含周末、节假日、停牌、非 NORMAL、缺 entry/exit、h=1/2/5 | entry=nextTradingDay(t)、exit=第 h 个交易日；`close(exit)/open(entry)−1`；仅 T+1 NORMAL 且 open>0、exit close>0 的代码入样本；缺数据天数与 reason 正确；`NO_FORWARD_WINDOW`；n<minObs 日不计算 IC；改 t+1 之后数据不影响 t 的因子/信号（无未来） |
 | AC-06 | 分层收益：quantileCount=5、含并列、n 不能整除 5；n<max(minObs,q) | 按 (value,code) 排序，`floor(i×q/n)+1` 分组；组大小符合公式；Q1..Q5 等权均值与手算一致；top/bottom/longShort=Q5−Q1；不足样本无分层（null）；跨日聚合=日均值；不写伪造 0 |
 | AC-07 | 衰减：同一验证请求多 horizon（如 1,2,5,10,20） | horizonSummaries 每个 horizon 的 nDates/nObs/meanIC/meanRankIC/ICIR/positiveRatio/分层均值/longShort 齐全；与逐日行重算一致；sampleStatus 与 minDates 匹配；warnings 含 INSUFFICIENT_SAMPLE（当不足） |
 | AC-08 | 因子相关性：两个 panel（不同因子；A=B 自相关）；范围/数据集不一致；短样本 | 逐日 Spearman 平均正确；A=B → meanCorr=1（n≥minObs 日）；nDates/nObs/std/min/max/positiveRatio 手算一致；不一致 dataset/universe → 1000；不足样本 → sampleStatus INSUFFICIENT，不报「显著」 |
 | AC-09 | StrategyVersion：SCORE/TRIGGER 创建；非法权重/阈值/operator/topN/weighting/rebalance/exit；同 spec 重复；新版本 | 合法返回 id/definitionHash/spec；同 spec 复用（reused）；新 spec 新 id；`previousStrategyVersionId` 新对象 versionNo+1；未知 metric/version 或 hash 不符 1000；无 PUT/PATCH/DELETE；旧对象不变 |
-| AC-10 | Backtest 请求/守卫：非法窗口/跨 dataset 范围；universe 非 PUBLISHED/as_of 不一致；panel 集不匹配/非 SUCCESS；INDUSTRY 快照跨窗口变化；initialPortfolioState 非法/position 不在 universe；基准非 INDEX；executionPolicy 非 NEXT_OPEN；participation 越界 | 合法 → REQUESTED（requestedBy/At）；各非法 → 1000 对应 reasonCode 且不落半对象；同输入返回复用/`reproduceOf` 语义正确；inputChecksum 含所有参数（更改初值/费用/participation/benchmark → 变） |
-| AC-11 | 回测核心手算：2 只股票、start→end 几个交易日：T 收盘信号→T+1 开盘成交、价格=open、整手 qty=floor(weight×equity/close(start)/100)×100、费用公式、T+1、D0 初始状态估值 | 权益曲线/成交明细与逐日手算一致（金额 2 位、价格 4 位、avgCost 6 位、return 舍入按设计）；成交只发生在 e=t+1 open，绝不在 t 当日；cash/position/equity 对平；`resultHash` 可重算；指标与手算一致 |
+| AC-10 | 三处窗口守卫 + Backtest 请求校验：① FactorPanel（dateFrom）、FactorValidation（dateFrom）、Backtest（startDate）的 `industrySnapshot.as_of_date > winFrom` 或窗口内更晚 PUBLISHED 快照；② Backtest 非法窗口/跨 dataset、universe 非 PUBLISHED/as_of 不一致、panel 集不匹配/非 SUCCESS、initialPortfolioState 非法、基准非 INDEX、executionPolicy 非 NEXT_OPEN、participation 越界 | ① 三处均 1000 `INDUSTRY_SNAPSHOT_NOT_EFFECTIVE_AT_WINDOW_START` / `INDUSTRY_SNAPSHOT_CHANGES_IN_WINDOW` 且不落对象；成功路径三处响应含非官方/capturedAfterAsOf warnings；② 合法 → REQUESTED（requestedBy/At）；非法 → 1000 对应 reasonCode 且不落半对象；同输入复用/`reproduceOf` 正确；inputChecksum 含所有参数（更改初值/费用/participation/benchmark → 变） |
+| AC-11 | 回测核心手算：2 只股票、start→end 几个交易日：T 收盘信号→T+1 开盘成交、价格=open、整手 qty=floor(weight×equity/close(start)/100)×100、费用公式、T+1、D0 初始状态估值 | 权益曲线/成交明细与逐日手算一致（金额 2 位、价格 4 位、avgCost 6 位、return 舍入按设计）；成交只发生在 e=t+1 open，绝不在 t 当日；cash/position/equity 对平（逐仓 round2→positionValue=Σ→equity=cash+positionValue，initialEquity 同序；`equity=cash+positionValue` 与 `positionValue=ΣmarketValue` 精确无 0.01 差）；equity 行数=K+1；`uk_bt_trade` 下 COUNT=COUNT(DISTINCT signal_date,code,side)；`resultHash` 可重算；指标与手算一致 |
 | AC-12 | 参与率/整手/现金/T+1：volume×rate 限 cap（非整百）、部分成交、cap=0、无 bar/LIMIT_UP（非 NORMAL）、现金不足（先卖后买之后仍不足）、当日买入当日不可卖 | cap=floor(vol×rate/100)×100；部分成交 `expiredQty` 且状态 PARTIALLY_FILLED、余量当日作废不补吃；无 bar/非 NORMAL/无效 open → EXPIRED + reason；现金不足 → REJECTED 不部分成交、无负现金；买入 e 日不可卖、e+1 才可能卖；买单按 rank/code 顺序消耗现金；`BELOW_LOT` SKIPPED（0 qty）记录规则 |
 | AC-13 | 调仓/权重/退出：EVERY_N_DAYS=3 锚定 start；EQUAL_WEIGHT 与 SCORE_PROPORTIONAL；stopLoss/takeProfit/maxHoldDays；退出日不得同日再买入；非调仓日只卖不买 | rebalance 日索引为 0,3,6…；SCORE 百分位/分数与既有规则一致、同分 code 升序；权重公式正确（TRIGGER 只 EQUAL_WEIGHT）；退出在 t close 判断、t+1 open 卖；退出代码当日不进目标；maxHold 从 entryDate 计、加仓不重置；非调仓日只生成 exit 卖单 |
-| AC-14 | 基准与绩效：IDX-000300（或其它 8 指数）与 3-07 benchmark series 对拍；构造缺基准日；含初始持仓与分红不可得场景 | benchmark daily return/benchmarkValue 与 3-07 口径一致；缺数据 → FAILED `BENCHMARK_DATA_INCOMPLETE`（不补 0）；metrics_json 的 total/annualized return、volatility、maxDrawdown、benchmarkReturn、excess、turnover、fees、counts 与独立手算一致；limitations 含不复权/幸存者偏差/无 visible_at |
-| AC-15 | 复跑/幂等：同 inputChecksum 两次 POST（新 requestId）；同 requestId 重放；不同 payload 同 requestId；`reproduceOf`；FAILED 重试；改 input（initial state/engine/fee） | 同输入默认复用同一对象（reused）；不同 requestId 的新建需 reproduceOf 才另建，resultHash 与前者相等；requestId 同 payload → 原对象，不同 payload → 1000 `REQUEST_ID_CONFLICT`；改 input → 新 inputChecksum/新对象；旧 SUCCESS 不被覆盖；FAILED 重试新 attempt 结果一致 |
-| AC-16 | 实验预登记：合法 POST；反复 GET；尝试 PUT/PATCH/DELETE；new-version；非法：minSamples<20、未知 primaryMetric、非法 operator、未知 exclusion/stopping 键、空 hypothesis；同 definition 新版本 | 合法 → REGISTERED、registeredAt、definitionHash、wg spec 可查；无修改/删除路由（1000/405）；new-version 新 id 同 group version+1 previous 指向旧、registeredAt 新；非法 1000 对应 reasonCode 且不落库；minSamples 20..29 警告但仍登记；同 definition 新版本 1000 `IDENTICAL_EXPERIMENT_DEFINITION` |
+| AC-14 | 基准与绩效：IDX-000300（或其它 8 指数）与 3-07 benchmark series 对拍；构造缺基准日；含初始持仓与分红不可得场景 | benchmark daily return/benchmarkValue 与 3-07 口径一致；缺数据 → FAILED `BENCHMARK_DATA_INCOMPLETE`（不补 0）；metrics_json 的 total/annualized return、volatility、maxDrawdown、benchmarkReturn、excess、turnover、fees、counts 与独立手算一致；limitations 含不复权/幸存者偏差/无 visible_at；`K=D 行数−1`：`annualizedReturn` 用 250/K、volatility 用 dailyReturn(1..K)、`finalEquity=E_K`、`averageEquity` 含 K+1 点 |
+| AC-15 | 复跑/幂等：同 inputChecksum 两次 POST（新 requestId）；同 requestId 重放；不同 payload 同 requestId；`reproduceOf`；FAILED 重试；改 input（initial state/engine/fee） | 同输入默认复用同一对象（reused）；不同 requestId 的新建需 reproduceOf 才另建，resultHash 与前者相等；requestId 同 payload → 原对象，不同 payload → 1000 `REQUEST_ID_CONFLICT`；改 input → 新 inputChecksum/新对象；旧 SUCCESS 不被覆盖；FAILED 重试新 attempt 结果一致；并发同 inputChecksum（无 requestId）由 GET_LOCK 串行化仅 1 对象/其余 reused（超时 1000 `CONCURRENT_CREATE_RETRY`） |
+| AC-16 | 实验预登记：合法 POST；反复 GET；尝试 PUT/PATCH/DELETE；new-version；非法：minSamples<20、未知 primaryMetric、非法 operator、未知 exclusion/stopping 键、空 hypothesis；同 definition 新版本 | 合法 → REGISTERED、registeredAt、definitionHash、wg spec 可查；无修改/删除路由（1000/405）；new-version 新 id 同 group version+1 previous 指向旧、registeredAt 新；非法 1000 对应 reasonCode 且不落库；minSamples 20..29 警告但仍登记；同 definition 新版本 1000 `IDENTICAL_EXPERIMENT_DEFINITION`；同 definitionHash 无 requestId 并发 → GET_LOCK 后仅 1 REGISTERED/其余 reused |
 | AC-17 | experimentId 关联：新建 RULE/MANUAL 决策带合法 REGISTERED experimentId（decision_date≥登记日）成功；未知/非 REGISTERED/decision_date 早于登记日 → 1000；GET 实验 decisions；旧未知 experiment_id 行不改 | 合法决策写入原字段；非法拒绝且不留决策行；GET decisions 只读按 decision_date 分页且只列该实验；旧行（3-08 前）仍可读且显示为未知/未解析（不崩不自动改）；原 A2 测试用合法夹具更新 |
-| AC-18 | Research Report：对 validation/correlation/backtest/experiment 各生成；对 REQUESTED/FAILED 生成；重复生成；GET 列表/详情 | 生成 SUCCESS/REGISTERED 才可；payload 含 refs/limitations/disclaimer/`conclusion.level=DESCRIPTIVE_ONLY` verdict=null；同一 ref 同内容 reportHash 幂等（不存在新 id）；markdown 存在且无「验证通过/策略有效」；不可改；FAILED → 1000 `REPORT_REF_NOT_READY` |
+| AC-18 | Research Report：对 validation/correlation/backtest/experiment 各生成；对 REQUESTED/FAILED 生成；重复生成；GET 列表/详情 | 生成 SUCCESS/REGISTERED 才可；payload 含 refs/limitations/disclaimer/`conclusion.level=DESCRIPTIVE_ONLY` verdict=null；同一 ref 同内容 reportHash 幂等（不存在新 id）；markdown 存在且无「验证通过/策略有效」；不可改；FAILED → 1000 `REPORT_REF_NOT_READY`；warnings 负例：非官方/capturedAfterAsOf 行业快照窗口的报告 warnings 保留 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF,capturedAt}`，warnings 不同则 reportHash 不同 |
 | AC-19 | 账本/ops/锁：ops 执行 REQUESTED 的 panel/validation/correlation/backtest；SUCCESS 再执行；并发锁冲突；RUNNING 孤儿；失败退出码 | 每次执行新 attempt（ledger attempt 递增、旧 attempt 只读）；`pipeline_definition_id=P3_R2_<TYPE>:<id>` 且与 3-07/3-10 键不冲突；成功 exit 0；失败 exit 1 且对象 FAILED/errorCode；参数/未知 id exit 2；锁冲突 exit 3 且不建 attempt；拿锁后旧 RUNNING → `ORPHANED_ATTEMPT`；SUCCESS 再执行 exit 0 不重算 |
 | AC-20 | 权限/审计/写边界：无 QUANT_VIEW GET；无 QUANT_MANAGE POST；缺 X-User-Name；有效写审计；GET 前后全表 checksum 不变；白名单表行变化 | 无权限/缺操作人 → 1000（权限文案）；有效写写 audit_log（operation/entityId/operator，detail≤500）；GET 不写任何表；不写 trade/entry/market/3-07 表/B0–B3 表；只新增 3-08 白名单 + 账本 + audit_log |
 | AC-21 | 迁移/基线/健康/门禁：phase45 连跑两次；旧表/旧接口基线 7/79/3/9/1422/4/2 不变；无 3-08 数据时 healthcheck；制造最近 FAILED/RUNNING 陈旧；doc-lint；ci-local；容器数 | 迁移幂等无错；旧行数/checksum 不变；新表 13 张；healthcheck 无数据只 WARN、新表缺只 WARN、FAILED/陈旧 RUNNING 能报 FAIL，旧检查/17 容器不破；doc-lint 0 error（INDEX 未登记 warning 由 Lead 收口）；ci-local 通过 |
@@ -624,3 +628,4 @@ type R2ResearchReportRef = { reportId; reportType; refId; title; reportHash; gen
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-08 R2/B3-scale 总体设计（因子面板/因子验证/策略回测/实验预登记/Research Report；13 张新表草案；API/权限/AC-01~22/三周拆分/未验与待确认） |
+| v1.1 | 2026-12-27 | 按 Lead 独立 review 修订：parity 唯一算法/reasonCode/VEC-9-60；逐仓 round2 聚合顺序；K（区间数）索引；INDUSTRY 共用窗口守卫三处落地；GET_LOCK 必选与 Experiment 并发；trade UK 规则；warnings 传递；floor 说明；AC/测试同步（详见详细设计 v1.1） |

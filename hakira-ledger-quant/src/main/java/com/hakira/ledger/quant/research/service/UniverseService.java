@@ -1,7 +1,6 @@
 package com.hakira.ledger.quant.research.service;
 
 import com.hakira.ledger.quant.research.dto.UniverseCreateRequest;
-import com.hakira.ledger.quant.research.mapper.ResearchAuditRepository;
 import com.hakira.ledger.quant.research.mapper.ResearchDatasetRepository;
 import com.hakira.ledger.quant.research.mapper.ResearchIndustryRepository;
 import com.hakira.ledger.quant.research.mapper.ResearchUniverseRepository;
@@ -9,8 +8,8 @@ import com.hakira.ledger.quant.research.support.IndustryTreeBuilder;
 import com.hakira.ledger.quant.research.support.ResearchSupport;
 import com.hakira.ledger.quant.research.support.UniverseFilterEngine;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -33,14 +32,13 @@ public class UniverseService {
     private final ResearchUniverseRepository repo;
     private final ResearchDatasetRepository datasetRepo;
     private final ResearchIndustryRepository industryRepo;
-    private final ResearchAuditRepository auditRepo;
     private final IndustryService industryService;
+    private final UniverseWriter writer;
 
     private record NormalizedFilters(boolean requireBarOnT, Set<String> excludeTradeStatuses,
                                      Set<String> markets, Set<String> boards, BigDecimal minAvgAmount20,
                                      String canonicalJson, Map<String, Object> map) {}
 
-    @Transactional
     public Map<String, Object> create(UniverseCreateRequest req, String operator) {
         if (req == null) throw ResearchSupport.bad("INVALID_UNIVERSE_REQUEST", "请求体必填");
         String kind = ResearchSupport.trimToNull(req.getUniverseKind());
@@ -188,14 +186,17 @@ public class UniverseService {
         row.put("created_by", operator);
         row.put("created_at", ts);
         row.put("frozen_at", ts);
-        repo.insertHeader(row);
-        repo.insertItems(universeId, res.items());
-        auditRepo.insertLineage("UNIVERSE_SNAPSHOT", universeId, "DATASET_VERSION", datasetId, "DERIVED_FROM", "RESEARCH_UNIVERSE_BUILD", null);
-        if (snapshotId != null) {
-            auditRepo.insertLineage("UNIVERSE_SNAPSHOT", universeId, "INDUSTRY_SNAPSHOT", snapshotId, "DERIVED_FROM", "RESEARCH_UNIVERSE_BUILD", null);
-        }
         String detail = "kind=" + kind + ";asOfDate=" + asOf + ";codeCount=" + res.codeCount() + ";excludedCount=" + res.excludedCount() + ";checksum=" + checksum.substring(0, 12);
-        auditRepo.insertAudit("QUANT_UNIVERSE_CREATE", operator, "UNIVERSE_SNAPSHOT", universeId, detail);
+        try {
+            writer.writeNew(row, res.items(), operator, detail);
+        } catch (DuplicateKeyException e) {
+            // 并发创建同一 checksum：写事务已回滚，重读胜者并返回 reused=true。
+            Map<String, Object> winner = repo.findByChecksum(checksum);
+            if (winner == null) throw e;
+            Map<String, Object> out = detailByRow(winner);
+            out.put("reused", true);
+            return out;
+        }
         Map<String, Object> out = detailByRow(row);
         out.put("reused", false);
         return out;
