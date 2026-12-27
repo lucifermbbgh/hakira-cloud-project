@@ -15,7 +15,7 @@
 
 ## 二、已跑证据
 
-- 测试：quant **191**（research 31 新测试）、spark **88**（B3 57 + research 31 新，含 8 job integration）、trade 36、flink 206；全绿；`ci-local --no-smoke` 在 review 修复前跑过一次 BUILD/TEST OK；fix 后 quant 191 tests 全绿。
+- 测试：quant **191**（research 31 新测试）、spark **88**（B3 57 + research 31 新，含 8 job integration）、trade 36、flink 206；全绿；review 修复后最终 `ci-local --no-smoke` **PASS**（BUILD/TEST OK；doc-lint 0 error/3 warning；smoke skipped）。
 - phase44 在临时 schema 两遍幂等并 DROP；dev 备份后执行两遍成功；旧基线 `quant_industry_node 7 / member 79 / quant_rule 3 / quant_metric 9 / quant_metric_value 1422` 不变；2 个快照（旧种子 7/79；多根 MANUAL_SEED 11/88/2 根/深度3）。
 - 部署：重建 quant + spark-job；`GET /quant/research/overview` resultCode=0（industry snapshots、latestDatasetBuild 等）。
 - 首次 `research-ops.sh dataset-build --as-of 2026-12-25 --from 2026-01-05 --triggered-by lead`：**SUCCESS**，`DSV-20261225-0001`，rowCount **1,236,166**，qualityStatus PASS，checksum `70c83ad9733558c53be54837f7bca69192f5753d46ed6dc5b25dd8eb7944837a`，dateFrom 2026-01-05 → dateTo 2026-12-25，attempt 1。

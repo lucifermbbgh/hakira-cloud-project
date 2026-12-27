@@ -70,13 +70,13 @@ function handleKeydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-.rack-stage { position: relative; min-height: calc(100vh - 122px); overflow: hidden; outline: none; }
+.rack-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; height: 100%; min-height: 0; padding: 52px 34px 70px; overflow: hidden; outline: none; }
 .rack-stage:focus-visible { box-shadow: 0 0 0 2px var(--archive-accent) inset; }
 .rack-coordinate { position: absolute; right: 34px; left: 34px; z-index: 4; display: flex; justify-content: space-between; color: var(--archive-muted); font-family: var(--archive-mono); font-size: 7px; letter-spacing: .1em; }
 .rack-coordinate--top { top: 22px; }
 .rack-coordinate--bottom { bottom: 20px; }
-.rack-perspective { position: absolute; top: 5%; right: 0; left: 0; height: 68%; }
-.rack-grid { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)); width: 94%; height: 100%; margin: 0 auto; padding: 24px 0 40px; gap: 20px; }
+.rack-perspective { position: relative; grid-column: 1; min-width: 0; height: 100%; }
+.rack-grid { display: grid; grid-template-columns: repeat(5, minmax(90px, 1fr)); width: 100%; height: 100%; margin: 0; padding: 20px 0 24px; gap: 16px; }
 .rack-column { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 10px; }
 .rack-column:nth-child(1) { padding-top: 72px; }
 .rack-column:nth-child(2) { padding-top: 52px; }
@@ -101,7 +101,7 @@ function handleKeydown(event: KeyboardEvent): void {
 .rack-column > footer { display: flex; align-items: center; justify-content: space-between; color: var(--archive-muted); font-family: var(--archive-mono); font-size: 7px; }
 .rack-column > footer i { width: 40%; height: 1px; background: var(--archive-line); }
 .rack-column.is-active > header { border-color: var(--archive-accent); }
-.archive-selection { position: absolute; top: 21%; right: 5%; z-index: 8; width: min(360px, 30vw); padding: 18px 20px 20px; background: rgba(238,236,231,.96); border: 1px solid var(--archive-line); box-shadow: 12px 16px 0 rgba(32,35,31,.035); backdrop-filter: blur(10px); }
+.archive-selection { position: relative; grid-column: 2; align-self: center; width: 100%; padding: 18px 20px 20px; background: var(--archive-paper); border: 1px solid var(--archive-line); box-shadow: 12px 16px 0 rgba(32,35,31,.035); }
 .archive-selection__meta { display: flex; align-items: center; justify-content: space-between; color: var(--archive-muted); font-family: var(--archive-mono); font-size: 7px; letter-spacing: .08em; }
 .archive-selection__meta b { color: var(--archive-accent); font-weight: 400; }
 .archive-selection h1 { margin: 18px 0 6px; font-size: clamp(24px, 3vw, 42px); font-weight: 400; letter-spacing: -.05em; }
@@ -121,8 +121,8 @@ function handleKeydown(event: KeyboardEvent): void {
 .rack-controls button:hover { color: var(--archive-accent); background: rgba(165,111,53,.06); }
 .rack-controls span { padding: 0 8px; color: var(--archive-muted); font-family: var(--archive-mono); font-size: 7px; }
 .rack-controls p { color: var(--archive-muted); font-size: 8px; }
-@media (max-width: 1300px) { .rack-grid { width: 100%; gap: 12px; } .archive-selection { right: 24px; width: 330px; } .rack-perspective { opacity: .72; } }
-@media (max-width: 1000px) { .rack-grid { width: 106%; gap: 10px; } .archive-selection { right: 24px; width: 310px; } }
-@media (max-width: 720px) { .rack-perspective { top: 4%; right: -45%; left: -35%; opacity: .35; } .archive-selection { top: 24%; right: 24px; left: 24px; width: auto; background: rgba(238,236,231,.96); } .rack-controls { left: 20px; gap: 8px; } .rack-controls p { display: none; } .rack-coordinate { right: 20px; left: 20px; } }
+@media (max-width: 1300px) { .rack-stage { grid-template-columns: minmax(0, 1fr) 310px; padding-inline: 24px; gap: 14px; } .rack-grid { gap: 10px; } .rack-controls { left: 24px; } }
+@media (max-width: 1000px) { .rack-stage { grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; } .rack-grid { gap: 8px; } .rack-column { padding-inline: 4px; } .archive-selection { padding: 16px; } .archive-selection h1 { font-size: 27px; } }
+@media (max-width: 720px) { .rack-stage { display: block; padding: 52px 20px 30px; overflow-y: auto; } .rack-perspective { height: 360px; opacity: .5; } .archive-selection { width: 100%; margin-top: 16px; } .rack-controls { position: relative; bottom: auto; left: auto; margin-top: 16px; gap: 8px; } .rack-controls p, .rack-coordinate--bottom { display: none; } .rack-coordinate { right: 20px; left: 20px; } }
 @media (prefers-reduced-motion: reduce) { .file-slab { transition: none; } }
 </style>

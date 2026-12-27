@@ -30,14 +30,14 @@ const workbenchRoute = computed(() => archiveFileRoute(props.file))
 </template>
 
 <style scoped>
-.dossier { position: absolute; inset: 0; z-index: 30; overflow: auto; color: var(--archive-ink); background: var(--archive-paper); animation: dossier-enter 360ms cubic-bezier(.16,1,.3,1); }
-@keyframes dossier-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-.dossier-topline { display: flex; align-items: center; justify-content: space-between; height: 54px; padding: 0 34px; border-bottom: 1px solid var(--archive-line); }
+.dossier { position: absolute; inset: 0; z-index: 30; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; color: var(--archive-ink); background: var(--archive-paper); animation: dossier-enter 200ms ease-out; }
+@keyframes dossier-enter { from { opacity: 0; } to { opacity: 1; } }
+.dossier-topline { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 54px; padding: 0 34px; background: var(--archive-paper); border-bottom: 1px solid var(--archive-line); }
 .dossier-topline button { color: var(--archive-ink); background: transparent; border: 0; cursor: pointer; font-family: var(--archive-mono); font-size: 8px; }
 .dossier-topline kbd { margin-left: 10px; padding: 2px 4px; color: var(--archive-muted); border: 1px solid var(--archive-line); font-size: 7px; }
 .dossier-topline > span { color: var(--archive-muted); font-family: var(--archive-mono); font-size: 8px; }
-.dossier-layout { display: grid; grid-template-columns: minmax(360px, .9fr) minmax(480px, 1.1fr); min-height: calc(100% - 54px); }
-.dossier-object { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--archive-paper-deep); border-right: 1px solid var(--archive-line); perspective: 1100px; }
+.dossier-layout { display: grid; grid-template-columns: minmax(360px, .9fr) minmax(480px, 1.1fr); align-items: start; min-height: calc(100% - 54px); }
+.dossier-object { position: sticky; top: 54px; display: grid; place-items: center; align-self: start; height: calc(100vh - 176px); min-height: 440px; overflow: hidden; background: var(--archive-paper-deep); border-right: 1px solid var(--archive-line); perspective: 1100px; }
 .dossier-object::before { position: absolute; inset: 0; content: ""; background-image: linear-gradient(var(--archive-line) 1px, transparent 1px), linear-gradient(90deg, var(--archive-line) 1px, transparent 1px); background-size: 52px 52px; opacity: .2; }
 .dossier-file-model { position: relative; width: min(64%, 390px); aspect-ratio: .74; transform: rotateY(-18deg) rotateX(8deg) rotateZ(-4deg); transform-style: preserve-3d; }
 .dossier-file-model__cover { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; padding: 26px; background: linear-gradient(135deg, #f7f5ef, #d8d4ca); border: 1px solid rgba(32,35,31,.3); box-shadow: 28px 34px 55px rgba(32,35,31,.16); transform: translateZ(24px); }
@@ -58,7 +58,7 @@ const workbenchRoute = computed(() => archiveFileRoute(props.file))
 .dossier-tabs { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; border-bottom: 1px solid var(--archive-line); }
 .dossier-tabs button { padding: 10px 0; color: var(--archive-ink); background: transparent; border: 0; border-bottom: 2px solid var(--archive-accent); font-size: 10px; }
 .dossier-tabs span { color: var(--archive-muted); font-family: var(--archive-mono); font-size: 7px; }
-.dossier-fields { max-height: 300px; margin: 0; overflow: auto; }
+.dossier-fields { margin: 0; overflow: visible; }
 .dossier-fields > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); padding: 10px 0; border-bottom: 1px solid var(--archive-line); }
 .dossier-fields dt { color: var(--archive-muted); font-family: var(--archive-mono); font-size: 8px; }
 .dossier-fields dd { margin: 0; font-family: var(--archive-mono); font-size: 9px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -67,6 +67,6 @@ const workbenchRoute = computed(() => archiveFileRoute(props.file))
 .dossier-primary:hover { background: var(--archive-accent); }
 .dossier-actions > span { color: var(--archive-muted); font-size: 9px; }
 .dossier-actions > button { margin-left: auto; color: var(--archive-muted); background: transparent; border: 0; cursor: pointer; font-family: var(--archive-mono); font-size: 8px; }
-@media (max-width: 900px) { .dossier-layout { grid-template-columns: 1fr; } .dossier-object { min-height: 400px; border-right: 0; border-bottom: 1px solid var(--archive-line); } }
+@media (max-width: 900px) { .dossier-layout { grid-template-columns: 1fr; } .dossier-object { position: relative; top: auto; height: auto; min-height: 400px; border-right: 0; border-bottom: 1px solid var(--archive-line); } }
 @media (prefers-reduced-motion: reduce) { .dossier { animation: none; } }
 </style>

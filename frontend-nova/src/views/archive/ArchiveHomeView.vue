@@ -79,8 +79,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 </template>
 
 <style scoped>
-.archive-home { position: relative; min-height: calc(100vh - 122px); }
-.archive-loading { display: flex; align-items: center; justify-content: center; flex-direction: column; min-height: calc(100vh - 122px); color: var(--archive-ink); gap: 14px; }
+.archive-home { position: relative; height: 100%; min-height: 0; }
+.archive-loading { display: flex; align-items: center; justify-content: center; flex-direction: column; height: 100%; min-height: 0; color: var(--archive-ink); gap: 14px; }
 .archive-loading > span { color: var(--archive-muted); font-family: var(--archive-mono); font-size: 8px; letter-spacing: .12em; }
 .archive-loading > strong { font-size: 18px; font-weight: 400; }
 .archive-loading > i { width: 160px; height: 1px; overflow: hidden; background: var(--archive-line); }

@@ -42,7 +42,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyboard))
 </template>
 
 <style scoped>
-.archive-os { --archive-paper: #eeece7; --archive-paper-deep: #e4e1da; --archive-ink: #20231f; --archive-muted: #73766d; --archive-line: rgba(32, 35, 31, .18); --archive-accent: #a56f35; --archive-ready: #466a55; --archive-mono: "SFMono-Regular", Consolas, monospace; position: relative; display: grid; grid-template-rows: 86px minmax(calc(100vh - 122px), auto) 36px; min-height: 100vh; overflow: hidden; color: var(--archive-ink); background: var(--archive-paper); font-family: var(--font-sans); }
+.archive-os { --archive-paper: #eeece7; --archive-paper-deep: #e4e1da; --archive-ink: #20231f; --archive-muted: #73766d; --archive-line: rgba(32, 35, 31, .18); --archive-accent: #a56f35; --archive-ready: #466a55; --archive-mono: "SFMono-Regular", Consolas, monospace; position: relative; display: grid; grid-template-rows: 86px minmax(0, 1fr) 36px; height: 100vh; min-height: 560px; overflow: hidden; color: var(--archive-ink); background: var(--archive-paper); font-family: var(--font-sans); }
 .archive-os::before { position: absolute; inset: 0; z-index: 0; content: ""; pointer-events: none; background-image: linear-gradient(rgba(32,35,31,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(32,35,31,.025) 1px, transparent 1px); background-size: 40px 40px; }
 .archive-topbar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 34px; border-bottom: 1px solid var(--archive-line); }
 .archive-brand { display: flex; align-items: center; gap: 13px; }
@@ -58,7 +58,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyboard))
 .archive-nav kbd { padding: 2px 5px; color: var(--archive-muted); border: 1px solid var(--archive-line); font-size: 8px; }
 .archive-session { display: flex; align-items: center; color: var(--archive-muted); font-family: var(--archive-mono); font-size: 8px; gap: 7px; }
 .archive-session i, .archive-footer i { width: 5px; height: 5px; background: var(--archive-ready); border-radius: 50%; }
-.archive-viewport { position: relative; z-index: 1; min-width: 0; }
+.archive-viewport { position: relative; z-index: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .archive-footer { position: relative; z-index: 2; display: flex; align-items: center; padding: 0 34px; color: var(--archive-muted); background: var(--archive-paper-deep); border-top: 1px solid var(--archive-line); font-family: var(--archive-mono); font-size: 7px; letter-spacing: .06em; gap: 24px; }
 .archive-footer span { display: flex; align-items: center; gap: 6px; }
 .archive-footer span:nth-child(3) { margin-left: auto; }
