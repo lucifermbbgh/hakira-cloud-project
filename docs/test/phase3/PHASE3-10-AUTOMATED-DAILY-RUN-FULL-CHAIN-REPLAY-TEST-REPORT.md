@@ -1,0 +1,35 @@
+# PHASE3-10 自动化日跑与全链复现（A3）— 测试报告
+
+> **版本：** v1.0 · 2026-12-27
+> **阶段：** PHASE3-10（三期 A3）
+> **状态：** 🧪 实现 + phase47 迁移 + 只读 API smoke；独立实现 review 待完成；待用户验收
+> **依据：** [设计](../../design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md)（v1.2） · [详细设计](../../detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md)（v1.2）
+
+## 一、交付
+
+- `file/phase47_automated_daily_run.sql`：5 张新表/索引（quant_daily_pipeline_def、quant_daily_run、quant_daily_action、quant_daily_experiment_stop、quant_chain_replay），已登记 db-init/目录约定。
+- quant `automation/**`（21 main）：17 个 `/quant/automation/**` API；DailyPipelineDefService、DailyRunService（ensure/advance/locks/attempt/retry/cancel/verify/finalize）、DailyStageExecutor 11 stage、DailyActionTxService、DailyTickService、DailyReplayService、DailyQueryService、AutomationMapper、Trade/EntryClient、A3FormalGate/AutoConfirmGate/ExperimentStopGate、A3 support。
+- quant application.yml：`a3.auto-confirm.mode=OFF`、trade/entry base-url/timeout；docker-compose quant env：`HAKIRA_A3_TRADE_BASE_URL=http://trade:9040`、`HAKIRA_A3_ENTRY_BASE_URL=http://entry:9020`、`A3_AUTO_CONFIRM_MODE=OFF`。
+- `scripts/daily-run-ops.sh` + `daily_run_ops.py`：prereq/run/tick/retry/cancel/verify/status（退出码 0/1/2/3）；`docker-healthcheck.py` A3 只读增量（daily_run FAILED/陈旧 RUNNING/锁/WAITING/EXPIRED/replay invalid/无 run 等）。
+- 设计要点：NORMAL 11 stage / BACKFILL 6 stage；复用 quant_pipeline_run(_attempt)；默认 OFF + EXPERIMENT_ONLY；A3FormalGate 与 3-09 v1.1 对齐；stopping.fired 阻断 ORDER_CREATE；probe 合规；全链回放 manifest/verify；无新服务/主题。
+
+## 二、测试与迁移证据
+
+- 测试：quant **302**（automation 20 新测试）、spark **182**（新增 A3Ops CLI 9 + A3 health 6）、trade 36、flink 206；全绿。`bash scripts/ci-local.sh --no-smoke` → **CI LOCAL PASSED**（doc-lint 0 error/3 warning；smoke skipped）。
+- phase47：a7 在隔离 schema 双重执行并做 API/DDL 冒烟；Lead 备份 `/tmp/pre_phase47_backup.sql` 后对 dev 执行两遍成功：5 张表存在；旧基线（quant_metric_value 1422、quant_decision 2、factor_panel 2、evaluation_report 0）未变。
+- 部署：quant 按新 compose env 重建/重启；`docker compose config --quiet` OK；healthcheck 23:18 全部通过（仅 WARN：PHASE3-10 尚无 A3 daily_run，调度未启用）。
+- 只读 API smoke：`GET /quant/automation/overview`、`/pipelines`、`/attention` 均 resultCode=0（当前 pipelines=[]、cards=[]）；`daily-run-ops.sh status --json` 返回 pipelines []。
+
+## 三、未验 / 待 review
+
+- 独立实现 review（task-57）尚未回报。
+- 尚未创建真实 pipeline definition / daily run；未做 NORMAL 11 stage 全链 E2E（依赖 trade/entry/3-09、交易时点/clock 等），所以健康检查只有“尚无 A3 daily_run”WARN；未触发失败/重试/取消/verify/replay 的真实写路径。
+- 未实测 auto-confirm EXPERIMENT_ONLY 真实确认、formal gate 跨午夜/stop/ORDER_CREATE probe 的真实 upstream 调用；这些只由单测/mock/隔离 schema 验证。
+- 未做真实 trade/entry 联调；未做跨日 WAITING → 新确认 → ORDER_CREATE 的真实环境测试；未做全链回放 manifest/lineage 与 replay 真实验证。
+- 未更新 API-DOCUMENT/OpenAPI/typegen（3-09 评估 API 也仍待补），FE-6/FE-7 按用户要求暂不调用 Kimi 前端。
+
+## 四、变更记录
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| v1.0 | 2026-12-27 | 首版：phase47 迁移 + quant automation/ops 实现 + 只读 API smoke；review 待完成 |

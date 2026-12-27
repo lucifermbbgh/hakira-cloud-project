@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -496,6 +497,193 @@ def research_r2_db_verdict(now=None):
     return out
 
 
+# ---------------------------------------------------------------- PHASE3-10 A3
+
+A3_RUNNING_STALE_SECONDS = 1800
+
+
+def a3_lock_name(pipeline_definition_id, trade_date):
+    """设计 §3.3 锁名：hakira:a3:<sha256(pipelineDefinitionId|tradeDate)[:16]>。"""
+    raw = str(pipeline_definition_id or "") + "|" + str(trade_date or "")
+    return "hakira:a3:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def research_a3_run_verdict(run, detail=None, lock_held=None, now=None, latest_trading_day=None):
+    """PHASE3-10：最新 NORMAL daily_run 只读健康判定（fail/warn/ok/info）。"""
+    out = []
+    if isinstance(now, str):
+        now = parse_dt(now)
+    now = now or datetime.now()
+    run = run if isinstance(run, dict) else {}
+    detail = detail if isinstance(detail, dict) else {}
+    dd = detail.get("dailyRun") if isinstance(detail.get("dailyRun"), dict) else {}
+    dc = detail.get("counts") if isinstance(detail.get("counts"), dict) else {}
+    rid = run.get("dailyRunId") or run.get("daily_run_id") or dd.get("dailyRunId") or ""
+    status = str(run.get("status") or dd.get("status") or "").upper()
+    stage = run.get("currentStage") or run.get("current_stage") or dd.get("currentStage") or ""
+    error_code = ""
+    stages = detail.get("stages") if isinstance(detail.get("stages"), list) else []
+    for s in stages:
+        if (isinstance(s, dict) and s.get("stage") == stage
+                and str(s.get("status") or "").upper() == "FAILED"):
+            error_code = s.get("errorCode") or ""
+            break
+    if status == "FAILED":
+        out.append(("fail", "PHASE3-10 A3 daily_run FAILED dailyRunId=" + str(rid) +
+                           " currentStage=" + str(stage) + " errorCode=" + str(error_code)))
+    elif status == "RUNNING":
+        started_raw = (run.get("startedAt") or run.get("started_at") or dd.get("startedAt")
+                       or run.get("updatedAt") or "")
+        started = parse_dt(started_raw)
+        age = int((now - started).total_seconds()) if started else None
+        if lock_held is True:
+            out.append(("warn", "PHASE3-10 A3 RUNNING 慢作业（命名锁仍持有）dailyRunId=" + str(rid) +
+                               " stage=" + str(stage) + " age=" + str(age) + "s"))
+        elif age is not None and age > A3_RUNNING_STALE_SECONDS:
+            out.append(("fail", "PHASE3-10 A3 RUNNING 孤儿（age=" + str(age) +
+                               "s > " + str(A3_RUNNING_STALE_SECONDS) +
+                               "s 且无命名锁）；tick/retry 可收口 dailyRunId=" + str(rid) +
+                               " stage=" + str(stage)))
+        elif age is None:
+            out.append(("warn", "PHASE3-10 A3 RUNNING 无法判断年龄（started_at 为空）dailyRunId=" +
+                               str(rid) + " stage=" + str(stage)))
+        else:
+            out.append(("ok", "PHASE3-10 A3 RUNNING dailyRunId=" + str(rid) +
+                              " stage=" + str(stage) + " age=" + str(age) + "s"))
+    elif status == "WAITING_CONFIRMATION":
+        pending = dc.get("pendingConfirmation")
+        if pending is None:
+            pending = dd.get("pendingConfirmationCount", "")
+        out.append(("warn", "PHASE3-10 A3 WAITING_CONFIRMATION 待人工确认（正常）dailyRunId=" +
+                           str(rid) + " pendingConfirmation=" + str(pending)))
+        deadline_raw = run.get("formalDeadlineAt") or run.get("formal_deadline_at") or dd.get("formalDeadlineAt")
+        deadline = parse_dt(deadline_raw)
+        if deadline is not None and now > deadline:
+            out.append(("warn", "PHASE3-10 A3 WAITING_CONFIRMATION 已过 formal_deadline_at（应 EXPIRED/待 tick）dailyRunId=" +
+                               str(rid)))
+    elif status == "EXPIRED":
+        out.append(("warn", "PHASE3-10 A3 daily_run EXPIRED dailyRunId=" + str(rid)))
+    elif status in ("CANCELLED", "SKIPPED", "PENDING"):
+        out.append(("info", "PHASE3-10 A3 daily_run status=" + status + " dailyRunId=" + str(rid)))
+    elif status == "SUCCESS":
+        out.append(("ok", "PHASE3-10 A3 daily_run SUCCESS dailyRunId=" + str(rid) +
+                          " currentStage=" + str(stage)))
+    else:
+        out.append(("warn", "PHASE3-10 A3 daily_run status=" + (status or "UNKNOWN") +
+                           " dailyRunId=" + str(rid)))
+    lr = detail.get("latestReplay") if isinstance(detail.get("latestReplay"), dict) else run.get("latestReplay")
+    if isinstance(lr, dict) and (lr.get("valid") is False
+                                 or str(lr.get("valid")).lower() == "false"):
+        out.append(("fail", "PHASE3-10 A3 latestReplay valid=false replayId=" +
+                           str(lr.get("replayId") or "") + " issueCount=" +
+                           str(lr.get("issueCount"))))
+    if latest_trading_day:
+        td = run.get("tradeDate") or run.get("trade_date") or dd.get("tradeDate") or ""
+        if td and str(td) < str(latest_trading_day):
+            out.append(("warn", "PHASE3-10 A3 最新交易日 " + str(latest_trading_day) +
+                               " 尚无 A3 daily_run（最近 tradeDate=" + str(td) + "；不 FAIL）"))
+    return out
+
+
+def research_a3_healthcheck(token):
+    """PHASE3-10 A3 只读健康检查：表/最新 NORMAL run detail/锁/latestReplay；异常仅 WARN。"""
+    try:
+        rows = _db_rows("SELECT table_name FROM information_schema.tables " +
+                        "WHERE table_schema=DATABASE() AND table_name='quant_daily_run';")
+    except Exception as exc:  # noqa: BLE001
+        return [("warn", "PHASE3-10 A3 表存在性查询失败（未迁移/无权限；不 FAIL）: " + str(exc)[:200])]
+    if not any(r and str(r[0]).strip().lower() == "quant_daily_run" for r in rows):
+        return [("warn", "PHASE3-10 A3 表尚未迁移/启用（quant_daily_run 缺失；不 FAIL）")]
+    try:
+        trows = _db_rows("SELECT trade_date FROM quant_daily_run " +
+                         "ORDER BY trade_date DESC,created_at DESC,daily_run_id DESC LIMIT 1;")
+    except Exception as exc:  # noqa: BLE001
+        return [("warn", "PHASE3-10 A3 quant_daily_run 读取失败（不 FAIL）: " + str(exc)[:200])]
+    dates = [str(r[0]).strip() for r in trows if r and re.match(r"^\d{4}-\d{2}-\d{2}$", str(r[0]).strip())]
+    if not dates:
+        return [("warn", "PHASE3-10 尚无 A3 daily_run（调度未启用/未运行；不 FAIL）")]
+    tstar = dates[0]
+    try:
+        run_rows = _db_rows(
+            "SELECT daily_run_id,pipeline_definition_id,trade_date,status,COALESCE(current_stage,'')," +
+            "COALESCE(formal_deadline_at,''),COALESCE(started_at,''),COALESCE(updated_at,'') " +
+            "FROM quant_daily_run WHERE run_mode='NORMAL' AND trade_date='" +
+            _sqlq(tstar) + "' ORDER BY created_at DESC,daily_run_id DESC LIMIT 1;")
+    except Exception as exc:  # noqa: BLE001
+        return [("warn", "PHASE3-10 A3 quant_daily_run 读取失败（不 FAIL）: " + str(exc)[:200])]
+    run_rows = [r for r in run_rows if len(r) >= 8]
+    if not run_rows:
+        return [("warn", "PHASE3-10 A3 " + tstar + " 尚无 NORMAL daily_run（不 FAIL）")]
+    r = run_rows[0]
+    run = {"dailyRunId": r[0], "pipelineDefinitionId": r[1], "tradeDate": r[2], "status": r[3],
+           "currentStage": r[4], "formalDeadlineAt": r[5], "startedAt": r[6], "updatedAt": r[7]}
+    rid = str(run["dailyRunId"] or "")
+    latest_td = ""
+    try:
+        tdrows = _db_rows("SELECT COALESCE(MAX(trade_date),'') FROM market_calendar " +
+                          "WHERE is_open=1 AND trade_date <= CURRENT_DATE();")
+        latest_td = (tdrows[0][0] if tdrows and tdrows[0]
+                     and re.match(r"^\d{4}-\d{2}-\d{2}$", str(tdrows[0][0]).strip()) else "")
+    except Exception:  # noqa: BLE001
+        latest_td = ""
+    out = []
+    try:
+        ov = api("/quant/automation/overview", token)
+        if not (isinstance(ov, dict) and str(ov.get("resultCode")) == "0"):
+            out.append(("warn", "PHASE3-10 GET /quant/automation/overview 非 0 resultCode（不 FAIL）: " +
+                               str(ov)[:160]))
+    except urllib.error.HTTPError as he:
+        out.append(("warn", "PHASE3-10 GET /quant/automation/overview HTTP " + str(he.code) +
+                           "（不 FAIL）"))
+    except Exception as exc:  # noqa: BLE001
+        out.append(("warn", "PHASE3-10 GET /quant/automation/overview 异常（不 FAIL）: " + str(exc)[:160]))
+    detail = None
+    try:
+        dj = api("/quant/automation/daily-runs/" + urllib.parse.quote(rid, safe=""), token)
+        if isinstance(dj, dict) and str(dj.get("resultCode")) == "0" and isinstance(dj.get("data"), dict):
+            detail = dj.get("data")
+        else:
+            out.append(("warn", "PHASE3-10 GET daily-run detail 非 0 resultCode（不 FAIL）: " +
+                               str(dj)[:160]))
+    except urllib.error.HTTPError as he:
+        out.append(("warn", "PHASE3-10 GET daily-run detail HTTP " + str(he.code) + "（不 FAIL）"))
+    except Exception as exc:  # noqa: BLE001
+        out.append(("warn", "PHASE3-10 GET daily-run detail 异常（不 FAIL）: " + str(exc)[:160]))
+    if isinstance(detail, dict) and isinstance(detail.get("dailyRun"), dict):
+        dd = detail["dailyRun"]
+        for k in ("dailyRunId", "pipelineDefinitionId", "tradeDate", "status", "currentStage",
+                  "formalDeadlineAt", "startedAt", "updatedAt"):
+            if dd.get(k) not in (None, ""):
+                run[k] = dd.get(k)
+    if detail is None or not isinstance(detail.get("latestReplay"), dict):
+        try:
+            rr = _db_rows(
+                "SELECT replay_id,valid,issue_count FROM quant_chain_replay WHERE daily_run_id='" +
+                _sqlq(rid) + "' ORDER BY created_at DESC,replay_id DESC LIMIT 1;")
+            if rr and len(rr[0]) >= 3:
+                run["latestReplay"] = {"replayId": rr[0][0],
+                                       "valid": str(rr[0][1]).lower() in ("1", "true"),
+                                       "issueCount": rr[0][2]}
+        except Exception:  # noqa: BLE001
+            pass
+    lock_held = None
+    if str(run.get("status") or "").upper() == "RUNNING":
+        lock = a3_lock_name(run.get("pipelineDefinitionId"), run.get("tradeDate"))
+        try:
+            lrows = _db_rows("SELECT IS_USED_LOCK('" + _sqlq(lock) + "');")
+            v = str(lrows[0][0] or "").strip().upper() if lrows and lrows[0] else "NULL"
+            if v in ("", "NULL", "NONE", "0"):
+                lock_held = False
+            elif v.isdigit():
+                lock_held = int(v) > 0
+            else:
+                lock_held = None
+        except Exception:  # noqa: BLE001
+            lock_held = None
+    out.extend(research_a3_run_verdict(run, detail, lock_held, latest_trading_day=latest_td))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="10m", help="检查近期日志的时间窗口（docker logs --since）")
@@ -840,6 +1028,20 @@ def main():
                     good(msg)
         except Exception as exc:  # noqa: BLE001
             print(f"[WARN] PHASE3-08 R2 账本读取失败（不阻断旧检查）: {str(exc)[:240]}")
+
+        # PHASE3-10 A3：只读增量（表存在性/最新 NORMAL run detail/锁/latestReplay；异常仅 WARN）
+        try:
+            for lvl, msg in research_a3_healthcheck(token):
+                if lvl == "fail":
+                    bad(msg)
+                elif lvl == "warn":
+                    print("[WARN] " + msg)
+                elif lvl == "info":
+                    print("[INFO] " + msg)
+                else:
+                    good(msg)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[WARN] PHASE3-10 A3 检查异常（不阻断旧检查）: {str(exc)[:240]}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

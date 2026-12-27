@@ -28,6 +28,19 @@ alert:
 market:
   quote-stale-after-seconds: ${MARKET_QUOTE_STALE_AFTER_SECONDS:300}
 
+
+# PHASE3-10 A3：自动确认默认 OFF；内部直连 trade/entry（不改 gateway 路由）
+a3:
+  auto-confirm:
+    mode: ${A3_AUTO_CONFIRM_MODE:OFF}
+  trade:
+    base-url: ${HAKIRA_A3_TRADE_BASE_URL:http://trade:9040}
+  entry:
+    base-url: ${HAKIRA_A3_ENTRY_BASE_URL:http://entry:9020}
+  http:
+    connect-timeout-ms: ${A3_HTTP_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${A3_HTTP_READ_TIMEOUT_MS:30000}
+
 mybatis:
   configuration:
     map-underscore-to-camel-case: true

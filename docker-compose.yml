@@ -155,6 +155,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       ALERT_EVENT_RELAY_ENABLED: "true"
       MARKET_QUOTE_STALE_AFTER_SECONDS: "300"
+      HAKIRA_A3_TRADE_BASE_URL: http://trade:9040
+      HAKIRA_A3_ENTRY_BASE_URL: http://entry:9020
+      A3_AUTO_CONFIRM_MODE: "OFF"
     ports:
       - "9045:9045"
     networks:
