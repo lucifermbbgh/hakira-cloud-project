@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.38 · 2026-12-26
+> **版本：** v3.39 · 2026-12-27
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -271,12 +271,12 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /trade/instruments | 标的字典（前端下拉） |
 | GET | /trade/accounts | 模拟账户字典 |
 | GET | /trade/fills?page=&size=&code=&side=&fromDate=&toDate= | 成交流水（分页；含 code 对应的中文 name） |
-| GET | /trade/orders?page=&size=&accountId=&status=&code=&side=&source=&fromDate=&toDate= | 委托流水（分页；PHASE2-10：返回 price/orderType/tif/source/strategy/portfolioId/createdBy/rejectReason/updatedAt 等；PHASE3-01 增 executionPolicy/signalDate；含 name） |
-| POST | /trade/orders | 创建委托（PHASE2-10 / PHASE3-01）：body accountId/code/side/qty/orderType(MARKET/LIMIT)/price/tif/portfolioId/strategy/tradeDate/executionPolicy/signalDate → 返回详情（status=NEW）。`executionPolicy=NEXT_OPEN`：signalDate 必填且须交易日、后端按 market_calendar 算下一交易日为 tradeDate（传入须相等）、tif 仅 DAY（缺省 DAY）、portfolioId 必填且 portfolio.account_id==accountId；空=legacy（原行为，tif 默认 GTC）。创建时 portfolio 风控试算不过 → 1000，不落单 |
-| GET | /trade/orders/{orderId} | 委托详情 + fills（fillId/price/amount/fee/voucherNo/entryId）；增 executionPolicy/signalDate（legacy 为 null） |
+| GET | /trade/orders?page=&size=&accountId=&status=&code=&side=&source=&decisionId=&fromDate=&toDate= | 委托流水（分页；PHASE2-10：返回 price/orderType/tif/source/strategy/portfolioId/createdBy/rejectReason/updatedAt 等；PHASE3-01 增 executionPolicy/signalDate；PHASE3-06 A2 增 decisionId，支持 decisionId 精确过滤；含 name） |
+| POST | /trade/orders | 创建委托（PHASE2-10 / PHASE3-01）：body accountId/code/side/qty/orderType(MARKET/LIMIT)/price/tif/portfolioId/strategy/tradeDate/executionPolicy/signalDate → 返回详情（status=NEW）。`executionPolicy=NEXT_OPEN`：signalDate 必填且须交易日、后端按 market_calendar 算下一交易日为 tradeDate（传入须相等）、tif 仅 DAY（缺省 DAY）、portfolioId 必填且 portfolio.account_id==accountId；空=legacy（原行为，tif 默认 GTC）。创建时 portfolio 风控试算不过 → 1000，不落单；PHASE3-06 A2 增可选 decisionId：决策须为 CONFIRMED 且账户一致、executionPolicy=NEXT_OPEN、BUY 的 signalDate=决策日（SELL 不可早于决策日）、code 须属于决策计划、数量不超计划（SELL 不超已买入成交；占用量：有效委托计 qty，撤/拒/过期仅计 filled_qty）；创建时写 trade_order.decision_id，此后不可改绑 |
+| GET | /trade/orders/{orderId} | 委托详情 + fills（fillId/price/amount/fee/voucherNo/entryId）；增 executionPolicy/signalDate（legacy 为 null）；PHASE3-06 A2 增 decisionId（可空） |
 | POST | /trade/orders/{orderId}/cancel | 撤单：PHASE2-12 起 NEW / PARTIALLY_FILLED 均可撤剩余 → CANCELLED（filled_qty/filled_amount 保留）；其他状态返回 1000 |
 | POST | /trade/orders/execute?tradeDate=&accountId=&participationRate=0.10 | 按日撮合（PHASE2-12 / PHASE3-01：NEW/PARTIALLY_FILLED，支持部分成交）：单日上限 = floor(volume×participationRate/lot)×lot − 本委托当日 trade_fill.qty 合计（重复 execute 同日幂等）；NEXT_OPEN 仅扫 trade_date=执行日，当日期末未成完（含部分成交剩余）→ EXPIRED；legacy 仍 trade_date≤执行日（GTC 续撮、DAY 当日期末 EXPIRED）；成交 trade_time=执行日 09:30，每笔写 ORDER_FILLED ops；accountId 传入时过期范围仅本账户；成交走 book()→凭证 |
-| PATCH | /trade/orders/{orderId} | 改单（PHASE2-12 / PHASE3-01）：NEW/PARTIALLY_FILLED 可改；body {price?,qty?}：price 仅 LIMIT 正数；qty 为 lot 倍数且须 > filled_qty；有 portfolioId 的委托按生效价量重新风控试算，不过不改单；executionPolicy/signalDate/tradeDate 不可改（传了忽略） |
+| PATCH | /trade/orders/{orderId} | 改单（PHASE2-12 / PHASE3-01）：NEW/PARTIALLY_FILLED 可改；body {price?,qty?}：price 仅 LIMIT 正数；qty 为 lot 倍数且须 > filled_qty；有 portfolioId 的委托按生效价量重新风控试算，不过不改单；executionPolicy/signalDate/tradeDate 不可改（传了忽略）；PHASE3-06 A2：decisionId 仅创建时可设，传非空 decisionId → 1000 |
 | POST | /trade/positions/unlock?tradeDate=&accountId= | T+1 日终解锁：qty_available=qty_total（幂等；不产生凭证；交易日 15:05 自动调度同名逻辑） |
 | POST | /trade/accounts | 交易账户开户（PHASE2-12）：body {accountId,name,initialCash} → trade_account + TRADE_ACCOUNT 辅助值 + ACCOUNT_OPENED outbox 事件 → entry 生成 1002/4001 开户凭证（带 TRADE_ACCOUNT 辅助维度） |
 | GET | /trade/pnl/daily?fromDate=&toDate=&accountId= | 已实现盈亏日序列（PHASE2-12 可传 accountId 过滤；不传全量兼容） |
@@ -395,20 +395,26 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > 量化规则请求 body：`{ruleId?, ruleName, ruleType:"TRIGGER"|"SCORE", logicOp?("AND"|"OR"), industryCode?, description?, topN?, status?, items:[{metricCode, operator?, threshold1?, threshold2?, weight?}]}`；TRIGGER 用 operator/threshold1(threshold2)，SCORE 用 weight。规则示例：`QR-MED-TRIGGER-V1`（RSI14<70 且趋势>0 且 VOL20<0.60 且 AMT20≥5000万）、`QR-MED-SCORE-V1`（趋势30+动量25+低波20+流动性15+RSI健康10，TopN=10）。写接口需 `X-User-Roles` 含 `QUANT_MANAGE`（ADMIN 已授）；读接口 JWT 即可。详见 PHASE2-18 设计。
 
-### 3.9 量化决策与复盘（PHASE2-19）
+### 3.9 量化决策与复盘（PHASE2-19；PHASE3-06 A2 增强）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | /quant/decisions | 从 runId 生成 DRAFT 决策卡：body {runId, accountId, totalBudget, maxItems?, exitPolicy?, note?}；取 run 中 triggered=1 的最多 maxItems；target_weight=min(0.95/N,0.10)；需 QUANT_MANAGE |
-| GET | /quant/decisions?accountId=&date=&status=&limit=20 | 决策列表（DRAFT/CONFIRMED/CLOSED/CANCELLED） |
-| GET | /quant/decisions/{decisionId} | {decision, items, review(可空)}；decision 含 exitPolicy 对象 |
-| POST | /quant/decisions/{decisionId}/confirm | DRAFT→CONFIRMED（冻结）；需 QUANT_MANAGE |
-| POST | /quant/decisions/{decisionId}/cancel | DRAFT→CANCELLED；需 QUANT_MANAGE |
+| POST | /quant/decisions | 从 rule run 生成 DRAFT 决策卡（RULE）：body {runId, accountId, totalBudget, maxItems?, exitPolicy?, note?, experimentId?, backfill?, backfillReason?}；取 run 中 triggered=1 的最多 maxItems；非回溯须 run.tradeDate==today，历史 run 须 backfill=true + backfillReason（backfill=1、formalEligible=false）；同事务写 snapshot；需 QUANT_MANAGE + X-User-Name；返回 detail |
+| POST | /quant/decisions/manual | 手工决策（DRAFT，MANUAL）：body {accountId, decisionDate, dataCutoff?, totalBudget, exitPolicy?, note?, experimentId?, backfill?, backfillReason?, items[{code, plannedQty?, targetWeight?, note?}], memo?, sourceRefs[{type:ANNOUNCEMENT/ALERT, id}]}；decisionDate 须交易日、非回溯须 today；dataCutoff 默认决策日 15:00 且须 ≥15:00、≤now；items 1–100 且 plannedQty/targetWeight 二选一；sourceRefs.capturedAt 须 ≤min(cutoff, 决策日末)；需 QUANT_MANAGE + X-User-Name；返回 detail |
+| GET | /quant/decisions?accountId=&date=&status=&source=&limit=20 | 决策列表（DRAFT/CONFIRMED/CLOSED/CANCELLED）；source=RULE/MANUAL 可选；limit 1–100；无服务端分页 |
+| GET | /quant/decisions/attention?accountId=&limit=50 | FE-6 今日决策台读模型：四类卡片（DECISION_PENDING_CONFIRM / DECISION_PENDING_EXECUTION / DECISION_CLOSURE_EXCEPTION / DECISION_READY_TO_REVIEW），返回 {generatedAt, asOf, counts{pendingConfirm,pendingExecution,closureExceptions,readyToReview,total}, items}；limit 1–100 |
+| GET | /quant/decisions/{decisionId} | {decision, items, review, memo, reviewPrecheck, legacy}；decision 含 source/backfill/exitPolicy 等；legacy 为旧数据只读提示 |
+| GET | /quant/decisions/{decisionId}/review-precheck | 只读复盘前置：state=NOT_READY/READY/REVIEWED/LEGACY_READ_ONLY、canReview/canCancel、primaryBlocker、blockers[]/warnings[]/counts/executionWindow/formalEligible；无关联不再 1000 |
+| GET | /quant/decisions/{decisionId}/360 | Decision 360 只读聚合：decisionDoc（memo/snapshot/provenance）、execution（orders/fills/vouchers/reconciliation/ops/auditLog）、review/reviewAudits/timeline/missing；legacy 数据 200 + legacyCompat |
+| PUT | /quant/decisions/{decisionId}/memo | 决策说明书（仅 DRAFT；追加 memo_version，锁行）；body {question?, thesis?, assumptions?[], evidence?[], invalidation?[], alternatives?[{code, reason}], risks?[], note?}（a2-memo-v1）；需 QUANT_MANAGE + X-User-Name；确认后不可写 |
+| POST | /quant/decisions/{decisionId}/confirm | DRAFT→CONFIRMED，冻结 memo 与 snapshot；MANUAL 须最小 memo（question/thesis/evidence≥1/invalidation≥1）；需 QUANT_MANAGE + X-User-Name |
+| POST | /quant/decisions/{decisionId}/cancel | DRAFT 可取消（body {reason?}）；CONFIRMED 仅在零关联委托、无 review 且 reason 必填时可取消；需 QUANT_MANAGE + X-User-Name |
 | GET | /quant/decisions/{decisionId}/preview?tradeDate= | T+1 预览（不落库）：openGapPct / hypoNetReturn(open,close,high) / openStop / intradayStop / takeProfit；按标准股票费率估算 |
-| POST | /quant/decisions/{decisionId}/review | 用 trade_order.strategy=decisionId 的成交做复盘（要求 BUY/SELL 总股数相等）：body {reviewDate?, exitReason?, followUp?, followUpNote?}；写 quant_decision_review，decision→CLOSED；需 QUANT_MANAGE |
+| POST | /quant/decisions/{decisionId}/review | T+1 复盘（按显式 decision_id 的委托/成交，不读 strategy；每决策最多一次）：body {reviewDate?, exitReason?, followUp?, followUpNote?}；READY 才写；NOT_READY/ALREADY_REVIEWED 返回 resultCode=0 的 {applied:false, outcome, reviewCount, review, precheck}；需 QUANT_MANAGE + X-User-Name |
+| POST | /quant/decisions/{decisionId}/review-audits | 追加复盘审核（append-only、auditNo 递增）：body {reviewId, requestId?, processVerdict:COMPLIANT/DEVIATION/UNKNOWN, processNote?, judgmentVerdict:RIGHT/WRONG/MIXED/INCONCLUSIVE, judgmentBasis, attribution?[{code, note}], sampleLimitations?[], nextLessons?[], evidenceRefs?[]}；需已有 review；requestId 幂等（request_hash 不含 auditNo）；需 QUANT_MANAGE + X-User-Name |
 | GET | /quant/decisions/stats?accountId=&from=&to= | 累计：decisions/reviewed/winRate/cumulativeNetPnl/cumulativeFees/avgNetReturn/avgExcessReturn/profitFactor/maxDrawdownPct |
 
-> 决策→交易关联约定：下单时把 `trade_order.strategy` 设为 `decision_id`（不新增关联表）；review 仅按该 strategy 查成交，不猜。exitReason：TAKE_PROFIT_NET / STOP_LOSS / TIME_EXIT / MANUAL；followUp：BULLISH/HOLD/BEARISH/NO_ACTION（只是观点，不做空）。2026-12-23 实测：12-18 决策→12-21 买→12-22 卖，6 只成交，净 +74.30 元、费后 +0.14%、超额 +1.00%。
+> A2 约定：决策 source=RULE/MANUAL，确认时冻结 memo 与输入快照；委托通过 `POST /trade/orders` 的 `decisionId` 显式绑定（见 3.4），review 只按 `trade_order.decision_id` 取成交、不读 strategy，旧 `strategy=decisionId` 仅保留为历史只读线索（legacy）。PHASE2-19 旧决策的详情/360/precheck 仍 200 可读（legacy=true；CLOSED 且无 snapshot 的旧复盘显示 LEGACY_READ_ONLY）。exitReason：TAKE_PROFIT_NET / STOP_LOSS / TIME_EXIT / MANUAL；followUp：BULLISH/HOLD/BEARISH/NO_ACTION（只是观点，不做空）。确认、取消、复盘、memo、review-audits 均需 `QUANT_MANAGE` + 非空 `X-User-Name`；读接口 JWT 即可，不新增权限码。详见 [PHASE3-06 设计](phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) v1.2 / [详细设计](../detailed-design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DETAILED-DESIGN.md) v1.2。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/controller/QuantDecisionController.java`。
 
 ### 3.10 大数据平台 B0 只读接口（PHASE3-02）
 
@@ -431,15 +437,106 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /quant/realtime/alerts | 统一告警列表（REALTIME + legacy）：`source/status/severity/ruleCode/accountId/code/owner/overdue/from/to/includeSuperseded/includeReplay/origin/asOf/limit/offset`；REALTIME 默认仅返回 `has_live_occurrence=1` 的告警；纯 REPLAY 需 `includeReplay=true` |
-| GET | /quant/realtime/alerts/summary | 摘要：`asOf/includeReplay`；按严重度/规则计数、oldestUnhandled、legacy 计数 |
+| GET | /quant/realtime/alerts | 统一告警列表（REALTIME + MARKET_QUOTE + legacy）：`source/status/severity/ruleCode/accountId/code/owner/overdue/from/to/includeSuperseded/includeReplay/origin/asOf/family/limit/offset`；REALTIME 默认仅返回 `has_live_occurrence=1` 的告警；纯 REPLAY 需 `includeReplay=true`；`family` CSV 可选（未知族→1000），不传含全部族 |
+| GET | /quant/realtime/alerts/summary | 摘要：`asOf/includeReplay/family`；按严重度/规则计数、oldestUnhandled、legacy 计数；传 `family` 时只统计匹配 REALTIME（legacy 三计数为 0） |
 | GET | /quant/realtime/alerts/{alertId} | 实时告警详情（仅 `ALT-`）：`asOf/occurrenceLimit`；occurrences/dispositions/suppressions/permissions/allowedActions 等 |
 | GET | /quant/realtime/alerts/{alertId}/evidence | 证据链：`asOf`；canonical sourceEvents + observed/current 业务节点 + observations/dispositions/missing；asOf 下不返回 current 与未来值 |
-| GET | /quant/realtime/rules | 12 条 alert_rule v1.0 目录（参数/窗口/阈值/复核要求） |
-| GET | /quant/realtime/eval-skips | 未评估/迟到跳过记录：`ruleCode/reasonCode/limit/offset` |
+| GET | /quant/realtime/rules | alert_rule 规则目录（B1 12 条 + PHASE3-04 MARKET_QUOTE 6 条）；可选 `family` 过滤；含参数/窗口/阈值/复核要求 |
+| GET | /quant/realtime/eval-skips | 未评估/迟到跳过记录：`ruleCode/reasonCode/family/limit/offset` |
 | POST | /quant/realtime/alerts/{alertId}/dispositions | 唯一写端点：`action` + `requestId`（幂等）等；`X-User-Name` 必填，`X-User-Roles` 权限按动作判定 |
 
-> 权限：`ALERT_VIEW` 可读；写 `action` 需要 `ALERT_DISPOSE`（ACKNOWLEDGE/CLAIM/ASSIGN/START/COMMENT/ESCALATE/REQUEST_RECHECK/REQUEST_CLOSE/WITHDRAW_CLOSE_REQUEST/SUPPRESS/REVOKE_SUPPRESSION 等），`REVIEW_CLOSE` 需 `ALERT_CLOSE_REVIEW`，`RISK_OVERRIDE` 是独立权限。请求体字段：action/requestId/note/owner/closeResult/reason/basis/duplicateOfAlertId/suppressedUntil/suppressionId/reviewDecision/reviewNote。状态机、第二人复核、抑制、asOf 与重复键语义见 `docs/design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md` v1.4；asOf 强制当前节点为 null。B1 实现/复核结果见 [测试报告](../test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md)。
+> 权限：`ALERT_VIEW` 可读；写 `action` 需要 `ALERT_DISPOSE`（ACKNOWLEDGE/CLAIM/ASSIGN/START/COMMENT/ESCALATE/REQUEST_RECHECK/REQUEST_CLOSE/WITHDRAW_CLOSE_REQUEST/SUPPRESS/REVOKE_SUPPRESSION 等），`REVIEW_CLOSE` 需 `ALERT_CLOSE_REVIEW`，`RISK_OVERRIDE` 是独立权限。请求体字段：action/requestId/note/owner/closeResult/reason/basis/duplicateOfAlertId/suppressedUntil/suppressionId/reviewDecision/reviewNote。状态机、第二人复核、抑制、asOf 与重复键语义见 `docs/design/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-DESIGN.md` v1.4；asOf 强制当前节点为 null。B1 实现/复核结果见 [测试报告](../test/phase3/PHASE3-03-REALTIME-LEDGER-RISK-TRADE-REVIEW-TEST-REPORT.md)。PHASE3-04 B2 起 `family` 允许 `MARKET_QUOTE`（行情异动 6 条规则）；market 告警证据见 3.12，列表/详情/处置仍复用本组端点。
+
+### 3.12 持仓/关注行情与官方公告事件中心（PHASE3-04 B2）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/market/watchlist?source=&limit=&offset= | 有效关注（持仓 ∪ 启用手工关注）：`source=ALL/HOLDING/MANUAL`（默认 ALL）、`limit` 1–500 默认 100、`offset`；items 含持仓、手工阈值与上下文，真实 `total` |
+| PUT | /quant/market/watchlist/{code} | 新增/更新手工关注（整体替换）：body {alertBelowPrice?, alertAbovePrice?, changePctAbs?, note?}（null 清空；两价 0<below<above；changePctAbs 在 (0,50]；小数≤4 位；code 须存在）；需 WATCHLIST_MANAGE + X-User-Name；返回 {code, action:CREATED/UPDATED, manual} |
+| DELETE | /quant/market/watchlist/{code} | 删除手工关注行（幂等，不影响持仓自动范围）：返回 {code, deleted}；需 WATCHLIST_MANAGE + X-User-Name |
+| GET | /quant/market/quotes?code=&stale=&asOf=&limit=&offset= | 有效范围行情（最新快照 + 新鲜度/会话/来源健康）：`code` 可 CSV、`stale=true/false`、`asOf?`、`limit` 1–500 默认 100、`offset`；顶层 source/isPoc/sessionPhase/calendarCovered/sourceHealth/coverage/notice；items 含 snapshot/freshness/stale/staleReason/dataAgeSeconds/thresholds |
+| GET | /quant/market/summary | 行情/公告中心摘要：watchlist、quotes、sourceHealth、alerts（MARKET_QUOTE）、announcements（pendingReview/reviewed/misassociated/notLinked/coverage）+ source/isPoc/notice |
+| GET | /quant/market/announcements?status=&code=&from=&to=&includeUnlinked=&limit=&offset= | 公告列表：status CSV（PENDING_REVIEW/REVIEWED/MISASSOCIATED/NOT_LINKED；默认前三种，另可用 includeUnlinked=true）、code、from/to（时间范围 `[from,to)`）、limit 1–100 默认 20、offset；真实分页 |
+| GET | /quant/market/announcements/summary | 公告计数：pendingReview/reviewed/misassociated/notLinked + coverage；source CNINFO/isPoc/notice |
+| GET | /quant/market/announcements/{announcementKey} | 公告详情：links/holdings、evidence.quoteContext、actions、reviews、revisions；`inferences=[]`，无情绪/预测字段；未知公告→1000 |
+| POST | /quant/market/announcements/{announcementKey}/review-actions | 公告复核动作：body {action:MARK_REVIEWED/MARK_MISASSOCIATED/REOPEN_REVIEW, requestId（必填，幂等）, code?, reason?, note?}；MARK_MISASSOCIATED 需 code+reason，REOPEN_REVIEW 需 reason；状态：PENDING_REVIEW→REVIEWED/MISASSOCIATED，REVIEWED/MISASSOCIATED→PENDING_REVIEW；需 ANNOUNCEMENT_REVIEW + X-User-Name；返回复核结果含 stateAfterJson |
+| GET | /quant/market/alerts/{alertId}/evidence?asOf=&occurrenceLimit= | market 告警证据（仅 `family=MARKET_QUOTE`，其他→1000 指引用 B1）：occurrenceLimit 1–100 默认 20；occurrences/quotes/canonical/dispositions/suppressions/missing/notes；传 asOf 时当前节点 current=null |
+
+> B2 约定：前缀 `/quant/market`（gateway 9000 → quant 9045）。读需 `ALERT_VIEW`；写 `WATCHLIST_MANAGE` / `ANNOUNCEMENT_REVIEW` 且 `X-User-Name` 必填（同事务写 audit_log）；告警处置复用 B1 权限与 `/quant/realtime/alerts/{id}/dispositions`。行情源 `EASTMONEY_PUSH2`（POC）、公告源 `CNINFO`（POC），响应带 source/isPoc/notice；无来源的情绪分数、目标价、涨跌预测不提供（`inferences` 恒 `[]`），未知值用 `null`。`quotes` 与 market 证据支持 `asOf`（`visible_at ≤ asOf`，晚于当前+60s→1000），其他列表不提供 asOf。分页返回真实 `total`。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/market/controller/MarketController.java`；详见 [PHASE3-04 设计](phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) v1.2 / [详细设计](../detailed-design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DETAILED-DESIGN.md) v1.2。
+
+### 3.13 日终规模化底座 B3-lite 只读接口（PHASE3-05）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/bigdata/b3/overview?tradeDate= | B3 三阶段摘要（tradeDate 必填）：stages（AUDIT_FULL/MARKET_QUALITY_SNAPSHOT/RECONCILE_STREAM_BATCH 最新 attempt 状态）、audit（dailyAnomalyCount/reconcileOnlyCount/byRule）、marketDaily（snapshotId/qualityStatus/rowCount/scopeCapturedAt 等）、reconcile（overall）；无记录 200 空态 |
+| GET | /quant/bigdata/b3/audit/findings?tradeDate=&attemptId=&ruleCode=&deliveryClass=&limit=&offset= | 全量审计 findings：默认最新 AUDIT_FULL attempt；deliveryClass=DAILY_ANOMALY/RECONCILE_ONLY；limit 1–100 默认 20；items 含证据、subjectId 为裸值；真实 total |
+| GET | /quant/bigdata/b3/market-daily/{snapshotId}?limit=&offset= | 仅 `MARKET_QUOTE_DAILY` 快照详情（其他类型→1000）：manifest + sourceRefs（scope/missing/coverageScope/notFullMarket/isPoc）+ items（每代码一行，含 quoteMissing）；limit 1–500 默认 100 |
+| GET | /quant/bigdata/b3/reconcile/summary?tradeDate=&attemptId= | 流批对账 summary：默认最新 RECONCILE_STREAM_BATCH attempt；overall/rules/auditAttemptId/cutoff/reconciledAt；无 attempt 时 200 {attemptId:null, overallStatus:NOT_RUN} |
+| GET | /quant/bigdata/b3/reconcile/diffs?tradeDate=&attemptId=&ruleCode=&explained=&limit=&offset= | 对账差异列表：explained=true/false；limit 1–100 默认 20；items 含 diffType/reasonCode/explained/explanation/evidence；空态 200、真实 total |
+
+> B3 约定：前缀 `/quant/bigdata/b3`，全部只读且需 `QUANT_VIEW`，无 HTTP 写/触发端点；日终执行走主机侧 `scripts/b3-ops.sh`（audit-full / market-quality / reconcile / daily / status / cutover-status）；attemptId 如传须属于该 tradeDate/stage。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/b3/controller/B3DailyController.java`；详见 [PHASE3-05 设计](phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DESIGN.md) v1.1 / [详细设计](../detailed-design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DETAILED-DESIGN.md) v1.1。
+
+### 3.14 研究数据底座（PHASE3-07 R1）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/research/overview | 研究底座只读概览：industrySnapshots/latestDatasetVersions/latestFactorBatches/latestDatasetBuild/counts + r2（PHASE3-08 增量）；healthcheck 消费 |
+| GET | /quant/research/industries/snapshots?standardCode=&status=&limit=&offset= | 行业快照列表（含 authority/source/licenseRef/licenseNote/isOfficial/isPoc/asOfDate/capturedAt/计数/status；status 默认 PUBLISHED） |
+| GET | /quant/research/industries/tree?standardCode=&asOf=&snapshotId= | 多标准/多根递归森林：standards[] 含 roots[]/orphans[]/warnings[]、capturedAt/capturedAfterAsOf、authority/isOfficial/isPoc/licenseRef/licenseNote；按 asOf 时点解析 |
+| GET | /quant/research/industries/members?industryCode=&standardCode=&asOf=&snapshotId=&includeDescendants= | 指定 T 或显式快照的行业成员（industryCode 必填，includeDescendants 默认 true）；无快照返回 resolution=NO_SNAPSHOT 与空 members；不可达→1000 |
+| GET | /quant/research/dataset-versions?datasetCode=&asOfDate=&status=&limit=&offset= | DatasetVersion 列表 |
+| GET | /quant/research/dataset-versions/{id} | 版本详情：components[]/coverageSummary/quality[]/lineageEdges[]/sourceRefs/limitations |
+| GET | /quant/research/dataset-versions/{id}/coverage?from=&to= | 逐交易日覆盖；区间过大（>2000 行未缩窄）→1000 |
+| GET | /quant/research/universe-snapshots?datasetVersionId=&asOfDate=&industryCode=&limit=&offset= | UniverseSnapshot 列表 |
+| GET | /quant/research/universe-snapshots/{id} | 详情：filters/excludedSummary/limitations/dataset/industry/checksum/frozenAt/createdBy/At |
+| GET | /quant/research/universe-snapshots/{id}/items?code=&industryCode=&limit=&offset= | 代码表（limit 默认 100、≤500；code 升序；真实 total） |
+| POST | /quant/research/universe-snapshots | 冻结 UniverseSnapshot（按 checksum 幂等）：body {universeKind:ALL_A_SHARE/INDUSTRY, asOfDate, datasetVersionId, standardCode?, industryCode?, industrySnapshotId?, includeDescendants?, filters?}；ALL_A_SHARE 不接受行业字段，INDUSTRY 需 industryCode；filters 仅 requireBarOnT/excludeTradeStatuses/markets/boards/minAvgAmount20；需 QUANT_MANAGE + X-User-Name；返回 detail + reused |
+| GET | /quant/research/factors | 因子目录（9 个 v1 + 定义字段/版本/definitionHash/definitionVerified） |
+| GET | /quant/research/factors/{metricCode}/versions | 因子定义版本历史 |
+| POST | /quant/research/factor-batches | 按冻结 universe 计算因子（每 metric 一批，同 inputChecksum 复用）：body {universeSnapshotId, metricCodes?, tradeDate?}（tradeDate 若传须等于 universe.asOfDate）；需 QUANT_MANAGE + X-User-Name；返回 {tradeDate, datasetVersionId, universeSnapshotId, engineVersion, batches[]} |
+| GET | /quant/research/factor-batches?metricCode=&tradeDate=&universeSnapshotId=&datasetVersionId=&status=&limit=&offset= | FactorBatch 列表 |
+| GET | /quant/research/factor-batches/{batchId} | 批次详情（counts/missingReasons/stats/lineage/error/时间戳/createdBy） |
+| GET | /quant/research/factor-batches/{batchId}/values?code=&status=&anomalyOnly=&limit=&offset= | 完整网格/缺失/异常：status=OK/MISSING/INVALID；limit 默认 100（≤500）；真实分页 |
+| GET | /quant/research/benchmarks | 基准目录：指数列表 + 行业等权配置 |
+| GET | /quant/research/benchmarks/series?benchmarkCode=&datasetVersionId=&from=&to= | 指数基准序列（只读计算） |
+| GET | /quant/research/benchmarks/industry-equal-weight?industryCode=&datasetVersionId=&standardCode=&industrySnapshotId=&from=&to= | 行业等权序列（只读计算；不使用 as_of > t 的快照） |
+
+> R1 约定：前缀 `/quant/research`（gateway 9000 → quant 9045）。全部 GET 需 `QUANT_VIEW`；2 个 POST 需 `QUANT_MANAGE` + 非空 `X-User-Name`（同事务 audit_log）。列表 limit 默认 20（1–200）、offset 默认 0，items/values 默认 100（≤500），total 为真实 COUNT；空态 200。warnings 为对象数组（如 INDUSTRY_TREE_CYCLE / INDUSTRY_TREE_ORPHAN / INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF），limitations 为 string[]；来源字段 authority/isOfficial/isPoc/licenseRef/licenseNote 必须保留（人工种子标非官方）。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/research/controller/ResearchController.java`；详见 [PHASE3-07 设计](phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) v1.2 / [详细设计](../detailed-design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DETAILED-DESIGN.md) v1.2。
+
+### 3.15 因子验证、策略回测与实验预登记（PHASE3-08 R2）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /quant/research/factor-panels | 请求因子面板（每个 metric 独立面板）：body {datasetVersionId, universeSnapshotId, metricCodes?, dateFrom, dateTo}；校验 dataset/universe asOf 一致与行业窗口守卫；需 QUANT_MANAGE + X-User-Name；返回 {panels:[panelDetail + reused]}；初始 REQUESTED，Spark 异步计算 |
+| GET | /quant/research/factor-panels?metricCode=&datasetVersionId=&universeSnapshotId=&status=&dateFrom=&dateTo=&limit=&offset= | 因子面板列表（真实分页） |
+| GET | /quant/research/factor-panels/{panelId} | 面板详情（计数/覆盖率/missingReasons/stats/error；warnings/limitations 为创建时冻结快照） |
+| GET | /quant/research/factor-panels/{panelId}/values?tradeDate=&code=&status=&anomalyOnly=&limit=&offset= | 面板值（真实分页）：status=OK/MISSING/INVALID、anomalyOnly；limit 默认 100（≤500）；items 含 tradeDate/code/value/valueStatus/reasonCode/anomalyFlags |
+| POST | /quant/research/factor-validations | 请求因子验证（IC/RankIC/分层/衰减）：body {panelId, dateFrom?, dateTo?, horizons?, quantileCount?, minObs?, minDates?, requestId?, reproduceOf?}；horizons 为 1..8 个 1..120 整数（默认 1/2/3/5/10/20）、quantileCount 2–10 默认 5、minObs 默认 20、minDates 默认 20；需 QUANT_MANAGE + X-User-Name；返回 validationDetail（REQUESTED/reused） |
+| GET | /quant/research/factor-validations?panelId=&metricCode=&status=&sampleStatus=&limit=&offset= | 验证列表 |
+| GET | /quant/research/factor-validations/{validationId} | 验证详情：horizons/参数、sampleStatus、horizonSummaries、warnings、limitations、resultHash |
+| GET | /quant/research/factor-validations/{validationId}/daily?horizonDays=&from=&to=&limit=&offset= | 逐日 IC/RankIC 序列（limit 默认 100 ≤500）；items 含 signalDate/horizonDays/entryDate/exitDate/n/ic/rankIC/quantileReturns 等 |
+| POST | /quant/research/factor-correlations | 请求因子相关性（同日跨股票 Spearman）：body {panelAId, panelBId, dateFrom?, dateTo?, minObs?, minDates?, method?, requestId?, reproduceOf?}；method 仅 SPEARMAN；两 panel 须同 dataset/universe；需 QUANT_MANAGE + X-User-Name；返回 correlationDetail（REQUESTED/reused） |
+| GET | /quant/research/factor-correlations?panelAId=&panelBId=&status=&limit=&offset= | 相关性列表 |
+| GET | /quant/research/factor-correlations/{correlationId} | 相关性详情：nDates/nObs/mean/std/min/max/positiveRatio/sampleStatus/daily；warnings/limitations 冻结快照 |
+| POST | /quant/research/strategies | 创建不可变策略版本：body {strategyName, description?, ruleType:SCORE/TRIGGER, logicOp?（仅 TRIGGER：AND/OR）, topN 1–100, weighting:EQUAL_WEIGHT/SCORE_PROPORTIONAL（TRIGGER 仅 EQUAL_WEIGHT）, items[], rebalance（必填）{frequency:DAILY/EVERY_N_DAYS, n?}, exitPolicy?, executionPolicy?:NEXT_OPEN, previousStrategyVersionId?, sourceRuleId?}；SCORE item {metricCode, metricVersion, weight}，TRIGGER item {metricCode, metricVersion, operator, threshold1, threshold2?}；同 definitionHash 复用；需 QUANT_MANAGE + X-User-Name |
+| GET | /quant/research/strategies?ruleType=&status=&limit=&offset= | 策略版本列表 |
+| GET | /quant/research/strategies/{strategyVersionId} | 策略版本详情（spec/definitionHash/versionNo/previous） |
+| POST | /quant/research/backtests | 创建回测请求（初始 REQUESTED，由 research-ops 执行）：body {strategyVersionId, datasetVersionId, universeSnapshotId, factorPanelIds[], startDate, endDate, benchmark?{benchmarkCode?, methodVersion?}（缺省 IDX-000300）, initialPortfolioState?{cash, positions[{code, qty, avgCost}]}, participationRate?（0<r≤1，默认 0.10）, feeModel?, executionPolicy?:NEXT_OPEN, orderType?:MARKET, tif?:DAY, engineVersion?, requestId?, reproduceOf?}；factorPanelIds 须与策略所需面板精确匹配；同 inputChecksum 复用；需 QUANT_MANAGE + X-User-Name |
+| GET | /quant/research/backtests?strategyVersionId=&datasetVersionId=&universeSnapshotId=&status=&inputChecksum=&reproduceOf=&limit=&offset= | 回测列表 |
+| GET | /quant/research/backtests/{backtestId} | 回测详情：参数、metrics、warnings、limitations、resultHash、status、initialEquity、reused? |
+| GET | /quant/research/backtests/{backtestId}/equity?from=&to= | 回测日权益/基准序列（按 tradeDate 升序） |
+| GET | /quant/research/backtests/{backtestId}/trades?signalDate=&executionDate=&code=&status=&side=&limit=&offset= | 回测成交/跳过明细（limit 默认 100 ≤500；真实分页） |
+| GET | /quant/research/backtests/{backtestId}/positions?tradeDate=&code=&limit=&offset= | 回测逐日持仓（tradeDate 缺省 endDate；limit 默认 100 ≤500） |
+| POST | /quant/research/experiments | 实验预登记（直接 REGISTERED，不可变、无修改接口）：body {title, hypothesis, falsificationCondition, windowStartDate, windowEndDate, datasetVersionId, universeSnapshotId, strategyVersionId, backtestRunId?, benchmark?, primaryMetric:NET_RETURN/EXCESS_RETURN/MAX_DRAWDOWN/WIN_RATE/PROFIT_FACTOR, successCriteria{operator, threshold}, minSamples（≥20、≤10000）, sampleUnit?:DECISION_CYCLE, exclusionRules?, stoppingRules?, autoConfirmAllowed?, requestId?}；同 definitionHash 复用；需 QUANT_MANAGE + X-User-Name |
+| GET | /quant/research/experiments?status=&strategyVersionId=&datasetVersionId=&primaryMetric=&limit=&offset= | 实验列表 |
+| GET | /quant/research/experiments/{experimentId} | 实验详情（spec/warnings/limitations/linkedDecisionCount/registeredBy/At/definitionHash） |
+| GET | /quant/research/experiments/{experimentId}/decisions?limit=&offset= | 实验关联决策（只读） |
+| POST | /quant/research/experiments/{experimentId}/new-version | 以旧实验创建新版本：body 同创建（不含 group/version/previous）；同 group、versionNo+1、previous=旧；同 group 相同 definitionHash→1000；需 QUANT_MANAGE + X-User-Name |
+| POST | /quant/research/reports | 生成不可变 Research Report 快照：body {reportType:FACTOR_VALIDATION/FACTOR_CORRELATION/BACKTEST/EXPERIMENT_REGISTRATION, refId}；仅对终态对象；同 ref+payload hash 复用；payload 含 conclusion.level=DESCRIPTIVE_ONLY、verdict=null；需 QUANT_MANAGE + X-User-Name |
+| GET | /quant/research/reports?reportType=&refId=&limit=&offset= | Research Report 列表 |
+| GET | /quant/research/reports/{reportId} | Research Report 详情：payload/markdown/reportHash/generatedBy/At |
+
+> R2 约定：前缀 `/quant/research`，全部 GET 需 `QUANT_VIEW`；全部 POST 需 `QUANT_MANAGE` + 非空 `X-User-Name`（同事务 audit_log）。列表 limit 默认 20（1–200），values/trades/daily 默认 100（1–500），total 为真实 COUNT；POST 返回 reused=true 表示复用既有对象；创建后由 `scripts/research-ops.sh`（factor-panel-build / factor-validate / factor-correlate / backtest）出 Spark one-shot 执行异步作业，HTTP 不直接计算；GET overview 的 r2 块为只读增量。warnings 为对象数组、limitations 为 string[]，均为创建时冻结快照；报告与 sampleStatus 只作历史描述，不作“策略有效”结论。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/research/r2/controller/R2Controller.java`；详见 [PHASE3-08 设计](phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) v1.3 / [详细设计](../detailed-design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DETAILED-DESIGN.md) v1.3。
 
 ## 4. 规划中接口（可视化前置）
 
@@ -541,3 +638,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.36 | 2026-12-26 | PHASE3-01 模拟执行口径统一：NEXT_OPEN/signalDate、真日历下一交易日、tif=DAY、强制 portfolio & account 归属风控、同日参与率幂等、日终 EXPIRED、09:30 trade_time、ORDER_FILLED ops、POST /trade/fills 停用 |
 | v3.37 | 2026-12-26 | PHASE3-02 B0 只读 API：/quant/bigdata/** 10 接口（stream jobs/runs/events/dlq、snapshots、quality、pipeline-runs）；QUANT_VIEW |
 | v3.38 | 2026-12-26 | PHASE3-03 B1 实时风险与交易复核：/quant/realtime/** 6 只读 + 1 处置写；ALERT_VIEW/ALERT_DISPOSE/ALERT_CLOSE_REVIEW/RISK_OVERRIDE；asOf；12 rules |
+| v3.39 | 2026-12-27 | PHASE3-04～PHASE3-08 接口追补：PHASE3-04 B2 /quant/market/** 10 接口（并给 B1 的 alerts/summary/rules/eval-skips 加 family 过滤）；PHASE3-05 B3-lite /quant/bigdata/b3/** 5 只读；PHASE3-06 A2 决策闭环 6 新接口（manual/memo/precheck/360/attention/review-audits）与旧决策/委托 decisionId 语义修正；PHASE3-07 R1 /quant/research/** 20 接口；PHASE3-08 R2 同前缀 28 接口（factor-panels/validations/correlations/strategies/backtests/experiments/reports） |
