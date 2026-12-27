@@ -4,7 +4,7 @@
     {
       "id": "/Users/hakira/app/hakira-cloud-project",
       "root": "/Users/hakira/app/hakira-cloud-project",
-      "lastSeenAt": "2026-12-27T14:08:17.594Z",
+      "lastSeenAt": "2026-12-27T15:03:22.562Z",
       "lastSessionId": "session-b90bdb65-f67b-4207-b940-f37ec42cccee",
       "sessions": [
         {
@@ -15,7 +15,7 @@
         {
           "sessionId": "session-b90bdb65-f67b-4207-b940-f37ec42cccee",
           "firstSeenAt": "2026-12-27T00:13:18.497Z",
-          "lastSeenAt": "2026-12-27T14:08:17.594Z"
+          "lastSeenAt": "2026-12-27T15:03:22.562Z"
         },
         {
           "sessionId": "a0528f21-bc4b-4e74-9023-f1e575d4ff2d",
@@ -36,10 +36,73 @@
           "sessionId": "4c3bb55a-2ea4-4716-914d-1fe11f7ef3f3",
           "firstSeenAt": "2026-12-27T12:10:51.759Z",
           "lastSeenAt": "2026-12-27T12:10:51.759Z"
+        },
+        {
+          "sessionId": "ef3f180c-bdf5-4375-8811-83bb0b2609c4",
+          "firstSeenAt": "2026-12-27T14:11:21.380Z",
+          "lastSeenAt": "2026-12-27T14:11:23.232Z"
         }
       ],
-      "worktreeRoot": null,
-      "preflight": null
+      "worktreeRoot": "/Users/hakira/app/hakira-cloud-project/.worktrees",
+      "preflight": {
+        "ok": true,
+        "openOk": true,
+        "openFailed": [],
+        "checkedAt": "2026-12-27T14:11:21.380Z",
+        "worktreeRoot": "/Users/hakira/app/hakira-cloud-project/.worktrees",
+        "checks": [
+          {
+            "id": "repository",
+            "label": "git repository",
+            "ok": true,
+            "detail": null,
+            "openBlocking": true
+          },
+          {
+            "id": "exclude",
+            "label": ".agents/ and .worktrees/ excluded locally",
+            "ok": true,
+            "detail": "added /.agents/, /.worktrees/",
+            "openBlocking": true
+          },
+          {
+            "id": "ignored",
+            "label": ".agents/ and .worktrees/ resolve as ignored",
+            "ok": true,
+            "detail": null,
+            "openBlocking": true
+          },
+          {
+            "id": "worktree",
+            "label": "worktree root can be created",
+            "ok": true,
+            "detail": "/Users/hakira/app/hakira-cloud-project/.worktrees (parent writable, will be created)",
+            "openBlocking": true
+          },
+          {
+            "id": "roles",
+            "label": "reviewer/tester can be provisioned",
+            "ok": true,
+            "detail": "reviewer and tester profiles are bound (provision dry-run)",
+            "openBlocking": true
+          },
+          {
+            "id": "agents",
+            "label": "the root Agent can start subagents",
+            "ok": true,
+            "detail": "root null",
+            "openBlocking": true
+          },
+          {
+            "id": "board",
+            "label": "board is readable",
+            "ok": true,
+            "detail": null,
+            "openBlocking": true
+          }
+        ],
+        "failed": []
+      }
     }
   ],
   "lastActiveProjectId": "/Users/hakira/app/hakira-cloud-project"

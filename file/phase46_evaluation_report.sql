@@ -1,0 +1,85 @@
+-- ============================================================
+-- PHASE3-09 评估标准与评估报告（R3）：phase46_evaluation_report
+--   quant_evaluation_report：评估报告不可变快照（reportHash/样本摘要）
+--   quant_evaluation_sample：逐决策样本快照（frame/due/disposition/exclusion/formal）
+--   幂等：仅 CREATE TABLE IF NOT EXISTS；无 ALTER / 无 seed / 无 DROP；不改旧表。
+--   文档：docs/detailed-design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DETAILED-DESIGN.md §2
+-- ============================================================
+USE hakira_ledger;
+
+CREATE TABLE IF NOT EXISTS quant_evaluation_report (
+  report_id                  varchar(48)   NOT NULL,
+  experiment_id              varchar(48)   NOT NULL,
+  experiment_definition_hash char(64)      NOT NULL,
+  as_of_date                 date          NOT NULL,
+  schema_version             varchar(16)   NOT NULL DEFAULT 'r3-eval-v1',
+  rule_version               varchar(32)   NOT NULL DEFAULT 'EVAL_STD_V1',
+  conclusion_level           varchar(16)   NOT NULL COMMENT 'EXPLORATORY/FORMAL',
+  sample_status              varchar(32)   NOT NULL COMMENT 'WINDOW_OPEN/INSUFFICIENT_SAMPLE/INSUFFICIENT_PRIMARY_METRIC/STOPPED_BEFORE_THRESHOLD/READY',
+  verdict                    varchar(24)   NULL COMMENT 'CRITERIA_MET/CRITERIA_NOT_MET/STOPPED_BY_RULE/INCONCLUSIVE',
+  primary_metric             varchar(32)   NOT NULL,
+  success_criteria_json      json          NOT NULL,
+  min_samples                int           NOT NULL,
+  primary_metric_value       decimal(24,10) NULL,
+  primary_metric_n           int           NOT NULL DEFAULT 0,
+  sample_count               int           NOT NULL DEFAULT 0,
+  formal_sample_count        int           NOT NULL DEFAULT 0,
+  reviewed_count             int           NOT NULL DEFAULT 0,
+  blocking_reasons_json      json          NOT NULL,
+  counts_json                json          NOT NULL,
+  metrics_json               json          NOT NULL,
+  comparison_json            json          NULL,
+  stopping_json              json          NULL,
+  warnings_json              json          NULL,
+  limitations_json           json          NULL,
+  refs_json                  json          NULL,
+  sample_digest              char(64)      NOT NULL,
+  payload_json               json          NOT NULL COMMENT 'canonical payload（不含 reportId/generatedAt/generatedBy/markdown）',
+  markdown                   longtext      NULL,
+  report_hash                char(64)      NOT NULL,
+  request_id                 varchar(64)   NULL,
+  request_hash               char(64)      NULL,
+  generated_by               varchar(64)   NOT NULL,
+  generated_at               datetime(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (report_id),
+  UNIQUE KEY uk_eval_exp_hash (experiment_id, report_hash),
+  UNIQUE KEY uk_eval_request (request_id),
+  KEY idx_eval_exp_asof (experiment_id, as_of_date, generated_at),
+  KEY idx_eval_level (conclusion_level, generated_at),
+  KEY idx_eval_status (sample_status, generated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='PHASE3-09 评估报告（不可变）';
+
+CREATE TABLE IF NOT EXISTS quant_evaluation_sample (
+  report_id               varchar(48)  NOT NULL,
+  decision_id             varchar(40)  NOT NULL,
+  decision_date           date         NOT NULL,
+  account_id              varchar(32)  NULL,
+  source                  varchar(8)   NOT NULL,
+  disposition             varchar(24)  NOT NULL,
+  disposition_reason      varchar(64)  NULL,
+  excluded                tinyint(1)   NOT NULL DEFAULT 0,
+  exclusion_reasons_json  json         NULL,
+  formal_eligible         tinyint(1)   NOT NULL DEFAULT 0,
+  formal_reasons_json     json         NULL,
+  in_formal_sample        tinyint(1)   NOT NULL DEFAULT 0,
+  in_metric               tinyint(1)   NOT NULL DEFAULT 0,
+  review_id               varchar(40)  NULL,
+  review_date             date         NULL,
+  net_return              decimal(14,6) NULL,
+  net_pnl                 decimal(18,2) NULL,
+  benchmark_return        decimal(14,6) NULL,
+  excess_return           decimal(14,6) NULL,
+  review_benchmark_return decimal(14,6) NULL,
+  mae                     decimal(14,6) NULL,
+  mfe                     decimal(14,6) NULL,
+  win                     tinyint(1)   NULL,
+  fees                    decimal(18,2) NULL,
+  buy_amount              decimal(18,2) NULL,
+  sell_amount             decimal(18,2) NULL,
+  total_budget            decimal(18,2) NOT NULL,
+  pair_key                varchar(128) NULL,
+  detail_json             json         NULL,
+  PRIMARY KEY (report_id, decision_id),
+  KEY idx_eval_sample_disp (report_id, disposition, source),
+  KEY idx_eval_sample_decision (decision_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='PHASE3-09 评估报告逐决策样本快照';
