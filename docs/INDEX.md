@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.60 · 2026-12-27
+> **版本：** v4.61 · 2026-12-27
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -122,7 +122,8 @@ docs/
 | PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（三期 A4/R1） | 🧪 实现 + phase44 迁移 + 首次 DatasetBuild SUCCESS（reuse 成功）；独立实现 review APPROVE（2 blocking 关闭）；待用户验收 | [设计](design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [测试报告](test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md) |
 | PHASE3-08 | 因子验证、策略回测、全市场批与实验预登记（三期 R2/B3-scale） | 🧪 实现 + phase45 迁移 + 真实 API→Spark→报告 E2E；独立实现 review APPROVE（1 blocking 已修）；待用户验收 | [设计](design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) · [测试报告](test/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-TEST-REPORT.md) |
 | PHASE3-09 | 评估标准与评估报告：统一指标、样本口径、EXPLORATORY（三期 R3） | 🧪 实现 + phase46 迁移 + API 负例 smoke；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) · [测试报告](test/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-TEST-REPORT.md) |
-| PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | 🧪 实现 + phase47 迁移 + 只读 API smoke；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md) |
+| PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md) |
+| PHASE3-11 | 三期总验收（预审）：全量回归、五条终局判据、证据/缺口收口 | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL 已跑，NORMAL 11-stage 待补 | [设计](design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -182,6 +183,7 @@ docs/
 | PHASE3-08 | 因子验证、策略回测、全市场批与实验预登记（三期 R2/B3-scale） | [详细设计](detailed-design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DETAILED-DESIGN.md) |
 | PHASE3-09 | 评估标准与评估报告：统一指标、样本口径、EXPLORATORY（三期 R3） | [详细设计](detailed-design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DETAILED-DESIGN.md) |
 | PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | [详细设计](detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md) |
+| PHASE3-11 | 三期总验收：方案/详细步骤/证据矩阵 | [详细设计](detailed-design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DETAILED-DESIGN.md) |
 
 ---
 
@@ -231,10 +233,11 @@ docs/
 | PHASE3-04 | 持仓/关注行情与官方公告事件中心（B2） | [测试报告](test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md)（🧪 实现/独立实现 review APPROVE；待用户验收） |
 | PHASE3-05 | 日终规模化底座（B3-lite） | [测试报告](test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md)（🧪 实现/迁移/首跑+集成测试；review APPROVE；待用户验收） |
 | PHASE3-06 | 决策闭环 2.0（A2） | [测试报告](test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md)（🧪 实现/迁移/只读 smoke；review APPROVE） |
-| PHASE3-07 | 研究数据底座（A4/R1） | [测试报告](test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md)（🧪 实现/迁移/首次 DatasetBuild；review 待审） |
+| PHASE3-07 | 研究数据底座（A4/R1） | [测试报告](test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md)（🧪 实现/迁移/首次 DatasetBuild；review APPROVE） |
 | PHASE3-08 | 因子验证、策略回测、全市场批与实验预登记（R2/B3-scale） | [测试报告](test/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-TEST-REPORT.md)（🧪 实现/迁移/真实 E2E；review APPROVE） |
 | PHASE3-09 | 评估标准与评估报告（R3） | [测试报告](test/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-TEST-REPORT.md)（🧪 实现/迁移/API 负例 smoke；review APPROVE） |
-| PHASE3-10 | 自动化日跑与全链复现（A3） | [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md)（🧪 实现/迁移/只读 API smoke；review APPROVE） |
+| PHASE3-10 | 自动化日跑与全链复现（A3） | [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md)（🧪 实现/迁移/BACKFILL 6-stage E2E；review APPROVE） |
+| PHASE3-11 | 三期总验收（预审） | [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md)（🚧 预审完成，待用户验收；未签收） |
 
 ---
 
@@ -403,3 +406,4 @@ docs/
 | v4.58 | 2026-12-27 | PHASE3-09 实现 review APPROVE（3 blocking 已修）；quant 282 tests；phase46 已落 dev |
 | v4.59 | 2026-12-27 | PHASE3-10 A3 实现/phase47 迁移/只读 API smoke；quant 302、spark 182 tests |
 | v4.60 | 2026-12-27 | PHASE3-10 A3 实现 review APPROVE（3 blocking 修复：PAUSED/tx/deadline）；quant 311 tests |
+| v4.61 | 2026-12-27 | 登记 PHASE3-11 总验收预审三件套（待用户验收）；A3 真实 BACKFILL E2E；API-DOCUMENT v3.40 |

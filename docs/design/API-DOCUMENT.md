@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.39 · 2026-12-27
+> **版本：** v3.40 · 2026-12-27
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -538,6 +538,42 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > R2 约定：前缀 `/quant/research`，全部 GET 需 `QUANT_VIEW`；全部 POST 需 `QUANT_MANAGE` + 非空 `X-User-Name`（同事务 audit_log）。列表 limit 默认 20（1–200），values/trades/daily 默认 100（1–500），total 为真实 COUNT；POST 返回 reused=true 表示复用既有对象；创建后由 `scripts/research-ops.sh`（factor-panel-build / factor-validate / factor-correlate / backtest）出 Spark one-shot 执行异步作业，HTTP 不直接计算；GET overview 的 r2 块为只读增量。warnings 为对象数组、limitations 为 string[]，均为创建时冻结快照；报告与 sampleStatus 只作历史描述，不作“策略有效”结论。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/research/r2/controller/R2Controller.java`；详见 [PHASE3-08 设计](phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) v1.3 / [详细设计](../detailed-design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DETAILED-DESIGN.md) v1.3。
 
+### 3.16 评估标准与评估报告（PHASE3-09 R3）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /quant/research/evaluations | 同步生成（或复用）评估报告快照：body 仅允许 {experimentId, asOfDate, requestId?}；实验须 REGISTERED，asOfDate 须交易日、≤今天、≥登记日与窗口开始；同 experiment+asOf 同数据同 reportHash 返回 reused=true（新数据→新报告），requestId 幂等（异 payload→1000 REQUEST_ID_CONFLICT）；需 QUANT_MANAGE + X-User-Name；返回报告详情 + reused，新建写 audit QUANT_EVALUATION_REPORT_CREATE |
+| GET | /quant/research/evaluations?experimentId=&conclusionLevel=&sampleStatus=&verdict=&asOfFrom=&asOfTo=&limit=&offset= | 评估报告列表（generatedAt DESC, reportId DESC）：conclusionLevel=EXPLORATORY/FORMAL；sampleStatus=WINDOW_OPEN/INSUFFICIENT_SAMPLE/INSUFFICIENT_PRIMARY_METRIC/STOPPED_BEFORE_THRESHOLD/READY；verdict=CRITERIA_MET/CRITERIA_NOT_MET/STOPPED_BY_RULE/INCONCLUSIVE；limit 默认 20 最大 200；真实 total |
+| GET | /quant/research/evaluations/{reportId} | 报告详情：reportId/reportHash、experiment 冻结信息与 refs、asOfDate、windowClosed、conclusionLevel、sampleStatus、verdict/verdictReason、blockingReasons、primaryMetric/primaryMetricValue/primaryMetricN、counts、metrics、comparison（人工 vs 规则描述性对照）、stopping、warnings/limitations、sampleDigest、disclaimer、generatedBy/At、markdown；未知→1000 EVALUATION_NOT_FOUND |
+| GET | /quant/research/evaluations/{reportId}/samples?source=&disposition=&excluded=&formalEligible=&inFormalSample=&inMetric=&limit=&offset= | 逐决策样本（真实分页，按 decision_date, decision_id 升序）：source=RULE/MANUAL、disposition=REVIEWED/OPEN/NO_TRADE/CANCELLED，excluded/formalEligible/inFormalSample/inMetric 为布尔过滤；limit 默认 50 最大 200；items 含 decisionId/decisionDate/accountId/source/disposition/excluded/exclusionReasons/formalEligible/formalReasons/inFormalSample/inMetric/reviewId/netReturn/netPnl/benchmarkReturn/excessReturn/mae/mfe/win/fees/pairKey 等 |
+| GET | /quant/research/evaluations/{reportId}/export?format= | 导出评估报告：format=json 或 markdown（默认 markdown）；成功时直接返回原始文件（不包 Result）：Content-Disposition attachment，filename=evaluation-{reportId}.json/.md；非法 format→1000 INVALID_EXPORT_FORMAT |
+
+> R3 约定：前缀 `/quant/research/evaluations`（gateway 9000 → quant 9045）。GET/export 需 `QUANT_VIEW`；POST 需 `QUANT_MANAGE` + 非空 `X-User-Name`；不新增权限码，无 PUT/PATCH/DELETE。评估报告为不可变快照；`conclusionLevel=EXPLORATORY`（样本不足/窗口未开→没有已验证结论，`verdict=null`）或 `FORMAL`（sampleStatus=READY 才可能 `CRITERIA_MET`/`CRITERIA_NOT_MET`/`STOPPED_BY_RULE`/`INCONCLUSIVE`）；`CRITERIA_MET` 仅限该实验窗口与预登记口径，不构成投资建议，也不代表策略有效。POST 失败不落行（1000 + 稳定 reasonCode，如 `EXPERIMENT_NOT_FOUND`/`AS_OF_IN_FUTURE`/`AS_OF_NOT_TRADING_DAY`）；全部 GET/export 无副作用。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/evaluation/controller/EvaluationController.java`；详见 [PHASE3-09 设计](phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) v1.1 / [详细设计](../detailed-design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DETAILED-DESIGN.md) v1.1。
+
+### 3.17 自动化日跑与全链复现（PHASE3-10 A3）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/automation/overview?tradeDate=&pipelineDefinitionId= | 自动化日跑概览：tradeDate 缺省=最近有 run 的日（无记录用今天）；按 ACTIVE 定义列 latestRun 摘要（status/currentStage/waitingReason/executionDate/formalDeadlineAt/pendingConfirmationCount/triggeredBy/triggerSource/latestReplay）；返回 {tradeDate, asOf, pipelines[]} |
+| GET | /quant/automation/pipelines?status=&limit=&offset= | 日跑定义列表（limit 默认 20 最大 100；真实 total）：items 含 pipelineDefinitionId/pipelineName/versionNo/status/definitionHash/definition/createdBy/At/updatedBy/At |
+| GET | /quant/automation/pipelines/{pipelineDefinitionId} | 日跑定义详情（同上）；未知→1000 DAILY_PIPELINE_NOT_FOUND |
+| POST | /quant/automation/pipelines | 创建日跑定义：body {pipelineDefinitionId?（P3_A3_ 前缀，可自动生成）, pipelineName（1..128）, definition}；definition 须 schemaVersion=a3-daily-def-v1、lanes 1..20（laneKey/ruleId/accountId/portfolioId/totalBudget 必填，maxItems?/exitPolicy?/experimentId?/note?/enabled?）、至少 1 个 enabled=true；dataReadiness?{minBarRows?, requireB0DailyClose?, requireB3Daily?}；需 QUANT_MANAGE + X-User-Name；返回定义详情，写 A3_PIPELINE_CREATED |
+| PUT | /quant/automation/pipelines/{pipelineDefinitionId} | 更新日跑定义（versionNo+1，新 definitionHash；不改既有 run 的定义快照）：body {pipelineName?, definition?, status?:ACTIVE/PAUSED} 至少一项；需 QUANT_MANAGE + X-User-Name；返回新详情，写 A3_PIPELINE_UPDATED |
+| GET | /quant/automation/daily-runs?tradeDate=&pipelineDefinitionId=&status=&runMode=&experimentId=&limit=&offset= | 日跑列表（真实分页）：status=PENDING/RUNNING/WAITING_CONFIRMATION/SUCCESS/FAILED/CANCELLED/SKIPPED/EXPIRED；runMode=NORMAL/BACKFILL；experimentId 按本 run EVALUATION 或 DECISION_CREATE 的 experiment_id 过滤；items 为 run 摘要 |
+| GET | /quant/automation/daily-runs/{dailyRunId} | 日跑详情：{dailyRun（含 dailyRunId/status/currentStage/waitingReason/executionDate/formalDeadlineAt/definitionHash/triggeredBy/triggerSource/backfillReason/requestId/canRetry/canCancel/confirmationWindowClosed）, definitionSnapshot, autoConfirmPolicy, stages（最新 attempt + runId/attemptId/status/error/metrics）, pendingDecisions, reports, latestReplay, counts, links}；未知→1000 DAILY_RUN_NOT_FOUND |
+| POST | /quant/automation/daily-runs | 创建或推进日跑（ensure&advance；无独立 resume）：body {pipelineDefinitionId, tradeDate, runMode?:NORMAL/BACKFILL, backfillReason?, requestId?}；BACKFILL 必须 backfillReason 1..500；NORMAL 同 def+tradeDate 自然键幂等返回既有；BACKFILL 每次新 runSeq（同 requestId 幂等）；requestId≤64，异内容→1000 REQUEST_ID_CONFLICT；锁忙→1000 DAILY_RUN_LOCK_BUSY；需 QUANT_MANAGE + X-User-Name（记 triggered_by，triggerSource=MANUAL）；返回 detail（即使 status=FAILED/WAITING_CONFIRMATION 也 resultCode=0） |
+| POST | /quant/automation/daily-runs/{dailyRunId}/retry | 重试 FAILED 日跑（崩溃 RUNNING 先收口再续跑）：body 可空；从失败阶段新建 attempt 续跑，其他状态→1000 DAILY_RUN_INVALID_STATE；需 QUANT_MANAGE + X-User-Name；返回 detail，写 A3_DAILY_RUN_RETRIED |
+| POST | /quant/automation/daily-runs/{dailyRunId}/cancel | 取消日跑（不撤单、不删业务事实）：body {reason}（1..500 必填）；仅 PENDING/WAITING_CONFIRMATION/EXPIRED/FAILED→CANCELLED，其他→1000 DAILY_RUN_INVALID_STATE；需 QUANT_MANAGE + X-User-Name；返回 detail，写 A3_DAILY_RUN_CANCELLED |
+| POST | /quant/automation/daily-runs/{dailyRunId}/verify | 生成/复用全链回放 manifest（只追加 quant_chain_replay，不改业务事实）：body 可空；RUNNING→1000 DAILY_RUN_LOCK_BUSY；返回 {replayId, valid, issueCount, manifestHash, reused, manifest}；需 QUANT_MANAGE + X-User-Name；写 A3_DAILY_RUN_VERIFIED |
+| GET | /quant/automation/daily-runs/{dailyRunId}/replays?limit=&offset= | 回放列表（真实分页）：items 含 replayId/manifestHash/valid/issueCount/createdBy/createdAt 等；未知→1000 DAILY_RUN_NOT_FOUND |
+| GET | /quant/automation/replays/{replayId} | 回放详情（含 manifestJson、issuesJson、valid、issueCount、createdBy/At）；未知→1000 REPLAY_NOT_FOUND |
+| GET | /quant/automation/daily-runs/{dailyRunId}/lineage?limit= | 全链 lineage 只读图：nodes[]/edges[]/truncated/nodeCount/edgeCount；limit 节点上限默认 2000（≤2000）；未知→1000 DAILY_RUN_NOT_FOUND |
+| GET | /quant/automation/attention?tradeDate= | 今日注意力卡片（默认最近 run 日/今天）：{tradeDate, asOf, cards[]}，type=DAILY_RUN_FAILED/DAILY_RUN_WAITING_CONFIRMATION/DAILY_RUN_EXPIRED/CHAIN_VERIFY_INVALID/EXPERIMENT_STOPPED；card 含 type/severity/title/summary/refs/actions |
+| GET | /quant/automation/experiments/{experimentId}/status | 实验日跑/停止状态：{experimentId, stopped, stopsAt, stopReportId, stopTriggered[], latestReport?, latestRunRefs[]}（latestReport 含 reportId/asOfDate/conclusionLevel/sampleStatus/verdict/stoppingFired） |
+| POST | /quant/automation/tick | 调度 tick：body 可空或 {pipelineDefinitionId?}；先过期超时 WAITING，再续跑全部未终态 run（含 PAUSED 定义既有 run），仅 ACTIVE 且数据就绪时为 today 创建 NORMAL run；返回 {asOf, results:[{pipelineDefinitionId, outcome, dailyRunId?, status?, reason?}]}（outcome=ADVANCED/NOOP/EXPIRED/SKIPPED/FAILED/LOCK_BUSY 等）；需 QUANT_MANAGE + X-User-Name |
+
+> A3 约定：前缀 `/quant/automation`（gateway 9000 → quant 9045）。GET 需 `QUANT_VIEW`；全部 POST/PUT 需 `QUANT_MANAGE` + 非空 `X-User-Name`（缺失→1000 MISSING_OPERATOR，写入 triggered_by 与 A3_* audit_log）；无新权限码。列表 limit 默认 20（1–100）、offset≥0，total 为真实 COUNT；日期 yyyy-MM-dd、时间 ISO-8601 +08:00。**自动确认默认 OFF**：`a3.auto-confirm.mode` / 环境变量 `A3_AUTO_CONFIRM_MODE` 仅 `OFF`/`EXPERIMENT_ONLY`，创建 daily run 时冻结进 `autoConfirmPolicy`，全程按快照；没有 HTTP 接口能把任意 DRAFT 批量确认。即使 `EXPERIMENT_ONLY`，也须 AUTO_CONFIRM 内部闸门全部通过（NORMAL、RULE、非回溯、预登记且 autoConfirmAllowed=true、窗口内、未停止、规则版本对齐、正式闸门通过且在 formalDeadlineAt 前）才以 `system:a3-auto-confirm` 调 A2 confirm；OFF 时只统计待人工确认，决策留 DRAFT。写语义：`POST daily-runs` 是 ensure&advance（NORMAL 按 def+tradeDate 自然键幂等；BACKFILL 每次新 runSeq、以 requestId 幂等；无可单独 resume 端点；FAILED/WAITING 的 detail 仍 resultCode=0，锁忙 1000）；retry 仅 FAILED 或崩溃 RUNNING；cancel 不改委托/凭证且仅限 PENDING/WAITING/EXPIRED/FAILED；verify 只追加 replay，不重算业务；tick 不重做已成功阶段，PAUSED 定义不新建 run。自动步骤操作人 `system:a3-daily`。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/automation/AutomationController.java`；详见 [PHASE3-10 设计](phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) v1.2 / [详细设计](../detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md) v1.2。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -639,3 +675,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.37 | 2026-12-26 | PHASE3-02 B0 只读 API：/quant/bigdata/** 10 接口（stream jobs/runs/events/dlq、snapshots、quality、pipeline-runs）；QUANT_VIEW |
 | v3.38 | 2026-12-26 | PHASE3-03 B1 实时风险与交易复核：/quant/realtime/** 6 只读 + 1 处置写；ALERT_VIEW/ALERT_DISPOSE/ALERT_CLOSE_REVIEW/RISK_OVERRIDE；asOf；12 rules |
 | v3.39 | 2026-12-27 | PHASE3-04～PHASE3-08 接口追补：PHASE3-04 B2 /quant/market/** 10 接口（并给 B1 的 alerts/summary/rules/eval-skips 加 family 过滤）；PHASE3-05 B3-lite /quant/bigdata/b3/** 5 只读；PHASE3-06 A2 决策闭环 6 新接口（manual/memo/precheck/360/attention/review-audits）与旧决策/委托 decisionId 语义修正；PHASE3-07 R1 /quant/research/** 20 接口；PHASE3-08 R2 同前缀 28 接口（factor-panels/validations/correlations/strategies/backtests/experiments/reports） |
+| v3.40 | 2026-12-27 | PHASE3-09 R3 评估标准与报告：/quant/research/evaluations 5 接口（生成/列表/详情/样本/导出，EXPLORATORY/FORMAL、不可变报告）；PHASE3-10 A3 自动化日跑与全链复现：/quant/automation/** 17 接口（pipelines/daily-runs/retry/cancel/verify/replays/lineage/attention/experiment status/tick），auto-confirm 默认 OFF，ensure&advance/requestId 幂等；QUANT_VIEW/QUANT_MANAGE |
