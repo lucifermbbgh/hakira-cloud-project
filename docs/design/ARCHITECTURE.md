@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.42 · 2026-12-27
+> **版本：** v1.43 · 2026-12-27
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -444,7 +444,8 @@ journal_entry / 对账 / 审计
 | PHASE3-04 | 持仓/关注行情与官方公告事件中心（B2） | 🧪 实现/独立实现 review APPROVE（v1.2；flink 206 / quant 114 / collector 147；B2 LIVE RUNNING；AC PASS3/PARTIAL11/NV1；待用户验收） | [设计](phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-TEST-REPORT.md) |
 | PHASE3-05 | 日终规模化底座：全量审计、行情质量/快照、流批对账（B3-lite） | 🧪 实现+迁移+首跑 + 57 Spark tests；独立实现 review APPROVE（blocking 已关闭）；待用户验收 | [设计](phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-05-DAILY-AUDIT-QUALITY-RECONCILE-TEST-REPORT.md) |
 | PHASE3-06 | 决策闭环 2.0：手工决策与强绑定；含决策说明书/复盘审核（A2） | 🧪 实现+迁移+旧数据只读 smoke；独立实现 review APPROVE（360 fixes）；待用户验收 | [设计](phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-06-DECISION-CLOSURE-2.0-TEST-REPORT.md) |
-| PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（A4/R1） | 📝 设计评审通过（v1.2；待实现/验收） | [设计](phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DETAILED-DESIGN.md) |
+| PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（A4/R1） | 🧪 实现 + phase44 迁移 + 首次 DatasetBuild SUCCESS（reuse 成功）；独立实现 review 待审；待用户验收 | [设计](phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md) |
+| PHASE3-08 | 因子验证、策略回测、全市场批与实验预登记（R2/B3-scale） | 📝 设计 v1.0 完稿（待独立评审） | [设计](phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DETAILED-DESIGN.md) |
 
 三期 A 已启动：A1 = PHASE3-01；**三期 B 大数据与实时智能已由用户 2026-12-26 列为三期第一重点**（不再是「等触发」）。用户 2026-12-26 已确认阶段编号 **PHASE3-01～11**、20 周基线、FE 重排与官方公告+公开 POC 数据源：3-02 数据/流批底座 → 3-03 实时账簿风控 → 3-04 行情/公告事件 → 3-05 日终规模化底座（B3-lite）→ 3-06 决策闭环 2.0（A2 提前）→ 3-07 研究数据底座 → 3-08 因子验证/回测/全市场批/预登记 → 3-09 评估 → 3-10 日跑 → 3-11 总验收；20 周基线（16 功能 + 4 缓冲）。
 
@@ -612,3 +613,4 @@ hakira-cloud-project/
 | v1.40 | 2026-12-27 | B2 AC PASS3/PARTIAL11/NV1；PHASE3-05 B3-lite 设计 v1.1 与 PHASE3-06 A2 设计 v1.2 评审通过（登记） |
 | v1.41 | 2026-12-27 | PHASE3-05 B3-lite 与 PHASE3-06 A2 实现/迁移/首跑；测试报告；PHASE3-07 设计 v1.0 完稿 |
 | v1.42 | 2026-12-27 | B3 集成测试补齐 → review APPROVE；A2 360 fixes → review APPROVE；PHASE3-07 设计 v1.2 评审通过 |
+| v1.43 | 2026-12-27 | PHASE3-07 实现/迁移/首次 DatasetBuild；登记 PHASE3-08 设计 v1.0 |

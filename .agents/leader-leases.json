@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "leases": {
+    "/Users/hakira/app/hakira-cloud-project": {
+      "owner": "3bc8e79f-ed82-4de7-816c-e25c3ae032bd",
+      "bootId": "3bc8e79f-ed82-4de7-816c-e25c3ae032bd",
+      "pid": 43595,
+      "acquiredAt": "2026-12-27T00:13:21.091Z",
+      "heartbeatAt": "2026-12-27T00:30:51.204Z",
+      "expiresAt": 1798331481204
+    }
+  }
+}

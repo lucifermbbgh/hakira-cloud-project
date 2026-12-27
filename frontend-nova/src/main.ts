@@ -7,6 +7,7 @@ import '@/design-system/tokens.css'
 import '@/design-system/themes.css'
 import '@/design-system/motion.css'
 import '@/assets/main.css'
+import '@/assets/archive.css'
 
 import App from '@/App.vue'
 import router from '@/router'

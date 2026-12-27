@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "/Users/hakira/app/hakira-cloud-project",
+      "root": "/Users/hakira/app/hakira-cloud-project",
+      "lastSeenAt": "2026-12-27T00:30:53.506Z",
+      "lastSessionId": "session-b90bdb65-f67b-4207-b940-f37ec42cccee",
+      "sessions": [
+        {
+          "sessionId": "ce8a17b6-a288-4c72-94cc-069a530722d9",
+          "firstSeenAt": "2026-12-27T00:13:16.857Z",
+          "lastSeenAt": "2026-12-27T00:13:16.857Z"
+        },
+        {
+          "sessionId": "session-b90bdb65-f67b-4207-b940-f37ec42cccee",
+          "firstSeenAt": "2026-12-27T00:13:18.497Z",
+          "lastSeenAt": "2026-12-27T00:30:53.506Z"
+        },
+        {
+          "sessionId": "a0528f21-bc4b-4e74-9023-f1e575d4ff2d",
+          "firstSeenAt": "2026-12-27T00:17:20.494Z",
+          "lastSeenAt": "2026-12-27T00:17:33.497Z"
+        },
+        {
+          "sessionId": "582b1c2a-0b75-4d3f-941b-b04b1a6dffee",
+          "firstSeenAt": "2026-12-27T00:17:34.297Z",
+          "lastSeenAt": "2026-12-27T00:18:28.498Z"
+        },
+        {
+          "sessionId": "2a1f93e3-6ba9-4ab8-a81f-4c1f14de2c4d",
+          "firstSeenAt": "2026-12-27T00:18:29.758Z",
+          "lastSeenAt": "2026-12-27T00:18:33.498Z"
+        }
+      ],
+      "worktreeRoot": null,
+      "preflight": null
+    }
+  ],
+  "lastActiveProjectId": "/Users/hakira/app/hakira-cloud-project"
+}

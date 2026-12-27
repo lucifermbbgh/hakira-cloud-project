@@ -50,6 +50,7 @@ function logout(): void {
       <header class="topbar">
         <div class="topbar__path"><span>NOVA</span><i>/</i><strong>{{ title }}</strong></div>
         <div class="topbar__right">
+          <router-link to="/archive" class="archive-os-link" data-testid="open-archive-os">ARCHIVE OS <span>↗</span></router-link>
           <span class="read-only-badge">READ ONLY</span>
           <button class="theme-toggle" :aria-label="themeStore.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'" data-testid="theme-toggle" @click="themeStore.toggleTheme">
             <el-icon><Sunny v-if="themeStore.theme === 'dark'" /><Moon v-else /></el-icon>
@@ -98,6 +99,8 @@ function logout(): void {
 .topbar__path i { color: var(--text-muted); font-style: normal; }
 .topbar__path strong { color: var(--text-secondary); font-weight: 400; }
 .topbar__right { display: flex; align-items: center; gap: 16px; }
+.archive-os-link { display: flex; align-items: center; padding: 6px 9px; color: var(--accent-primary); border: 1px solid var(--border-strong); border-radius: 3px; font-family: var(--font-mono); font-size: 8px; letter-spacing: .08em; gap: 8px; }
+.archive-os-link:hover { background: rgba(var(--accent-primary-rgb), .08); }
 .read-only-badge { padding: 4px 7px; color: var(--success); background: rgba(var(--success-rgb), .06); border: 1px solid rgba(var(--success-rgb), .2); border-radius: 3px; font-family: var(--font-mono); font-size: 8px; letter-spacing: .1em; }
 .theme-toggle { display: flex; align-items: center; padding: 6px 0; color: var(--text-muted); background: none; border: 0; cursor: pointer; font-family: var(--font-mono); font-size: 9px; gap: 6px; }
 .theme-toggle:hover { color: var(--accent-primary); }
@@ -114,7 +117,7 @@ function logout(): void {
   .system-badge { justify-content: center; margin-inline: 0; }
   .navigation__item { display: flex; justify-content: center; padding: 8px; }
   .navigation__beam { right: -13px; }
-  .read-only-badge { display: none; }
+  .read-only-badge, .archive-os-link { display: none; }
 }
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: 64px minmax(0, 1fr); }

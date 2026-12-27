@@ -144,6 +144,109 @@ def market_source_verdict(rows, phase, now=None, trading_day=True, quote_poll=60
     return out
 
 
+def research_overview_verdict(d):
+    """PHASE3-07 overview 的静态判定：返回 [(level,msg)]；无数据/非官方只 WARN，不 FAIL。"""
+    out = []
+    counts = d.get("counts") if isinstance(d.get("counts"), dict) else {}
+    total = 0
+    for v in counts.values():
+        if isinstance(v, (int, float)):
+            total += v
+    industries = d.get("industrySnapshots") or []
+    if not counts:
+        total = (len(industries) + len(d.get("latestDatasetVersions") or [])
+                 + len(d.get("latestFactorBatches") or []))
+    if total == 0:
+        out.append(("warn", "PHASE3-07 research overview 计数全为 0（无研究数据，不 FAIL）"))
+    if not industries:
+        out.append(("warn", "PHASE3-07 无行业快照（phase44/种子未就绪，不 FAIL）"))
+    elif all(not bool(x.get("isOfficial")) for x in industries if isinstance(x, dict)):
+        out.append(("warn", "PHASE3-07 行业快照均为非官方/人工种子（isOfficial=false；当前授权真实状态，不 FAIL）"))
+    else:
+        out.append(("ok", f"PHASE3-07 行业快照 {len(industries)} 个（含官方/公开 POC）"))
+    batches = d.get("latestFactorBatches") or []
+    failed = [b for b in batches if isinstance(b, dict) and str(b.get("status") or "").upper() == "FAILED"]
+    if failed:
+        out.append(("warn", f"PHASE3-07 最近因子批含 FAILED {len(failed)} 个（按需触发，不当作平台故障）"))
+    if d.get("latestDatasetBuild") is None:
+        out.append(("warn", "PHASE3-07 尚无 DATASET_BUILD attempt"))
+    return out
+
+
+def _sqlq(v):
+    return str(v).replace("'", "''")
+
+
+def research_dataset_db_verdict(now=None):
+    """PHASE3-07 DATASET_BUILD 账本判定（只读 MySQL；返回 [(level,msg)]）。"""
+    now = now or datetime.now()
+    out = []
+    rows = _db_rows("SELECT a.attempt_id,r.trade_date,a.status,a.attempt," +
+                    "COALESCE(a.error_code,''),COALESCE(a.output_snapshot_id,'')," +
+                    "COALESCE(a.started_at,'') FROM quant_pipeline_run r " +
+                    "JOIN quant_pipeline_run_attempt a ON a.run_id=r.run_id " +
+                    "WHERE r.pipeline_definition_id='P3_R1_RESEARCH_DATA' AND r.stage='DATASET_BUILD' " +
+                    "ORDER BY r.trade_date DESC,a.attempt DESC LIMIT 1;")
+    if not rows or len(rows[0]) < 7:
+        return [("warn", "PHASE3-07 无任何 DATASET_BUILD attempt")]
+    attempt_id, trade_date, status, _attempt, error_code, ds_id, started_at = rows[0][:7]
+    status = (status or "").upper()
+    if status == "FAILED":
+        out.append(("fail", f"PHASE3-07 最近 asOf={trade_date} 的 DATASET_BUILD 最新 attempt FAILED " +
+                           f"attemptId={attempt_id} errorCode={error_code}"))
+    elif status == "RUNNING":
+        started = parse_dt(started_at)
+        age = int((now - started).total_seconds()) if started else None
+        if age is not None and age > 1800:
+            out.append(("fail", f"PHASE3-07 DATASET_BUILD RUNNING 陈旧 attemptId={attempt_id} " +
+                               f"asOf={trade_date} age={age}s > 1800s（孤儿，重新 dataset-build 可收口）"))
+        else:
+            out.append(("ok", f"PHASE3-07 DATASET_BUILD RUNNING attemptId={attempt_id} asOf={trade_date} age={age}s"))
+    elif status == "SUCCESS":
+        q = _db_rows("SELECT COALESCE(quality_status,''),COALESCE(status,'') FROM quant_dataset_version " +
+                     "WHERE dataset_version_id='" + _sqlq(ds_id) + "';")
+        quality = q[0][0] if q and len(q[0]) > 0 else ""
+        if quality == "WARN":
+            rr = _db_rows("SELECT COALESCE(GROUP_CONCAT(rule_code ORDER BY rule_code),'') " +
+                          "FROM data_quality_result WHERE dataset='" + _sqlq(ds_id) + "' " +
+                          "AND status<>'PASS';")
+            rules = rr[0][0] if rr and rr[0] else ""
+            out.append(("warn", f"PHASE3-07 最新 datasetVersionId={ds_id} qualityStatus=WARN rules={rules}"))
+        else:
+            out.append(("ok", f"PHASE3-07 最近 asOf={trade_date} 最新 attempt SUCCESS datasetVersionId={ds_id}"))
+    else:
+        out.append(("warn", f"PHASE3-07 DATASET_BUILD 最新 attempt 状态={status} attemptId={attempt_id}"))
+
+    running = _db_rows("SELECT a.attempt_id,r.trade_date,COALESCE(a.started_at,'') FROM quant_pipeline_run r " +
+                       "JOIN quant_pipeline_run_attempt a ON a.run_id=r.run_id " +
+                       "WHERE r.pipeline_definition_id='P3_R1_RESEARCH_DATA' AND r.stage='DATASET_BUILD' " +
+                       "AND a.status='RUNNING';")
+    for rid, tdate, started_raw in [x[:3] for x in running if len(x) >= 3]:
+        started = parse_dt(started_raw)
+        age = int((now - started).total_seconds()) if started else None
+        if age is not None and age > 1800:
+            out.append(("fail", f"PHASE3-07 DATASET_BUILD 存在陈旧 RUNNING attemptId={rid} " +
+                               f"asOf={tdate} age={age}s > 1800s"))
+
+    built = _db_rows("SELECT COALESCE(MAX(as_of_date),'') FROM quant_dataset_version " +
+                     "WHERE status='PUBLISHED';")
+    latest = _db_rows("SELECT COALESCE(MAX(trade_date),'') FROM market_calendar WHERE is_open=1;")
+    built_date = built[0][0] if built and built[0] else ""
+    latest_date = latest[0][0] if latest and latest[0] else ""
+    if built_date and latest_date and built_date < latest_date:
+        gap = _db_rows("SELECT COUNT(*) FROM market_calendar WHERE is_open=1 " +
+                       "AND trade_date > '" + _sqlq(built_date) + "' " +
+                       "AND trade_date <= '" + _sqlq(latest_date) + "';")
+        try:
+            gap_n = int(gap[0][0]) if gap and gap[0] else 0
+        except ValueError:
+            gap_n = 0
+        if gap_n > 7:
+            out.append(("warn", f"PHASE3-07 最近成功构建 asOf={built_date} 距最新日历交易日 " +
+                               f"{latest_date} > 7 个交易日（gap={gap_n}）"))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="10m", help="检查近期日志的时间窗口（docker logs --since）")
@@ -424,6 +527,51 @@ def main():
                 bad("GET /quant/bigdata/b3/overview 异常: " + str(j)[:200])
         except Exception as exc:  # noqa: BLE001
             bad(f"B3 账本/API 只读检查失败: {exc}")
+
+        # PHASE3-07 研究数据底座：overview + DATASET_BUILD 账本（只读；新表缺失仅 WARN）
+        try:
+            ov = None
+            overview_ok = False
+            try:
+                ov = api("/quant/research/overview", token)
+            except urllib.error.HTTPError as he:
+                if he.code == 404:
+                    print("[WARN] GET /quant/research/overview 404（phase44 未迁移/新 API 未部署，不阻断旧检查）")
+                else:
+                    bad(f"GET /quant/research/overview HTTP {he.code}（PHASE3-07 research API 不可用）")
+            except Exception as exc:  # noqa: BLE001
+                bad(f"GET /quant/research/overview 异常: {exc}")
+            if ov is not None:
+                if ov.get("resultCode") != 0:
+                    # quant 的 QuantExceptionHandler 把 DataAccessException 映射为 HTTP200 resultCode=1
+                    # （未迁移时 errorInfo='查询失败: ...'）；按设计未迁移环境只 WARN，不阻断旧检查。
+                    info = str(ov.get("errorInfo") or "")
+                    print("[WARN] GET /quant/research/overview resultCode=1（未迁移/查询失败，按设计不 FAIL）: "
+                          + info[:200])
+                else:
+                    overview_ok = True
+                    od = ov.get("data") or {}
+                    good("GET /quant/research/overview → resultCode=0")
+                    for lvl, msg in research_overview_verdict(od):
+                        if lvl == "fail":
+                            bad(msg)
+                        elif lvl == "warn":
+                            print("[WARN] " + msg)
+                        else:
+                            good(msg)
+            if overview_ok:
+                try:
+                    for lvl, msg in research_dataset_db_verdict():
+                        if lvl == "fail":
+                            bad(msg)
+                        elif lvl == "warn":
+                            print("[WARN] " + msg)
+                        else:
+                            good(msg)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[WARN] PHASE3-07 dataset 账本读取失败（不阻断旧检查）: {str(exc)[:240]}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[WARN] PHASE3-07 research 检查异常（不阻断旧检查）: {str(exc)[:240]}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

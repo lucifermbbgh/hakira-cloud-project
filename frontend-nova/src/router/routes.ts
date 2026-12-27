@@ -5,6 +5,13 @@ export const routes: RouteRecordRaw[] = [
     path: '/login', name: 'NovaLogin', component: () => import('@/views/login/LoginView.vue'), meta: { title: '接入认证' },
   },
   {
+    path: '/archive', component: () => import('@/components/archive/ArchiveShell.vue'), meta: { requiresAuth: true },
+    children: [
+      { path: '', name: 'NovaArchiveHome', component: () => import('@/views/archive/ArchiveHomeView.vue'), meta: { title: 'Decision Archive' } },
+      { path: 'module/:moduleId', name: 'NovaArchiveModule', component: () => import('@/views/archive/ArchiveModuleView.vue'), meta: { title: 'Archive Migration Index' } },
+    ],
+  },
+  {
     path: '/', component: () => import('@/components/layout/AppShell.vue'), redirect: { name: 'NovaToday' }, meta: { requiresAuth: true },
     children: [
       { path: 'today', name: 'NovaToday', component: () => import('@/views/today/TodayDecisionView.vue'), meta: { title: '今日决策台' } },

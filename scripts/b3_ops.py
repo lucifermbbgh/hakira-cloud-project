@@ -93,6 +93,7 @@ def spark_args(stage, td, triggered_by, as_of=None, strict=False):
             "/opt/spark/bin/spark-submit", "--master", "local[2]",
             "--class", main_class,
             "--conf", "spark.ui.enabled=false", "--conf", "spark.sql.session.timeZone=Asia/Shanghai",
+            "--conf", "spark.driver.memory=512m",
             "/opt/spark/jars/hakira-ledger-spark-job.jar",
             "--tradeDate", td, "--triggeredBy", triggered_by]
     if as_of is not None:
