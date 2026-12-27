@@ -1,7 +1,7 @@
 # PHASE3-11 三期总验收 — 预审报告
 
 > **文档 ID：** DOC-PHASE3-11-REPORT
-> **版本：** v0.2 · 2026-12-27
+> **版本：** v0.3 · 2026-12-27
 > **阶段：** PHASE3-11 · 三期总验收（预审）
 > **状态：** 🚧 预审完成 — 待用户验收（未签收）
 > **维护人：** hakira
@@ -262,8 +262,16 @@
 
 复跑步骤见 [详细设计 §三](../../detailed-design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DETAILED-DESIGN.md)。
 
+## 十、v0.3 补充 — 全量 ci-local --with-write 通过（2026-12-27 23:53）
+
+- 在 HEAD `e80c0c07`（含 A3 NORMAL 11-stage 集成测试）上执行 `bash scripts/ci-local.sh --with-write`：**exit 0、CI LOCAL PASSED**。
+- 1/4 BUILD/TEST OK；2/4 doc-lint 0 error / 2 warning（FE-5/FE-7 既有）；3/4 `SMOKE PASSED`（25 项只读）；4/4 `WRITE SMOKE PASSED`：voucher lifecycle、POSTED void guard、reverse reason + audit、stock inbound + audit；脚本按约定清理测试数据。
+- 与 §3.1 的 23:32 只读快照相比，本次补齐了 with-write 回归门禁。B-01 仍未完全关闭（真实 trade/entry 全链、stop/失败重试真实路径），**预审仍未签收**。
+
 ## 十、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v0.1 | 2026-12-27 | 首版预审报告：当前门禁/运行/DB 证据、阶段 review 索引、五判据矩阵、B-01（含 Lead 23:39 真实 BACKFILL 6-stage/replay/lineage，剩余 NORMAL 11-stage 与真实 trade/entry 为阻断）、API v3.40 关闭、待用户决定边界、AC-01～24 预审结果；未签收 |
+| v0.2 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；B-01 剩余收窄为真实 trade/entry + stop/失败重试真实路径 |
+| v0.3 | 2026-12-27 | 全量 ci-local --with-write 通过（WRITE SMOKE PASSED）；预审仍未签收 |

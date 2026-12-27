@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.54 · 2026-12-27
+> **版本：** v1.55 · 2026-12-27
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -628,3 +628,4 @@ hakira-cloud-project/
 | v1.52 | 2026-12-27 | PHASE3-10 A3 实现 review APPROVE（PAUSED/tx/deadline 修复）；quant 311 tests |
 | v1.53 | 2026-12-27 | 登记 PHASE3-11 总验收预审三件套（待用户验收）；A3 真实 BACKFILL E2E；API-DOCUMENT v3.40 |
 | v1.54 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；quant 312 tests；验收报告 v0.2 |
+| v1.55 | 2026-12-27 | 全量 ci-local --with-write 通过；验收预审报告 v0.3 |

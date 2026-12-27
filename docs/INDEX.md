@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.62 · 2026-12-27
+> **版本：** v4.63 · 2026-12-27
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -408,3 +408,4 @@ docs/
 | v4.60 | 2026-12-27 | PHASE3-10 A3 实现 review APPROVE（3 blocking 修复：PAUSED/tx/deadline）；quant 311 tests |
 | v4.61 | 2026-12-27 | 登记 PHASE3-11 总验收预审三件套（待用户验收）；A3 真实 BACKFILL E2E；API-DOCUMENT v3.40 |
 | v4.62 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；quant 312 tests；验收报告 v0.2 |
+| v4.63 | 2026-12-27 | 全量 ci-local --with-write 通过（WRITE SMOKE PASSED）；验收预审报告 v0.3 |
