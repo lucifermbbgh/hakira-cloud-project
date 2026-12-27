@@ -1,7 +1,7 @@
 # hakira-cloud-project — 总体设计文档
 
 > **文档 ID：** DOC-ARCH
-> **版本：** v1.53 · 2026-12-27
+> **版本：** v1.54 · 2026-12-27
 > **状态：** 活跃
 > **项目名称：** hakira-cloud-project（原名 Elysia）
 > **定位：** 会计账簿数据处理集成系统（复式记账）
@@ -447,8 +447,8 @@ journal_entry / 对账 / 审计
 | PHASE3-07 | 研究数据底座：时点行业、全市场与因子目录（A4/R1） | 🧪 实现 + phase44 迁移 + 首次 DatasetBuild SUCCESS（reuse 成功）；独立实现 review APPROVE（2 blocking 关闭）；待用户验收 | [设计](phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-TEST-REPORT.md) |
 | PHASE3-08 | 因子验证、策略回测、全市场批与实验预登记（R2/B3-scale） | 🧪 实现 + phase45 迁移 + 真实 API→Spark→报告 E2E；独立实现 review APPROVE（1 blocking 已修）；待用户验收 | [设计](phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DETAILED-DESIGN.md) |
 | PHASE3-09 | 评估标准与评估报告：统一指标、样本口径、EXPLORATORY（R3） | 🧪 实现 + phase46 迁移 + API 负例 smoke；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DETAILED-DESIGN.md) · [测试报告](../test/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-TEST-REPORT.md) |
-| PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md) |
-| PHASE3-11 | 三期总验收：全量回归、五条终局判据、证据/缺口收口（预审） | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL 已跑，NORMAL 11-stage 待补 | [设计](phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DETAILED-DESIGN.md) · [预审报告](../test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
+| PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E + NORMAL 11-stage 集成（mock trade/entry）；独立实现 review APPROVE；待用户验收 | [设计](phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md) |
+| PHASE3-11 | 三期总验收：全量回归、五条终局判据、证据/缺口收口（预审） | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL + NORMAL 11-stage 集成（mock）已跑，真实 trade/entry 待补 | [设计](phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [详设](../detailed-design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DETAILED-DESIGN.md) · [预审报告](../test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
 
 三期 A 已启动：A1 = PHASE3-01；**三期 B 大数据与实时智能已由用户 2026-12-26 列为三期第一重点**（不再是「等触发」）。用户 2026-12-26 已确认阶段编号 **PHASE3-01～11**、20 周基线、FE 重排与官方公告+公开 POC 数据源：3-02 数据/流批底座 → 3-03 实时账簿风控 → 3-04 行情/公告事件 → 3-05 日终规模化底座（B3-lite）→ 3-06 决策闭环 2.0（A2 提前）→ 3-07 研究数据底座 → 3-08 因子验证/回测/全市场批/预登记 → 3-09 评估 → 3-10 日跑 → 3-11 总验收；20 周基线（16 功能 + 4 缓冲）。
 
@@ -627,3 +627,4 @@ hakira-cloud-project/
 | v1.51 | 2026-12-27 | PHASE3-10 A3 实现/phase47 迁移/只读 API smoke；quant 302、spark 182 tests |
 | v1.52 | 2026-12-27 | PHASE3-10 A3 实现 review APPROVE（PAUSED/tx/deadline 修复）；quant 311 tests |
 | v1.53 | 2026-12-27 | 登记 PHASE3-11 总验收预审三件套（待用户验收）；A3 真实 BACKFILL E2E；API-DOCUMENT v3.40 |
+| v1.54 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；quant 312 tests；验收报告 v0.2 |

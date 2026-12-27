@@ -1,7 +1,7 @@
 # PHASE3-11 三期总验收 — 预审报告
 
 > **文档 ID：** DOC-PHASE3-11-REPORT
-> **版本：** v0.1 · 2026-12-27
+> **版本：** v0.2 · 2026-12-27
 > **阶段：** PHASE3-11 · 三期总验收（预审）
 > **状态：** 🚧 预审完成 — 待用户验收（未签收）
 > **维护人：** hakira
@@ -154,7 +154,7 @@
 
 ### 6.1 验收阻断（需关闭或用户明示接受）
 
-**B-01（部分关闭，剩余为验收阻断/待办）— PHASE3-10 A3 已跑通真实 BACKFILL 6-stage + replay/lineage；仍缺 NORMAL 11-stage 与真实 trade/entry 全链。**
+**B-01（部分关闭）— A3 已跑通真实 BACKFILL 6-stage + replay/lineage；NORMAL 11-stage 路径已由固定 Clock 的隔离集成测试验证（Trade/Entry 为 mock）；仍缺真实 trade/entry 全链 + stop/失败重试真实路径。**
 
 - **已跑通（Lead 2026-12-27 23:39，DB/API 复核 23:40）**：pipeline **P3_A3_ACCEPT_R16**（ACTIVE v1，created 23:39:17）→ `POST /quant/automation/daily-runs` BACKFILL 2026-12-25 → dailyRun **QDR-20261225-72c2b223**，23:39:20.505 创建、23:39:22.800 结束、**status=SUCCESS**（currentStage=CHAIN_VERIFY，run_mode=BACKFILL，run_seq=1）；6 stages 全 SUCCESS：**GUARD / METRIC / RULE_RUN / DECISION_CREATE / EVALUATION / CHAIN_VERIFY**（`quant_pipeline_run` 6 行，各 attempt=1）。counts：decisions=1、pendingConfirmation=1、orders=0、reviews=0、evaluations=0；新决策 `QD-20261227233922403402`（RULE，DRAFT，SIM-001，2026-12-25）。`latestReplay`：**QCR-20261225-1bbb569a**，valid=true，issueCount=0，manifestHash=`d9ab17eb816c90c9f90e32c01042c24bdd15ac04ac533a51cc299a4f9d2180f0`；`lineage` nodeCount=8 / edgeCount=7；`quant_daily_pipeline_def=1`、`quant_daily_run=1`、`quant_daily_action=2`、`quant_chain_replay=1`。
 - **仍缺 / 阻断**：`quant_daily_run` 只有 1 条 BACKFILL，**没有 NORMAL 11-stage**（EXECUTE_ORDERS / REVIEW / AUTO_CONFIRM / ORDER_CREATE / ANCHOR 等未在真实运行中走过）；**没有真实 trade/entry 全链联调**、没有真实订单/凭证；`quant_daily_experiment_stop=0`，auto-confirm 闸、stop 闸、失败/重试/取消的真实路径未跑（这些仍由单测/mock 覆盖）。当前 2026-12-27 为非交易日，受 Clock 限制；[PHASE3-10 设计](../../design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) 的 11 stage/闸门仍是核心验收对象。
@@ -162,6 +162,12 @@
 - **影响**：BACKFILL 证明真实 pipeline + 6-stage + replay + lineage 路径成立；但 PHASE3-10 验收「连续交易日可复跑；失败可重试、不重复凭证/成交；reconcile 三项差 0；chain verify valid」中的 NORMAL 全链、真实 trade/entry、失败重试未验，PHASE3-11「全链回放」仍不能写全通过。
 - **需要谁**：Lead（授权/时间窗与收口）+ a7-architect（A3 实现）+ a5-ops-builder（daily-run-ops 真实调用）；NORMAL 路径涉及真实 trade/entry/3-09 写入，须先获用户授权。
 - **关闭条件**：跑通一条 NORMAL 11-stage daily run 到终态并留证（含真实 trade/entry 的订单/凭证联动与不重复），至少一条失败→重试/取消或 stop 闸真实路径；或用户明确书面接受此非交易日的时点边界。
+
+**v0.2 补充（2026-12-27 23:47）— A3 NORMAL 11-stage 集成测试通过**
+
+- a7-architect 新增 `A3FullNormalChainIntegrationTest`（env-gated A3_IT_DB_URL；@SpringBootTest；@Primary Clock 固定 2026-12-25 17:50 Asia/Shanghai；隔离 MySQL 临时 schema；@MockBean TradeClient / EntryClient）。在临时 schema 实跑：**Tests run 1, Failures 0, Errors 0, Skipped 0**。
+- 结果：11 stages **GUARD→EXECUTE_ORDERS→REVIEW→METRIC→RULE_RUN→DECISION_CREATE→AUTO_CONFIRM→ORDER_CREATE→EVALUATION→ANCHOR→CHAIN_VERIFY 全部 SUCCESS attempt=1**；daily_run=`WAITING_CONFIRMATION`（默认 auto-confirm OFF，pending=1 DRAFT，无 AUTO_CONFIRM/ORDER_CREATE action、无订单）；EVALUATION reportCount=1（真实 3-09 EVALUATION）；replay valid=1 issueCount=0（9 个 checks 全 ok，manifest stages=10 不含 CHAIN_VERIFY，reports=1，knownLimitations 含 waiting 快照）；`verify` 同 hash reused=true。quant 回归 312 tests（0 fail/error；5 env-gated skipped）。
+- **仍缺**：真实 trade/entry 联调（本测试为 mock，验证 execute/order/凭证联动/不重复与 reconcile 0），以及 stop/auto-confirm/失败重试真实路径；因此 B-01 仍未完全关闭、未签收。当前结论仍为待用户验收。
 
 **已关闭发现（原 B-02，不计阻断）— API 文档 v3.39 未收 PHASE3-09/3-10 接口。**
 

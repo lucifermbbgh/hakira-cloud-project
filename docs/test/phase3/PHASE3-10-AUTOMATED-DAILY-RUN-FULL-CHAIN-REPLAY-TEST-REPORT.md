@@ -1,8 +1,8 @@
 # PHASE3-10 自动化日跑与全链复现（A3）— 测试报告
 
-> **版本：** v1.2 · 2026-12-27
+> **版本：** v1.3 · 2026-12-27
 > **阶段：** PHASE3-10（三期 A3）
-> **状态：** 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E（SUCCESS，CHAIN_VERIFY valid）；独立实现 review **APPROVE**（3 blocking 已修）；待用户验收
+> **状态：** 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E + NORMAL 11-stage 集成测试（Clock 固定、trade/entry mock）；独立实现 review **APPROVE**；待用户验收
 > **依据：** [设计](../../design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md)（v1.2） · [详细设计](../../detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md)（v1.2）
 
 ## 一、交付
@@ -15,12 +15,13 @@
 
 ## 二、测试与迁移证据
 
-- 测试：quant **311**（automation 20 + review 修复 9，含 4 个 env-gated 真 MySQL 集成默认 skip；临时 schema 4/4 过）、spark **182**（新增 A3Ops CLI 9 + A3 health 6）、trade 36、flink 206；全绿。review 修复后最终 `bash scripts/ci-local.sh --no-smoke` → **CI LOCAL PASSED**（doc-lint 0 error/2 warning；smoke skipped）。
+- 测试：quant **312**（automation 20 + review 修复 9 + NORMAL 11-stage 集成 1，共 5 个 env-gated 真 MySQL 集成默认 skip；临时 schema 全过）、spark **182**（新增 A3Ops CLI 9 + A3 health 6）、trade 36、flink 206；全绿。review 修复后最终 `bash scripts/ci-local.sh --no-smoke` → **CI LOCAL PASSED**（doc-lint 0 error/2 warning；smoke skipped）。
 - phase47：a7 在隔离 schema 双重执行并做 API/DDL 冒烟；Lead 备份 `/tmp/pre_phase47_backup.sql` 后对 dev 执行两遍成功：5 张表存在；旧基线（quant_metric_value 1422、quant_decision 2、factor_panel 2、evaluation_report 0）未变。
 - 部署：quant 按新 compose env 重建/重启；`docker compose config --quiet` OK；healthcheck 23:18 全部通过（仅 WARN：PHASE3-10 尚无 A3 daily_run，调度未启用）。
 - 只读 API smoke：`GET /quant/automation/overview`、`/pipelines`、`/attention` 均 resultCode=0；`daily-run-ops.sh status --json` 返回 pipelines []。
 - **真实 A3 BACKFILL E2E**（23:39）：创建 pipeline definition `P3_A3_ACCEPT_R16`（v1 ACTIVE，lane med-score / QR-MED-SCORE-V1 / SIM-001 / PF-001，budget 10000）→ `POST /quant/automation/daily-runs`（tradeDate 2026-12-25，mode BACKFILL，reason）→ `dailyRunId QDR-20261225-72c2b223`，status **SUCCESS**，6 stages `GUARD/METRIC/RULE_RUN/DECISION_CREATE/EVALUATION/CHAIN_VERIFY` 全 SUCCESS（attempt 1）；counts decisions=1/pendingConfirmation=1/orders=0/evaluations=0；pending decision `QD-20261227233922403402` DRAFT。
 - 回放/血缘：`latestReplay QCR-20261225-1bbb569a`，valid=true，issueCount=0，manifestHash `d9ab17eb816c90c9f90e32c01042c24bdd15ac04ac533a51cc299a4f9d2180f0`；replays total 1；lineage nodeCount=8/edgeCount=7；`GET daily-run detail` 可读。
+- **NORMAL 11-stage 集成测试**（`A3FullNormalChainIntegrationTest`，env-gated）：固定 Clock=2026-12-25 17:50、隔离 MySQL 临时 schema、@MockBean TradeClient/EntryClient；11 stages GUARD→EXECUTE_ORDERS→REVIEW→METRIC→RULE_RUN→DECISION_CREATE→AUTO_CONFIRM→ORDER_CREATE→EVALUATION→ANCHOR→CHAIN_VERIFY 全部 SUCCESS attempt=1；daily_run WAITING_CONFIRMATION（默认 OFF，pending 1 DRAFT，无订单/无 AUTO_CONFIRM/ORDER_CREATE action）；EVALUATION reportCount=1；replay valid=true issueCount=0（9 checks，manifest stages 10，knownLimitations waiting snapshot），verify reused=true。**未走真实 trade/entry**。
 
 ## 三、未验 / 待 review
 
@@ -37,3 +38,4 @@
 | v1.0 | 2026-12-27 | 首版：phase47 迁移 + quant automation/ops 实现 + 只读 API smoke；review 待完成 |
 | v1.1 | 2026-12-27 | 实现 review APPROVE（3 blocking 修复：PAUSED/tx/deadline）；quant 311 tests；最终 ci-local PASS |
 | v1.2 | 2026-12-27 | 真实 A3 BACKFILL 6-stage E2E SUCCESS；CHAIN_VERIFY valid，replay/lineage 可读 |
+| v1.3 | 2026-12-27 | NORMAL 11-stage 集成测试（固定 Clock、mock trade/entry）通过；quant 312 tests |
