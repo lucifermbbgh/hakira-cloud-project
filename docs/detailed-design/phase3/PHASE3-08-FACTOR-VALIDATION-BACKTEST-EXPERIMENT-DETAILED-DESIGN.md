@@ -1,15 +1,17 @@
 # PHASE3-08 因子验证、策略回测、全市场批与实验预登记（R2 + B3-scale）— 详细设计
 
 > **文档 ID：** DOC-PHASE3-08-DETAILED-DESIGN
-> **版本：** v1.1 · 2026-12-27
+> **版本：** v1.3 · 2026-12-27
 > **阶段：** PHASE3-08 · 因子验证、策略回测、全市场批与实验预登记（R2 + B3-scale）
-> **状态：** 📝 设计中（v1.1 按 Lead 独立 review 修订；未实现）
+> **状态：** 📝 设计中（v1.3 按 Lead focused review 修订；未实现）
 > **维护人：** hakira
 > **上游：** [PHASE3-08 总体设计](../../design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md) · [PHASE3-07 详细设计 v1.2](PHASE3-07-RESEARCH-DATA-FOUNDATION-DETAILED-DESIGN.md) · [PHASE3-07 设计 v1.2](../../design/phase3/PHASE3-07-RESEARCH-DATA-FOUNDATION-DESIGN.md) · [PHASE3-01 详细设计](PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [第三期总体设计](../../design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [FE-7 详细设计](../../frontend/detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md)
 > **关联：** [ARCHITECTURE](../../design/ARCHITECTURE.md) · [ROADMAP](../../requirements/ROADMAP.md) · [INDEX](../../INDEX.md)
 > **本轮约束：** 只新增本详细设计与总体设计两份文档；不改 INDEX / ARCHITECTURE / ROADMAP / API-DOCUMENT / 代码 / 旧数据，不 commit。DDL/类名/接口/文件名为实现建议，以评审与 Lead 最终分配为准。
 > **基线：** 3-07 设计 v1.2 已 APPROVE；其 phase44 实现进行中、**dev 尚未应用**。本详细设计中的 3-07 表/字段名沿用其设计文档；如果 3-07 实现评审有调整，按变更同步。既有事实（只读）：`quant_metric` 9、`quant_metric_value` 1422、`quant_rule` 3、`quant_rule_run` 4、`quant_decision` 2；`market_instrument` STOCK 5223；`market_daily_bar` 2018-01-02～2026-12-25；`trade_instrument` 87（费率默认 0.00025/最低 5/卖出印花 0.0005/过户 0.00001/lot 100）。
 > **v1.1 修订（2026-12-27）：** 处理 Lead review 4 blocking + 非阻断：① parity 唯一算法=复刻 Java `FactorCalculator` 的 double 运算 + `BigDecimal.valueOf(double).setScale(6, HALF_UP)`，250 天 bar 窗口与五枚举 reasonCode（`INVALID_CLOSE_ON_T` 等），新增 `VEC-9-60` 9 指标固定向量；② 回测单一聚合顺序：逐仓 `marketValue=round2(qty×price)` → `positionValue=Σ` → `equity=cash+positionValue`（initialEquity 同序），不变量精确；③ 统一 K=交易日索引差（D 行数 K+1、E_0..E_K、年化 250/K、波动用 K 个日收益）；④ 新增 §3.0 INDUSTRY 共用窗口守卫并在 FactorPanel/FactorValidation/Backtest 三处执行（含负例/错误码/warnings 传递）；⑤ 全量创建路径 `GET_LOCK` mk 必选（含 Experiment 同 definitionHash 无 requestId 并发）；⑥ `quant_backtest_trade` UK 生成规则与验收断言；⑦ 行业非官方/capturedAfterAsOf warnings 传递到报告；⑧ floor 分组 1-based/0-based 等价说明；测试与 AC 同步。
+> **v1.2 修订（2026-12-27，focused）：** Lead 1 新 blocking + 非阻断。① **锁 key 改为一律自然键**（不随 requestId 变）：Validation/Correlation/Backtest=`inputChecksum`，Experiment 注册=`definitionHash`（mk:fv/fc/bt/ex）；不同 requestId 同自然键并发串行→后到者 reused，不双 INSERT；requestId 唯一键仍兜底。② Experiment new-version 并发：group 锁 `mk:exg:<group16>`，锁内 `versionNo=MAX+1`，同 group 同 definitionHash 拒绝，`uk_exp_group_version` 冲突重读重试一次/1000 `EXPERIMENT_VERSION_CONFLICT`。③ **warnings/limitations 快照时机**：创建请求时写入对象行（panel/validation/correlation/experiment 新增 `warnings_json`/`limitations_json`，backtest 原有），后续 GET/研究报告只读冻结快照、不重算 guard；作业只追加自身 sample warning；后续新行业快照不改旧对象/reportHash；删去读时重算说法。④ 同步 §3.0/§3.1/§4.1/§4.5/§4.6/§5.2/§6.2/§6.3/§7.2/§7.3/§8.2/§11.2、测试（不同 requestId 同自然键并发四类、new-version 并发、报告快照稳定）与 AC-15/16/18；新增错误码 `EXPERIMENT_VERSION_CONFLICT`。
+> **v1.3 修订（2026-12-27，focused）：** 冻结 warnings/limitations 同步到 detail 响应与 TS：§8.2 correlation/experiment 端点说明、§8.3 FactorPanel/Correlation/Experiment detail 要点补齐 warnings+limitations；§9.1 R2FactorPanel/R2FactorCorrelation/R2Experiment TS 接口补 `warnings: R2Warning[]`、`limitations: string[]`；新增 `R2DetailContractTest`（API JSON + TS 字段一致）与 AC-22 断言；明确 Experiment 未给 backtestRunId 时 limitations=universe.limitations_json，warnings 按 §3.0 同 warning 公式（winFrom=windowStartDate）包含 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`（登记不做 §3.0 拒绝式窗口守卫），并加 `ExperimentSnapshotWarningTest`。
 
 ---
 
@@ -103,6 +105,8 @@ CREATE TABLE IF NOT EXISTS quant_factor_panel (
   coverage_ratio       decimal(9,6) NULL,
   missing_reasons_json json        NULL,
   stats_json           json        NULL,
+  warnings_json        json        NULL,  -- §3.0 guard/universe 快照，创建时冻结
+  limitations_json     json        NULL,
   status               varchar(16) NOT NULL,  -- REQUESTED/RUNNING/SUCCESS/FAILED
   error_code           varchar(64) NULL,
   error_msg            varchar(500) NULL,
@@ -154,6 +158,7 @@ CREATE TABLE IF NOT EXISTS quant_factor_validation (
   input_checksum       char(64)    NOT NULL,  -- FACTOR_VALIDATION_INPUT_V1
   sample_status        varchar(16) NULL,  -- ADEQUATE/INSUFFICIENT
   warnings_json        json        NULL,
+  limitations_json     json        NULL,
   result_hash          char(64)    NULL,
   reproduce_of         varchar(48) NULL,
   status               varchar(16) NOT NULL,  -- REQUESTED/RUNNING/SUCCESS/FAILED
@@ -244,6 +249,7 @@ CREATE TABLE IF NOT EXISTS quant_factor_correlation (
   sample_status        varchar(16) NULL,
   daily_corr_json      json        NULL,  -- [{tradeDate,n,corr}] 有效日
   warnings_json        json        NULL,
+  limitations_json     json        NULL,
   result_hash          char(64)    NULL,
   reproduce_of         varchar(48) NULL,
   status               varchar(16) NOT NULL,
@@ -421,6 +427,8 @@ CREATE TABLE IF NOT EXISTS quant_experiment (
   strategy_version_id    varchar(48) NOT NULL,
   backtest_run_id        varchar(48) NULL,
   benchmark_json         json        NULL,
+  warnings_json          json        NULL,
+  limitations_json       json        NULL,
   spec_json              json        NOT NULL,
   definition_hash        char(64)    NOT NULL,  -- EXPERIMENT_DEF_V1
   registered_by          varchar(64) NOT NULL,
@@ -481,13 +489,14 @@ CREATE TABLE IF NOT EXISTS quant_research_report (
 4. 其它 `universe_kind` → 1000 `UNIVERSE_KIND_NOT_SUPPORTED`。
 
 - 执行位置：`FactorPanelService` 创建校验（§3.1，winFrom/winTo=请求 dateFrom/dateTo）；`FactorValidationService` 创建校验（§4.1，用 validation 的 dateFrom/dateTo；即使窄于 panel 范围也必须重跑同一守卫）；`BacktestRequestService`（§5.2 第 5 步，winFrom/winTo=startDate/endDate）。`FactorCorrelation` 只消费两个已通过守卫的 panel（公共日期范围是二者范围的子集），不另做守卫。
-- **warnings/limitations 传递（必须）：** Panel 详情（读时由 universe/guard 计算，随 `warnings`/`limitations` 返回）；Validation/Correlation 的 `warnings_json` 合并 guard/universe warnings（作业写入或读时合并）；Backtest 的 `warnings_json`；三者都必须进入 Research Report 的 `warnings`；报告生成不得丢弃。非官方 → `INDUSTRY_SNAPSHOT_NON_OFFICIAL`；capturedAfterAsOf → 保留 `capturedAt`。
+- **warnings/limitations 快照时机（v1.2 定稿，避免后续新快照改 reportHash）：** §3.0 guard 与 universe 的 `warnings`/`limitations` 只在**创建请求当日**计算一次（同事务），写入对象行的 `warnings_json`/`limitations_json` 列（Panel、Validation、Correlation、Backtest、Experiment 均有；Backtest 原已有）。后续 GET 只读该快照，**不再重算 guard**；作业只允许追加/合并本对象自己的计算 warning（INSUFFICIENT_SAMPLE、SHORT_BACKTEST_WINDOW 等），不得重算/删除行业项；之后导入的新行业快照/新 dataset/universe **不得**改变旧对象的 warnings/limitations，也不得改变同一 ref 再次生成报告的 `reportHash`。Research Report 的 payload.warnings/limitations 只从对象冻结快照取（不重新查询 universe/guard）。非官方 → `INDUSTRY_SNAPSHOT_NON_OFFICIAL`；capturedAfterAsOf → 保留 `capturedAt`。
 - 负例：窗口起点早于 industrySnapshot 生效日、窗口内出现更晚 PUBLISHED 快照、universe 非 PUBLISHED/不存在、kind 未知 → 1000 且不落对象；非官方/capturedAfterAsOf warning 必须在 panel/validation/backtest/report 响应中出现（AC-10/AC-18）。
 
 ### 3.1 请求创建（quant，POST /factor-panels）
 
 - 请求：`{datasetVersionId, universeSnapshotId, metricCodes?, dateFrom, dateTo}`（metricCodes 省略/空 → 全部 ACTIVE metric；去重；未知 → `METRIC_NOT_FOUND`）。每个 metric 独立一个面板对象/任务。
 - 校验顺序：日期格式（`INVALID_DATE_FORMAT`）→ 区间 `dateFrom ≤ dateTo` 且都在 dataset 范围内且为交易日（`INVALID_DATE_RANGE` / 非交易日 `DATE_NOT_TRADING_DAY`）→ dataset 存在且 PUBLISHED 且 quality≠FAIL（`DATASET_VERSION_NOT_FOUND` / `DATASET_VERSION_NOT_PUBLISHED`）→ universe 存在、PUBLISHED、`as_of_date==dataset.as_of_date`（`UNIVERSE_SNAPSHOT_NOT_FOUND` / `UNIVERSE_ASOF_MISMATCH`）→ 共用窗口守卫 §3.0（INDUSTRY 生效日/窗口内切换；错误码见 §3.0；非官方/capturedAfterAsOf warnings 传递）→ metric 存在（`METRIC_NOT_FOUND`）→ metric version 精确存在（`METRIC_VERSION_NOT_FOUND`）→ universe codeCount>0（`EMPTY_UNIVERSE`）→ `universe codeCount ≤ quant.research.factor-panel.max-universe-size`（默认 6000；超出 `FACTOR_PANEL_TOO_LARGE`）→ 请求级全部通过后，按 metric 逐个：算 inputChecksum、查复用，必要时插入 REQUESTED（`created_by`=X-User-Name，`created_at`=now）。
+- 创建时把 §3.0 guard/universe 的 `warnings`/`limitations` 快照写入 `quant_factor_panel.warnings_json`/`limitations_json`（同事务；无则 `[]`）；之后 GET 只读该快照、不再重算 guard（后续导入新行业快照不改旧 panel 的 warnings/limitations）。
 - 请求级失败整体 1000 不建任何 panel；成功返回每个面板的 detail + `reused`。`POST` 不需要 requestId（checksum 幂等）；查重+插入必须持 §11.2 的 `hakira:r2:mk:fp:<...>` `GET_LOCK`（超时 1000 `CONCURRENT_CREATE_RETRY`）。
 - 写审计 `QUANT_FACTOR_PANEL_REQUEST`（同事务；detail ≤500 字：dataset/universe/dates/metricCodes 数/新建/复用数量）。
 
@@ -590,7 +599,7 @@ forwardReturnMethod=NEXT_OPEN_TO_CLOSE_V1
 engineVersion=spark-validation-v1
 ```
 
-- 幂等/复用（顺序与实现）：① `requestId` 已存在：requestHash 同 → 返回原对象（reused=true）；不同 → 1000 `REQUEST_ID_CONFLICT`。② 非 `reproduceOf`：查同 input_checksum 且 status IN (REQUESTED,RUNNING,SUCCESS) 的最早/最近对象 → 返回（reused=true）。③ `reproduceOf`：校验输入一致后新建 REQUESTED（忽略 checksum 复用），`reproduce_of` 记录原 id。④ 否则插入 REQUESTED（id/createdBy/At）。写 audit_log `QUANT_FACTOR_VALIDATION_REQUEST`。
+- 幂等/复用（顺序与实现，v1.2 定稿）：算 `input_checksum` 后**先取自然键锁** `GET_LOCK(hakira:r2:mk:fv:<sha256(inputChecksum) 前 16 hex>, 2)`（key 不随 requestId 变化；拿不到 → 1000 `CONCURRENT_CREATE_RETRY`），**在锁内**：① `requestId` 已存在：requestHash 同 → 返回原对象（reused=true）；不同 → 1000 `REQUEST_ID_CONFLICT`。② 非 `reproduceOf`：查同 input_checksum 且 status IN (REQUESTED,RUNNING,SUCCESS) 的最早/最近对象 → 返回（reused=true）。③ `reproduceOf`：校验输入一致后新建 REQUESTED（忽略 checksum 复用），`reproduce_of` 记录原 id。④ 否则插入 REQUESTED（id/createdBy/At）；提交后释放锁。写 audit_log `QUANT_FACTOR_VALIDATION_REQUEST`。**不同 requestId、同 payload 并发 → 锁串行，后到者持锁后按 ② 命中既有对象 reused，不双 INSERT；`uk_fv_request` 仅作 requestId 唯一性兜底。**
 - 返回 detail（§8.3）。`POST` 不触发 Spark；等待 ops `factor-validate --validation <id>`。
 
 ### 4.2 交易日与远期收益（Spark `ResearchFactorValidationJob`）
@@ -628,14 +637,14 @@ engineVersion=spark-validation-v1
 
 - 对每个 horizon：`n_dates` = `ic IS NOT NULL` 的 daily 行数；`n_obs` = 这些行 `n` 之和；`mean_ic` = 均值（n_dates=0 → null）；`median_ic`；`std_ic` = 样本标准差（n_dates≥2 才非 null；分母 n_dates−1）；`icir = mean_ic/std_ic`（std>0 才非 null）；`positive_ic_ratio = count(ic>0)/n_dates`（n_dates>0）。RankIC 同。
 - `sample_status`（horizon）= `ADEQUATE` if `n_dates ≥ min_dates` else `INSUFFICIENT`；`sample_status`（validation 头）= `ADEQUATE` 当且仅当所有 horizon 都 ADEQUATE，否则 `INSUFFICIENT`。
-- `warnings_json`：每个 INSUFFICIENT 的 horizon → `{code: INSUFFICIENT_SAMPLE, horizonDays: h, message: n_dates<min_dates}`；如出现全部 horizon 都无可用日期 → 同 warning 即可；另合并 §3.0 行业守卫的 warnings（`INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF, capturedAt}`），按 code 去重；无 warning 时写 `[]`；不因少数样本错误而报 1000（仍 SUCCESS，样本不足要诚实）。
+- `warnings_json`（快照）：创建时先写入 §3.0 行业/universe 的 warnings 快照（`authority != LICENSED_OFFICIAL` 的 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF, capturedAt}`），并写 `limitations_json` 快照；作业只追加每个 INSUFFICIENT 的 horizon `{code: INSUFFICIENT_SAMPLE, horizonDays: h, message: n_dates<min_dates}`（按 code 去重、不改写/删除行业项）；如出现全部 horizon 都无可用日期 → 同 warning 即可；无 warning 时写 `[]`；不因少数样本错误而报 1000（仍 SUCCESS，样本不足要诚实）。**读/报告只读该快照，不重算 guard。**
 - `reasons_json`（horizon）：对 daily 的 `reason_code` 计数 + 统计 `n<minObs` 的日为 `INSUFFICIENT_SAMPLES`（相同 code）；`NO_VARIANCE`、`NO_FORWARD_WINDOW` 等。
-- 读 API 的 detail 附加 `limitations`（从 `quant_universe_snapshot.limitations_json` 读 + 追加 `FACTOR_VALIDATION_DESCRIPTIVE_ONLY`）；不写入 validation 表（避免冗余）。
+- 读 API 的 detail 返回 `limitations_json` 冻结快照（创建时来自 universe/guard）+ 追加 `FACTOR_VALIDATION_DESCRIPTIVE_ONLY`；不得在读取/报告生成时重新查询 universe/guard（新快照不改旧对象）。
 
 ### 4.6 FactorCorrelation（实现级）
 
 - 请求：`{panelAId, panelBId, dateFrom?, dateTo?, minObs?, minDates?, method?, requestId?, reproduceOf?}`；默认 `method=SPEARMAN`、`minObs=20`、`minDates=20`、日期取两 panel 交集。仅支持 SPEARMAN，其它 → 1000 `UNSUPPORTED_CORRELATION_METHOD`。
-- 校验：两 panel 存在且 SUCCESS；`dataset_version_id` 与 `universe_snapshot_id` 必须一致（否则 1000 `FACTOR_CORRELATION_PANEL_MISMATCH`）；日期在交集/范围内且非空；minObs/minDates 合法。两个 panel 已通过 §3.0（公共日期范围是子集，不另做守卫）；响应 `warnings` 合并两者的 universe/行业 warnings（去重）。
+- 校验：两 panel 存在且 SUCCESS；`dataset_version_id` 与 `universe_snapshot_id` 必须一致（否则 1000 `FACTOR_CORRELATION_PANEL_MISMATCH`）；日期在交集/范围内且非空；minObs/minDates 合法。两个 panel 已通过 §3.0（公共日期范围是子集，不另做守卫）；**创建时**把两 panel 的 `warnings_json`/`limitations_json` 快照去重后写入 correlation 行（之后不再重算；后续新快照不改旧 correlation/报告）。
 - `input_checksum = FACTOR_CORRELATION_INPUT_V1`：panelAId/panelA.inputChecksum/panelBId/panelB.inputChecksum/dateFrom/dateTo/method/minObs/minDates/engineVersion。
 - 逐交易日 t（两 panel 共同交易日范围 ∩ dataset 交易日）：`INNER JOIN` 两 panel 当日 `value_status=OK AND value IS NOT NULL` 的 code；n<minObs 跳过；否则对两者值做 Spearman（平均秩）得 corr；`daily_corr_json` 记录 `{tradeDate, n, corr}`；累计 n_dates、n_obs。
 - 汇总：`mean_corr`、`std_corr`（样本，n_dates≥2）、`min_corr`、`max_corr`、`positive_ratio`（corr>0/n_dates），8/6 位；`sample_status = ADEQUATE if n_dates ≥ min_dates else INSUFFICIENT`；若 n_dates=0 → 汇总字段 null、warnings `INSUFFICIENT_SAMPLE`、仍 SUCCESS。
@@ -703,9 +712,9 @@ engineVersion=spark-validation-v1
 14. `reproduceOf` 若给：存在（`REPRODUCE_OF_NOT_FOUND`）、SUCCESS（`BACKTEST_NOT_SUCCESS`）、其 input_checksum 等于本次（`REPRODUCE_INPUT_MISMATCH`）；允许新建。
 15. requestId：若存在，查 `request_id` → requestHash 比对（同→返回原 detail + reused；不同→`REQUEST_ID_CONFLICT`）。
 16. 非 reproduceOf：查同 input_checksum 的 REQUESTED/RUNNING/SUCCESS → 返回既有（reused=true）。
-17. 通过→插入 REQUESTED（所有字段 + initial_equity + limitations/warnings 预生成 + requestId/hash），audit `QUANT_BACKTEST_REQUEST`；返回 detail。
+17. 通过→插入 REQUESTED（所有字段 + initial_equity + **§3.0 的 warnings/limitations 快照写入 `warnings_json`/`limitations_json`（之后不再重算）** + requestId/hash），audit `QUANT_BACKTEST_REQUEST`；返回 detail。
 
-任何步骤失败 → 1000 + reasonCode；不落半对象（校验全部通过后才 INSERT；同事务）。步骤 15–17 的查重与 INSERT 必须在 §11.2 的 `GET_LOCK(hakira:r2:mk:bt:<key16>, 2)` 内完成（key=requestId 若提供，否则 inputChecksum 的 sha256 前 16 hex；超时 1000 `CONCURRENT_CREATE_RETRY`）。
+任何步骤失败 → 1000 + reasonCode；不落半对象（校验全部通过后才 INSERT；同事务）。步骤 15–17 的查重与 INSERT 必须在 §11.2 的 `GET_LOCK(hakira:r2:mk:bt:<key16>, 2)` 内完成，**key 始终 = `inputChecksum` 的 sha256 前 16 hex（不按 requestId 变化）**；锁内先 `requestId` 查重，再查同 `inputChecksum` 的未失败对象复用，最后才 INSERT；超时 1000 `CONCURRENT_CREATE_RETRY`。
 
 ### 5.3 initialPortfolioState 校验与初始估值
 
@@ -926,12 +935,14 @@ engineVersion=<...>
 
 - `spec_json` = 下面字段的规范化对象（其余列冗余/索引；`definitionHash` 只由 spec 计算）：`schemaVersion=r2-experiment-v1`、`title`、`hypothesis`、`falsificationCondition`、`primaryMetric`、`successCriteria{operator,threshold}`、`minSamples`、`sampleUnit`、`window{startDate,endDate}`、`datasetVersionId`、`universeSnapshotId`、`strategyVersionId`、`backtestRunId`、`benchmark`（规范化或 null）、`exclusionRules`（三键规范化缺省值）、`stoppingRules`（四值规范化，null 保留）、`autoConfirmAllowed`。
 - `definition_hash = SHA-256(R2CanonicalJson.canonical(spec_json))`（规范化规则见 §5.1）。
-- 创建流程：校验 → 规范 spec/算 hash → **取 §11.2 mk(ex) 锁**（key=requestId 若给，否则 definitionHash 的 sha256 前 16 hex；超时 1000 `CONCURRENT_CREATE_RETRY`）→ `requestId` 查重（存在：hash 同→原对象+reused；否则 `REQUEST_ID_CONFLICT`）→ 同 definition_hash 的 REGISTERED 已存在→返回已有（reused=true，不新建）→ 否则 `experimentId=EXP-<yyyyMMdd>-<8hex>`、`experimentGroupId=experimentId`、`versionNo=1`、`previousExperimentId=null`、`status=REGISTERED`、`registeredAt=now`、`registeredBy=operator` → INSERT → audit `QUANT_EXPERIMENT_REGISTER`（锁在提交后释放）。**同 definitionHash、无 requestId 的并发创建也必须靠该锁串行化（不能只靠先查后插）。**
+- 创建流程：校验 → 规范 spec/算 hash → **取 §11.2 mk(ex) 锁（key 始终为 `definitionHash` 的 sha256 前 16 hex；不按 requestId 变；超时 1000 `CONCURRENT_CREATE_RETRY`）** →（锁内）`requestId` 查重（存在：hash 同→原对象+reused；否则 `REQUEST_ID_CONFLICT`）→ 同 definition_hash 的 REGISTERED 已存在→返回已有（reused=true，不新建）→ 否则 `experimentId=EXP-<yyyyMMdd>-<8hex>`、`experimentGroupId=experimentId`、`versionNo=1`、`previousExperimentId=null`、`status=REGISTERED`、`registeredAt=now`、`registeredBy=operator`；同时写 `warnings_json`/`limitations_json` 快照：若给 `backtestRunId` → 原样取其冻结 warnings/limitations；**未给 `backtestRunId` 时** → limitations=`universe.limitations_json`，warnings 按 §3.0 同 warning 公式以 winFrom=windowStartDate 计算：INDUSTRY 快照非官方 → `INDUSTRY_SNAPSHOT_NON_OFFICIAL`，且 **`DATE(industrySnapshot.captured_at) > windowStartDate` → 拷贝 `{code:"INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF", capturedAt}`（明确：包含 capturedAfterAsOf）**（ALL_A_SHARE 无行业 warning）；Experiment 登记不执行 §3.0 的 1000 拒绝式窗口守卫、仅生成同样的 warning 快照；之后不因新快照重算→ INSERT → audit `QUANT_EXPERIMENT_REGISTER`（提交后释放锁）。**不同 requestId、同 definitionHash 并发 → 同一把自然键锁串行，后到者持锁后命中既有对象返回 reused=true；`uk_exp_request` 只作 requestId 唯一性兜底。**
 - **不可变**：无 UPDATE/DELETE 路由；应用层也不提供修改/撤回；`definitionHash/registeredAt/registeredBy` 永不改。数据库无触发器（应用约束）；可按实现加只读测试防回归。
 
 ### 6.3 新版本（new-version）与决策关联守卫
 
-- `POST /quant/research/experiments/{experimentId}/new-version`：body 同创建（除 id/group/version/previous），服务端读取旧对象 `old`：同校验 → 规范 spec/算 hash → 若 `newHash == old.definition_hash` → 1000 `IDENTICAL_EXPERIMENT_DEFINITION`；`experimentId` 新生成；`experimentGroupId=old.experimentGroupId`；`versionNo=old.versionNo+1`；`previousExperimentId=old.experimentId`；`status=REGISTERED`；`registeredAt=now`；`registeredBy=operator`；请求可带 requestId（同 §6.2 查重）；INSERT；audit `QUANT_EXPERIMENT_NEW_VERSION`（detail 含旧→新 id）。旧对象/其他版本不动。
+- `POST /quant/research/experiments/{experimentId}/new-version`：body 同创建（除 id/group/version/previous）。
+  · **并发策略（v1.2 定稿）：锁 group。** 取 `GET_LOCK(hakira:r2:mk:exg:<sha256(experimentGroupId) 前 16 hex>, 2)`（group=old.experimentGroupId；不按 requestId 变；超时 1000 `CONCURRENT_CREATE_RETRY`）。锁内：读 old → 同校验 → 规范 spec/算 hash → 若**本 group 内任何现有 version** 的 definitionHash == newHash → 1000 `IDENTICAL_EXPERIMENT_DEFINITION` → `versionNo = MAX(version_no in group) + 1`（old 为最新时即 old.versionNo+1）；`previousExperimentId=old.experimentId`；`experimentGroupId=old.experimentGroupId`；`requestId` 查重（同 §6.2）→ INSERT → audit `QUANT_EXPERIMENT_NEW_VERSION`（detail 含旧→新 id）→ 提交后释放。`uk_exp_group_version` 为最终兜底：若仍重复键（锁失效等）→ 重读 MAX 重试一次，仍失败 → 1000 `EXPERIMENT_VERSION_CONFLICT`（可重试）。两个并发 new-version（同 old、不同 requestId）被 group 锁串行，分别得到连续唯一 versionNo；同一 newHash 已在该 group → 后到 1000 `IDENTICAL_EXPERIMENT_DEFINITION`。
+  · `experimentId` 新生成；`status=REGISTERED`；`registeredAt/registeredBy` 新写；`warnings_json`/`limitations_json` 同 §6.2 规则生成快照；旧对象/其他版本不动。
 - **ExperimentGuard**（quant `research.service.ExperimentGuard`，被 `QuantDecisionService.create` 与 `createManual` 在落库前调用）：`check(experimentId, decisionDate)`：空/blank → 直接通过；非空 → 查 `quant_experiment`：不存在 → `EXPERIMENT_NOT_FOUND`；`status≠REGISTERED` → `EXPERIMENT_NOT_REGISTERED`；`decisionDate < DATE(registered_at)` → `EXPERIMENT_NOT_YET_REGISTERED`。仅新建决策校验，不回改旧行。
 - 旧数据：3-08 之前存在任意 `experiment_id` 的决策（可空/未知）不改；现接口返回原值，3-08 的 `GET /experiments` 不会列出未知 id；关联读取只按 `experiment_id` 精确匹配（不解析字符串）。
 - 既有测试：`QuantDecisionServiceA2Test` / `QuantDecisionService*` 若创建带 experimentId 的决策，需准备 `quant_experiment` REGISTERED 夹具并满足 `decision_date ≥ DATE(registered_at)`（或该用例改为不带）。
@@ -980,16 +991,16 @@ engineVersion=<...>
 ```
 
 - 各类型的 `metrics/refs/sections` 填充：
-  · FACTOR_VALIDATION：refs={panelId,metricCode,metricVersion,definitionHash,datasetVersionId,universeSnapshotId}；metrics 含每个 horizon 汇总（同 detail）、sampleStatus、注明的 minObs/minDates/horizons；RESULTS 列 horizon 表格 + 警告；LIMITATIONS 来自 universe.limitations + `FACTOR_VALIDATION_DESCRIPTIVE_ONLY`。
-  · FACTOR_CORRELATION：refs={panelAId,panelBId,datasetVersionId,universeSnapshotId}；metrics=correlation summary；RESULTS 含 mean/std/nDates 等。
+  · FACTOR_VALIDATION：refs={panelId,metricCode,metricVersion,definitionHash,datasetVersionId,universeSnapshotId}；metrics 含每个 horizon 汇总（同 detail）、sampleStatus、注明的 minObs/minDates/horizons；RESULTS 列 horizon 表格 + 警告；LIMITATIONS 取 validation.limitations_json 冻结快照（创建时来自 universe/guard）+ `FACTOR_VALIDATION_DESCRIPTIVE_ONLY`；WARNINGS 取 validation.warnings_json 冻结快照（创建时行业 warnings + INSUFFICIENT_SAMPLE），不重新查询 universe/guard。
+  · FACTOR_CORRELATION：refs={panelAId,panelBId,datasetVersionId,universeSnapshotId}；metrics=correlation summary；RESULTS 含 mean/std/nDates 等；WARNINGS/LIMITATIONS 取 correlation 的 `warnings_json`/`limitations_json` 冻结快照列。
   · BACKTEST：refs 见 §7.2；metrics=backtest metrics_json；DATA/METHOD 含窗口、基准、initialPortfolioState、feeModel、participation、engineVersion、strategyName/definitionHash；LIMITATIONS/WARNINGS 来自 backtest；RESULTS 含 metrics 摘要与每日/明细指针（不复制大表，仅引用端点）。
-  · EXPERIMENT_REGISTRATION：refs={experimentId,datasetVersionId,universeSnapshotId,strategyVersionId,backtestRunId,benchmark}；sections 含 hypothesis/falsification/window/primaryMetric/successCriteria/minSamples/sampleUnit/exclusionRules/stoppingRules/autoConfirmAllowed/registeredAt/definitionHash；metrics 为空/null；RESULTS 写「已预登记；尚无前瞻评估/无结论」；`evaluationStatus=NOT_EVALUATED`。
+  · EXPERIMENT_REGISTRATION：refs={experimentId,datasetVersionId,universeSnapshotId,strategyVersionId,backtestRunId,benchmark}；sections 含 hypothesis/falsification/window/primaryMetric/successCriteria/minSamples/sampleUnit/exclusionRules/stoppingRules/autoConfirmAllowed/registeredAt/definitionHash；metrics 为空/null；RESULTS 写「已预登记；尚无前瞻评估/无结论」；`evaluationStatus=NOT_EVALUATED`；WARNINGS/LIMITATIONS 取登记时冻结的 `warnings_json`/`limitations_json` 列。
 - **措辞纪律**：payload/markdown 不出现「验证通过」「策略有效」「recommend buy」等；`conclusion.level` 恒 `DESCRIPTIVE_ONLY`、`verdict` 恒 null。3-09 的评估报告另属其阶段，不复用本表写 verdict。
 
 ### 7.3 报告生成与 markdown
 
 - 从已持久化的对象快照/结果生成（不重新计算统计；不调用 Spark）；因此同 ref 同内容的 reportHash 稳定（payload 不含 generatedAt/reportId/generatedBy，dataAsOf 取对象 as-of date）。
-- **warnings/limitations 原样传播（必测）**：payload.warnings 取对象的 `warnings_json`（validation/correlation 含 `INSUFFICIENT_SAMPLE` + §3.0 行业 warnings；backtest 含 §3.0 行业 warnings 等；experiment 的 warnings；factor_validation 的 validation detail 若只存不齐则读时由 universe/guard 合并后生成），不得过滤 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`；payload.limitations 取对象/universe 的 limitations（含非官方、幸存者偏差、无 visible_at 等）。`reportHash` 随 payload 变化（同一 ref 在不同 warnings 下 hash 不同）。
+- **warnings/limitations 原样传播（必测，v1.2 定稿）**：payload.warnings 只取对象已冻结的 `warnings_json`（validation/correlation 含创建时 §3.0 行业 warnings + 作业追加的 `INSUFFICIENT_SAMPLE` 等；backtest 含创建时 §3.0 行业 warnings 及完成时追加的 K<60 等；experiment 取其登记时冻结列），payload.limitations 只取对象 `limitations_json` 冻结列（validation 可加 `FACTOR_VALIDATION_DESCRIPTIVE_ONLY` 常量，不重查 universe）。**报告生成不得重新查询 universe/guard，不得重算、过滤或删除行业 warnings**；之后导入的新行业快照不得改变旧对象/旧报告；同一 ref 数据不变 → reportHash 稳定（不同 ref 或对象 warnings 确实不同 → hash 不同）。
 - markdown 由 payload 确定性渲染（同一 payload 同 markdown）：标题、元信息、summary、各 section 列表、metrics 表、limitations/warnings 列表、disclaimer、conclusion。markdown 文本不参与 reportHash（可选亦可）；实现固定模板以便测试。
 - `GET /reports/{id}` 返回 `reportId, reportType, refId, title, schemaVersion, reportHash, payload, markdown, generatedBy, generatedAt, reused?`；列表返回摘要。不可修改/删除。
 - 权限：生成 POST 需 QUANT_MANAGE + X-User-Name；GET 需 QUANT_VIEW。
@@ -1013,7 +1024,7 @@ engineVersion=<...>
 |---|---|---|
 | `POST /quant/research/factor-panels` | body `{datasetVersionId, universeSnapshotId, metricCodes?, dateFrom, dateTo}` | `{panels:[panelDetail + reused]}`（每个 metric 一个）；请求级校验失败 1000 |
 | `GET /quant/research/factor-panels` | `metricCode?`, `datasetVersionId?`, `universeSnapshotId?`, `status?`, `dateFrom?`, `dateTo?`, `limit?`, `offset?` | 面板摘要列表 |
-| `GET /quant/research/factor-panels/{panelId}` | — | panelDetail（计数/覆盖率/missingReasons/stats/error/时间戳；并含读时来自 universe/§3.0 的 `warnings`、`limitations`） |
+| `GET /quant/research/factor-panels/{panelId}` | — | panelDetail（计数/覆盖率/missingReasons/stats/error/时间戳；`warnings`/`limitations` 取创建时冻结的 `warnings_json`/`limitations_json` 快照，不重算 guard） |
 | `GET /quant/research/factor-panels/{panelId}/values` | `tradeDate?`, `code?`, `status?`(OK/MISSING/INVALID), `anomalyOnly?`, `limit?`(100 最大 500), `offset?` | `{items:[{tradeDate,code,value,valueStatus,reasonCode,anomalyFlags}],total,limit,offset}`（按 tradeDate,code 升序） |
 | `POST /quant/research/factor-validations` | body `{panelId, dateFrom?, dateTo?, horizons?, quantileCount?, minObs?, minDates?, requestId?, reproduceOf?}` | validationDetail（status=REQUESTED；reused?） |
 | `GET /quant/research/factor-validations` | `panelId?`, `metricCode?`, `status?`, `sampleStatus?`, `limit?`, `offset?` | 验证摘要列表 |
@@ -1021,7 +1032,7 @@ engineVersion=<...>
 | `GET /quant/research/factor-validations/{validationId}/daily` | `horizonDays?`, `from?`, `to?`, `limit?`(200 最大 500), `offset?` | `{items:[{signalDate,horizonDays,entryDate,exitDate,n,ic,rankIC,reasonCode,quantileReturns,topReturn,bottomReturn,longShortReturn}],total,limit,offset}` |
 | `POST /quant/research/factor-correlations` | body `{panelAId, panelBId, dateFrom?, dateTo?, minObs?, minDates?, method?, requestId?, reproduceOf?}` | correlationDetail（status=REQUESTED） |
 | `GET /quant/research/factor-correlations` | `panelAId?`, `panelBId?`, `status?`, `limit?`, `offset?` | 列表 |
-| `GET /quant/research/factor-correlations/{correlationId}` | — | detail（nDates/nObs/mean/std/min/max/positiveRatio/sampleStatus/daily） |
+| `GET /quant/research/factor-correlations/{correlationId}` | — | detail（nDates/nObs/mean/std/min/max/positiveRatio/sampleStatus/daily，**含 `warnings`/`limitations` 冻结快照**） |
 | `POST /quant/research/strategies` | body 见 §8.3；`QUANT_MANAGE` | strategyDetail（含 definitionHash、reused） |
 | `GET /quant/research/strategies` | `ruleType?`, `status?`, `limit?`, `offset?` | 列表（含 spec 摘要） |
 | `GET /quant/research/strategies/{strategyVersionId}` | — | detail（spec、definitionHash、versionNo、previous） |
@@ -1033,7 +1044,7 @@ engineVersion=<...>
 | `GET /quant/research/backtests/{backtestId}/positions` | `tradeDate?`（缺省 endDate）, `code?`, `limit?`(100 最大 500), `offset?` | `{tradeDate, items:[positionRow], total, limit, offset}` |
 | `POST /quant/research/experiments` | body 见 §6.1 | experimentDetail（status=REGISTERED；reused?） |
 | `GET /quant/research/experiments` | `status?`, `strategyVersionId?`, `datasetVersionId?`, `primaryMetric?`, `limit?`, `offset?` | 列表（摘要含 registeredAt/definitionHash） |
-| `GET /quant/research/experiments/{experimentId}` | — | detail（spec、warnings、linkedDecisionCount、registeredBy/At、definitionHash） |
+| `GET /quant/research/experiments/{experimentId}` | — | detail（spec、`warnings`/`limitations` 冻结快照、linkedDecisionCount、registeredBy/At、definitionHash） |
 | `GET /quant/research/experiments/{experimentId}/decisions` | `limit?`, `offset?` | 关联决策列表（只读，不分页伪造） |
 | `POST /quant/research/experiments/{experimentId}/new-version` | body 同创建（不含 group/version/previous） | 新 experimentDetail |
 | `POST /quant/research/reports` | body `{reportType, refId}` | reportDetail（含 reused?） |
@@ -1084,10 +1095,10 @@ engineVersion=<...>
 **Trade row：** `{tradeSeq, signalDate, executionDate, code, side, triggerCode, requestedQty, filledQty, expiredQty, price, amount, commission, stampDuty, transferFee, status, reasonCode, rankNo, targetWeight}`（`triggerCode` 来自 `trigger_code` 列）。
 **Position row：** `{tradeDate, code, qty, avgCost, entryDate, valuationPrice, priceDate, marketValue, weight}`。
 
-**Factor panel detail 要点：** `{panelId, metricCode, metricName?, metricVersion, definitionHash, datasetVersionId, universeSnapshotId, dateFrom, dateTo, engineVersion, inputChecksum, universeSize, tradeDayCount, rowCount, okCount, missingCount, invalidCount, anomalyCount, coverageRatio, missingReasons, stats, status, errorCode, errorMsg, createdBy, createdAt, startedAt, finishedAt, reused?}`。
+**Factor panel detail 要点：** `{panelId, metricCode, metricName?, metricVersion, definitionHash, datasetVersionId, universeSnapshotId, dateFrom, dateTo, engineVersion, inputChecksum, universeSize, tradeDayCount, rowCount, okCount, missingCount, invalidCount, anomalyCount, coverageRatio, missingReasons, stats, warnings, limitations, status, errorCode, errorMsg, createdBy, createdAt, startedAt, finishedAt, reused?}`。`warnings` 为 `R2Warning[]`（对象数组，无则 `[]`）；`limitations` 为 `string[]`（无则 `[]`）；均来自创建时冻结快照列。
 **Validation detail 要点：** `{validationId, panelId, metricCode, metricVersion, definitionHash, datasetVersionId, universeSnapshotId, dateFrom, dateTo, horizons, quantileCount, minObs, minDates, forwardReturnMethod, engineVersion, inputChecksum, sampleStatus, warnings, limitations, horizonSummaries:[{horizonDays,nDates,nObs,nDatesQuantile,meanIc,medianIc,stdIc,icir,positiveIcRatio,meanRankIc,medianRankIc,stdRankIc,rankIcir,positiveRankIcRatio,meanTopReturn,meanBottomReturn,meanLongShortReturn,quantileMeanReturns,sampleStatus,reasons}], status, errorCode, errorMsg, reproduceOf, resultHash, createdBy, createdAt, startedAt, finishedAt, reused?}`。
-**Correlation detail 要点：** `{correlationId, panelAId, panelBId, metricA:{metricCode,metricVersion,definitionHash}, metricB:{...}, datasetVersionId, universeSnapshotId, dateFrom, dateTo, method, minObs, minDates, engineVersion, inputChecksum, nDates, nObs, meanCorr, stdCorr, minCorr, maxCorr, positiveRatio, sampleStatus, daily:[{tradeDate,n,corr}], warnings, status, errorCode, errorMsg, reproduceOf, resultHash, ...}`。
-**Experiment detail 要点：** `{experimentId, experimentGroupId, versionNo, previousExperimentId, status, schemaVersion, title, hypothesis, falsificationCondition, primaryMetric, successCriteria:{operator,threshold}, minSamples, sampleUnit, windowStartDate, windowEndDate, datasetVersionId, universeSnapshotId, strategyVersionId, backtestRunId, benchmark, spec, definitionHash, registeredBy, registeredAt, warnings, linkedDecisionCount, reused?}`。
+**Correlation detail 要点：** `{correlationId, panelAId, panelBId, metricA:{metricCode,metricVersion,definitionHash}, metricB:{...}, datasetVersionId, universeSnapshotId, dateFrom, dateTo, method, minObs, minDates, engineVersion, inputChecksum, nDates, nObs, meanCorr, stdCorr, minCorr, maxCorr, positiveRatio, sampleStatus, daily:[{tradeDate,n,corr}], warnings, limitations, status, errorCode, errorMsg, reproduceOf, resultHash, ...}`。`warnings`/`limitations` 来自创建时冻结快照列（无则 `[]`）。
+**Experiment detail 要点：** `{experimentId, experimentGroupId, versionNo, previousExperimentId, status, schemaVersion, title, hypothesis, falsificationCondition, primaryMetric, successCriteria:{operator,threshold}, minSamples, sampleUnit, windowStartDate, windowEndDate, datasetVersionId, universeSnapshotId, strategyVersionId, backtestRunId, benchmark, spec, definitionHash, registeredBy, registeredAt, warnings, limitations, linkedDecisionCount, reused?}`。`warnings`/`limitations` 来自登记时冻结快照列（无则 `[]`）。
 **Report detail 要点：** `{reportId, reportType, refId, title, schemaVersion, reportHash, payload, markdown, generatedBy, generatedAt, reused?}`。
 
 ### 8.4 错误/原因代码（稳定文案）
@@ -1114,7 +1125,8 @@ engineVersion=<...>
 | `REPRODUCE_OF_NOT_FOUND` / `REPRODUCE_INPUT_MISMATCH` | reproduceOf 不存在 / 输入 checksum 不一致 |
 | `EXPERIMENT_NOT_FOUND` / `EXPERIMENT_NOT_REGISTERED` / `EXPERIMENT_NOT_YET_REGISTERED` | 决策 experimentId 校验失败（ExperimentGuard） |
 | `MIN_SAMPLES_BELOW_FLOOR` / `UNSUPPORTED_PRIMARY_METRIC` / `INVALID_SUCCESS_CRITERIA` / `UNSUPPORTED_SAMPLE_UNIT` / `UNSUPPORTED_EXCLUSION_RULE:<key>` / `UNSUPPORTED_STOPPING_RULE:<key>` / `INVALID_STOPPING_RULE` / `INVALID_EXPERIMENT` | 实验预登记字段非法 |
-| `IDENTICAL_EXPERIMENT_DEFINITION` | new-version 定义与旧版相同 |
+| `IDENTICAL_EXPERIMENT_DEFINITION` | new-version 定义与该 group 内现有版本相同（含与旧版相同） |
+| `EXPERIMENT_VERSION_CONFLICT` | new-version 的 `uk_exp_group_version` 兜底仍冲突（锁失效/并发异常）；可重试 |
 | `REPORT_TYPE_INVALID` / `REPORT_REF_NOT_FOUND` / `REPORT_REF_NOT_READY` / `REPORT_NOT_FOUND` | 报告生成/查询非法 |
 | `INVALID_UNIVERSE_REQUEST` / `UNSUPPORTED_FILTER:<key>` 等 | 3-07 既有（复用其错误语义） |
 | `FACTOR_PANEL_NOT_SUCCESS` / 各 `*_NOT_SUCCESS` | job/读消费非 SUCCESS 对象 |
@@ -1140,6 +1152,7 @@ export interface R2FactorPanel {
   engineVersion: string; inputChecksum: string; universeSize: number; tradeDayCount: number; rowCount: number;
   okCount: number; missingCount: number; invalidCount: number; anomalyCount: number; coverageRatio: number | null;
   missingReasons: Record<string, number> | null; stats: Record<string, unknown> | null;
+  warnings: R2Warning[]; limitations: string[];
   status: "REQUESTED" | "RUNNING" | "SUCCESS" | "FAILED"; errorCode?: string | null; errorMsg?: string | null;
   createdBy: string; createdAt: string; startedAt?: string | null; finishedAt?: string | null;
 }
@@ -1168,7 +1181,7 @@ export interface R2FactorCorrelation {
   method: "SPEARMAN"; minObs: number; minDates: number; engineVersion: string; inputChecksum: string;
   nDates: number | null; nObs: number | null; meanCorr: number | null; stdCorr: number | null; minCorr: number | null; maxCorr: number | null;
   positiveRatio: number | null; sampleStatus: "ADEQUATE" | "INSUFFICIENT" | null;
-  daily: { tradeDate: string; n: number; corr: number }[] | null; warnings: R2Warning[];
+  daily: { tradeDate: string; n: number; corr: number }[] | null; warnings: R2Warning[]; limitations: string[];
   status: string; errorCode?: string | null; resultHash?: string | null;
 }
 export interface R2Strategy {
@@ -1204,7 +1217,7 @@ export interface R2Experiment {
   sampleUnit: "DECISION_CYCLE"; windowStartDate: string; windowEndDate: string;
   datasetVersionId: string; universeSnapshotId: string; strategyVersionId: string; backtestRunId?: string | null;
   benchmark: Record<string, unknown> | null; spec: Record<string, unknown>; definitionHash: string;
-  registeredBy: string; registeredAt: string; warnings: R2Warning[]; linkedDecisionCount: number;
+  registeredBy: string; registeredAt: string; warnings: R2Warning[]; limitations: string[]; linkedDecisionCount: number;
 }
 export interface R2ResearchReport { reportId: string; reportType: string; refId: string; title: string;
   schemaVersion: string; reportHash: string; payload: Record<string, unknown>; markdown?: string;
@@ -1310,15 +1323,18 @@ export interface R2Warning { code: string; horizonDays?: number; capturedAt?: st
 | 对象 | 创建幂等键 | 复用/冲突行为 | 并发兜底（必选） |
 |---|---|---|---|
 | FactorPanel | `inputChecksum` | 同输入 REQUESTED/RUNNING/SUCCESS → 返回 reused=true；仅 FAILED → 新建 | `GET_LOCK(hakira:r2:mk:fp:<key16>, 2)`（key=inputChecksum） |
-| FactorValidation / Correlation | `requestId`（若有）+ `inputChecksum` | requestId 同 hash → 原对象；不同 → 1000；默认同 inputChecksum 复用；reproduceOf 另建 | `uk_*_request(request_id)` 兜底；无 requestId 时 `GET_LOCK(hakira:r2:mk:fv:<key16>, 2)` / `...:mk:fc:<key16>`（key=inputChecksum） |
+| FactorValidation / Correlation | `requestId`（若有）+ `inputChecksum` | requestId 同 hash → 原对象；不同 → 1000；默认同 inputChecksum 复用；reproduceOf 另建 | **`GET_LOCK(hakira:r2:mk:fv:<key16>, 2)` / `...:mk:fc:<key16>`，key 始终=inputChecksum（不按 requestId）**；`uk_*_request(request_id)` 兜底 |
 | StrategyVersion | `definitionHash` | 同 hash 复用（reused=true）；previous 给定时新 versionNo；冲突→查回 | `uk_sv_definition`（重复键→查回 reused） |
-| Backtest | `requestId` + `inputChecksum` | 同上；reproduceOf 另建；FAILED 重试同一对象 | `GET_LOCK(hakira:r2:mk:bt:<key16>, 2)`（key=requestId 若给，否则 inputChecksum）；`uk_bt_request` 兜底 |
-| Experiment | `requestId` + `definitionHash` | requestId 同→原；同 definitionHash 已有→返回 reused=true；new-version 须 definitionHash 不同 | `GET_LOCK(hakira:r2:mk:ex:<key16>, 2)`（key=requestId 若给，否则 definitionHash）；`uk_exp_request`、`uk_exp_group_version` 兜底 |
+| Backtest | `requestId` + `inputChecksum` | 同上；reproduceOf 另建；FAILED 重试同一对象 | **`GET_LOCK(hakira:r2:mk:bt:<key16>, 2)`，key 始终=inputChecksum（不按 requestId）**；`uk_bt_request` 兜底 |
+| Experiment（注册） | `requestId` + `definitionHash` | requestId 同→原；同 definitionHash 已有→返回 reused=true | **`GET_LOCK(hakira:r2:mk:ex:<key16>, 2)`，key 始终=definitionHash（不按 requestId）**；`uk_exp_request` 兜底 |
+| Experiment（new-version） | `experimentGroupId` + `versionNo` | `versionNo=MAX(group)+1`；同 group 同 definitionHash 拒绝；冲突重试 | **`GET_LOCK(hakira:r2:mk:exg:<sha256(experimentGroupId) 前 16 hex>, 2)`（group 锁）**；`uk_exp_group_version` 兜底 → 重读 MAX 重试一次，否则 1000 `EXPERIMENT_VERSION_CONFLICT` |
 | ResearchReport | `reportHash` | `(reportType,refId,reportHash)` 已存在→返回 reused=true | `uk_rr_ref_hash`（重复键→查回 reused） |
 
-- **`GET_LOCK` 是必选实现（非可选、非「可用」）**：所有「自然键查重 + INSERT」的创建路径（FactorPanel；无 requestId 的 Validation/Correlation/Backtest/Experiment；以及 Experiment 的同 definitionHash 去重）都必须用 MySQL `GET_LOCK` 命名锁：`hakira:r2:mk:<kind>:<key16>`，`timeout=2s`，`kind ∈ {fp,fv,fc,bt,ex}`；`key16` = 对 key 的 UTF-8 字符串做 SHA-256 取前 16 hex（panel 可直接用 inputChecksum 前 16 hex）。锁在**专用连接**上：取得 → 查重/插入/审计 → 提交 → 释放；拿不到（超时）→ 1000 `CONCURRENT_CREATE_RETRY`（可重试）。不得只靠「SELECT 后 INSERT」或 `SELECT ... FOR UPDATE`（无行可锁）。
+- **`GET_LOCK` 是必选实现（非可选、非「可用」），且 v1.2 起锁 key 一律 = 自然键，不随 requestId 变化**：FactorPanel→`inputChecksum`；Validation/Correlation/Backtest→`inputChecksum`；Experiment 注册→`definitionHash`；Experiment new-version→`experimentGroupId`（`mk:exg`，group 锁）。命名锁 `hakira:r2:mk:<kind>:<key16>`，`timeout=2s`，`kind ∈ {fp,fv,fc,bt,ex,exg}`；`key16` = 对 key 的 UTF-8 字符串做 SHA-256 取前 16 hex（inputChecksum 本身是 64 hex，取其前 16 hex）。锁在**专用连接**上：取得 → 锁内查重/插入/审计 → 提交 → 释放；拿不到（超时）→ 1000 `CONCURRENT_CREATE_RETRY`（可重试）。**禁止按 requestId 选择 mk 锁 key**（会导致不同 requestId 同 payload 并发双 INSERT）；不得只靠「SELECT 后 INSERT」或 `SELECT ... FOR UPDATE`（无行可锁）。StrategyVersion/Report 的 definitionHash/reportHash 有唯一约束，重复键→查回 reused 即可，不另加 GET_LOCK。
 - `request_hash` = SHA-256(canonical 化的请求体，不含 requestId/operator/时间)；`requestId` 唯一作用域=该表；同 id 不同 hash → `REQUEST_ID_CONFLICT`（不泄露已有对象内容）。
-- 三线程并发同一 requestId：唯一键兜底 → 一成功，其余查回 reused（同 hash）/冲突（异 hash）。并发同 inputChecksum 且无 requestId：由 `GET_LOCK` 串行化 → 一个 INSERT，其余查回 reused；测试用并发小用例验证「不存在两个未失败同 checksum」以及锁超时返回 `CONCURRENT_CREATE_RETRY`。
+- 三线程并发同一 requestId（同自然键）→ 同一把自然键锁串行；先到者 INSERT，其余持锁后按 requestId 查重回 reused（同 hash）或 1000 `REQUEST_ID_CONFLICT`（异 hash）；`uk_*_request` 是最后兜底。
+- **不同 requestId、同自然键（同 inputChecksum / 同 definitionHash）并发（必测）**：两请求锁 key 相同 → 串行；后到者持锁后命中同输入未失败对象 → 返回 reused=true，**不双 INSERT**。必测四类：FactorValidation（fv）、FactorCorrelation（fc）、Backtest（bt）、Experiment 注册（ex）。reproduceOf 的另建不受自然键复用限制（显式复跑），也走同一自然键锁；`reproduceOf` 想控制自身幂等应带 requestId。
+- **Experiment new-version 并发**：同 group 的所有 new-version 走 `mk:exg:<group16>` 串行；锁内 `MAX(version_no)+1`；同 group 同 definitionHash 拒绝；`uk_exp_group_version` 冲突→重读 MAX 重试一次，仍失败 1000 `EXPERIMENT_VERSION_CONFLICT`。
 - 读-改-写（ops attempt 创建、状态迁移）在短事务内 `SELECT ... FOR UPDATE` 锁 run/对象行；不跨长计算持锁。失败/异常必须回滚对象状态与清理半结果。
 - 审计事务：写对象/审计同事务；若审计写失败则整体回滚（与既有 A2/B1 约定一致）。
 
@@ -1332,12 +1348,14 @@ export interface R2Warning { code: string; horizonDays?: number; capturedAt?: st
 - `R2CanonicalJsonTest`：键排序/数字规范化/空值/中文/sha256 固定夹具；`R2ChecksumsTest`（panel/validation/correlation/backtest/experiment/strategy 各 input 规范）。
 - `FactorPanelRequestTest`：校验顺序/错误码/复用/request 无需 id/并发同 checksum 不重复（`GET_LOCK`；锁超时 `CONCURRENT_CREATE_RETRY`）；共用 §3.0 守卫（INDUSTRY 生效日/窗口切换）。
 - `R2IndustryWindowGuardTest`：ALL_A_SHARE 通过；INDUSTRY as_of≤winFrom；窗口内新 PUBLISHED 快照拒绝；非官方/capturedAfterAsOf warnings；三处（panel/validation/backtest）共用同一方法单测。
-- `R2CreateLockTest`：mk 锁名（≤64）/key16/超时→1000 `CONCURRENT_CREATE_RETRY`/查重+插入串行化。
+- `R2CreateLockTest`：mk 锁名（≤64）/key16/超时→1000 `CONCURRENT_CREATE_RETRY`/查重+插入串行化；**锁 key 一律自然键（不随 requestId 变）**；**不同 requestId、同自然键并发（validation/correlation/backtest/experiment 四类）→ 仅 1 个未失败对象、其余 reused，不双 INSERT**；Experiment new-version 同 group 并发 → group 锁串行、versionNo 连续唯一、uk_exp_group_version 冲突重试/1000 `EXPERIMENT_VERSION_CONFLICT`。
 - `FactorValidationRequestTest`：horizon 去重排序/范围、quantile/minObs/minDates 边界、reproduceOf/requestId、默认值。
 - `StrategySpecTest`：SCORE/TRIGGER 规范化、方向取 version、同分 code tie、无效 items/weight/topN/rebalance/exit、definitionHash 稳定、同 spec 复用、new previous version。
 - `BacktestRequestValidationTest`：窗口/守卫（dataset/universe；§3.0 industry snapshot 变化/起点；三处一致）、panel 集合匹配、基准、initial state、fee、participation、执行固定值、未知键拒绝、checksum 变化矩阵；`GET_LOCK` 并发。
-- `ExperimentServiceTest`：字段校验、minSamples 边界/警告、success criteria/operator/threshold、exclusion/stopping 白名单、definitionHash、同定义复用、new-version 同定义拒绝/新 id/version；`ExperimentGuardTest`：不存在/非 REGISTERED/decision_date 早于登记日/合法。
+- `ExperimentServiceTest`：字段校验、minSamples 边界/警告、success criteria/operator/threshold、exclusion/stopping 白名单、definitionHash、同定义复用、new-version 同定义拒绝/新 id/version；不同 requestId 同 definitionHash 并发 → 1 个 REGISTERED/其余 reused（mk:ex 自然键锁）；并发 new-version 同 group → 连续唯一 versionNo（同 definition 的后到者 `IDENTICAL_EXPERIMENT_DEFINITION`）；`ExperimentGuardTest`：不存在/非 REGISTERED/decision_date 早于登记日/合法。
 - `ResearchReportServiceTest`：四类型 payload 结构/必含键/`conclusion.level`/无禁用词（验证通过/策略有效）/reportHash 幂等/非终态拒绝/experiment report 无结论。
+- `R2DetailContractTest`（API JSON + TS 契约）：对 `GET factor-panels/{id}`、`factor-correlations/{id}`、`experiments/{id}`、`factor-validations/{id}`、`backtests/{id}` 的 detail JSON 断言 `warnings`（对象数组，元素含 `code`）与 `limitations`（string[]）字段**始终存在**（无内容为 `[]`）；并逐项对照 §9.1 的 `R2FactorPanel`/`R2FactorCorrelation`/`R2Experiment`/`R2FactorValidation`/`R2Backtest` TS 字段（字段缺失/拼写差异必须使测试或 TS 编译失败）。
+- `ExperimentSnapshotWarningTest`：Experiment 登记快照：给 `backtestRunId` → warnings/limitations 与其一致；未给 → INDUSTRY 非官方 + `capturedAfterAsOf`（capturedAt > windowStartDate）均在 `warnings_json` 中、limitations 继承 universe；随后导入更新的 industry snapshot → 旧 experiment detail 的 warnings/limitations 不变。
 - `R2PermissionTest`（或 controller mock 测试）：无 QUANT_VIEW/无 QUANT_MANAGE/缺操作人/审计调用；GET 无写。
 **spark（纯函数优先）**：
 - `FactorPanelEngineTest`：网格/计数对平/缺失原因/异常规则（n≥5、MAD>0、阈值 8 才标；不改值）/coverage/错误。
@@ -1371,14 +1389,14 @@ export interface R2Warning { code: string; horizonDays?: number; capturedAt?: st
 | AC-12 | 夹具：volume 非整百、cap<requested → PARTIALLY_FILLED + expired_qty（不补吃）；cap=0/no bar/LIMIT_UP → EXPIRED；卖后买现金仍不足 → REJECTED 且 cash 不变；买卖顺序/rank 断言；buy on D1 → 最早 sell on D2（按信号逻辑天然）；ASSERT cash≥0。 |
 | AC-13 | 请求 rebalance EVERY_N_DAYS=3；SQL 输出信号日索引/选中集合/权重与独立脚本（复用现有 rule 样例的百分位分数）对比；STOP_LOSS/TAKE_PROFIT/MAX_HOLD 夹具：exit 日不买、次日开盘卖；非调仓日只生成 exits 卖；SCORE_PROPORTIONAL 权重和=1（scale 误差内）；TRIGGER 只 EQUAL_WEIGHT 已被校验拒绝。 |
 | AC-14 | 同 dataset 的 IDX-000300 与 3-07 `/benchmarks/series` 对拍 benchmarkDailyReturn/benchmarkValue；删除/清空某日 index bar（隔离夹具）→ FAILED BENCHMARK_DATA_INCOMPLETE；按 `K=D 行数−1` 的公式独立脚本算全部 metrics 与 metrics_json 对拍（`annualizedReturn` 用 250/K、波动用 dailyReturn(1..K)、`finalEquity=E_K`、`averageEquity` 含 K+1 点）；limitations 含已列项。 |
-| AC-15 | 同输入两次 POST（无 requestId）→ 同对象 reused；带不同 requestId 时第二次用 reproduceOf → 新 id、resultHash 相等；同 requestId 不同 payload → 1000；修改 initial/fee → 新 inputChecksum/新对象；旧 SUCCESS 结果行数/内容不变；FAILED 重试后结果与同输入 SUCCESS 一致；并发同 inputChecksum（无 requestId）创建由 GET_LOCK 串行化仅 1 对象/其余 reused，锁超时 1000 `CONCURRENT_CREATE_RETRY`。 |
-| AC-16 | POST experiments → REGISTERED；SQL 逐字段对 spec/definitionHash；PUT/PATCH/DELETE → 失败/不存在路由；new-version 合法 → 新 id、group 同、versionNo=2、previous=旧、registeredAt 新；同定义 → 1000；minSamples=19 → 1000；=20 成功+warning（<30）；未知 metric/exclusion/stopping/operator → 1000 且无新行；并发同 definitionHash 且无 requestId → GET_LOCK(mk:ex) 串行化仅 1 REGISTERED、其余 reused。 |
+| AC-15 | 同输入两次 POST（无 requestId）→ 同对象 reused；带不同 requestId 时第二次用 reproduceOf → 新 id、resultHash 相等；同 requestId 不同 payload → 1000；修改 initial/fee → 新 inputChecksum/新对象；旧 SUCCESS 结果行数/内容不变；FAILED 重试后结果与同输入 SUCCESS 一致。**并发**：不同 requestId、同 inputChecksum 的并发创建（validation、correlation、backtest 各测）→ 锁按 inputChecksum（不随 requestId）串行，仅 1 个未失败对象、其余 reused、DB 1 行；锁超时 1000 `CONCURRENT_CREATE_RETRY`；同 requestId 并发唯一键兜底。 |
+| AC-16 | POST experiments → REGISTERED；SQL 逐字段对 spec/definitionHash；PUT/PATCH/DELETE → 失败/不存在路由；new-version 合法 → 新 id、group 同、versionNo=2、previous=旧、registeredAt 新；同定义（含与 group 任一 version 相同）→ 1000；minSamples=19 → 1000；=20 成功+warning（<30）；未知 metric/exclusion/stopping/operator → 1000 且无新行。**并发**：不同 requestId、同 definitionHash 并发注册 → mk:ex 自然键锁串行，仅 1 REGISTERED、其余 reused；两个并发 new-version（同 old、不同 requestId）→ mk:exg group 锁串行，versionNo 连续唯一（同 newHash 的后到者 `IDENTICAL_EXPERIMENT_DEFINITION`），`uk_exp_group_version` 冲突重试/`EXPERIMENT_VERSION_CONFLICT`。 |
 | AC-17 | 用合法 REGISTERED experiment 的 id 创建 RULE/MANUAL 决策（A2 测试或 dev 只读/隔离夹具，需用户授权）→ 成功；未知 id → EXPERIMENT_NOT_FOUND；非 REGISTERED 实测（可造 fixture status）→ NOT_REGISTERED；decision_date < DATE(registered_at) → NOT_YET_REGISTERED；GET decisions 分页/total；旧 UNKNOWN experiment_id 行仍可读且不被改。 |
-| AC-18 | 对四个终态对象 POST reports；校验 payload 必含键、conclusion、disclaimer、无禁用词（grep markdown/payload）；同 ref 再 POST → 同 reportId（report_hash 幂等）；对 FAILED/REQUESTED 对象 POST → 1000；GET reports 分页/详情 markdown/payload；不可改。**warnings 负例**：用 MANUAL_SEED 且 capturedAt 晚于 winFrom 的行业快照窗口生成 validation/backtest → `report.payload.warnings` 含 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `{code:"INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF",capturedAt}`，limitations 保留非官方；warnings 不同则 reportHash 不同，不得被过滤。 |
+| AC-18 | 对四个终态对象 POST reports；校验 payload 必含键、conclusion、disclaimer、无禁用词（grep markdown/payload）；同 ref 再 POST → 同 reportId（report_hash 幂等）；对 FAILED/REQUESTED 对象 POST → 1000；GET reports 分页/详情 markdown/payload；不可改。**warnings 负例**：用 MANUAL_SEED 且 capturedAt 晚于 winFrom 的行业快照窗口生成 validation/backtest → `report.payload.warnings` 含 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `{code:"INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF",capturedAt}`，limitations 保留非官方；warnings 不同则 reportHash 不同，不得被过滤。**快照稳定性**：报告生成后向 3-07 导入更晚的 PUBLISHED 行业快照/新 universe 数据 → 旧对象 warnings/limitations 不变，同 ref 再次生成报告的 reportHash 不变（只能读对象冻结列）；DB 中 panel/validation/correlation/experiment 的 warnings_json/limitations_json 与 backtest 的相应列可核对。 |
 | AC-19 | 通过脚本：REQUESTED validation/backtest 执行成功 → 检查 `quant_pipeline_run`/attempt（pipeline_definition_id/stage/trade_date/attempt 1、2 递增、status）；SUCCESS 再执行 → exit 0 不新增 attempt；并发起两个 ops 同对象/或手工占锁 → exit 3 无 attempt；人为把旧 attempt 置 RUNNING 后再跑 → 旧变 FAILED ORPHANED_ATTEMPT；未知 id → exit 2；制造作业失败（坏输入）→ exit 1 + 对象 FAILED + errorCode。 |
 | AC-20 | 用无 QUANT_VIEW/无 QUANT_MANAGE 的角色调 GET/POST → 1000（含权限文案）；POST 缺 X-User-Name → MISSING_OPERATOR；有效 POST 后查 `audit_log`（operation/entity/operator/detail≤500）；GET 前后对白名单外全表行数/checksum 对比不变（或只读快照）。 |
 | AC-21 | 临时 schema/测试库执行 phase45 两遍无错；`SHOW TABLES LIKE quant_%` 增 13；旧表检查（7/79/3/9/1422/4/2）；在未迁移/无数据环境跑 `python3 scripts/docker-healthcheck.py`（或新增检查的只读子集）→ WARN 不 FAIL；造 FAILED/陈旧 RUNNING 检查能 FAIL；`bash scripts/doc-lint.sh`（INDEX 未登记 warning 可接受）、`bash scripts/ci-local.sh`；`docker compose ps` 17 容器。 |
-| AC-22 | Lead 更新 API-DOCUMENT/OpenAPI 后 Kimi typegen → typecheck/unit/build；FE-7 只读 E2E 展示真实 API 数据、空态/错误态、无写请求、无 console error；旧 3-07 多根树/E2E、旧 `/quant/**` 页面不回归；E2E 只读（按 FE-7 详细 §9.2）。 |
+| AC-22 | Lead 更新 API-DOCUMENT/OpenAPI 后 Kimi typegen → typecheck/unit/build；FE-7 只读 E2E 展示真实 API 数据、空态/错误态、无写请求、无 console error；旧 3-07 多根树/E2E、旧 `/quant/**` 页面不回归；E2E 只读（按 FE-7 详细 §9.2）；`R2DetailContractTest` 断言 panel/correlation/experiment/validation/backtest detail JSON 的 `warnings`/`limitations` 字段存在（空则 []）且与 §9.1 TS 一致，Kimi 适配器/TS 编译通过。 |
 
 ### 12.3 回归与门禁命令（实现/验收时执行）
 
@@ -1440,3 +1458,5 @@ docker compose ps --format ...               # 仍 17 容器
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-08 详细设计（文件清单/不变量/13 表 DDL/FactorPanel 构建/验证与相关性口径/策略与回测引擎/实验与 ExperimentGuard/报告/API/权限/ops-账本/healthcheck/FE-7 契约/测试与 AC-01~22/实施顺序与未验） |
 | v1.1 | 2026-12-27 | 按 Lead 独立 review 修订：统一 parity 算法/reasonCode/VEC-9-60；单一聚合顺序；K 索引；§3.0 共用窗口守卫三处；GET_LOCK 必选/Experiment 并发；trade UK 生成规则；warnings 传播；floor 说明；测试/AC 同步 |
+| v1.2 | 2026-12-27 | 按 Lead focused review 修订：锁 key 一律自然键（不随 requestId），不同 requestId 同自然键并发只 1 个未失败对象/其余 reused；Experiment new-version group 锁 + MAX(versionNo)+1 + 冲突重试/`EXPERIMENT_VERSION_CONFLICT`；warnings/limitations 创建时冻结到对象列（DDL 新增列；不重算 guard；新快照不改旧对象/reportHash）；测试/AC-15/16/18 同步 |
+| v1.3 | 2026-12-27 | 按 Lead focused review 修订：§8.2/§8.3/§9.1 补齐 FactorPanel/Correlation/Experiment 的 `warnings`+`limitations` detail 字段与 TS 接口；新增 R2DetailContractTest 与 AC-22 断言；明确未给 backtestRunId 的 Experiment 快照包含 capturedAfterAsOf，加 ExperimentSnapshotWarningTest |

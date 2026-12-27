@@ -1,9 +1,9 @@
 # PHASE3-08 因子验证、策略回测、全市场批与实验预登记（R2 + B3-scale）— 设计文档
 
 > **文档 ID：** DOC-PHASE3-08-DESIGN
-> **版本：** v1.1 · 2026-12-27
+> **版本：** v1.3 · 2026-12-27
 > **阶段：** PHASE3-08 · 因子验证、策略回测、全市场批与实验预登记（R2 + B3-scale）
-> **状态：** 📝 设计中（v1.1 按 Lead 独立 review 修订；未实现）
+> **状态：** 📝 设计中（v1.3 按 Lead focused review 修订；未实现）
 > **维护人：** hakira
 > **模块：** hakira-ledger-quant（R2 研究验证/回测/实验 API）· hakira-ledger-spark（R2 FactorPanel / Validation / Correlation / Backtest 作业）· `file/phase45_research_validation_backtest.sql`（拟）· `scripts/research-ops.sh`（扩展）· FE-7（Kimi）
 > **上游：** [第三期阶段步骤与排期 — 设计](THIRD-PHASE-STAGE-PLAN-DESIGN.md) · [第三期 量化研究分析与大数据平台 — 总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [三期 B 大数据与实时智能 — 设计](BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md)
@@ -13,6 +13,8 @@
 > **本轮约束：** 只新增本设计与对应详细设计两份文档；不改 INDEX / ARCHITECTURE / ROADMAP / API-DOCUMENT / 代码 / 旧数据，不 commit。DDL、类名、接口路径、SQL 文件名、ops 子命令均为实现建议，实际以实现评审与 Lead 分配为准；实现须待评审通过和 Lead 开工确认。
 > **设计基线（2026-12-27 只读核查）：** PHASE3-07 设计 v1.2 已 APPROVE；其实现（a4 任务）进行中，`file/phase44_research_data_foundation.sql` 已落盘但 **dev 尚未应用**（`quant_dataset_version` / `quant_universe_snapshot` / `quant_factor_batch` 等表在 `hakira_ledger_dev` 尚不存在），因此本设计以 3-07 契约为准、不假设 dev 已有该数据。既有事实基线：`quant_metric` 9 / `quant_metric_value` 1422 / `quant_rule` 3 / `quant_rule_run` 4 / `quant_decision` 2；`market_instrument` 6972（STOCK 5223、ETF 1749）；`market_daily_bar` 10,968,625（2018-01-02～2026-12-25）；`trade_instrument` 87（默认费率：佣金 0.00025、最低 5、卖出印花 0.0005、过户 0.00001、lot 100）；`quant_decision.experiment_id` 已有可空列（A2 只存不校验）。以上为设计依据，不是验收阈值。
 > **v1.1 修订（2026-12-27）：** 处理 Lead review 4 blocking + 非阻断：① FactorPanel parity 唯一算法（Java double 语义 + BigDecimal.valueOf(double).setScale(6) / 250 天窗口 / 五枚举 reasonCode / VEC-9-60 固定向量）；② 回测单一聚合顺序（逐仓 round2→positionValue→equity；initialEquity 同序）；③ K 索引统一（D 行数 K+1、E_0..E_K、年化/波动用 K）；④ §3.0 INDUSTRY 共用窗口守卫落到 FactorPanel/FactorValidation/Backtest 三处并补负例；⑤ mk `GET_LOCK` 必选（含 Experiment definitionHash 并发）、trade UK 生成规则、行业 warnings→报告、floor 分组说明；测试/AC 同步。
+> **v1.2 修订（2026-12-27，focused）：** ① mk 锁 key 一律自然键（Validation/Correlation/Backtest=inputChecksum；Experiment 注册=definitionHash；**不随 requestId 变化**），不同 requestId 同自然键并发仅 1 个未失败对象/其余 reused，requestId 唯一键仅兜底；Experiment new-version 用 group 锁 + `MAX(version_no)+1` + `uk_exp_group_version` 冲突重试/`EXPERIMENT_VERSION_CONFLICT`；② warnings/limitations 改为**创建请求时冻结**写入对象列（panel/validation/correlation/experiment 新增 warnings_json/limitations_json），GET/报告只读快照、不重算 guard；后续新快照不改旧对象与 reportHash；③ 同步 §11.2/§4.1/§5.2/§6.2/§6.3、测试与 AC-15/16/18。
+> **v1.3 修订（2026-12-27，focused）：** 冻结 warnings/limitations 补进 detail 与 TS 契约：§8.2 端点说明（correlation/experiment）、§8.3 panel/correlation/experiment detail 要点、§9.1 R2FactorPanel/R2FactorCorrelation/R2Experiment TS 接口均含 `warnings: R2Warning[]` 与 `limitations: string[]`；新增 `R2DetailContractTest` 与 AC-22 契约断言；并明确 Experiment 未给 backtestRunId 时按 §3.0 同 warning 公式包含 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`。
 
 ---
 
@@ -232,7 +234,7 @@ quant_research_report（reportType, refId, reportHash, payload/markdown）
 - `ALL_A_SHARE`：允许；limitations 继承 3-07 universe 清单（含 `UNIVERSE_FROZEN_AT_ASOF`、`SURVIVORSHIP_BIAS_RISK` 等；缺则 3-08 补齐，不删原项）。
 - `INDUSTRY`：**三处请求都必须**校验 universe 的 `industrySnapshotId` 对应快照：`industrySnapshot.as_of_date ≤ winFrom`（否则 1000 `INDUSTRY_SNAPSHOT_NOT_EFFECTIVE_AT_WINDOW_START`），且同 standard 下 `(industrySnapshot.as_of_date, winTo]` 无 PUBLISHED 快照（否则 1000 `INDUSTRY_SNAPSHOT_CHANGES_IN_WINDOW`）；通过后给 warnings（对象数组）：`authority != LICENSED_OFFICIAL` / `is_official=0` → `{code:INDUSTRY_SNAPSHOT_NON_OFFICIAL}`；`DATE(captured_at) > winFrom` → `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF, capturedAt}`；limitations 继承 universe 清单。
 - 非 `ALL_A_SHARE`/`INDUSTRY` 的 universe kind：1000 `UNIVERSE_KIND_NOT_SUPPORTED`。
-- 守卫的 `warnings`/`limitations` 必须进入 panel/validation/correlation/backtest 响应与 Research Report（报告不得丢弃 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`）；负例与错误码见详设 §3.0、AC-10/AC-18。
+- 守卫的 `warnings`/`limitations` 必须进入 panel/validation/correlation/backtest 响应与 Research Report（报告不得丢弃 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`）；负例与错误码见详设 §3.0、AC-10/AC-18。**快照时机**：warnings/limitations 在**创建请求时**冻结写入对象行（panel/validation/correlation/backtest/experiment 均有该两列），后续 GET/报告只读该快照、不重算 guard；之后导入的新行业快照不得改变旧对象或同一 ref 的 reportHash。
 
 ---
 
@@ -378,7 +380,8 @@ D[K] close：最后估值；计算 metrics/resultHash（K=D 行数−1；年化�
 
 - `POST /quant/research/experiments` 直接写 `status=REGISTERED`（无 DRAFT 表/无草稿 API；FE 草稿只在浏览器内存，关闭向导不写库）。
 - **无 PUT/PATCH/DELETE**；任何修改 = `POST /experiments/{id}/new-version`：新 `experimentId`、`experimentGroupId=原 group`、`versionNo=原+1`、`previousExperimentId=原 id`、`registeredAt/by` 新写；新 `definitionHash` 必须 ≠ 原（否则 1000 `IDENTICAL_EXPERIMENT_DEFINITION`）。旧版本原样可查。
-- `GET /experiments/{id}` 返回冻结 spec、definitionHash、linkedDecisionCount；`GET .../decisions` 只读列出 `quant_decision.experiment_id = id`（按 decision_date desc，真实分页），不做评估。
+- `GET /experiments/{id}` 返回冻结 spec、definitionHash、linkedDecisionCount、`warnings`、`limitations`；`GET .../decisions` 只读列出 `quant_decision.experiment_id = id`（按 decision_date desc，真实分页），不做评估。
+- Experiment 的 warnings/limitations 登记时冻结（`warnings_json`/`limitations_json` 列）：给 `backtestRunId` → 取其冻结快照；**未给且 universe 为 INDUSTRY → 按 §3.0 同 warning 公式（winFrom=windowStartDate）含 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF`（`DATE(captured_at)>windowStartDate` 时，明确包含）**；ALL_A_SHARE 无行业 warning；登记不做拒绝式窗口守卫。
 - **3-09 将使用的样本资格约定（本设计冻结、供后续引用）**：`decision_date ∈ [windowStartDate, windowEndDate]` 且 `decision_date ≥ DATE(registeredAt)`（只计登记后日期的决策），按 `quant_decision.experiment_id` 关联；样本分母/各状态数量/排除处理以 3-09 详细设计为准，3-08 不实现评估。
 
 ### 7.3 与决策的关联校验（3-06 边界）
@@ -401,7 +404,7 @@ D[K] close：最后估值；计算 metrics/resultHash（K=D 行数−1；年化�
 - 对 EXPERIMENT_REGISTRATION：列出冻结假设/窗口/主指标/成功标准/minSamples/排除与停止规则；状态写「已预登记；尚无评估/无结论」，不写「通过」。
 - `reportHash = SHA-256(canonical payload)`（payload 不含 generatedAt/generatedBy/reportId，保证同 ref 同内容可幂等）；`reportId` 新生成；同一 (reportType, refId, reportHash) 已存在 → 返回既有（reused=true）。payload 与 markdown 一并存；markdown 由 payload 确定性渲染。
 - 不可变：无 update/delete；`GET /reports`（按 type/refId 过滤、真实分页）与 `GET /reports/{id}`（含 payload、markdown、hash、generatedBy/At）。
-- 报告仅描述历史/预登记事实，不含 3-09 的评估结论；不承诺收益；不出现「验证通过/策略有效」等同义句；limitations 必含数据时点/来源/非官方/幸存者偏差/成本简化的适用项。
+- 报告仅描述历史/预登记事实，不含 3-09 的评估结论；不承诺收益；不出现「验证通过/策略有效」等同义句；limitations 必含数据时点/来源/非官方/幸存者偏差/成本简化的适用项。payload 的 warnings/limitations 只从对象冻结快照列读取（不重查 universe/guard；后续新快照不改旧报告/ reportHash）。
 
 ---
 
@@ -479,7 +482,7 @@ D[K] close：最后估值；计算 metrics/resultHash（K=D 行数−1；年化�
 8. **安全边界**：GET 不写；POST 要 QUANT_MANAGE + X-User-Name；写有 audit_log；只写 3-08 白名单表 + 账本 + audit_log；不写其它表；无新容器/主题/权限码；迁移可重复执行。
 9. **账本**：每个对象独立 pipeline_definition_id + stage；attempt 唯一 `(run_id, attempt)`；旧 attempt 只读；RUNNING 孤儿收口 `ORPHANED_ATTEMPT`；同对象 SUCCESS 不重跑（ops 退 0）。
 10. **诚实性**：无「验证通过/策略有效」；`sampleStatus` 仅描述性；3-08 不代替 3-09 评估；报告/文案统一。
-11. **守卫/并发/告警传递**：INDUSTRY 共用窗口守卫在 FactorPanel、FactorValidation、Backtest 三处执行同一规则（as_of≤winFrom + 窗口内无更晚 PUBLISHED 快照）并导致同样 1000 错误码；所有无唯一约束的自然键创建路径必须 `GET_LOCK` mk 锁（含 Experiment 同 definitionHash）；行业 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF` warnings 必须传递到响应与 Research Report。
+11. **守卫/并发/告警传递**：INDUSTRY 共用窗口守卫在 FactorPanel、FactorValidation、Backtest 三处执行同一规则（as_of≤winFrom + 窗口内无更晚 PUBLISHED 快照）并导致同样 1000 错误码；所有自然键创建路径必须 `GET_LOCK` mk 锁，**锁 key 一律自然键（inputChecksum/definitionHash；Experiment new-version 用 group 锁），不随 requestId 变化**——不同 requestId 同自然键并发也只能有 1 个未失败对象/1 个注册（其余 reused），requestId 唯一键仅兜底；行业 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` / `INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF` warnings 必须进入响应/报告，且在创建时冻结为对象快照，后续新快照不改旧对象/reportHash。
 
 ---
 
@@ -533,14 +536,14 @@ type R2ResearchReportRef = { reportId; reportType; refId; title; reportHash; gen
 | AC-12 | 参与率/整手/现金/T+1：volume×rate 限 cap（非整百）、部分成交、cap=0、无 bar/LIMIT_UP（非 NORMAL）、现金不足（先卖后买之后仍不足）、当日买入当日不可卖 | cap=floor(vol×rate/100)×100；部分成交 `expiredQty` 且状态 PARTIALLY_FILLED、余量当日作废不补吃；无 bar/非 NORMAL/无效 open → EXPIRED + reason；现金不足 → REJECTED 不部分成交、无负现金；买入 e 日不可卖、e+1 才可能卖；买单按 rank/code 顺序消耗现金；`BELOW_LOT` SKIPPED（0 qty）记录规则 |
 | AC-13 | 调仓/权重/退出：EVERY_N_DAYS=3 锚定 start；EQUAL_WEIGHT 与 SCORE_PROPORTIONAL；stopLoss/takeProfit/maxHoldDays；退出日不得同日再买入；非调仓日只卖不买 | rebalance 日索引为 0,3,6…；SCORE 百分位/分数与既有规则一致、同分 code 升序；权重公式正确（TRIGGER 只 EQUAL_WEIGHT）；退出在 t close 判断、t+1 open 卖；退出代码当日不进目标；maxHold 从 entryDate 计、加仓不重置；非调仓日只生成 exit 卖单 |
 | AC-14 | 基准与绩效：IDX-000300（或其它 8 指数）与 3-07 benchmark series 对拍；构造缺基准日；含初始持仓与分红不可得场景 | benchmark daily return/benchmarkValue 与 3-07 口径一致；缺数据 → FAILED `BENCHMARK_DATA_INCOMPLETE`（不补 0）；metrics_json 的 total/annualized return、volatility、maxDrawdown、benchmarkReturn、excess、turnover、fees、counts 与独立手算一致；limitations 含不复权/幸存者偏差/无 visible_at；`K=D 行数−1`：`annualizedReturn` 用 250/K、volatility 用 dailyReturn(1..K)、`finalEquity=E_K`、`averageEquity` 含 K+1 点 |
-| AC-15 | 复跑/幂等：同 inputChecksum 两次 POST（新 requestId）；同 requestId 重放；不同 payload 同 requestId；`reproduceOf`；FAILED 重试；改 input（initial state/engine/fee） | 同输入默认复用同一对象（reused）；不同 requestId 的新建需 reproduceOf 才另建，resultHash 与前者相等；requestId 同 payload → 原对象，不同 payload → 1000 `REQUEST_ID_CONFLICT`；改 input → 新 inputChecksum/新对象；旧 SUCCESS 不被覆盖；FAILED 重试新 attempt 结果一致；并发同 inputChecksum（无 requestId）由 GET_LOCK 串行化仅 1 对象/其余 reused（超时 1000 `CONCURRENT_CREATE_RETRY`） |
-| AC-16 | 实验预登记：合法 POST；反复 GET；尝试 PUT/PATCH/DELETE；new-version；非法：minSamples<20、未知 primaryMetric、非法 operator、未知 exclusion/stopping 键、空 hypothesis；同 definition 新版本 | 合法 → REGISTERED、registeredAt、definitionHash、wg spec 可查；无修改/删除路由（1000/405）；new-version 新 id 同 group version+1 previous 指向旧、registeredAt 新；非法 1000 对应 reasonCode 且不落库；minSamples 20..29 警告但仍登记；同 definition 新版本 1000 `IDENTICAL_EXPERIMENT_DEFINITION`；同 definitionHash 无 requestId 并发 → GET_LOCK 后仅 1 REGISTERED/其余 reused |
+| AC-15 | 复跑/幂等：同 inputChecksum 两次 POST（新 requestId）；同 requestId 重放；不同 payload 同 requestId；`reproduceOf`；FAILED 重试；改 input（initial state/engine/fee） | 同输入默认复用同一对象（reused）；不同 requestId 的新建需 reproduceOf 才另建，resultHash 与前者相等；requestId 同 payload → 原对象，不同 payload → 1000 `REQUEST_ID_CONFLICT`；改 input → 新 inputChecksum/新对象；旧 SUCCESS 不被覆盖；FAILED 重试新 attempt 结果一致；**不同 requestId、同 inputChecksum 并发创建（validation/correlation/backtest）→ 锁按自然键串行，仅 1 个未失败对象/其余 reused（不双 INSERT；锁超时 1000 `CONCURRENT_CREATE_RETRY`）**；同 requestId 并发唯一键兜底 |
+| AC-16 | 实验预登记：合法 POST；反复 GET；尝试 PUT/PATCH/DELETE；new-version；非法：minSamples<20、未知 primaryMetric、非法 operator、未知 exclusion/stopping 键、空 hypothesis；同 definition 新版本 | 合法 → REGISTERED、registeredAt、definitionHash、wg spec 可查；无修改/删除路由（1000/405）；new-version 新 id 同 group version+1 previous 指向旧、registeredAt 新；非法 1000 对应 reasonCode 且不落库；minSamples 20..29 警告但仍登记；同 definition 新版本 1000 `IDENTICAL_EXPERIMENT_DEFINITION`；**不同 requestId、同 definitionHash 并发 → mk:ex 自然键锁后仅 1 REGISTERED/其余 reused**；并发 new-version（同 old、不同 requestId）→ mk:exg group 锁后 versionNo 连续唯一（同 newHash 后到者 1000；`uk_exp_group_version` 冲突重试/`EXPERIMENT_VERSION_CONFLICT`） |
 | AC-17 | experimentId 关联：新建 RULE/MANUAL 决策带合法 REGISTERED experimentId（decision_date≥登记日）成功；未知/非 REGISTERED/decision_date 早于登记日 → 1000；GET 实验 decisions；旧未知 experiment_id 行不改 | 合法决策写入原字段；非法拒绝且不留决策行；GET decisions 只读按 decision_date 分页且只列该实验；旧行（3-08 前）仍可读且显示为未知/未解析（不崩不自动改）；原 A2 测试用合法夹具更新 |
-| AC-18 | Research Report：对 validation/correlation/backtest/experiment 各生成；对 REQUESTED/FAILED 生成；重复生成；GET 列表/详情 | 生成 SUCCESS/REGISTERED 才可；payload 含 refs/limitations/disclaimer/`conclusion.level=DESCRIPTIVE_ONLY` verdict=null；同一 ref 同内容 reportHash 幂等（不存在新 id）；markdown 存在且无「验证通过/策略有效」；不可改；FAILED → 1000 `REPORT_REF_NOT_READY`；warnings 负例：非官方/capturedAfterAsOf 行业快照窗口的报告 warnings 保留 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF,capturedAt}`，warnings 不同则 reportHash 不同 |
+| AC-18 | Research Report：对 validation/correlation/backtest/experiment 各生成；对 REQUESTED/FAILED 生成；重复生成；GET 列表/详情 | 生成 SUCCESS/REGISTERED 才可；payload 含 refs/limitations/disclaimer/`conclusion.level=DESCRIPTIVE_ONLY` verdict=null；同一 ref 同内容 reportHash 幂等（不存在新 id）；markdown 存在且无「验证通过/策略有效」；不可改；FAILED → 1000 `REPORT_REF_NOT_READY`；warnings 负例：非官方/capturedAfterAsOf 行业快照窗口的报告 warnings 保留 `INDUSTRY_SNAPSHOT_NON_OFFICIAL` 与 `{code:INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF,capturedAt}`，warnings 不同则 reportHash 不同；**对象 warnings/limitations 在创建时冻结**（panel/validation/correlation/backtest/experiment 的冻结列）；报告生成后导入新行业快照 → 旧对象与同 ref 新生成报告 reportHash 不变（不重算 guard/不重查 universe） |
 | AC-19 | 账本/ops/锁：ops 执行 REQUESTED 的 panel/validation/correlation/backtest；SUCCESS 再执行；并发锁冲突；RUNNING 孤儿；失败退出码 | 每次执行新 attempt（ledger attempt 递增、旧 attempt 只读）；`pipeline_definition_id=P3_R2_<TYPE>:<id>` 且与 3-07/3-10 键不冲突；成功 exit 0；失败 exit 1 且对象 FAILED/errorCode；参数/未知 id exit 2；锁冲突 exit 3 且不建 attempt；拿锁后旧 RUNNING → `ORPHANED_ATTEMPT`；SUCCESS 再执行 exit 0 不重算 |
 | AC-20 | 权限/审计/写边界：无 QUANT_VIEW GET；无 QUANT_MANAGE POST；缺 X-User-Name；有效写审计；GET 前后全表 checksum 不变；白名单表行变化 | 无权限/缺操作人 → 1000（权限文案）；有效写写 audit_log（operation/entityId/operator，detail≤500）；GET 不写任何表；不写 trade/entry/market/3-07 表/B0–B3 表；只新增 3-08 白名单 + 账本 + audit_log |
 | AC-21 | 迁移/基线/健康/门禁：phase45 连跑两次；旧表/旧接口基线 7/79/3/9/1422/4/2 不变；无 3-08 数据时 healthcheck；制造最近 FAILED/RUNNING 陈旧；doc-lint；ci-local；容器数 | 迁移幂等无错；旧行数/checksum 不变；新表 13 张；healthcheck 无数据只 WARN、新表缺只 WARN、FAILED/陈旧 RUNNING 能报 FAIL，旧检查/17 容器不破；doc-lint 0 error（INDEX 未登记 warning 由 Lead 收口）；ci-local 通过 |
-| AC-22 | FE-7 契约/只读 E2E：按 API-DOCUMENT 生成类型；FE-7 页面能展示 validation/backtest/experiment/report 真实只读数据；空态/错误；不写 | typegen 由生成物；页面显示 sampleStatus/warnings/limitations 不误标「通过」；只读 E2E 无写请求、无 console/page error、无下游直连；预登记弹窗只打开取消；旧 3-07 页面/E2E 不回归 |
+| AC-22 | FE-7 契约/只读 E2E：按 API-DOCUMENT 生成类型；FE-7 页面能展示 validation/backtest/experiment/report 真实只读数据；空态/错误；不写 | typegen 由生成物；页面显示 sampleStatus/warnings/limitations 不误标「通过」；只读 E2E 无写请求、无 console/page error、无下游直连；预登记弹窗只打开取消；旧 3-07 页面/E2E 不回归；`R2DetailContractTest` 断言 panel/correlation/experiment/validation/backtest detail 的 `warnings`/`limitations` 字段存在（空则 []）且与详设 §9.1 TS 一致 |
 
 ---
 
@@ -629,3 +632,5 @@ type R2ResearchReportRef = { reportId; reportType; refId; title; reportHash; gen
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-08 R2/B3-scale 总体设计（因子面板/因子验证/策略回测/实验预登记/Research Report；13 张新表草案；API/权限/AC-01~22/三周拆分/未验与待确认） |
 | v1.1 | 2026-12-27 | 按 Lead 独立 review 修订：parity 唯一算法/reasonCode/VEC-9-60；逐仓 round2 聚合顺序；K（区间数）索引；INDUSTRY 共用窗口守卫三处落地；GET_LOCK 必选与 Experiment 并发；trade UK 规则；warnings 传递；floor 说明；AC/测试同步（详见详细设计 v1.1） |
+| v1.2 | 2026-12-27 | 按 Lead focused review 修订：mk 锁 key 一律自然键（不随 requestId）→ 不同 requestId 同自然键并发仅 1 个对象；Experiment new-version group 锁+versionNo 唯一/冲突重试；warnings/limitations 创建时冻结快照（不重算 guard，后续新快照不改旧对象/reportHash）；测试/AC-15/16/18 同步 |
+| v1.3 | 2026-12-27 | 按 Lead focused review 修订：detail 响应与 TS（R2FactorPanel/R2FactorCorrelation/R2Experiment）补齐冻结 warnings/limitations 字段；§8.2 端点说明、§8.3 detail 要点同步；新增 R2DetailContractTest + AC-22 契约断言；明确 Experiment 无 backtestRunId 时按 §3.0 同公式含 INDUSTRY_SNAPSHOT_CAPTURED_AFTER_ASOF（+ ExperimentSnapshotWarningTest） |
