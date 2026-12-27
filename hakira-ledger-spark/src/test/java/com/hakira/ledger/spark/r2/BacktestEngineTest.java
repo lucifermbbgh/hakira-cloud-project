@@ -77,7 +77,7 @@ class BacktestEngineTest {
             bars.put(DAYS.get(i), m);
         }
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(DAYS, "2", "1"));
+        fv.put("M@v1", vals(DAYS, "2", "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(DAYS, List.of("600000", "600001"), bars, fv,
                 spec(2, noExit()), bd("1001000.00"), List.of(), bd("1001000.00"),
                 bd("0.100000"), BacktestFeeModel.defaults(), bench("100", "102", "101", "103", "104"));
@@ -198,7 +198,7 @@ class BacktestEngineTest {
         bars.put(D0, Map.of("600000", bar(D0, "600000", "10.0000", "10.0000", 1_000_000L, "NORMAL")));
         bars.put(D1, Map.of("600000", bar(D1, "600000", "10.0000", "10.0000", 1000L, "NORMAL")));
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(days, "1"));
+        fv.put("M@v1", vals(days, "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000"), bars, fv,
                 spec(1, noExit()), bd("2000.00"),
                 List.of(new BacktestEngine.InitialPosition("600000", 100, bd("10.000000"))),
@@ -230,7 +230,7 @@ class BacktestEngineTest {
         bars.put(D0, Map.of("600000", bar(D0, "600000", "10.0000", "10.0000", 1_000_000L, "NORMAL")));
         bars.put(D1, Map.of("600000", bar(D1, "600000", "10.0000", "10.0000", 1_000_000L, "NORMAL")));
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(days, "1"));
+        fv.put("M@v1", vals(days, "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000"), bars, fv,
                 spec(1, noExit()), bd("1000.00"), List.of(), bd("1000.00"),
                 bd("0.100000"), BacktestFeeModel.defaults(), Map.of(D0, bd("100"), D1, bd("100")));
@@ -280,7 +280,7 @@ class BacktestEngineTest {
             bars.put(days.get(i), Map.of("600000", bar(days.get(i), "600000", open[i], close[i], 1_000_000L, "NORMAL")));
         }
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(days, "1"));
+        fv.put("M@v1", vals(days, "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000"), bars, fv,
                 spec(1, exit), bd("100.00"),
                 List.of(new BacktestEngine.InitialPosition("600000", 100, bd("10.000000"))),
@@ -302,7 +302,7 @@ class BacktestEngineTest {
         b1.put("600001", bar(D1, "600001", "4.0000", "4.0000", 1_000_000L, "LIMIT_UP"));
         bars.put(D1, b1);
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(days, "1", "1"));
+        fv.put("M@v1", vals(days, "1", "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000", "600001"), bars, fv,
                 spec(2, noExit()), bd("1000.00"), List.of(), bd("1000.00"),
                 bd("0.100000"), BacktestFeeModel.defaults(), Map.of(D0, bd("100"), D1, bd("100")));
@@ -337,7 +337,7 @@ class BacktestEngineTest {
             bars.put(D1, Map.of("600000", bar(D1, "600000", open, "10.0000", volume, status)));
         }
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(days, "1"));
+        fv.put("M@v1", vals(days, "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000"), bars, fv,
                 spec(1, noExit()), bd("1000.00"), List.of(), bd("1000.00"),
                 bd("0.100000"), BacktestFeeModel.defaults(), Map.of(D0, bd("100"), D1, bd("100")));
@@ -356,11 +356,57 @@ class BacktestEngineTest {
         bars.put(D0, Map.of("600000", bar(D0, "600000", "10.0000", "10.0000", 1_000_000L, "NORMAL")));
         bars.put(D1, Map.of("600000", bar(D1, "600000", "10.0000", "10.0000", 1_000_000L, "NORMAL")));
         Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
-        fv.put("M", vals(days, "1"));
+        fv.put("M@v1", vals(days, "1"));
         BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000"), bars, fv,
                 spec(1, noExit()), bd("1000.00"), List.of(), bd("1000.01"),
                 bd("0.100000"), BacktestFeeModel.defaults(), Map.of(D0, bd("100"), D1, bd("100")));
         R2JobException e = assertThrows(R2JobException.class, () -> BacktestEngine.run(in));
         assertEquals("INITIAL_EQUITY_MISMATCH", e.errorCode());
+    }
+
+    @Test
+    void multiVersionSameMetricCodeFeedsBothVersionsIntoSignalAndResultHash() {
+        List<LocalDate> days = List.of(D0, D1);
+        Map<LocalDate, Map<String, BacktestEngine.Bar>> bars = new HashMap<>();
+        bars.put(D0, Map.of("600000", bar(D0, "600000", "15.0000", "15.0000", 1_000_000L, "NORMAL"),
+                "600001", bar(D0, "600001", "15.0000", "15.0000", 1_000_000L, "NORMAL")));
+        bars.put(D1, Map.of("600000", bar(D1, "600000", "15.0000", "15.0000", 1_000_000L, "NORMAL"),
+                "600001", bar(D1, "600001", "15.0000", "15.0000", 1_000_000L, "NORMAL")));
+        Map<String, Map<LocalDate, Map<String, BigDecimal>>> fv = new HashMap<>();
+        Map<LocalDate, Map<String, BigDecimal>> v1 = new HashMap<>();
+        Map<LocalDate, Map<String, BigDecimal>> v2 = new HashMap<>();
+        for (LocalDate d : days) {
+            v1.put(d, new LinkedHashMap<>(Map.of("600000", bd("4"), "600001", bd("3"))));
+            v2.put(d, new LinkedHashMap<>(Map.of("600000", bd("3"), "600001", bd("4"))));
+        }
+        fv.put("X@v1", v1);
+        fv.put("X@v2", v2);
+        StrategySignalEvaluator.StrategySpec mvSpec = new StrategySignalEvaluator.StrategySpec("SCORE", null, 1,
+                "EQUAL_WEIGHT",
+                List.of(new StrategySignalEvaluator.Item("X", "v1", "HIGHER", bd("1.0"), null, null, null),
+                        new StrategySignalEvaluator.Item("X", "v2", "HIGHER", bd("3.0"), null, null, null)),
+                new StrategySignalEvaluator.Rebalance("DAILY", null), noExit());
+        BacktestEngine.Input in = new BacktestEngine.Input(days, List.of("600000", "600001"), bars, fv,
+                mvSpec, bd("1000000.00"), List.of(), bd("1000000.00"), bd("0.100000"),
+                BacktestFeeModel.defaults(), Map.of(D0, bd("100"), D1, bd("100")));
+        BacktestEngine.Outcome out = BacktestEngine.run(in);
+        assertEquals(1, out.trades().size());
+        BacktestEngine.TradeRow t = out.trades().get(0);
+        // v1 p(A)=.75,p(B)=.25; v2 p(A)=.25,p(B)=.75; w1=1,w2=3 -> B 62.50 > A 37.50（旧 bug 用 code-only key 会选 A）
+        assertEquals("600001", t.code());
+        assertEquals("BUY", t.side()); assertEquals("FILLED", t.status());
+        assertEquals(66600, t.filledQty());
+        assertEquals("999000.00", t.amount().toPlainString());
+        assertEquals("249.75", t.commission().toPlainString());
+        assertEquals("9.99", t.transferFee().toPlainString());
+        assertEquals("740.26", out.equity().get(1).cash().toPlainString());
+        assertEquals("999740.26", out.equity().get(1).equity().toPlainString());
+        String h1 = com.hakira.ledger.spark.r2.engine.BacktestResultHasher.resultHash(
+                "multi-version-input", out.metrics(), out.equity(), out.trades());
+        BacktestEngine.Outcome second = BacktestEngine.run(in);
+        String h2 = com.hakira.ledger.spark.r2.engine.BacktestResultHasher.resultHash(
+                "multi-version-input", second.metrics(), second.equity(), second.trades());
+        assertEquals(h1, h2);
+        assertEquals(64, h1.length());
     }
 }

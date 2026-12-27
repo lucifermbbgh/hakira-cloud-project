@@ -34,24 +34,33 @@ public final class StrategySignalEvaluator {
 
     public record Selection(List<Selected> selected, List<Map<String, Object>> warnings) {}
 
+    /** 因子值 map 的 key 一律是 metricCode@metricVersion（同 code 多版本不互相覆盖）。 */
+    public static String metricKey(String metricCode, String metricVersion) {
+        return metricCode + "@" + metricVersion;
+    }
+
+    public static String metricKey(Item item) {
+        return metricKey(item.metricCode(), item.metricVersion());
+    }
+
     public static Selection evaluate(StrategySpec spec, List<String> universeCodes,
-                                     Map<String, Map<String, BigDecimal>> valuesByMetric) {
+                                     Map<String, Map<String, BigDecimal>> valuesByMetricKey) {
         List<String> codes = new ArrayList<>(universeCodes);
         codes.sort(Comparator.naturalOrder());
         List<Map<String, Object>> warnings = new ArrayList<>();
-        if ("TRIGGER".equals(spec.ruleType())) return evaluateTrigger(spec, codes, valuesByMetric, warnings);
-        return evaluateScore(spec, codes, valuesByMetric, warnings);
+        if ("TRIGGER".equals(spec.ruleType())) return evaluateTrigger(spec, codes, valuesByMetricKey, warnings);
+        return evaluateScore(spec, codes, valuesByMetricKey, warnings);
     }
 
     private static Selection evaluateScore(StrategySpec spec, List<String> codes,
-                                           Map<String, Map<String, BigDecimal>> valuesByMetric,
+                                           Map<String, Map<String, BigDecimal>> valuesByMetricKey,
                                            List<Map<String, Object>> warnings) {
         Map<String, double[]> sorted = new LinkedHashMap<>();
         for (Item it : spec.items()) {
-            Map<String, BigDecimal> vm = valuesByMetric.getOrDefault(it.metricCode(), Map.of());
+            Map<String, BigDecimal> vm = valuesByMetricKey.getOrDefault(metricKey(it), Map.of());
             double[] arr = codes.stream().map(vm::get).filter(java.util.Objects::nonNull)
                     .mapToDouble(BigDecimal::doubleValue).sorted().toArray();
-            sorted.put(it.metricCode(), arr);
+            sorted.put(metricKey(it), arr);
         }
         double totalWeight = 0;
         for (Item it : spec.items()) totalWeight += it.weight().doubleValue();
@@ -59,7 +68,7 @@ public final class StrategySignalEvaluator {
         for (String code : codes) {
             double sw = 0;
             for (Item it : spec.items()) {
-                BigDecimal bdv = valuesByMetric.getOrDefault(it.metricCode(), Map.of()).get(code);
+                BigDecimal bdv = valuesByMetricKey.getOrDefault(metricKey(it), Map.of()).get(code);
                 double p;
                 if (bdv == null) p = 0;
                 else {
@@ -67,7 +76,7 @@ public final class StrategySignalEvaluator {
                     String dir = it.direction();
                     if ("NEUTRAL".equals(dir)) p = Math.max(0, 1 - Math.abs(v - 50) / 50.0);
                     else {
-                        double rank = percentile(sorted.get(it.metricCode()), v);
+                        double rank = percentile(sorted.get(metricKey(it)), v);
                         p = "LOWER".equals(dir) ? 1 - rank : rank;
                     }
                 }
@@ -106,14 +115,14 @@ public final class StrategySignalEvaluator {
     }
 
     private static Selection evaluateTrigger(StrategySpec spec, List<String> codes,
-                                             Map<String, Map<String, BigDecimal>> valuesByMetric,
+                                             Map<String, Map<String, BigDecimal>> valuesByMetricKey,
                                              List<Map<String, Object>> warnings) {
         boolean and = !"OR".equals(spec.logicOp());
         List<String> hits = new ArrayList<>();
         for (String code : codes) {
             boolean hit = and;
             for (Item it : spec.items()) {
-                BigDecimal v = valuesByMetric.getOrDefault(it.metricCode(), Map.of()).get(code);
+                BigDecimal v = valuesByMetricKey.getOrDefault(metricKey(it), Map.of()).get(code);
                 boolean ok = v != null && compare(v, it.operator(), it.threshold1(), it.threshold2());
                 if (and) hit = hit && ok; else hit = hit || ok;
             }

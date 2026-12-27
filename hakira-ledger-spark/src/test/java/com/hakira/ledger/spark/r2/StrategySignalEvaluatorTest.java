@@ -40,7 +40,7 @@ class StrategySignalEvaluatorTest {
 
     @Test
     void scorePercentileDirectionAndTieBreakByCode() {
-        Map<String, Map<String, BigDecimal>> vals = Map.of("M", values("10", "20", "30", "40"));
+        Map<String, Map<String, BigDecimal>> vals = Map.of("M@v1", values("10", "20", "30", "40"));
         StrategySignalEvaluator.Selection sel = StrategySignalEvaluator.evaluate(
                 scoreSpec("EQUAL_WEIGHT", 2, List.of(scoreItem("M", "HIGHER", "1.0"))), CODES, vals);
         assertEquals(List.of("D", "C"), sel.selected().stream().map(Selected::code).toList());
@@ -56,20 +56,20 @@ class StrategySignalEvaluatorTest {
 
         StrategySignalEvaluator.Selection neutral = StrategySignalEvaluator.evaluate(
                 scoreSpec("EQUAL_WEIGHT", 4, List.of(scoreItem("M", "NEUTRAL", "1.0"))),
-                CODES, Map.of("M", values("50", "0", "100", "25")));
+                CODES, Map.of("M@v1", values("50", "0", "100", "25")));
         assertEquals("100.00", neutral.selected().get(0).score().toPlainString()); // A value 50
         assertEquals("0.00", neutral.selected().get(2).score().toPlainString()); // C value 100
 
         StrategySignalEvaluator.Selection tie = StrategySignalEvaluator.evaluate(
                 scoreSpec("EQUAL_WEIGHT", 2, List.of(scoreItem("M", "HIGHER", "1.0"))), CODES,
-                Map.of("M", values("10", "10", "10", "10")));
+                Map.of("M@v1", values("10", "10", "10", "10")));
         assertEquals(List.of("A", "B"), tie.selected().stream().map(Selected::code).toList());
         assertEquals("50.00", tie.selected().get(0).score().toPlainString());
     }
 
     @Test
     void missingValueGetsZeroAndZeroProportionalSumReturnsEmptyWithWarning() {
-        Map<String, Map<String, BigDecimal>> vals = Map.of("M", values("10", null, "30", "40"));
+        Map<String, Map<String, BigDecimal>> vals = Map.of("M@v1", values("10", null, "30", "40"));
         StrategySignalEvaluator.Selection sel = StrategySignalEvaluator.evaluate(
                 scoreSpec("EQUAL_WEIGHT", 4, List.of(scoreItem("M", "HIGHER", "1.0"))), CODES, vals);
         Selected b = sel.selected().stream().filter(s -> s.code().equals("B")).findFirst().orElseThrow();
@@ -77,14 +77,14 @@ class StrategySignalEvaluatorTest {
 
         StrategySignalEvaluator.Selection empty = StrategySignalEvaluator.evaluate(
                 scoreSpec("SCORE_PROPORTIONAL", 2, List.of(scoreItem("M", "HIGHER", "1.0"))), CODES,
-                Map.of("M", new LinkedHashMap<>()));
+                Map.of("M@v1", new LinkedHashMap<>()));
         assertTrue(empty.selected().isEmpty());
         assertEquals("WEIGHTING_SUM_ZERO", empty.warnings().get(0).get("code"));
     }
 
     @Test
     void scoreProportionalWeightsUseRoundedScores() {
-        Map<String, Map<String, BigDecimal>> vals = Map.of("M", values("10", "20", null, null));
+        Map<String, Map<String, BigDecimal>> vals = Map.of("M@v1", values("10", "20", null, null));
         StrategySignalEvaluator.Selection sel = StrategySignalEvaluator.evaluate(
                 scoreSpec("SCORE_PROPORTIONAL", 2, List.of(scoreItem("M", "HIGHER", "1.0"))), CODES, vals);
         // percentiles .25/.75 -> scores 25.00/75.00 -> weights .25/.75
@@ -102,8 +102,8 @@ class StrategySignalEvaluatorTest {
                 new Rebalance("DAILY", null),
                 new StrategySignalEvaluator.ExitPolicy(null, null, null));
         Map<String, Map<String, BigDecimal>> vals = new LinkedHashMap<>();
-        vals.put("M", values("10", "20", "30", "40"));
-        vals.put("M2", values("10", "20", "25", "50"));
+        vals.put("M@v1", values("10", "20", "30", "40"));
+        vals.put("M2@v1", values("10", "20", "25", "50"));
         StrategySignalEvaluator.Selection sel = StrategySignalEvaluator.evaluate(trigger, CODES, vals);
         assertEquals(List.of("B"), sel.selected().stream().map(Selected::code).toList());
         assertEquals("TRIGGER_TOP_N_TRUNCATED", sel.warnings().get(0).get("code"));
@@ -116,7 +116,7 @@ class StrategySignalEvaluatorTest {
                 new Rebalance("DAILY", null),
                 new StrategySignalEvaluator.ExitPolicy(null, null, null));
         StrategySignalEvaluator.Selection o = StrategySignalEvaluator.evaluate(or, CODES,
-                Map.of("M", values("10", "50", "30", "40")));
+                Map.of("M@v1", values("10", "50", "30", "40")));
         assertEquals(List.of("A", "B"), o.selected().stream().map(Selected::code).toList());
         assertEquals("0.50000000", o.selected().get(0).weight().toPlainString());
         assertTrue(o.warnings().isEmpty());
@@ -145,5 +145,27 @@ class StrategySignalEvaluatorTest {
         assertTrue(parsed.rebalance().isRebalanceDay(0));
         assertTrue(parsed.rebalance().isRebalanceDay(3));
         assertTrue(!parsed.rebalance().isRebalanceDay(1));
+    }
+
+    @Test
+    void sameMetricCodeDifferentVersionsAreSeparateKeysZeroOverwrite() {
+        List<Item> items = List.of(
+                new Item("X", "v1", "HIGHER", new BigDecimal("3.0"), null, null, null),
+                new Item("X", "v2", "HIGHER", new BigDecimal("1.0"), null, null, null));
+        StrategySpec spec = new StrategySpec("SCORE", null, 4, "EQUAL_WEIGHT", items,
+                new Rebalance("DAILY", null), new StrategySignalEvaluator.ExitPolicy(null, null, null));
+        Map<String, Map<String, BigDecimal>> vals = new LinkedHashMap<>();
+        vals.put(StrategySignalEvaluator.metricKey("X", "v1"), values("1", "2", "3", "4"));
+        vals.put(StrategySignalEvaluator.metricKey("X", "v2"), values("4", "3", "2", "1"));
+        StrategySignalEvaluator.Selection sel = StrategySignalEvaluator.evaluate(spec, CODES, vals);
+        assertEquals(List.of("D", "C", "B", "A"), sel.selected().stream().map(Selected::code).toList());
+        assertEquals("68.75", sel.selected().get(0).score().toPlainString());
+        assertEquals("56.25", sel.selected().get(1).score().toPlainString());
+        assertEquals("43.75", sel.selected().get(2).score().toPlainString());
+        assertEquals("31.25", sel.selected().get(3).score().toPlainString());
+        assertEquals("X@v1", StrategySignalEvaluator.metricKey(items.get(0)));
+        assertEquals("X@v2", StrategySignalEvaluator.metricKey(items.get(1)));
+        // 若同 code 多版本被覆盖（旧 bug 只用 v2），顺序会是 A,B,C,D / 87.50,62.50,37.50,12.50。
+        assertEquals(4, sel.selected().size());
     }
 }

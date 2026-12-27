@@ -89,6 +89,7 @@ public class BacktestService {
         }
         List<Map<String, Object>> panels = new ArrayList<>();
         Set<String> actualTriples = new HashSet<>();
+        Set<String> actualMetricVersions = new HashSet<>();
         for (String id : ids) {
             Map<String, Object> p = repo.findPanel(id);
             if (p == null) throw ResearchSupport.bad("FACTOR_PANEL_NOT_FOUND", id);
@@ -101,6 +102,12 @@ public class BacktestService {
             LocalDate pt = ResearchSupport.toLocalDate(p.get("date_to"));
             if (pf == null || pt == null || pf.isAfter(startDate) || pt.isBefore(endDate)) {
                 throw ResearchSupport.bad("FACTOR_PANEL_RANGE_INSUFFICIENT", id);
+            }
+            // 同一 (metricCode, metricVersion) 只能对应一个 panel；否则 Spark 按 code@version 建 map 会互相覆盖。
+            String metricVersionKey = ResearchSupport.str(p.get("metric_code")) + "@" + ResearchSupport.str(p.get("metric_version"));
+            if (!actualMetricVersions.add(metricVersionKey)) {
+                throw ResearchSupport.bad("FACTOR_PANEL_SET_MISMATCH",
+                        "duplicate metricCode/metricVersion panel: " + metricVersionKey + " (" + id + ")");
             }
             panels.add(p);
             actualTriples.add(ResearchSupport.str(p.get("metric_code")) + "|" + ResearchSupport.str(p.get("metric_version"))

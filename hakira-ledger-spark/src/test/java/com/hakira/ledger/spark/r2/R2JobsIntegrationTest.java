@@ -361,4 +361,84 @@ class R2JobsIntegrationTest {
         assertEquals(2, ResearchFactorCorrelationJob.run(new String[]{"--correlationId", "FC-NOPE"}));
         assertEquals(2, ResearchBacktestJob.run(new String[]{"--backtestId", "BT-NOPE"}));
     }
+
+    @Test
+    void backtestJobUsesBothVersionsWhenSameMetricCodeHasTwoVersions() throws Exception {
+        assertEquals(0, ResearchFactorPanelJob.run(new String[]{"--panelId", PANEL}));
+        String metricHash2 = "c".repeat(64);
+        String strategyHash2 = "e".repeat(64);
+        String panel2 = "FP-20261225-00000002";
+        String strategy2 = "SV-20261225-00000002";
+        String backtest2 = "BT-20261225-00000002";
+        B3IntegrationSupport.insert("quant_metric_version",
+                "metric_code", "ROC20", "version", "v2", "metric_name", "ROC20", "direction", "HIGHER",
+                "min_history_bars", 21, "definition_hash", metricHash2, "status", "ACTIVE");
+        String panel2Input = R2Checksums.factorPanelInput("ROC20", "v2", metricHash2, DATASET, DATASET_CHECKSUM,
+                UNIVERSE, UNIVERSE_CHECKSUM, PANEL_FROM, END, "spark-factor-v1");
+        B3IntegrationSupport.insert("quant_factor_panel",
+                "panel_id", panel2, "metric_code", "ROC20", "metric_version", "v2",
+                "definition_hash", metricHash2, "dataset_version_id", DATASET,
+                "universe_snapshot_id", UNIVERSE, "date_from", PANEL_FROM.toString(), "date_to", END.toString(),
+                "engine_version", "spark-factor-v1", "input_checksum", panel2Input,
+                "universe_size", 3, "trade_day_count", 5, "row_count", 15, "ok_count", 15,
+                "warnings_json", "[]", "limitations_json", "[]", "status", "SUCCESS", "created_by", "it");
+        // v2 面板值手工种子：600000=2, 600001=1, 600002=3（每日相同），与 v1 排名不同
+        for (LocalDate d : ALL_DAYS.subList(20, 25)) {
+            B3IntegrationSupport.update("INSERT INTO quant_factor_panel_value(panel_id,trade_date,code,value," +
+                    "value_status) VALUES(?,?,?,?,?)", panel2, d.toString(), "600000",
+                    new BigDecimal("2.000000"), "OK");
+            B3IntegrationSupport.update("INSERT INTO quant_factor_panel_value(panel_id,trade_date,code,value," +
+                    "value_status) VALUES(?,?,?,?,?)", panel2, d.toString(), "600001",
+                    new BigDecimal("1.000000"), "OK");
+            B3IntegrationSupport.update("INSERT INTO quant_factor_panel_value(panel_id,trade_date,code,value," +
+                    "value_status) VALUES(?,?,?,?,?)", panel2, d.toString(), "600002",
+                    new BigDecimal("3.000000"), "OK");
+        }
+        String spec2 = "{\"schemaVersion\":\"strategy-spec-v1\",\"strategyName\":\"it-mv\"," +
+                "\"description\":null,\"ruleType\":\"SCORE\",\"logicOp\":null,\"topN\":1," +
+                "\"weighting\":\"EQUAL_WEIGHT\",\"executionPolicy\":\"NEXT_OPEN\"," +
+                "\"items\":[{\"metricCode\":\"ROC20\",\"metricVersion\":\"v1\"," +
+                "\"direction\":\"HIGHER\",\"weight\":\"3.0\"}," +
+                "{\"metricCode\":\"ROC20\",\"metricVersion\":\"v2\"," +
+                "\"direction\":\"HIGHER\",\"weight\":\"1.0\"}]," +
+                "\"rebalance\":{\"frequency\":\"DAILY\",\"n\":null}," +
+                "\"exitPolicy\":{\"stopLossPct\":null,\"takeProfitPct\":null,\"maxHoldDays\":null}}";
+        B3IntegrationSupport.insert("quant_strategy_version",
+                "strategy_version_id", strategy2, "strategy_name", "it-mv", "rule_type", "SCORE",
+                "top_n", 1, "weighting", "EQUAL_WEIGHT", "spec_json", spec2,
+                "definition_hash", strategyHash2, "status", "ACTIVE", "created_by", "it");
+        String bt2Input = R2Checksums.backtestInput(strategy2, strategyHash2, DATASET, DATASET_CHECKSUM,
+                UNIVERSE, UNIVERSE_CHECKSUM,
+                List.of(new R2Checksums.PanelRef(PANEL, panelInputChecksum()),
+                        new R2Checksums.PanelRef(panel2, panel2Input)),
+                PANEL_FROM, END, "IDX-TEST300", "INDEX_CLOSE_V1",
+                com.hakira.ledger.spark.r2.support.R2CanonicalJson.canonicalJson(BENCH_JSON),
+                com.hakira.ledger.spark.r2.support.R2CanonicalJson.canonicalJson(INIT_JSON),
+                new BigDecimal("0.100000"),
+                com.hakira.ledger.spark.r2.support.R2CanonicalJson.canonicalJson(FEE_JSON),
+                "NEXT_OPEN", "MARKET", "DAY", "spark-backtest-v1");
+        B3IntegrationSupport.insert("quant_backtest_run",
+                "backtest_id", backtest2, "strategy_version_id", strategy2,
+                "strategy_definition_hash", strategyHash2, "strategy_spec_json", spec2,
+                "dataset_version_id", DATASET, "universe_snapshot_id", UNIVERSE,
+                "factor_panel_ids_json", "[\"" + PANEL + "\",\"" + panel2 + "\"]",
+                "start_date", PANEL_FROM.toString(), "end_date", END.toString(),
+                "benchmark_code", "IDX-TEST300", "benchmark_method_version", "INDEX_CLOSE_V1",
+                "benchmark_params_json", BENCH_JSON, "initial_portfolio_state_json", INIT_JSON,
+                "initial_equity", new BigDecimal("1000000.00"), "participation_rate", new BigDecimal("0.100000"),
+                "fee_model_json", FEE_JSON, "execution_policy", "NEXT_OPEN", "order_type", "MARKET",
+                "tif", "DAY", "engine_version", "spark-backtest-v1", "input_checksum", bt2Input,
+                "warnings_json", "[]", "limitations_json", "[]", "status", "REQUESTED", "created_by", "it");
+        assertEquals(0, ResearchBacktestJob.run(new String[]{"--backtestId", backtest2}));
+        Map<String, Object> row = B3IntegrationSupport.one(
+                "SELECT status, result_hash FROM quant_backtest_run WHERE backtest_id=?", backtest2);
+        assertEquals("SUCCESS", row.get("status"));
+        assertEquals("e1e882313f2e7297b8b6e92a01fab97e177c802be3d7a0f1348f160a8bf0d5ea",
+                row.get("result_hash"));
+        // 期望：v1 p(600000)=p(600001)=0.6667, p(600002)=0.1667；v2 p=0.5/0.1667/0.8333；w1=3,w2=1 -> 600000 62.50 最高。
+        // 若同 metricCode 被 v2 覆盖（旧 bug），则两个 item 都看 v2 -> 600002 最高。
+        String firstBuyCode = B3IntegrationSupport.str("SELECT code FROM quant_backtest_trade WHERE backtest_id=? " +
+                "AND signal_date=? AND side='BUY' ORDER BY trade_seq LIMIT 1", backtest2, PANEL_FROM.toString());
+        assertEquals("600000", firstBuyCode);
+    }
 }

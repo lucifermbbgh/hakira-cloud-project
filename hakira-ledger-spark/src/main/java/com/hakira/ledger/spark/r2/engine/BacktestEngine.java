@@ -31,6 +31,9 @@ public final class BacktestEngine {
 
     public record InitialPosition(String code, int qty, BigDecimal avgCost) {}
 
+    /**
+     * factorValues 的第一层 key 必须是 metricCode@metricVersion（同 metricCode 多版本不得覆盖）。
+     */
     public record Input(List<LocalDate> tradingDays,
                         List<String> universeCodes,
                         Map<LocalDate, Map<String, Bar>> bars,

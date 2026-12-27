@@ -47,16 +47,28 @@ class BacktestServiceTest extends SurefireWarmupBase {
         for (int i = 0; i < kv.length; i += 2) x.put((String) kv[i], kv[i + 1]); return x;
     }
 
-    @BeforeEach
-    void setUp() {
-        service = new BacktestService(repo, guard, referenceService, factorRepo, audit, writeGuard);
+    private static Map<String, Object> panel(String id, String metricCode, String metricVersion, String hash, String checksum) {
+        return m("panel_id", id, "metric_code", metricCode, "metric_version", metricVersion, "definition_hash", hash,
+                "dataset_version_id", "DSV1", "universe_snapshot_id", "US1",
+                "date_from", Date.valueOf("2025-01-02"), "date_to", Date.valueOf("2025-12-25"), "status", "SUCCESS",
+                "input_checksum", checksum);
+    }
+
+    private static Map<String, Object> spec(List<Map<String, Object>> items) {
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("schemaVersion", "strategy-spec-v1"); spec.put("strategyName", "S"); spec.put("description", null);
         spec.put("ruleType", "SCORE"); spec.put("logicOp", null); spec.put("topN", 1); spec.put("weighting", "EQUAL_WEIGHT");
         spec.put("executionPolicy", "NEXT_OPEN");
-        spec.put("items", List.of(m("metricCode", "ROC20", "metricVersion", "v1", "direction", "HIGHER", "weight", "1")));
+        spec.put("items", items);
         spec.put("rebalance", m("frequency", "DAILY", "n", null));
         spec.put("exitPolicy", m("stopLossPct", null, "takeProfitPct", null, "maxHoldDays", null));
+        return spec;
+    }
+
+    @BeforeEach
+    void setUp() {
+        service = new BacktestService(repo, guard, referenceService, factorRepo, audit, writeGuard);
+        Map<String, Object> spec = spec(List.of(m("metricCode", "ROC20", "metricVersion", "v1", "direction", "HIGHER", "weight", "1")));
         strategyHash = R2CanonicalJson.sha256(spec);
         when(repo.findStrategy("SV1")).thenReturn(m("strategy_version_id", "SV1", "status", "ACTIVE",
                 "definition_hash", strategyHash, "spec_json", R2CanonicalJson.canonical(spec)));
@@ -65,10 +77,7 @@ class BacktestServiceTest extends SurefireWarmupBase {
                 "universe_kind", "ALL_A_SHARE", "limitations_json", "[]"));
         when(guard.industryWindow(any(), any(), any())).thenReturn(new R2GuardService.WindowSnapshot(List.of(), List.of("L1")));
         when(repo.isTradingDay(any())).thenReturn(true);
-        when(repo.findPanel("FP1")).thenReturn(m("panel_id", "FP1", "metric_code", "ROC20", "metric_version", "v1",
-                "definition_hash", "hash1", "dataset_version_id", "DSV1", "universe_snapshot_id", "US1",
-                "date_from", Date.valueOf("2025-01-02"), "date_to", Date.valueOf("2025-12-25"), "status", "SUCCESS",
-                "input_checksum", "pchk1"));
+        when(repo.findPanel("FP1")).thenReturn(panel("FP1", "ROC20", "v1", "hash1", "pchk1"));
         when(factorRepo.findMetricVersion("ROC20", "v1")).thenReturn(m("definition_hash", "hash1"));
         when(referenceService.normalizeBenchmark(isNull(), eq(true))).thenReturn(m("benchmarkCode", "IDX-000300",
                 "methodVersion", "INDEX_CLOSE_V1", "params", m("indexCode", "000300")));
@@ -126,6 +135,33 @@ class BacktestServiceTest extends SurefireWarmupBase {
         BizException e = assertThrows(BizException.class, () -> service.create(b, "alice"));
         assertTrue(e.getMessage().contains("FACTOR_PANEL_SET_MISMATCH"));
         verify(repo, never()).insertBacktest(anyMap());
+    }
+
+    @Test
+    void sameMetricCodeAndVersionDifferentPanelsRejected() {
+        when(repo.findPanel("FP2")).thenReturn(panel("FP2", "ROC20", "v1", "hash1", "pchk2"));
+        Map<String, Object> b = body(); b.put("factorPanelIds", List.of("FP1", "FP2"));
+        BizException e = assertThrows(BizException.class, () -> service.create(b, "alice"));
+        assertTrue(e.getMessage().contains("FACTOR_PANEL_SET_MISMATCH"));
+        assertTrue(e.getMessage().contains("duplicate metricCode/metricVersion"));
+        verify(repo, never()).insertBacktest(anyMap());
+    }
+
+    @Test
+    void sameMetricCodeDifferentVersionsRemainAllowed() {
+        Map<String, Object> spec2 = spec(List.of(
+                m("metricCode", "ROC20", "metricVersion", "v1", "direction", "HIGHER", "weight", "1"),
+                m("metricCode", "ROC20", "metricVersion", "v2", "direction", "HIGHER", "weight", "1")));
+        when(repo.findStrategy("SV-MULTI")).thenReturn(m("strategy_version_id", "SV-MULTI", "status", "ACTIVE",
+                "definition_hash", R2CanonicalJson.sha256(spec2), "spec_json", R2CanonicalJson.canonical(spec2)));
+        when(factorRepo.findMetricVersion("ROC20", "v2")).thenReturn(m("definition_hash", "hash2"));
+        when(repo.findPanel("FP2")).thenReturn(panel("FP2", "ROC20", "v2", "hash2", "pchk2"));
+        Map<String, Object> b = body(); b.put("strategyVersionId", "SV-MULTI");
+        b.put("factorPanelIds", List.of("FP1", "FP2")); b.put("requestId", "bt-req-multi");
+        Map<String, Object> r = service.create(b, "alice");
+        assertEquals("REQUESTED", r.get("status"));
+        assertEquals(List.of("FP1", "FP2"), r.get("factorPanelIds"));
+        verify(repo, times(1)).insertBacktest(anyMap());
     }
 
     @Test

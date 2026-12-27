@@ -1,8 +1,8 @@
 # PHASE3-08 因子验证、策略回测、全市场批与实验预登记（R2/B3-scale）— 测试报告
 
-> **版本：** v1.0 · 2026-12-27
+> **版本：** v1.1 · 2026-12-27
 > **阶段：** PHASE3-08（三期 R2/B3-scale）
-> **状态：** 🧪 实现 + phase45 迁移 + 真实 API→Spark→报告 E2E 通过；独立实现 review 待完成；待用户验收
+> **状态：** 🧪 实现 + phase45 迁移 + 真实 API→Spark→报告 E2E 通过；独立实现 review **APPROVE**（1 blocking 已修）；待用户验收
 > **依据：** [设计](../../design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DESIGN.md)（v1.3） · [详细设计](../../detailed-design/phase3/PHASE3-08-FACTOR-VALIDATION-BACKTEST-EXPERIMENT-DETAILED-DESIGN.md)（v1.3）
 
 ## 一、交付
@@ -14,7 +14,7 @@
 
 ## 二、测试与迁移证据
 
-- 测试：quant **237**（R2 新增 46）、spark **164**（R2 新增 58，含 4 个隔离 MySQL jobs IT；另有 R2OpsCli 11 / R2Healthcheck 7）、trade 36、flink 206，全绿；`bash scripts/ci-local.sh --no-smoke` → **CI LOCAL PASSED**（BUILD/TEST OK；doc-lint 0 error/3 warning；smoke skipped）。
+- 测试：quant **239**（R2 新增 46 + review 修复 2）、spark **167**（R2 新增 58 + 修复 3；含 4 个隔离 MySQL jobs IT；另有 R2OpsCli 11 / R2Healthcheck 7）、trade 36、flink 206，全绿；review 修复后最终 `bash scripts/ci-local.sh --no-smoke` → **CI LOCAL PASSED**（BUILD/TEST OK；doc-lint 0 error/2 warning；smoke skipped）。
 - phase45 在临时/隔离 schema 验证幂等；dev 备份 `/tmp/pre_phase45_backup.sql` 后执行两遍成功：13/13 新表；旧基线 7/79/3/9/1422/4/2 不变。
 - 部署：quant 重建并重启（新 R2 API）；spark-job 镜像重建（R2 jobs）；`GET /quant/research/overview` 返回 r2 块 counts。
 - Nacos 在连续 R2 Spark 作业后于 21:55 再次重启（512m driver 内存仍发生；业务 gateway/Flink 正常）；本报告末尾 healthcheck 以重启后结果为准。
@@ -38,9 +38,9 @@
 - 每个环节均为：HTTP POST 建 REQUESTED → `research-ops.sh ... --triggered-by lead` 触发对应 Spark job → DB/API 读回 SUCCESS；非手工改表。
 - 用了短窗口（2026-12-18..25；validation minObs/minDates=5）以控制资源；样本不足被如实标 INSUFFICIENT。
 
-## 四、待 review / 未验
+## 四、实现 review / 未验
 
-- 独立实现 review task-45 尚未回报。
+- 独立实现 review task-45：首轮 REQUEST_CHANGES 1 blocking → 已修 → **APPROVE**。blocking：同 metricCode 多版本被按 metricCode 作为 map key 覆盖；Spark `factorValues`/`StrategySignalEvaluator` 改用 `metricCode@metricVersion` 并校验重复 key，BacktestService 拒绝同 code@version 的两个 panel（`FACTOR_PANEL_SET_MISMATCH`），保留同 code 多版本合法语义；新增 5 个测试（quant 2 + spark 3）。
 - 未做全市场全历史性能（5,215 codes × 更长窗口/250 交易日）与时延压力；未做真实 worker 并发/锁冲突、duplicate-key 的 MySQL 并发 E2E；只跑了全部主链路单链路。
 - 未逐项执行 AC-01~22 的负例（industry 快照窗口守卫、INSUFFICIENT_SAMPLE 的各种组合、requestId 冲突、reproduceOf、Experiment new-version/并发、初始持仓等）；部分由单测/隔离 IT 覆盖。
 - 未做 FE-7 页面/TS 函数契约 E2E；未更新 API-DOCUMENT/OpenAPI/typegen；官方行业授权/全历史性能未验。
@@ -51,3 +51,4 @@
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-27 | 首版：PHASE3-08 实现/迁移/真实 API→Spark E2E；review 待完成 |
+| v1.1 | 2026-12-27 | 实现 review APPROVE（同 metricCode 多版本 key blocking 已修）；quant 239/spark 167；最终 ci-local PASS |

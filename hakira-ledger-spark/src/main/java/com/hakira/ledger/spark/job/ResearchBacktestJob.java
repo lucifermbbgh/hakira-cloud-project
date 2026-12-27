@@ -266,7 +266,10 @@ public class ResearchBacktestJob {
             if (mver == null || !R2Db.str(panel, "definition_hash").equals(R2Db.str(mver, "definition_hash"))) {
                 throw new R2JobException("FACTOR_PANEL_MISMATCH", pid + " metric version");
             }
-            panelMetricKeys.add(mc + "@" + mv);
+            String metricKey = mc + "@" + mv;
+            if (factorValues.containsKey(metricKey) || !panelMetricKeys.add(metricKey)) {
+                throw new R2JobException("FACTOR_PANEL_SET_MISMATCH", "duplicate metric key " + metricKey);
+            }
             panelRefs.add(new R2Checksums.PanelRef(pid, R2Db.str(panel, "input_checksum")));
 
             Map<LocalDate, Map<String, BigDecimal>> byDate = new HashMap<>();
@@ -281,10 +284,10 @@ public class ResearchBacktestJob {
                     }
                 }
             }
-            factorValues.put(mc, byDate);
+            factorValues.put(metricKey, byDate);
         }
         Set<String> required = new HashSet<>();
-        for (StrategySignalEvaluator.Item it : spec.items()) required.add(it.metricCode() + "@" + it.metricVersion());
+        for (StrategySignalEvaluator.Item it : spec.items()) required.add(StrategySignalEvaluator.metricKey(it));
         if (!required.equals(panelMetricKeys)) {
             throw new R2JobException("FACTOR_PANEL_SET_MISMATCH", "required=" + required + " panels=" + panelMetricKeys);
         }
