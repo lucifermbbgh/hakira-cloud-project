@@ -326,6 +326,10 @@ public class DailyStageExecutor {
                 } else if ("SKIPPED".equals(a.get("status"))) {
                     skipped.add(skipEntry(laneKey, str(a.get("errorCode")), a.get("errorMsg")));
                 } else if (firstCode == null) { firstCode = "DECISION_CREATE_FAILED"; firstMsg = str(a.get("errorMsg")); }
+            } catch (BizException e) {
+                // 业务拒绝：createDecision 的 @Transactional 已随 BizException 回滚；在事务边界外用 REQUIRES_NEW 写 SKIPPED
+                Map<String,Object> a = actionTx.recordDecisionSkipped(runId, laneKey, attemptId, safeMessage(e));
+                skipped.add(skipEntry(laneKey, str(a.get("errorCode")), a.get("errorMsg")));
             } catch (Exception e) {
                 if (firstCode == null) { firstCode = "DECISION_CREATE_FAILED"; firstMsg = safeMessage(e); }
             }
@@ -378,6 +382,11 @@ public class DailyStageExecutor {
             if (old != null && "SKIPPED".equals(old.get("status"))) { ineligible.merge(str(old.get("errorCode")), 1, Integer::sum); continue; }
             if (!"DRAFT".equals(str(d.get("status")))) continue;
             considered++;
+            LocalDateTime actionNow = A3Time.now(clock);
+            if (deadline == null || actionNow.isAfter(deadline)) {
+                repo.saveAction(runId, "AUTO_CONFIRM", "AUTO_CONFIRM", decisionId, "SKIPPED", false, "DECISION", decisionId, attemptId, "FORMAL_WINDOW_CLOSED", "已过正式确认截止", Map.of("decisionId", decisionId));
+                ineligible.merge("FORMAL_WINDOW_CLOSED", 1, Integer::sum); continue;
+            }
             Map<String,Object> lane = laneByKey(run, laneKey);
             String expId = str(d.get("experimentId")); String laneExp = lane == null ? null : str(lane.get("experimentId"));
             boolean expExists = expId != null && !expId.isBlank(); Map<String,Object> e = expExists ? repo.findExperiment(expId) : null;
@@ -391,8 +400,8 @@ public class DailyStageExecutor {
             boolean stopped = expExists && stopGate.isStopped(expId);
             boolean linked = e != null && str(e.get("sourceRuleId")) != null && str(e.get("sourceRuleId")).equals(str(d.get("ruleId")));
             boolean verMatch = e != null && e.get("sourceRuleVersion") != null && d.get("ruleVersion") != null && String.valueOf(e.get("sourceRuleVersion")).equals(String.valueOf(d.get("ruleVersion")));
-            A3FormalGate.GateResult pre = A3FormalGate.preConfirm(decisionRow(d), snapshotRow(d), now, deadline);
-            boolean deadlineOpen = deadline != null && !now.isAfter(deadline);
+            A3FormalGate.GateResult pre = A3FormalGate.preConfirm(decisionRow(d), snapshotRow(d), actionNow, deadline);
+            boolean deadlineOpen = deadline != null && !actionNow.isAfter(deadline);
             AutoConfirmGate.Facts f = new AutoConfirmGate.Facts("EXPERIMENT_ONLY".equals(mode), A3Constants.MODE_NORMAL.equals(str(run.get("runMode"))),
                     "DRAFT".equals(str(d.get("status"))) && "RULE".equals(str(d.get("source"))) && intVal(d.get("backfill"), 0) == 0, e != null, "REGISTERED".equals(status),
                     reg != null && !T.isBefore(reg.toLocalDate()), autoAllowed, inWindow, stopped, linked, verMatch, pre.eligible(), deadlineOpen);
@@ -401,8 +410,13 @@ public class DailyStageExecutor {
                 repo.saveAction(runId, "AUTO_CONFIRM", "AUTO_CONFIRM", decisionId, "SKIPPED", false, "DECISION", decisionId, attemptId, code, "auto-confirm gate", Map.of("decisionId", decisionId, "experimentId", expId == null ? "" : expId));
                 ineligible.merge(code, 1, Integer::sum); continue;
             }
+            LocalDateTime confirmNow = A3Time.now(clock);
+            if (deadline == null || confirmNow.isAfter(deadline)) {
+                repo.saveAction(runId, "AUTO_CONFIRM", "AUTO_CONFIRM", decisionId, "SKIPPED", false, "DECISION", decisionId, attemptId, "FORMAL_WINDOW_CLOSED", "已过正式确认截止", Map.of("decisionId", decisionId));
+                ineligible.merge("FORMAL_WINDOW_CLOSED", 1, Integer::sum); continue;
+            }
             try {
-                Map<String,Object> a = actionTx.autoConfirm(runId, decisionId, attemptId, expId, e == null ? null : str(e.get("definitionHash")), str(d.get("ruleId")), str(d.get("ruleVersion")), str(d.get("runId")), now);
+                Map<String,Object> a = actionTx.autoConfirm(runId, decisionId, attemptId, expId, e == null ? null : str(e.get("definitionHash")), str(d.get("ruleId")), str(d.get("ruleVersion")), str(d.get("runId")), deadline);
                 if ("SUCCESS".equals(a.get("status"))) confirmed++;
                 else if ("SKIPPED".equals(a.get("status"))) ineligible.merge(str(a.get("errorCode")), 1, Integer::sum);
             } catch (BizException be) {
@@ -446,6 +460,10 @@ public class DailyStageExecutor {
                     if ("SUCCESS".equals(old.get("status"))) { decisionsWithOrders.add(decisionId); if (boolVal(old.get("adopted"), false)) adopted++; else created++; }
                     else skipped++; continue;
                 }
+                if (deadline == null || A3Time.now(clock).isAfter(deadline)) {
+                    repo.saveAction(runId, "ORDER_CREATE", "ORDER_CREATE", subject, "SKIPPED", false, null, null, attemptId, "FORMAL_WINDOW_CLOSED", "deadline passed", Map.of("decisionId", decisionId, "code", code));
+                    skipped++; continue;
+                }
                 List<Map<String,Object>> orders = repo.listOrders(decisionId);
                 Map<String,Object> existing = null; for (Map<String,Object> o : orders) if (code.equals(str(o.get("code"))) && "BUY".equals(str(o.get("side")))) { existing=o; break; }
                 boolean compliant = existing != null && "NEXT_OPEN".equals(str(existing.get("executionPolicy"))) && "MARKET".equals(str(existing.get("orderType")))
@@ -456,7 +474,7 @@ public class DailyStageExecutor {
                     continue;
                 }
                 A3FormalGate.GateResult gate = A3FormalGate.evaluate(decisionRow(d), snapshotRow(d), orderRows(orders), E, asOfEnd, calendar());
-                if (deadline == null || now.isAfter(deadline)) {
+                if (deadline == null || A3Time.now(clock).isAfter(deadline)) {
                     repo.saveAction(runId, "ORDER_CREATE", "ORDER_CREATE", subject, "SKIPPED", false, null, null, attemptId, "FORMAL_WINDOW_CLOSED", "deadline passed", Map.of("decisionId", decisionId, "code", code));
                     skipped++; continue;
                 }
@@ -467,6 +485,10 @@ public class DailyStageExecutor {
                 if (existing != null) {
                     repo.saveAction(runId, "ORDER_CREATE", "ORDER_CREATE", subject, "SUCCESS", true, "ORDER", str(existing.get("orderId")), attemptId, null, null, Map.of("decisionId", decisionId, "code", code, "orderId", existing.get("orderId"), "adopted", true, "formalGate", true));
                     adopted++; decisionsWithOrders.add(decisionId); continue;
+                }
+                if (deadline == null || A3Time.now(clock).isAfter(deadline)) {
+                    repo.saveAction(runId, "ORDER_CREATE", "ORDER_CREATE", subject, "SKIPPED", false, null, null, attemptId, "FORMAL_WINDOW_CLOSED", "deadline passed", Map.of("decisionId", decisionId, "code", code));
+                    skipped++; continue;
                 }
                 Map<String,Object> lane = laneByKey(run, laneKeyOfDecision(run, decisionId));
                 Map<String,Object> body = new LinkedHashMap<>();

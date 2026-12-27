@@ -32,7 +32,7 @@ public class DailyTickService {
         LocalDateTime now = A3Time.now(clock); LocalDate today = A3Time.today(clock);
         List<Map<String,Object>> results = new ArrayList<>();
         // 1) expire all WAITING beyond deadline
-        for (Map<String,Object> row : repo.jdbc().queryForList("SELECT daily_run_id AS dailyRunId, pipeline_definition_id AS pipelineDefinitionId, trade_date AS tradeDate FROM quant_daily_run WHERE status='WAITING_CONFIRMATION' AND formal_deadline_at < ? ORDER BY daily_run_id", now)) {
+        for (Map<String,Object> row : repo.listExpiredWaiting(now)) {
             String id = String.valueOf(row.get("dailyRunId")); String def = String.valueOf(row.get("pipelineDefinitionId")); LocalDate T = repo.ldOf(row.get("tradeDate"));
             try (A3Lock.Acquired a = lock.acquire(def, T)) {
                 Map<String,Object> r = repo.findRun(id);
@@ -46,13 +46,13 @@ public class DailyTickService {
                 else throw e;
             }
         }
-        // 2) active defs
-        List<Map<String,Object>> defs = repo.listActivePipelines();
+        // 2) all defs: unresolved runs of PAUSED definitions must still be advanced/expired; only NEW runs require ACTIVE
+        List<Map<String,Object>> defs = repo.listAllPipelines();
         for (Map<String,Object> def : defs) {
             String defId = String.valueOf(def.get("pipelineDefinitionId"));
             if (pipelineDefinitionId != null && !pipelineDefinitionId.isBlank() && !pipelineDefinitionId.equals(defId)) continue;
             // 3a all unresolved runs for this def (including previous-day WAITING)
-            for (Map<String,Object> r : repo.jdbc().queryForList("SELECT daily_run_id AS dailyRunId, status, trade_date AS tradeDate FROM quant_daily_run WHERE pipeline_definition_id=? AND status IN ('PENDING','RUNNING','WAITING_CONFIRMATION') ORDER BY created_at ASC, daily_run_id ASC", defId)) {
+            for (Map<String,Object> r : repo.listUnresolvedRuns(defId)) {
                 String id = String.valueOf(r.get("dailyRunId"));
                 try {
                     Map<String,Object> detail = runService.advanceExisting(id, operator, "SCHEDULE");
@@ -65,7 +65,8 @@ public class DailyTickService {
                     else results.add(result(defId, "FAILED", id, null, String.valueOf(e.getMessage())));
                 }
             }
-            // 3b create today's normal run only when calendar open and readiness precheck passes
+            // 3b create today's normal run only for ACTIVE defs; PAUSED defs never get new runs
+            if (!"ACTIVE".equals(String.valueOf(def.get("status")))) continue;
             LocalDate max = repo.calendarMaxDate(); Integer open = repo.calendarIsOpen(today);
             if (max == null || today.isAfter(max)) { results.add(result(defId, "NOOP", null, null, "CALENDAR_NOT_COVERED")); continue; }
             if (open == null || open != 1) { results.add(result(defId, "NOOP", null, null, "NOT_TRADING_DAY")); continue; }

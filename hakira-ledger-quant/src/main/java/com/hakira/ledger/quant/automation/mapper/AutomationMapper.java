@@ -93,6 +93,16 @@ public class AutomationMapper {
         return jdbc.queryForList("SELECT pipeline_definition_id AS pipelineDefinitionId, pipeline_name AS pipelineName, version_no AS versionNo, status, definition_json AS definitionJson, definition_hash AS definitionHash FROM quant_daily_pipeline_def WHERE status='ACTIVE' ORDER BY pipeline_definition_id");
     }
 
+    public List<Map<String,Object>> listAllPipelines() {
+        return jdbc.queryForList("SELECT pipeline_definition_id AS pipelineDefinitionId, pipeline_name AS pipelineName, version_no AS versionNo, status, definition_json AS definitionJson, definition_hash AS definitionHash FROM quant_daily_pipeline_def ORDER BY pipeline_definition_id");
+    }
+    public List<Map<String,Object>> listExpiredWaiting(LocalDateTime now) {
+        return jdbc.queryForList("SELECT daily_run_id AS dailyRunId, pipeline_definition_id AS pipelineDefinitionId, trade_date AS tradeDate FROM quant_daily_run WHERE status='WAITING_CONFIRMATION' AND formal_deadline_at < ? ORDER BY daily_run_id", now);
+    }
+    public List<Map<String,Object>> listUnresolvedRuns(String defId) {
+        return jdbc.queryForList("SELECT daily_run_id AS dailyRunId, status, trade_date AS tradeDate FROM quant_daily_run WHERE pipeline_definition_id=? AND status IN ('PENDING','RUNNING','WAITING_CONFIRMATION') ORDER BY created_at ASC, daily_run_id ASC", defId);
+    }
+
     // ---------- daily run ----------
     private static final String RUN_COLS = "daily_run_id AS dailyRunId, pipeline_definition_id AS pipelineDefinitionId, pipeline_def_version AS pipelineDefVersion, ledger_pipeline_definition_id AS ledgerPipelineDefinitionId, trade_date AS tradeDate, execution_date AS executionDate, run_mode AS runMode, run_seq AS runSeq, status, current_stage AS currentStage, waiting_reason AS waitingReason, data_cutoff AS dataCutoff, formal_deadline_at AS formalDeadlineAt, definition_hash AS definitionHash, definition_snapshot_json AS definitionSnapshotJson, auto_confirm_policy_json AS autoConfirmPolicyJson, triggered_by AS triggeredBy, trigger_source AS triggerSource, backfill_reason AS backfillReason, request_id AS requestId, request_hash AS requestHash, started_at AS startedAt, finished_at AS finishedAt, created_at AS createdAt, updated_at AS updatedAt";
     public Map<String,Object> findRun(String id) { return first(jdbc.queryForList("SELECT " + RUN_COLS + " FROM quant_daily_run WHERE daily_run_id=?", id)); }
@@ -150,7 +160,7 @@ public class AutomationMapper {
         return n == null ? 0 : n;
     }
     public int countActionableNewConfirmation(String runId) {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM quant_daily_action a JOIN quant_decision d ON d.decision_id=a.target_id WHERE a.daily_run_id=? AND a.stage='DECISION_CREATE' AND a.action_type='DECISION_CREATE' AND a.status='SUCCESS' AND a.target_type='DECISION' AND d.status='CONFIRMED' AND NOT EXISTS (SELECT 1 FROM quant_daily_action o WHERE o.daily_run_id=a.daily_run_id AND o.stage='ORDER_CREATE' AND o.action_type='ORDER_CREATE' AND o.subject_key LIKE CONCAT(d.decision_id,'|%'))", Integer.class, runId);
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM quant_daily_action a JOIN quant_decision d ON d.decision_id=a.target_id WHERE a.daily_run_id=? AND a.stage='DECISION_CREATE' AND a.action_type='DECISION_CREATE' AND a.status='SUCCESS' AND a.target_type='DECISION' AND d.status='CONFIRMED' AND EXISTS (SELECT 1 FROM quant_decision_item i WHERE i.decision_id=d.decision_id AND i.planned_qty > 0) AND NOT EXISTS (SELECT 1 FROM quant_daily_action o WHERE o.daily_run_id=a.daily_run_id AND o.stage='ORDER_CREATE' AND o.action_type='ORDER_CREATE' AND o.subject_key LIKE CONCAT(d.decision_id,'|%'))", Integer.class, runId);
         return n == null ? 0 : n;
     }
     public int countExpiredSkips(String runId) {

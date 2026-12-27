@@ -163,7 +163,7 @@ public class DailyReplayService {
         manifest.put("schemaVersion", A3Constants.SCHEMA_REPLAY);
         Map<String,Object> scope = new LinkedHashMap<>(); scope.put("dailyRunId", runId); scope.put("tradeDate", T == null ? null : T.toString()); scope.put("executionDate", E == null ? null : E.toString()); scope.put("runMode", mode); manifest.put("scope", scope);
         manifest.put("dailyRunStatus", A3Constants.MODE_BACKFILL.equals(mode) ? A3Constants.RUN_SUCCESS : (repo.countPendingDraft(runId) > 0 ? A3Constants.RUN_WAITING : A3Constants.RUN_SUCCESS));
-        manifest.put("stages", stages); manifest.put("reports", reports); manifest.put("decisions", decisions); manifest.put("counts", counts); manifest.put("checks", checks); manifest.put("b3Summary", null); manifest.put("issues", truncatedIssues); manifest.put("warnings", new ArrayList<>()); manifest.put("knownLimitations", List.of("LEGACY_RULE_MEMBERS_NOT_PIT", "LEGACY_RULE_DEFINITION_NOT_HISTORIZED"));
+        manifest.put("stages", stages); manifest.put("reports", reports); manifest.put("decisions", decisions); manifest.put("counts", counts); manifest.put("checks", checks); manifest.put("b3Summary", null); manifest.put("issues", truncatedIssues); manifest.put("warnings", new ArrayList<>()); manifest.put("knownLimitations", List.of("LEGACY_RULE_MEMBERS_NOT_PIT", "LEGACY_RULE_DEFINITION_NOT_HISTORIZED", "T_DAY_WAITING_MANIFEST_IS_PRE_CONFIRMATION_SNAPSHOT; T+1 run covers fills/vouchers"));
         if (issues.size() > 200) manifest.put("truncatedIssues", true);
         String hash = A3Canonical.sha256(manifest);
         Map<String,Object> replay = repo.findReplayByHash(runId, hash); boolean reused = replay != null; String replayId;

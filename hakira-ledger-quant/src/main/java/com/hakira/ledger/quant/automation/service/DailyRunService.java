@@ -54,7 +54,6 @@ public class DailyRunService {
         if (requestId != null && (requestId.isBlank() || requestId.length() > 64)) throw ResearchSupport.bad("DAILY_PIPELINE_INVALID", "requestId 长度 1..64");
         Map<String,Object> def = repo.findPipeline(defId);
         if (def == null) throw ResearchSupport.bad("DAILY_PIPELINE_NOT_FOUND", defId);
-        if (!"ACTIVE".equals(String.valueOf(def.get("status")))) throw ResearchSupport.bad("DAILY_PIPELINE_NOT_ACTIVE", defId);
         Map<String,Object> hashInput = new LinkedHashMap<>(); hashInput.put("pipelineDefinitionId", defId); hashInput.put("tradeDate", T.toString()); hashInput.put("runMode", runMode); hashInput.put("backfillReason", backfillReason);
         String reqHash = A3Canonical.sha256(hashInput);
         if (requestId != null) {
@@ -68,6 +67,8 @@ public class DailyRunService {
             }
             LocalDateTime now = A3Time.now(clock);
             Map<String,Object> run = A3Constants.MODE_NORMAL.equals(runMode) ? repo.findNormalRun(defId, T) : null;
+            // PAUSED only blocks NEW runs; existing run (ensure/advance/request replay) stays allowed.
+            if (run == null && !"ACTIVE".equals(String.valueOf(def.get("status")))) throw ResearchSupport.bad("DAILY_PIPELINE_NOT_ACTIVE", defId);
             boolean created = false;
             if (run == null) {
                 int seq = A3Constants.MODE_NORMAL.equals(runMode) ? 0 : repo.nextBackfillSeq(defId, T);

@@ -4,13 +4,16 @@ import com.hakira.common.exception.BizException;
 import com.hakira.ledger.quant.automation.gate.ExperimentStopGate;
 import com.hakira.ledger.quant.automation.mapper.AutomationMapper;
 import com.hakira.ledger.quant.automation.support.A3Constants;
+import com.hakira.ledger.quant.automation.support.A3Time;
 import com.hakira.ledger.quant.dto.QuantDecisionCreateRequest;
 import com.hakira.ledger.quant.service.QuantDecisionService;
 import com.hakira.ledger.quant.service.QuantRuleService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -23,10 +26,11 @@ public class DailyActionTxService {
     private final QuantRuleService ruleService;
     private final QuantDecisionService decisionService;
     private final ExperimentStopGate stopGate;
+    private final Clock clock;
 
     public DailyActionTxService(AutomationMapper repo, QuantRuleService ruleService,
-                                QuantDecisionService decisionService, ExperimentStopGate stopGate) {
-        this.repo = repo; this.ruleService = ruleService; this.decisionService = decisionService; this.stopGate = stopGate;
+                                QuantDecisionService decisionService, ExperimentStopGate stopGate, Clock clock) {
+        this.repo = repo; this.ruleService = ruleService; this.decisionService = decisionService; this.stopGate = stopGate; this.clock = clock;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -71,28 +75,41 @@ public class DailyActionTxService {
         Object exp = lane.get("experimentId"); if (exp != null && !String.valueOf(exp).isBlank()) req.setExperimentId(String.valueOf(exp));
         boolean backfill = A3Constants.MODE_BACKFILL.equals(runMode);
         req.setBackfill(backfill); if (backfill) req.setBackfillReason(backfillReason);
-        try {
-            Map<String,Object> created = decisionService.create(req, A3Constants.SYSTEM_DAILY);
-            Map<String,Object> dec = repo.map(created.get("decision"));
-            String decisionId = dec.get("decisionId") == null ? null : String.valueOf(dec.get("decisionId"));
-            if (decisionId == null) throw new IllegalStateException("QuantDecisionService.create 缺少 decision.decisionId");
-            Map<String,Object> detail = new LinkedHashMap<>();
-            detail.put("laneKey", laneKey); detail.put("runId", ruleRunId); detail.put("decisionId", decisionId);
-            detail.put("experimentId", req.getExperimentId()); detail.put("backfill", backfill); detail.put("decisionStatus", "DRAFT");
-            repo.saveAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey, "SUCCESS", false, "DECISION", decisionId, attemptId, null, null, detail);
-        } catch (BizException e) {
-            Map<String,Object> detail = new LinkedHashMap<>();
-            detail.put("laneKey", laneKey); detail.put("runId", ruleRunId); detail.put("reason", e.getMessage());
-            repo.saveAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey, "SKIPPED", false, null, null, attemptId, "DECISION_CREATE_REJECTED", e.getMessage(), detail);
-        }
+        Map<String,Object> created = decisionService.create(req, A3Constants.SYSTEM_DAILY);
+        Map<String,Object> dec = repo.map(created.get("decision"));
+        String decisionId = dec.get("decisionId") == null ? null : String.valueOf(dec.get("decisionId"));
+        if (decisionId == null) throw new IllegalStateException("QuantDecisionService.create 缺少 decision.decisionId");
+        Map<String,Object> detail = new LinkedHashMap<>();
+        detail.put("laneKey", laneKey); detail.put("runId", ruleRunId); detail.put("decisionId", decisionId);
+        detail.put("experimentId", req.getExperimentId()); detail.put("backfill", backfill); detail.put("decisionStatus", "DRAFT");
+        repo.saveAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey, "SUCCESS", false, "DECISION", decisionId, attemptId, null, null, detail);
+        return repo.findAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey);
+    }
+
+    /**
+     * v2 review fix：业务拒绝的 SKIPPED 必须在 createDecision 事务已经回滚之后、用独立新事务保存。
+     * 调用方是 DailyStageExecutor（另一个 Bean），只在外层 catch BIZ 后调用本方法；不能在同一事务内 catch 内层 BizException。
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public Map<String,Object> recordDecisionSkipped(String runId, String laneKey, String attemptId, String message) {
+        Map<String,Object> old = repo.findAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey);
+        if (old != null && "SUCCESS".equals(old.get("status"))) return old;
+        Map<String,Object> detail = new LinkedHashMap<>();
+        detail.put("laneKey", laneKey); detail.put("reason", message);
+        repo.saveAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey, "SKIPPED", false, null, null, attemptId, "DECISION_CREATE_REJECTED", message, detail);
         return repo.findAction(runId, "DECISION_CREATE", "DECISION_CREATE", laneKey);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String,Object> autoConfirm(String runId, String decisionId, String attemptId, String experimentId, String experimentDefinitionHash,
-                                          String ruleId, String ruleVersion, String ruleRunId, LocalDateTime now) {
+                                          String ruleId, String ruleVersion, String ruleRunId, LocalDateTime formalDeadlineAt) {
         Map<String,Object> old = repo.findAction(runId, "AUTO_CONFIRM", "AUTO_CONFIRM", decisionId);
         if (old != null && ("SUCCESS".equals(old.get("status")) || "SKIPPED".equals(old.get("status")))) return old;
+        // v2 review fix：事务内再次用当前 Clock 判断 deadline（跨 09:30 的慢确认必须 SKIPPED）
+        if (formalDeadlineAt == null || A3Time.now(clock).isAfter(formalDeadlineAt)) {
+            repo.saveAction(runId, "AUTO_CONFIRM", "AUTO_CONFIRM", decisionId, "SKIPPED", false, "DECISION", decisionId, attemptId, "FORMAL_WINDOW_CLOSED", "已过正式确认截止", Map.of("decisionId", decisionId));
+            return repo.findAction(runId, "AUTO_CONFIRM", "AUTO_CONFIRM", decisionId);
+        }
         Map<String,Object> locked = null;
         var rows = repo.jdbc().queryForList("SELECT decision_id AS decisionId, status FROM quant_decision WHERE decision_id=? FOR UPDATE", decisionId);
         if (!rows.isEmpty()) locked = rows.get(0);
