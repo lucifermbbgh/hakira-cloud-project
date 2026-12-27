@@ -15,7 +15,7 @@ const workbenchRoute = computed(() => archiveFileRoute(props.file))
     <div class="dossier-topline"><button data-testid="close-archive-dossier" @click="emit('close')">← ARCHIVE OVERVIEW <kbd>ESC</kbd></button><span>FILE / {{ file.kind.toUpperCase() }}</span></div>
     <div class="dossier-layout">
       <div class="dossier-object">
-        <div class="dossier-file-model" aria-hidden="true"><div class="dossier-file-model__cover"><span>HAKIRA / ARCHIVE</span><b>{{ file.id }}</b><i>{{ file.status }}</i><div class="model-rule" /><small>EVIDENCE RECORD · {{ file.kind.toUpperCase() }}</small></div><div class="dossier-file-model__back" /></div>
+        <div class="dossier-file-model" aria-hidden="true"><div class="dossier-file-model__cover"><span>HAKIRA / ARCHIVE</span><b>{{ file.title }}</b><i>{{ file.status }}</i><div class="model-rule" /><small>EVIDENCE RECORD · {{ file.kind.toUpperCase() }}</small></div><div class="dossier-file-model__back" /></div>
         <div class="dossier-object__caption"><span>NO. {{ file.id.slice(-8).toUpperCase() }}</span><small>DOM 2.5D RECORD MODEL</small></div>
       </div>
       <div class="dossier-content">

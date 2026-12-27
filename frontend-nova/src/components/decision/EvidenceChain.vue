@@ -3,11 +3,11 @@ import { computed } from 'vue'
 
 export type EvidenceNode = 'rule' | 'run' | 'decision' | 'orders' | 'fills' | 'review'
 
-const props = defineProps<{ ruleId: string; runId: string; decisionId: string; orderCount: number; fillCount: number; reviewId?: string; active: string }>()
+const props = defineProps<{ ruleId: string | null; runId: string | null; decisionId: string; orderCount: number; fillCount: number; reviewId?: string; active: string }>()
 const emit = defineEmits<{ select: [EvidenceNode] }>()
 const nodes = computed(() => [
-  { id: 'rule' as const, index: '01', label: '规则', english: 'RULE', value: props.ruleId, state: 'READY', target: 'overview' },
-  { id: 'run' as const, index: '02', label: '运行', english: 'RUN', value: props.runId, state: 'READY', target: 'overview' },
+  { id: 'rule' as const, index: '01', label: '规则', english: 'RULE', value: props.ruleId || '未记录 / 不适用', state: props.ruleId ? 'READY' : 'EMPTY', target: 'overview' },
+  { id: 'run' as const, index: '02', label: '运行', english: 'RUN', value: props.runId || '未记录 / 不适用', state: props.runId ? 'READY' : 'EMPTY', target: 'overview' },
   { id: 'decision' as const, index: '03', label: '决策', english: 'DECISION', value: props.decisionId, state: 'READY', target: 'overview' },
   { id: 'orders' as const, index: '04', label: '委托', english: 'ORDERS', value: `${props.orderCount} 笔关联委托`, state: props.orderCount ? 'LINKED' : 'EMPTY', target: 'execution' },
   { id: 'fills' as const, index: '05', label: '成交', english: 'FILLS', value: `${props.fillCount} 笔成交流水`, state: props.fillCount ? 'LINKED' : 'EMPTY', target: 'execution' },

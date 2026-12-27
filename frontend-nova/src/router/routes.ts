@@ -7,8 +7,9 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/archive', component: () => import('@/components/archive/ArchiveShell.vue'), meta: { requiresAuth: true },
     children: [
-      { path: '', name: 'NovaArchiveHome', component: () => import('@/views/archive/ArchiveHomeView.vue'), meta: { title: 'Decision Archive' } },
-      { path: 'module/:moduleId', name: 'NovaArchiveModule', component: () => import('@/views/archive/ArchiveModuleView.vue'), meta: { title: 'Archive Migration Index' } },
+      { path: '', name: 'NovaArchiveHome', component: () => import('@/views/archive/ArchiveHomeView.vue'), meta: { title: '今日工作 · Archive OS' } },
+      { path: 'decisions', name: 'NovaArchiveDecisions', component: () => import('@/views/archive/ArchiveDecisionsView.vue'), meta: { title: '决策档案 · Archive OS' } },
+      { path: 'module/:moduleId', name: 'NovaArchiveModule', component: () => import('@/views/archive/ArchiveModuleView.vue'), meta: { title: '业务档案 · Archive OS' } },
     ],
   },
   {

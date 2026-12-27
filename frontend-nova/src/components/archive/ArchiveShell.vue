@@ -30,6 +30,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyboard))
         <span><strong>HAKIRA</strong><small>SYNTHESIZE EVIDENCE</small><b>ARCHIVE OS</b></span>
       </router-link>
       <nav class="archive-nav" aria-label="Archive OS 全局导航">
+        <router-link to="/archive" exact-active-class="is-active">今日工作</router-link>
+        <router-link to="/archive/decisions" active-class="is-active">决策档案</router-link>
         <button data-testid="open-archive-directory" @click="directoryOpen = true"><span>⌕</span> ARCHIVE INDEX <kbd>/</kbd></button>
         <router-link to="/today">NOVA 2D <span>↗</span></router-link>
         <span class="archive-session"><i />{{ auth.username || 'USER' }} / AUTHORIZED</span>
@@ -54,7 +56,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyboard))
 .archive-brand b { grid-row: 1 / 3; grid-column: 2; align-self: center; font-family: var(--archive-mono); font-size: 14px; font-weight: 400; letter-spacing: .12em; }
 .archive-nav { display: flex; align-items: center; height: 100%; gap: 26px; }
 .archive-nav > button, .archive-nav > a { display: flex; align-items: center; height: 100%; padding: 0; color: var(--archive-ink); background: transparent; border: 0; cursor: pointer; font-family: var(--archive-mono); font-size: 9px; letter-spacing: .05em; gap: 8px; }
-.archive-nav > button:hover, .archive-nav > a:hover { color: var(--archive-accent); }
+.archive-nav > button:hover, .archive-nav > a:hover, .archive-nav > a.is-active { color: var(--archive-accent); }
 .archive-nav kbd { padding: 2px 5px; color: var(--archive-muted); border: 1px solid var(--archive-line); font-size: 8px; }
 .archive-session { display: flex; align-items: center; color: var(--archive-muted); font-family: var(--archive-mono); font-size: 8px; gap: 7px; }
 .archive-session i, .archive-footer i { width: 5px; height: 5px; background: var(--archive-ready); border-radius: 50%; }

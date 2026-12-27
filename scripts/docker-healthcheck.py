@@ -26,6 +26,23 @@ FLINK = ["flink_jobmanager", "flink_taskmanager"]
 CKPT_MAX_AGE_SECONDS = 300
 CKPT_START_GRACE_SECONDS = 120
 
+# PHASE3-08 R2（只读增量；不改旧检查）
+R2_TABLES = (
+    "quant_factor_panel", "quant_factor_panel_value",
+    "quant_factor_validation", "quant_factor_validation_horizon",
+    "quant_factor_validation_daily", "quant_factor_correlation",
+    "quant_strategy_version", "quant_backtest_run",
+    "quant_backtest_equity_daily", "quant_backtest_trade",
+    "quant_backtest_position_daily", "quant_experiment", "quant_research_report",
+)
+R2_RUNNING_STALE_SECONDS = 1800
+R2_STAGE_LOCK_PREFIX = {
+    "FACTOR_PANEL_BUILD": "hakira:r2:fp:",
+    "FACTOR_VALIDATION": "hakira:r2:vl:",
+    "FACTOR_CORRELATION": "hakira:r2:fc:",
+    "BACKTEST": "hakira:r2:bt:",
+}
+
 
 def sh(cmd):
     p = subprocess.run(cmd, capture_output=True, text=True)
@@ -244,6 +261,238 @@ def research_dataset_db_verdict(now=None):
         if gap_n > 7:
             out.append(("warn", f"PHASE3-07 最近成功构建 asOf={built_date} 距最新日历交易日 " +
                                f"{latest_date} > 7 个交易日（gap={gap_n}）"))
+    return out
+
+
+# ---------------------------------------------------------------- PHASE3-08 R2
+
+def research_r2_table_verdict(existing_tables):
+    """PHASE3-08：13 张 phase45 新表存在性；缺任意只 WARN（未迁移环境不误红）。"""
+    if isinstance(existing_tables, dict):
+        existing_tables = existing_tables.keys()
+    have = {str(x).strip().lower() for x in (existing_tables or [])}
+    missing = [t for t in R2_TABLES if t not in have]
+    if missing:
+        return [("warn", "PHASE3-08 R2 新表缺失 " + str(len(missing)) + "/13（" +
+                         ", ".join(missing) + "）；phase45 未迁移只 WARN，不 FAIL")]
+    return [("ok", "PHASE3-08 R2 新表 13/13 存在")]
+
+
+def research_r2_overview_verdict(overview):
+    """PHASE3-08：/quant/research/overview 的 r2 块可读性（仅 OK/WARN）。"""
+    out = []
+    if not isinstance(overview, dict):
+        return [("warn", "PHASE3-08 research overview 响应非对象（不 FAIL）")]
+    r2 = overview.get("r2")
+    if not isinstance(r2, dict):
+        return [("warn", "PHASE3-08 research overview 尚无 r2 块（新 API 未部署/配置关闭；不 FAIL）")]
+    counts = r2.get("counts") if isinstance(r2.get("counts"), dict) else {}
+    total = sum(v for v in counts.values()
+                if isinstance(v, (int, float)) and not isinstance(v, bool))
+    latest_keys = ("latestPanels", "latestValidations", "latestCorrelations",
+                   "latestBacktests", "latestExperiments")
+    if not counts:
+        for k in latest_keys:
+            v = r2.get(k)
+            if isinstance(v, list):
+                total += len(v)
+    if total == 0:
+        out.append(("warn", "PHASE3-08 overview.r2 无数据（等待请求/ops；不 FAIL）"))
+    else:
+        detail = (",".join(str(k) + "=" + str(v) for k, v in counts.items())
+                  if counts else ("latest=" + str(total)))
+        out.append(("ok", "PHASE3-08 overview.r2 可读（" + detail[:180] + "）"))
+    failed = []
+    for k in latest_keys:
+        v = r2.get(k)
+        if isinstance(v, list):
+            for it in v:
+                if isinstance(it, dict) and str(it.get("status") or "").upper() == "FAILED":
+                    ident = (it.get("panelId") or it.get("validationId") or it.get("correlationId")
+                             or it.get("backtestId") or it.get("experimentId") or k)
+                    failed.append(str(ident))
+    if failed:
+        out.append(("warn", "PHASE3-08 overview.r2 最近列表含 FAILED " + str(len(failed)) +
+                           " 个: " + ",".join(failed[:5])))
+    return out
+
+
+def research_r2_jobs_verdict(runs, orphan_count=0, now=None):
+    """PHASE3-08 ledger/attempt：最近 FAILED → FAIL；RUNNING > 30m 且锁未持有 → FAIL。"""
+    out = []
+    if isinstance(now, str):
+        now = parse_dt(now)
+    now = now or datetime.now()
+    try:
+        orphan_count = int(orphan_count or 0)
+    except (TypeError, ValueError):
+        orphan_count = 0
+    if not runs:
+        out.append(("warn", "PHASE3-08 尚无 P3_R2_% ledger/attempt 记录（无内建调度；等待 research-ops，不 FAIL）"))
+        if orphan_count > 0:
+            out.append(("warn", "PHASE3-08 ORPHANED_ATTEMPT 计数=" + str(orphan_count)))
+        return out
+    failed_total = 0
+    stale_total = 0
+    for r in runs:
+        if not isinstance(r, dict):
+            continue
+        status = str(r.get("status") or "").upper()
+        stage = str(r.get("stage") or "")
+        run_id = str(r.get("runId") or r.get("run_id") or "")
+        attempt_id = str(r.get("attemptId") or r.get("attempt_id") or "")
+        error_code = str(r.get("errorCode") or r.get("error_code") or "")
+        if status == "FAILED":
+            failed_total += 1
+            if failed_total <= 10:
+                out.append(("fail", "PHASE3-08 " + stage + " FAILED runId=" + run_id +
+                                   " attemptId=" + attempt_id + " errorCode=" + error_code))
+        elif status == "RUNNING":
+            started = parse_dt(r.get("startedAt") or r.get("updatedAt") or "")
+            age = int((now - started).total_seconds()) if started else None
+            if age is not None and age > R2_RUNNING_STALE_SECONDS:
+                lock_held = r.get("lockHeld")
+                if lock_held is True:
+                    out.append(("warn", "PHASE3-08 " + stage + " RUNNING 超过 30 分钟但命名锁仍持有 runId=" +
+                                       run_id + " age=" + str(age) + "s（可能长作业；不 FAIL）"))
+                elif lock_held is False:
+                    stale_total += 1
+                    out.append(("fail", "PHASE3-08 " + stage + " RUNNING 陈旧且命名锁未持有 runId=" + run_id +
+                                       " attemptId=" + attempt_id + " age=" + str(age) +
+                                       "s > " + str(R2_RUNNING_STALE_SECONDS) + "s（重跑同对象可收口）"))
+                else:
+                    stale_total += 1
+                    out.append(("fail", "PHASE3-08 " + stage + " RUNNING 超过 30 分钟 runId=" + run_id +
+                                       " age=" + str(age) + "s（命名锁状态未确认，按陈旧 FAIL）"))
+            else:
+                out.append(("ok", "PHASE3-08 " + stage + " RUNNING runId=" + run_id +
+                                  " age=" + str(age) + "s"))
+        elif status == "PENDING":
+            out.append(("warn", "PHASE3-08 " + stage + " PENDING runId=" + run_id + "（尚未执行）"))
+    if failed_total > 10:
+        out.append(("fail", "PHASE3-08 另有 " + str(failed_total - 10) + " 个 FAILED P3_R2_% run"))
+    if orphan_count > 0:
+        out.append(("warn", "PHASE3-08 ORPHANED_ATTEMPT 计数=" + str(orphan_count) +
+                           "（历史孤儿 attempt；重跑同对象收口）"))
+    else:
+        out.append(("ok", "PHASE3-08 ORPHANED_ATTEMPT 计数=0"))
+    if failed_total == 0 and stale_total == 0:
+        out.append(("ok", "PHASE3-08 R2 ledger 最近 " + str(len(runs)) +
+                          " 条无 FAILED/陈旧 RUNNING"))
+    return out
+
+
+def _r2_existing_tables():
+    names = ",".join("'" + t + "'" for t in R2_TABLES)
+    rows = _db_rows("SELECT table_name FROM information_schema.tables " +
+                    "WHERE table_schema=DATABASE() AND table_name IN (" + names + ");")
+    return {str(r[0]).strip().lower() for r in rows if r and r[0]}
+
+
+def _r2_definition_object_id(pipeline_definition_id):
+    s = str(pipeline_definition_id or "")
+    if ":" in s:
+        return s.split(":", 1)[1].strip()
+    if s.startswith("QPR-"):
+        return s[4:].strip()
+    return ""
+
+
+def _r2_lock_state(run):
+    prefix = R2_STAGE_LOCK_PREFIX.get(str(run.get("stage") or "").upper())
+    oid = _r2_definition_object_id(run.get("defId") or run.get("pipelineDefinitionId") or run.get("runId"))
+    if not prefix or not oid:
+        return None
+    lock = prefix + oid
+    if len(lock) > 64:
+        return None
+    try:
+        rows = _db_rows("SELECT IS_USED_LOCK('" + _sqlq(lock) + "');")
+    except Exception:  # noqa: BLE001
+        return None
+    if not rows or not rows[0]:
+        return None
+    val = str(rows[0][0] or "").strip().upper()
+    if val in ("", "NULL", "NONE"):
+        return False
+    try:
+        return int(float(val)) > 0
+    except ValueError:
+        return True
+
+
+def research_r2_db_verdict(now=None):
+    """PHASE3-08 R2 只读 DB 检查（新表存在性/对象数/最近 ledger/孤儿）。"""
+    out = []
+    try:
+        existing = _r2_existing_tables()
+    except Exception as exc:  # noqa: BLE001
+        return [("warn", "PHASE3-08 R2 新表存在性查询失败（未迁移/无权限；不 FAIL）: " + str(exc)[:200])]
+    out.extend(research_r2_table_verdict(existing))
+    if any(t not in existing for t in R2_TABLES):
+        return out
+    count_sql = " UNION ALL ".join([
+        "SELECT 'panel',COUNT(*),COALESCE(SUM(status='REQUESTED'),0) FROM quant_factor_panel",
+        "SELECT 'validation',COUNT(*),COALESCE(SUM(status='REQUESTED'),0) FROM quant_factor_validation",
+        "SELECT 'correlation',COUNT(*),COALESCE(SUM(status='REQUESTED'),0) FROM quant_factor_correlation",
+        "SELECT 'backtest',COUNT(*),COALESCE(SUM(status='REQUESTED'),0) FROM quant_backtest_run",
+        "SELECT 'experiment',COUNT(*),0 FROM quant_experiment",
+        "SELECT 'report',COUNT(*),0 FROM quant_research_report",
+        "SELECT 'strategy',COUNT(*),0 FROM quant_strategy_version",
+    ]) + ";"
+    count_rows = _db_rows(count_sql)
+    total = 0
+    requested = 0
+    for r in count_rows:
+        if len(r) >= 3:
+            total += int(float(r[1] or 0))
+            requested += int(float(r[2] or 0))
+    if total == 0:
+        out.append(("warn", "PHASE3-08 尚无对象数据（factor-panel/validation/correlation/backtest/"
+                           "experiment/report/strategy 均为 0；等待 POST 请求 + research-ops）"))
+    else:
+        out.append(("ok", "PHASE3-08 R2 对象/策略版本共 " + str(total) + " 个（REQUESTED=" +
+                          str(requested) + "）"))
+        if requested > 0:
+            out.append(("warn", "PHASE3-08 有 " + str(requested) +
+                               " 个 REQUESTED 对象待 research-ops 执行（无内建调度）"))
+    try:
+        ds = _db_rows("SELECT COUNT(*) FROM quant_dataset_version WHERE status='PUBLISHED';")
+        n_ds = int(float(ds[0][0] or 0)) if ds and ds[0] else 0
+        if n_ds == 0:
+            out.append(("warn", "PHASE3-08 依赖的 3-07 PUBLISHED dataset=0（无 3-07 数据，不阻塞）"))
+    except Exception as exc:  # noqa: BLE001
+        out.append(("warn", "PHASE3-08 依赖的 3-07 dataset 计数读取失败（不阻塞）: " + str(exc)[:160]))
+    run_rows = _db_rows(
+        "SELECT r.run_id,r.pipeline_definition_id,r.stage,r.trade_date,r.status," +
+        "COALESCE(r.current_attempt_id,''),COALESCE(a.status,''),COALESCE(a.error_code,'')," +
+        "COALESCE(a.started_at,''),COALESCE(r.updated_at,'') " +
+        "FROM quant_pipeline_run r LEFT JOIN quant_pipeline_run_attempt a " +
+        "ON a.attempt_id=r.current_attempt_id " +
+        "WHERE r.pipeline_definition_id LIKE 'P3_R2_%' " +
+        "ORDER BY COALESCE(r.updated_at,a.started_at) DESC LIMIT 200;")
+    runs = []
+    for r in run_rows:
+        if len(r) < 10:
+            continue
+        run = {
+            "runId": r[0], "defId": r[1], "stage": r[2], "tradeDate": r[3],
+            "status": r[4], "attemptId": r[5], "attemptStatus": r[6], "errorCode": r[7],
+            "startedAt": r[8], "updatedAt": r[9], "lockHeld": None,
+        }
+        if str(run["status"]).upper() == "RUNNING":
+            run["lockHeld"] = _r2_lock_state(run)
+        runs.append(run)
+    try:
+        oc = _db_rows("SELECT COUNT(*) FROM quant_pipeline_run_attempt a " +
+                      "JOIN quant_pipeline_run r ON r.run_id=a.run_id " +
+                      "WHERE r.pipeline_definition_id LIKE 'P3_R2_%' " +
+                      "AND a.status='FAILED' AND a.error_code='ORPHANED_ATTEMPT';")
+        orphan_count = int(float(oc[0][0] or 0)) if oc and oc[0] else 0
+    except Exception:  # noqa: BLE001
+        orphan_count = 0
+        out.append(("warn", "PHASE3-08 ORPHANED_ATTEMPT 计数读取失败（不阻塞）"))
+    out.extend(research_r2_jobs_verdict(runs, orphan_count, now))
     return out
 
 
@@ -559,6 +808,13 @@ def main():
                             print("[WARN] " + msg)
                         else:
                             good(msg)
+                    for lvl, msg in research_r2_overview_verdict(od):
+                        if lvl == "fail":
+                            bad(msg)
+                        elif lvl == "warn":
+                            print("[WARN] " + msg)
+                        else:
+                            good(msg)
             if overview_ok:
                 try:
                     for lvl, msg in research_dataset_db_verdict():
@@ -572,6 +828,18 @@ def main():
                     print(f"[WARN] PHASE3-07 dataset 账本读取失败（不阻断旧检查）: {str(exc)[:240]}")
         except Exception as exc:  # noqa: BLE001
             print(f"[WARN] PHASE3-07 research 检查异常（不阻断旧检查）: {str(exc)[:240]}")
+
+        # PHASE3-08 R2：只读增量（13 表存在性/最近 FAILED/陈旧 RUNNING/无数据 WARN；不动旧检查）
+        try:
+            for lvl, msg in research_r2_db_verdict():
+                if lvl == "fail":
+                    bad(msg)
+                elif lvl == "warn":
+                    print("[WARN] " + msg)
+                else:
+                    good(msg)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[WARN] PHASE3-08 R2 账本读取失败（不阻断旧检查）: {str(exc)[:240]}")
 
     rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
     tail = (out or "").splitlines()[-1].strip() if out else ""

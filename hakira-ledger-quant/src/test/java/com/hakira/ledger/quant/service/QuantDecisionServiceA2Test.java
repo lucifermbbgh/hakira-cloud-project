@@ -61,7 +61,8 @@ class QuantDecisionServiceA2Test extends SurefireWarmupBase {
         Clock clock = Clock.fixed(Instant.parse("2026-12-27T02:00:00Z"), ZoneId.of("Asia/Shanghai"));
         service = new QuantDecisionService(decisionMapper, ruleMapper, metricService, metricMapper,
                 new ObjectMapper(), clock, snapshotBuilder, memoService, precheckService, reviewService,
-                reviewAuditService, decision360Service, decisionAttentionService);
+                reviewAuditService, decision360Service, decisionAttentionService,
+                org.mockito.Mockito.mock(com.hakira.ledger.quant.research.r2.service.ExperimentGuard.class));
         when(decisionMapper.countAccount("SIM-001")).thenReturn(1);
         when(ruleMapper.selectRun("QRUN-1")).thenReturn(m("runId", "QRUN-1", "ruleId", "QR-1", "ruleVersion", 1,
                 "tradeDate", YESTERDAY, "industryCode", "SW21", "universeSize", 1, "topN", 10));

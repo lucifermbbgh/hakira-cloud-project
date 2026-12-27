@@ -95,6 +95,7 @@ run_sql phase42_market_watch_announcement.sql
 run_sql phase43_decision_closure.sql
 run_sql phase43_daily_audit_quality_reconcile.sql
 run_sql phase44_research_data_foundation.sql
+run_sql phase45_research_validation_backtest.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "

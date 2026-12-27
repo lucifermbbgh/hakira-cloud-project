@@ -26,6 +26,18 @@ const calendarState = useRequest(getNextTradingDay)
 const previewState = useRequest(previewQuantDecision)
 const evidence = computed(() => state.data.value)
 const decision = computed(() => evidence.value?.detail.decision)
+const maxItemsLabel = computed(() => {
+  const current = decision.value
+  if (!current) return '--'
+  if (current.maxItems !== null) return `MAX ITEMS ${current.maxItems}`
+  return current.source === 'MANUAL' ? '手工决策不适用标的上限' : '标的上限未记录'
+})
+const ruleVersionLabel = computed(() => {
+  const current = decision.value
+  if (!current) return '--'
+  if (current.source === 'MANUAL') return '手工决策 / 规则不适用'
+  return `${current.ruleId || '规则未记录'} / ${current.ruleVersion === null ? '版本未记录' : `v${current.ruleVersion}`}`
+})
 const fills = computed(() => evidence.value?.orders.flatMap((order) => order.fills.map((fill) => ({ ...fill, name: fill.name || order.name }))) ?? [])
 async function loadPreviewCalendar(): Promise<void> {
   if (!decision.value) return
@@ -69,8 +81,8 @@ onMounted(load)
         </section>
         <div class="metric-grid decision-metrics">
           <MetricCard label="TOTAL BUDGET" code="预算"><MoneyText :value="decision.totalBudget" /></MetricCard>
-          <MetricCard label="DECISION ITEMS" code="标的" :value="evidence.detail.items.length" :hint="`MAX ITEMS ${decision.maxItems}`" />
-          <MetricCard label="LINKED ORDERS" code="委托" :value="evidence.orders.length" :hint="evidence.orders.length ? 'strategy = decisionId' : '尚未形成执行记录'" />
+          <MetricCard label="DECISION ITEMS" code="标的" :value="evidence.detail.items.length" :hint="maxItemsLabel" />
+          <MetricCard label="LINKED ORDERS" code="委托" :value="evidence.orders.length" :hint="evidence.orders.length ? 'trade_order.decisionId 精确关联' : '尚无 decisionId 显式执行证据'" />
           <MetricCard label="FILLED RECORDS" code="成交" :value="fills.length" :hint="`${fills.filter((item) => item.entryId || item.voucherNo).length} 条带凭证标识`" />
           <MetricCard label="REVIEW NET PNL" code="复盘"><MoneyText v-if="evidence.detail.review" :value="evidence.detail.review.netPnl" signed /><span v-else>--</span></MetricCard>
         </div>
@@ -80,13 +92,15 @@ onMounted(load)
           <el-tabs v-model="activeTab" class="evidence-tabs">
             <el-tab-pane label="决策与输入 / OVERVIEW" name="overview">
               <div class="overview-grid">
-                <section class="input-card"><div class="input-card__head"><span class="kicker">01 / RULE BLUEPRINT</span><StatusTag :status="evidence.rule.ruleType" /></div><h3>{{ evidence.rule.ruleName }}</h3><span class="entry-id">{{ evidence.rule.ruleId }}</span><p>{{ evidence.rule.description || '--' }}</p><dl><div><dt>版本</dt><dd>v{{ evidence.rule.version }}</dd></div><div><dt>行业</dt><dd>{{ evidence.rule.industryCode }}</dd></div><div><dt>逻辑</dt><dd>{{ evidence.rule.logicOp }}</dd></div><div><dt>条件项</dt><dd>{{ evidence.rule.items.length }}</dd></div></dl></section>
-                <section class="input-card"><div class="input-card__head"><span class="kicker">02 / RUN SNAPSHOT</span><StatusTag :status="evidence.run.run.status" /></div><h3>{{ evidence.run.run.tradeDate }}</h3><span class="entry-id">{{ evidence.run.run.runId }}</span><p>规则 v{{ evidence.run.run.ruleVersion }} · {{ evidence.run.run.industryCode }}</p><dl><div><dt>股票池</dt><dd>{{ evidence.run.run.universeSize }}</dd></div><div><dt>命中</dt><dd>{{ evidence.run.run.hitCount }}</dd></div><div><dt>平均分</dt><dd>{{ evidence.run.run.avgScore?.toFixed(2) ?? '--' }}</dd></div><div><dt>结果行</dt><dd>{{ evidence.run.results.length }}</dd></div></dl></section>
+                <section v-if="evidence.rule" class="input-card"><div class="input-card__head"><span class="kicker">01 / RULE BLUEPRINT</span><StatusTag :status="evidence.rule.ruleType" /></div><h3>{{ evidence.rule.ruleName }}</h3><span class="entry-id">{{ evidence.rule.ruleId }}</span><p>{{ evidence.rule.description || '--' }}</p><dl><div><dt>版本</dt><dd>v{{ evidence.rule.version }}</dd></div><div><dt>行业</dt><dd>{{ evidence.rule.industryCode }}</dd></div><div><dt>逻辑</dt><dd>{{ evidence.rule.logicOp }}</dd></div><div><dt>条件项</dt><dd>{{ evidence.rule.items.length }}</dd></div></dl></section>
+                <section v-else class="input-card" data-testid="empty-rule"><div class="input-card__head"><span class="kicker">01 / RULE BLUEPRINT</span><StatusTag status="EMPTY" /></div><h3>{{ decision.source === 'MANUAL' ? '手工决策 · 规则不适用' : '规则未记录' }}</h3><p>{{ decision.source === 'MANUAL' ? '人工填写决策项，不请求或补造规则依据。' : '当前决策没有可读取的规则记录。' }}</p></section>
+                <section v-if="evidence.run" class="input-card"><div class="input-card__head"><span class="kicker">02 / RUN SNAPSHOT</span><StatusTag :status="evidence.run.run.status" /></div><h3>{{ evidence.run.run.tradeDate }}</h3><span class="entry-id">{{ evidence.run.run.runId }}</span><p>规则 v{{ evidence.run.run.ruleVersion }} · {{ evidence.run.run.industryCode }}</p><dl><div><dt>股票池</dt><dd>{{ evidence.run.run.universeSize }}</dd></div><div><dt>命中</dt><dd>{{ evidence.run.run.hitCount }}</dd></div><div><dt>平均分</dt><dd>{{ evidence.run.run.avgScore?.toFixed(2) ?? '--' }}</dd></div><div><dt>结果行</dt><dd>{{ evidence.run.results.length }}</dd></div></dl></section>
+                <section v-else class="input-card" data-testid="empty-run"><div class="input-card__head"><span class="kicker">02 / RUN SNAPSHOT</span><StatusTag status="EMPTY" /></div><h3>{{ decision.source === 'MANUAL' ? '手工决策 · 运行不适用' : '研究运行未记录' }}</h3><p>{{ decision.source === 'MANUAL' ? '不请求研究运行，继续读取 decisionId 显式关联的执行证据。' : '当前决策没有可读取的运行记录。' }}</p></section>
               </div>
               <el-descriptions :column="3" border class="decision-descriptions">
-                <el-descriptions-item label="规则 / 版本">{{ decision.ruleId }} / v{{ decision.ruleVersion }}</el-descriptions-item>
+                <el-descriptions-item label="规则 / 版本">{{ ruleVersionLabel }}</el-descriptions-item>
                 <el-descriptions-item label="总预算"><MoneyText :value="decision.totalBudget" /></el-descriptions-item>
-                <el-descriptions-item label="最大标的数">{{ decision.maxItems }}</el-descriptions-item>
+                <el-descriptions-item label="最大标的数">{{ decision.maxItems === null ? decision.source === 'MANUAL' ? '不适用' : '未记录（未知）' : decision.maxItems }}</el-descriptions-item>
                 <el-descriptions-item label="退出策略" :span="3"><span class="code-text">{{ JSON.stringify(decision.exitPolicy) }}</span></el-descriptions-item>
                 <el-descriptions-item label="备注" :span="3">{{ decision.note || '--' }}</el-descriptions-item>
               </el-descriptions>
@@ -103,8 +117,9 @@ onMounted(load)
               </el-table>
             </el-tab-pane>
             <el-tab-pane :label="`执行证据 / ${evidence.orders.length} ORDERS`" name="execution">
-              <div v-if="evidence.orders.length === 0" class="notice notice--warning execution-empty" data-testid="no-linked-orders">当前决策没有 trade_order.strategy = {{ decision.decisionId }} 的关联委托。此状态属于执行与闭环缺口，不显示为可复盘。</div>
-              <el-table v-else :data="evidence.orders" data-testid="evidence-orders">
+              <div v-if="evidence.orders.length === 0" class="notice notice--warning execution-empty" data-testid="no-linked-orders">当前决策没有 trade_order.decisionId = {{ decision.decisionId }} 的显式关联委托。此状态属于执行与闭环缺口，不显示为可复盘。</div>
+              <div v-if="evidence.legacyCompat" class="notice notice--warning execution-empty" data-testid="legacy-compat"><strong>LEGACY / 历史兼容提示</strong><p>{{ evidence.legacyCompat.notice }}</p><p>旧 strategy 文本命中 {{ evidence.legacyCompat.strategyMatchedOrderIds.length }} 笔，不计入本页正式委托、成交或复盘关联统计。</p><details v-if="evidence.legacyCompat.strategyMatchedOrderIds.length"><summary>查看历史命中 ID（非关联依据）</summary><div v-for="orderId in evidence.legacyCompat.strategyMatchedOrderIds" :key="orderId" class="entry-id">{{ orderId }}</div></details></div>
+              <el-table v-if="evidence.orders.length" :data="evidence.orders" data-testid="evidence-orders">
                 <el-table-column type="expand">
                   <template #default="{ row }">
                     <div class="fills-detail"><div class="table-section-title"><span>成交流水 / {{ row.orderId }}</span><small>{{ row.fills.length }} FILLS</small></div>
@@ -141,7 +156,7 @@ onMounted(load)
                 </template>
               </DataState>
             </el-tab-pane>
-            <el-tab-pane :label="`复盘报告 / ${evidence.detail.review ? 'CLOSED' : 'EMPTY'}`" name="review"><ReviewReport :review="evidence.detail.review" :decision-status="decision.status" /></el-tab-pane>
+            <el-tab-pane :label="`复盘报告 / ${evidence.detail.review ? 'CLOSED' : 'EMPTY'}`" name="review"><div v-if="evidence.detail.legacy && evidence.detail.review" class="notice notice--warning" data-testid="legacy-review-note">这是 PHASE3-06 前保留的历史复盘，只作旧数据查阅，不证明 decisionId 显式执行链已闭环。</div><ReviewReport :review="evidence.detail.review" :decision-status="decision.status" /></el-tab-pane>
           </el-tabs>
         </NovaPanel>
       </template>

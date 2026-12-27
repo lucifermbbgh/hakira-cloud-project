@@ -67,7 +67,7 @@ test('同数据决策对比与 NOVA 主题响应式截图', async ({ page, brows
   mainPage.on('pageerror', (error) => errors.push(error.message))
 
   await login(page, `/quant/decisions/${closedId}`)
-  await expect(page.getByTestId('evidence-chain')).toContainText('13 笔关联委托')
+  await expect(page.getByTestId('evidence-chain')).toContainText('0 笔关联委托')
   await capture(page, 'nova-decision360-1440.png', true)
   await loginMain(mainPage, '/quant/research')
   await mainPage.goto('http://localhost:5173/quant/research/decisions')

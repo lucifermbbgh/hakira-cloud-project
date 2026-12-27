@@ -15,6 +15,7 @@ import com.hakira.ledger.quant.dto.DecisionCancelRequest;
 import com.hakira.ledger.quant.mapper.QuantDecisionMapper;
 import com.hakira.ledger.quant.mapper.QuantMetricMapper;
 import com.hakira.ledger.quant.mapper.QuantRuleMapper;
+import com.hakira.ledger.quant.research.r2.service.ExperimentGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -52,6 +53,7 @@ public class QuantDecisionService {
     private final DecisionReviewAuditService reviewAuditService;
     private final Decision360Service decision360Service;
     private final DecisionAttentionService decisionAttentionService;
+    private final ExperimentGuard experimentGuard;
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> create(QuantDecisionCreateRequest req, String operator) {
@@ -70,6 +72,7 @@ public class QuantDecisionService {
         LocalDate decisionDate = dateOf(run.get("tradeDate"));
         Integer calOpen = decisionMapper.selectCalendarIsOpen(decisionDate);
         if (calOpen == null || calOpen != 1) throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 不是交易日: " + decisionDate);
+        experimentGuard.check(trim(req.getExperimentId()), decisionDate);
         boolean bf = Boolean.TRUE.equals(req.getBackfill());
         String bfr = trim(req.getBackfillReason());
         if (bf) { if (bfr == null) throw new BizException(BizErrorCode.BIZ_ERROR, "历史 run 需 backfill=true 并填写 backfillReason"); if (bfr.length() > 500) throw new BizException(BizErrorCode.BIZ_ERROR, "backfillReason 不能超过 500 字"); }
@@ -138,6 +141,7 @@ public class QuantDecisionService {
         try { decisionDate = LocalDate.parse(req.getDecisionDate().trim()); } catch (Exception e) { throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 格式应为 yyyy-MM-dd"); }
         Integer calOpen = decisionMapper.selectCalendarIsOpen(decisionDate);
         if (calOpen == null || calOpen != 1) throw new BizException(BizErrorCode.BIZ_ERROR, "decisionDate 不是交易日: " + decisionDate);
+        experimentGuard.check(trim(req.getExperimentId()), decisionDate);
         boolean bf = Boolean.TRUE.equals(req.getBackfill());
         String bfr = trim(req.getBackfillReason());
         if (bf) { if (bfr == null) throw new BizException(BizErrorCode.BIZ_ERROR, "历史日期需 backfill=true 并填写 backfillReason"); if (bfr.length() > 500) throw new BizException(BizErrorCode.BIZ_ERROR, "backfillReason 不能超过 500 字"); }

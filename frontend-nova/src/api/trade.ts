@@ -41,6 +41,7 @@ export interface TradeOrder {
   tif: string
   source: string
   strategy: string
+  decisionId: string | null
   portfolioId: string
   executionPolicy: string
   signalDate: string
@@ -62,6 +63,7 @@ export interface TradeOrderQuery {
   code?: string
   side?: string
   source?: string
+  decisionId?: string
   fromDate?: string
   toDate?: string
 }
@@ -79,6 +81,11 @@ export function toTradeFill(record: UnknownRecord): TradeFill {
   }
 }
 
+function readNullableString(record: UnknownRecord, ...keys: string[]): string | null {
+  const value = readField(record, ...keys)
+  return value === undefined || value === '' ? null : String(value)
+}
+
 export function toTradeOrder(record: UnknownRecord): TradeOrder {
   return {
     orderId: readString(record, 'orderId', 'order_id'), accountId: readString(record, 'accountId', 'account_id'),
@@ -88,6 +95,7 @@ export function toTradeOrder(record: UnknownRecord): TradeOrder {
     avgFillPrice: readAmount(record, 'avgFillPrice', 'avg_fill_price'), remainingQty: readAmount(record, 'remainingQty', 'remaining_qty'),
     status: readString(record, 'status'), tradeDate: readString(record, 'tradeDate', 'trade_date'),
     tif: readString(record, 'tif'), source: readString(record, 'source'), strategy: readString(record, 'strategy'),
+    decisionId: readNullableString(record, 'decisionId', 'decision_id'),
     portfolioId: readString(record, 'portfolioId', 'portfolio_id'), executionPolicy: readString(record, 'executionPolicy', 'execution_policy'),
     signalDate: readString(record, 'signalDate', 'signal_date'), createdBy: readString(record, 'createdBy', 'created_by'),
     rejectReason: readString(record, 'rejectReason', 'reject_reason'), createTime: readString(record, 'createTime', 'create_time'),

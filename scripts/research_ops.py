@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""PHASE3-07 研究数据底座运维入口（dataset-build / industry-import / status）。
+"""PHASE3-07/08 研究数据与验证运维入口（dataset-build / industry-import /
+factor-panel-build / factor-validate / factor-correlate / backtest / status）。
 
 dataset-build 调用既有 spark-job profile 运行 ResearchDatasetBuildJob；
 industry-import 本地校验 JSON（含 IND_SNAPSHOT_V1 checksum）+ 单事务写 quant_industry_snapshot*；
-status 只读。无内建调度/常驻循环。
+PHASE3-08 的四个子命令仅做对象状态预检后调用 Spark one-shot 作业（锁/attempt 由
+Spark job 负责；退出码 0 成功或已 SUCCESS、1 失败、2 参数/未知 id、3 命名锁冲突）；
+status 只读（--type 可选 panel/validation/correlation/backtest/experiment/report）。
+无内建调度/常驻循环。
 环境变量沿用 MYSQL_CONTAINER、MYSQL_USER、MYSQL_PASS、HAKIRA_DB_NAME、SPARK_JOB_SERVICE；无新密钥。
 """
 from __future__ import annotations
@@ -156,11 +160,30 @@ def cmd_dataset_build(args):
 # ---------------------------------------------------------------- status
 
 def cmd_status(args):
-    o = parse_opts(args, {"as-of"}, set())
+    o = parse_opts(args, {"as-of", "type", "limit"}, set())
     as_of = o.get("as-of")
     if as_of is not None and not valid_ymd(as_of):
         print("invalid --as-of yyyy-MM-dd: " + str(as_of), file=sys.stderr)
         return 2
+    limit = 20
+    if "limit" in o:
+        raw = str(o["limit"]).strip()
+        if not re.match(r"^\d+$", raw) or int(raw) < 1:
+            print("invalid --limit (positive integer): " + raw, file=sys.stderr)
+            return 2
+        limit = int(raw)
+    kind = o.get("type")
+    if kind is not None:
+        if kind not in R2_ENTITIES:
+            print("invalid --type: " + str(kind) +
+                  " (panel|validation|correlation|backtest|experiment|report)", file=sys.stderr)
+            return 2
+        try:
+            print_r2_status(kind, limit)
+        except Exception as exc:  # noqa: BLE001
+            print("research status failed: " + str(exc), file=sys.stderr)
+            return 1
+        return 0
     try:
         print("-- latest industry snapshots (standard/asOf/authority/members) --")
         cond = ""
@@ -186,6 +209,12 @@ def cmd_status(args):
     except Exception as exc:  # noqa: BLE001
         print("research status failed: " + str(exc), file=sys.stderr)
         return 1
+    # PHASE3-08 R2 summary（最佳努力：phase45 未迁移时只提示，不让旧 3-07 status 失败）
+    try:
+        for k in R2_STATUS_ORDER:
+            print_r2_status(k, limit)
+    except Exception as exc:  # noqa: BLE001
+        print("PHASE3-08 R2 status skipped (phase45 not migrated?): " + str(exc)[:300], file=sys.stderr)
     return 0
 
 
@@ -580,16 +609,212 @@ def cmd_industry_import(args):
         return 1
 
 
+# ---------------------------------------------------------------- PHASE3-08 R2
+# 主类以 a4-spark-builder 的实际实现为准：com.hakira.ledger.spark.job.*（详细设计
+# §3.3 曾写 com.hakira.ledger.spark.r2.*）。可用 RESEARCH_R2_JOB_PACKAGE 覆盖包前缀，
+# 或用 RESEARCH_R2_<KIND>_JOB_CLASS 覆盖单个主类（如 RESEARCH_R2_PANEL_JOB_CLASS）。
+# 参数：--panelId/--validationId/--correlationId/--backtestId + --triggeredBy。
+# 锁、attempt、孤儿收口由 Spark job 负责（本脚本只做对象存在/状态预检并透传退出码）。
+R2_DEFAULT_JOB_PACKAGE = "com.hakira.ledger.spark.job"
+R2_STATUS_ORDER = ("panel", "validation", "correlation", "backtest", "experiment", "report")
+R2_ENTITIES = {
+    "panel": {
+        "table": "quant_factor_panel",
+        "id_column": "panel_id",
+        "cli_flag": "--panel",
+        "id_flag": "--panelId",
+        "job_class": "ResearchFactorPanelJob",
+        "class_env": "RESEARCH_R2_PANEL_JOB_CLASS",
+        "run_prefix": "P3_R2_FP:",
+        "stage": "FACTOR_PANEL_BUILD",
+        "status_columns": ("panel_id,status,metric_code,metric_version,date_from,date_to,"
+                           "row_count,error_code,created_at"),
+        "status_order": "created_at DESC,panel_id DESC",
+        "status_header": "panelId,status,metricCode,metricVersion,dateFrom,dateTo,rowCount,errorCode,createdAt",
+    },
+    "validation": {
+        "table": "quant_factor_validation",
+        "id_column": "validation_id",
+        "cli_flag": "--validation",
+        "id_flag": "--validationId",
+        "job_class": "ResearchFactorValidationJob",
+        "class_env": "RESEARCH_R2_VALIDATION_JOB_CLASS",
+        "run_prefix": "P3_R2_VAL:",
+        "stage": "FACTOR_VALIDATION",
+        "status_columns": ("validation_id,panel_id,status,sample_status,date_from,date_to,"
+                           "error_code,created_at"),
+        "status_order": "created_at DESC,validation_id DESC",
+        "status_header": "validationId,panelId,status,sampleStatus,dateFrom,dateTo,errorCode,createdAt",
+    },
+    "correlation": {
+        "table": "quant_factor_correlation",
+        "id_column": "correlation_id",
+        "cli_flag": "--correlation",
+        "id_flag": "--correlationId",
+        "job_class": "ResearchFactorCorrelationJob",
+        "class_env": "RESEARCH_R2_CORRELATION_JOB_CLASS",
+        "run_prefix": "P3_R2_CORR:",
+        "stage": "FACTOR_CORRELATION",
+        "status_columns": ("correlation_id,status,panel_a_id,panel_b_id,sample_status,"
+                           "mean_corr,n_dates,error_code,created_at"),
+        "status_order": "created_at DESC,correlation_id DESC",
+        "status_header": "correlationId,status,panelAId,panelBId,sampleStatus,meanCorr,nDates,errorCode,createdAt",
+    },
+    "backtest": {
+        "table": "quant_backtest_run",
+        "id_column": "backtest_id",
+        "cli_flag": "--backtest",
+        "id_flag": "--backtestId",
+        "job_class": "ResearchBacktestJob",
+        "class_env": "RESEARCH_R2_BACKTEST_JOB_CLASS",
+        "run_prefix": "P3_R2_BT:",
+        "stage": "BACKTEST",
+        "status_columns": ("backtest_id,status,strategy_version_id,start_date,end_date,"
+                           "initial_equity,result_hash,error_code,created_at"),
+        "status_order": "created_at DESC,backtest_id DESC",
+        "status_header": ("backtestId,status,strategyVersionId,startDate,endDate,initialEquity,"
+                          "resultHash,errorCode,createdAt"),
+    },
+    "experiment": {
+        "table": "quant_experiment",
+        "id_column": "experiment_id",
+        "status_columns": ("experiment_id,status,experiment_group_id,version_no,primary_metric,"
+                           "min_samples,definition_hash,registered_at"),
+        "status_order": "registered_at DESC,experiment_id DESC",
+        "status_header": ("experimentId,status,experimentGroupId,versionNo,primaryMetric,"
+                          "minSamples,definitionHash,registeredAt"),
+    },
+    "report": {
+        "table": "quant_research_report",
+        "id_column": "report_id",
+        "status_columns": "report_id,report_type,ref_id,report_hash,generated_at",
+        "status_order": "generated_at DESC,report_id DESC",
+        "status_header": "reportId,reportType,refId,reportHash,generatedAt",
+    },
+}
+CLI_TO_R2 = {
+    "factor-panel-build": "panel",
+    "factor-validate": "validation",
+    "factor-correlate": "correlation",
+    "backtest": "backtest",
+}
+
+
+def r2_main_class(kind):
+    ent = R2_ENTITIES[kind]
+    override = (os.getenv(ent["class_env"]) or "").strip()
+    if override:
+        return override
+    package = (os.getenv("RESEARCH_R2_JOB_PACKAGE") or R2_DEFAULT_JOB_PACKAGE).strip().rstrip(".")
+    return package + "." + ent["job_class"]
+
+
+def r2_object_status_sql(kind, limit):
+    ent = R2_ENTITIES[kind]
+    return ("SELECT " + ent["status_columns"] + " FROM " + ent["table"] +
+            " ORDER BY " + ent["status_order"] + " LIMIT " + str(int(limit)) + ";")
+
+
+def r2_ledger_status_sql(kind, limit):
+    ent = R2_ENTITIES.get(kind) or {}
+    prefix = ent.get("run_prefix")
+    if not prefix:
+        return None
+    return ("SELECT r.pipeline_definition_id,r.stage,r.trade_date,r.status," +
+            "COALESCE(r.current_attempt_id,''),COALESCE(a.attempt,0)," +
+            "COALESCE(a.status,''),COALESCE(a.error_code,'')," +
+            "COALESCE(a.started_at,''),COALESCE(a.finished_at,'') " +
+            "FROM quant_pipeline_run r " +
+            "LEFT JOIN quant_pipeline_run_attempt a ON a.attempt_id=r.current_attempt_id " +
+            "WHERE r.pipeline_definition_id LIKE '" + prefix + "%' " +
+            "ORDER BY COALESCE(a.started_at,r.updated_at) DESC LIMIT " + str(int(limit)) + ";")
+
+
+def print_r2_status(kind, limit):
+    ent = R2_ENTITIES[kind]
+    print("-- PHASE3-08 R2 " + kind + " (" + ent["status_header"] + "; latest " +
+          str(limit) + ") --")
+    print(mysql_query(r2_object_status_sql(kind, limit)))
+    sql = r2_ledger_status_sql(kind, limit)
+    if sql:
+        print("-- PHASE3-08 R2 " + kind + " ledger/currentAttempt (pipelineDefinitionId/stage/"
+              "tradeDate/status/currentAttemptId/attempt/attemptStatus/errorCode/startedAt/finishedAt; latest " +
+              str(limit) + ") --")
+        print(mysql_query(sql))
+
+
+def valid_object_id(value):
+    return isinstance(value, str) and re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", value) is not None
+
+
+def cmd_r2_job(kind, args):
+    ent = R2_ENTITIES[kind]
+    opt_name = ent["cli_flag"][2:]
+    o = parse_opts(args, {opt_name, "triggered-by"}, set())
+    oid = (o.get(opt_name) or "").strip()
+    if not oid or not valid_object_id(oid):
+        print("usage: " + [k for k, v in CLI_TO_R2.items() if v == kind][0] + " " +
+              ent["cli_flag"] + " <id> [--triggered-by who]", file=sys.stderr)
+        return 2
+    try:
+        out = mysql_query("SELECT status FROM " + ent["table"] + " WHERE " + ent["id_column"] +
+                          "=" + sql_str(oid) + " LIMIT 1;")
+    except Exception as exc:  # noqa: BLE001
+        print("PHASE3-08 " + kind + " status lookup failed: " + str(exc)[:500], file=sys.stderr)
+        return 1
+    rows = [line.split("\t")[0].strip().upper() for line in out.splitlines() if line.strip()]
+    if not rows:
+        print("PHASE3-08 unknown " + kind + " id: " + oid, file=sys.stderr)
+        return 2
+    status = rows[0]
+    if status == "SUCCESS":
+        print("PHASE3-08 " + kind + " " + oid + " already SUCCESS (no new attempt)")
+        return 0
+    if status not in ("REQUESTED", "RUNNING", "FAILED"):
+        print("PHASE3-08 " + kind + " " + oid + " unexpected status=" + status, file=sys.stderr)
+        return 1
+    trig = triggered_by(o)
+    main_class = r2_main_class(kind)
+    cmd = ["docker", "compose", "--profile", "jobs", "run", "--rm", SPARK_SERVICE,
+           "/opt/spark/bin/spark-submit", "--master", "local[2]",
+           "--class", main_class,
+           "--conf", "spark.ui.enabled=false",
+           "--conf", "spark.sql.session.timeZone=Asia/Shanghai",
+           "--conf", "spark.driver.memory=512m",
+           "/opt/spark/jars/hakira-ledger-spark-job.jar",
+           ent["id_flag"], oid, "--triggeredBy", trig]
+    print("PHASE3-08 " + kind + " " + oid + " status=" + status + " -> " + main_class,
+          file=sys.stderr)
+    try:
+        p = subprocess.run(cmd, text=True, capture_output=True)
+    except Exception as exc:  # noqa: BLE001
+        print("PHASE3-08 " + kind + " failed to start spark-job: " + str(exc), file=sys.stderr)
+        return 1
+    if p.stdout:
+        sys.stdout.write(p.stdout)
+    if p.stderr:
+        sys.stderr.write(p.stderr)
+    if p.returncode in (0, 1, 2, 3):
+        return p.returncode
+    print("PHASE3-08 spark-job exit=" + str(p.returncode) + " normalized to 1", file=sys.stderr)
+    return 1
+
+
 COMMANDS = {
     "dataset-build": cmd_dataset_build,
     "industry-import": cmd_industry_import,
+    "factor-panel-build": lambda a: cmd_r2_job("panel", a),
+    "factor-validate": lambda a: cmd_r2_job("validation", a),
+    "factor-correlate": lambda a: cmd_r2_job("correlation", a),
+    "backtest": lambda a: cmd_r2_job("backtest", a),
     "status": cmd_status,
 }
 
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
-        print("usage: research-ops.sh <dataset-build|industry-import|status> ...", file=sys.stderr)
+        print("usage: research-ops.sh <dataset-build|industry-import|factor-panel-build|" +
+              "factor-validate|factor-correlate|backtest|status> ...", file=sys.stderr)
         return 2
     try:
         return COMMANDS[sys.argv[1]](sys.argv[2:])

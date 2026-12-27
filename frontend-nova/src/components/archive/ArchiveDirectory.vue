@@ -29,24 +29,24 @@ watch(() => props.open, async (open) => {
   <div v-if="open" class="directory-backdrop" data-testid="archive-directory" @click.self="emit('close')">
     <section class="directory-dialog" role="dialog" aria-modal="true" aria-label="全量档案功能目录">
       <header class="directory-header">
-        <div><span class="archive-eyebrow">HAKIRA / MASTER INDEX</span><h2>功能与档案目录</h2><p>{{ originalArchiveRouteCount }} 项原有能力已登记，按业务域逐步迁移至 Archive OS。</p></div>
+        <div><span class="archive-eyebrow">HAKIRA / MASTER INDEX</span><h2>功能与档案目录</h2><p>{{ originalArchiveRouteCount }} 项原有能力与 2 个工作入口，统一在 Archive OS 中访问。</p></div>
         <button class="archive-icon-button" aria-label="关闭目录" @click="emit('close')">×</button>
       </header>
       <label class="directory-search"><span>SEARCH / 检索</span><input ref="searchInput" v-model="query" data-testid="archive-directory-search" placeholder="输入功能、路径或档案名称" /><kbd>/</kbd></label>
-      <div class="directory-legend"><span><i class="is-ready" />ACTIVE / 已接入</span><span><i />QUEUED / 待迁移</span><b>{{ filtered.length }} RESULTS</b></div>
+      <div class="directory-legend"><span><i class="is-ready" />WORKSPACE / 工作入口</span><span><i />MODULE / 业务能力</span><b>{{ filtered.length }} RESULTS</b></div>
       <div class="directory-content">
         <section v-for="group in groups" :key="group.id" class="directory-group">
           <header><span>{{ group.code }}</span><h3>{{ group.label }}</h3><small>{{ group.english }}</small><b>{{ group.entries.length.toString().padStart(2, '0') }}</b></header>
           <div class="directory-grid">
             <button v-for="entry in group.entries" :key="entry.id" class="directory-entry" @click="openEntry(entry)">
-              <span class="directory-entry__top"><small>{{ entry.english }}</small><i :class="entry.migration === 'ready' ? 'is-ready' : ''">{{ entry.migration === 'ready' ? 'ACTIVE' : 'QUEUED' }}</i></span>
+              <span class="directory-entry__top"><small>{{ entry.english }}</small><i :class="entry.kind === 'workspace' ? 'is-ready' : ''">{{ entry.kind === 'workspace' ? 'WORKSPACE' : 'MODULE' }}</i></span>
               <strong>{{ entry.title }}</strong><p>{{ entry.description }}</p><span class="directory-entry__path">{{ entry.sourcePath }}<b>→</b></span>
             </button>
           </div>
         </section>
         <div v-if="groups.length === 0" class="directory-empty">没有匹配的功能或档案，请更换检索词。</div>
       </div>
-      <footer class="directory-footer"><span>真实业务数据 / GATEWAY 9000</span><span>待迁移功能保留主应用入口</span><button @click="emit('close')">ESC / CLOSE</button></footer>
+      <footer class="directory-footer"><span>真实业务数据 / GATEWAY 9000</span><span>32 项能力统一使用 Archive 模块路由</span><button @click="emit('close')">ESC / CLOSE</button></footer>
     </section>
   </div>
 </template>

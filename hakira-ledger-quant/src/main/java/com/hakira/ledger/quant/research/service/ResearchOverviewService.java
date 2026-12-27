@@ -2,6 +2,7 @@ package com.hakira.ledger.quant.research.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hakira.ledger.quant.research.mapper.ResearchFactorRepository;
+import com.hakira.ledger.quant.research.r2.service.R2OverviewService;
 import com.hakira.ledger.quant.research.support.ResearchSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class ResearchOverviewService {
     private final FactorCatalogService factorCatalogService;
     private final ResearchFactorRepository factorRepo;
     private final ObjectMapper objectMapper;
+    private final R2OverviewService r2OverviewService;
 
     public Map<String, Object> overview() {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -35,6 +37,7 @@ public class ResearchOverviewService {
         counts.put("factorBatches", factorBatchService.countAll());
         counts.put("metricVersions", factorRepo.countMetricVersions());
         out.put("counts", counts);
+        out.put("r2", r2OverviewService.overview());
         return out;
     }
 

@@ -107,12 +107,13 @@ export interface QuantRunDetail {
 export interface QuantDecision {
   decisionId: string
   decisionDate: string
-  ruleId: string
-  ruleVersion: number
-  runId: string
+  source: 'RULE' | 'MANUAL'
+  ruleId: string | null
+  ruleVersion: number | null
+  runId: string | null
   accountId: string
   totalBudget: number
-  maxItems: number
+  maxItems: number | null
   status: string
   dataCutoff: string
   note: string
@@ -179,6 +180,7 @@ export interface QuantDecisionDetail {
   decision: QuantDecision
   items: QuantDecisionItem[]
   review: QuantDecisionReview | null
+  legacy: boolean
 }
 
 export interface QuantPreviewItem {
@@ -288,13 +290,19 @@ export function toQuantRunDetail(value: unknown): QuantRunDetail {
   }
 }
 
+function readNullableString(record: UnknownRecord, ...keys: string[]): string | null {
+  const value = readField(record, ...keys)
+  return value === undefined || value === '' ? null : String(value)
+}
+
 export function toQuantDecision(value: unknown): QuantDecision {
   const record = expectRecord(value, '量化决策')
   return {
     decisionId: readString(record, 'decisionId'), decisionDate: readString(record, 'decisionDate'),
-    ruleId: readString(record, 'ruleId'), ruleVersion: readNumber(record, 'ruleVersion'),
-    runId: readString(record, 'runId'), accountId: readString(record, 'accountId'),
-    totalBudget: readNumber(record, 'totalBudget'), maxItems: readNumber(record, 'maxItems'),
+    source: readString(record, 'source') === 'MANUAL' ? 'MANUAL' : 'RULE',
+    ruleId: readNullableString(record, 'ruleId'), ruleVersion: readOptionalNumber(record, 'ruleVersion') ?? null,
+    runId: readNullableString(record, 'runId'), accountId: readString(record, 'accountId'),
+    totalBudget: readNumber(record, 'totalBudget'), maxItems: readOptionalNumber(record, 'maxItems') ?? null,
     status: readString(record, 'status'), dataCutoff: readString(record, 'dataCutoff'),
     note: readString(record, 'note'), exitPolicy: expectRecord(readField(record, 'exitPolicy') ?? {}, '退出策略'),
     createdAt: readString(record, 'createdAt'), updatedAt: readString(record, 'updatedAt'),
@@ -330,6 +338,7 @@ export function toQuantDecisionDetail(value: unknown): QuantDecisionDetail {
   }
   return {
     decision: toQuantDecision(readField(record, 'decision')), review,
+    legacy: readBoolean(record, 'legacy'),
     items: expectRecordArray(readField(record, 'items') ?? [], '买前决策项').map((item) => ({
       rankNo: readNumber(item, 'rankNo'), code: readString(item, 'code'), name: readString(item, 'name'),
       score: readOptionalNumber(item, 'score'), triggered: readBoolean(item, 'triggered'),
@@ -388,7 +397,7 @@ export async function getQuantRun(runId: string): Promise<QuantRunDetail> {
   return toQuantRunDetail(data)
 }
 
-export async function getQuantDecisions(params: { accountId?: string; date?: string; status?: string; limit?: number } = {}): Promise<QuantDecision[]> {
+export async function getQuantDecisions(params: { accountId?: string; date?: string; status?: string; source?: 'RULE' | 'MANUAL'; limit?: number } = {}): Promise<QuantDecision[]> {
   const data = await request<unknown>({ url: '/quant/decisions', method: 'GET', params: { ...params, limit: params.limit ?? 20 } })
   return expectRecordArray(data, '决策列表').map(toQuantDecision)
 }

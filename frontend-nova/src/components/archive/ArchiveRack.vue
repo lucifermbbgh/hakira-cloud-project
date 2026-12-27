@@ -40,8 +40,8 @@ function handleKeydown(event: KeyboardEvent): void {
         <section v-for="column in columns" :key="column.id" class="rack-column" :class="{ 'is-active': activeCategory === column.id }">
           <header><span>{{ column.code }}</span><strong>{{ column.label }}</strong><small>{{ column.english }}</small><b>{{ column.files.length.toString().padStart(2, '0') }}</b></header>
           <div class="rack-lane">
-            <button v-for="file in visibleArchiveWindow(column.files, selections[column.id] ?? 0)" :key="file.id" class="file-slab" :class="{ 'is-selected': activeFile?.id === file.id && activeCategory === column.id }" :aria-label="`${column.label}档案 ${file.id}`" @click="select(column.id, column.files.findIndex((item) => item.id === file.id))" @dblclick="activeFile?.id === file.id && emit('access')">
-              <span class="file-slab__face"><small>{{ file.id }}</small><i>{{ file.status || 'RECORD' }}</i></span>
+            <button v-for="file in visibleArchiveWindow(column.files, selections[column.id] ?? 0)" :key="file.id" class="file-slab" :class="{ 'is-selected': activeFile?.id === file.id && activeCategory === column.id }" :aria-label="`${column.label}档案 ${file.title}`" @click="select(column.id, column.files.findIndex((item) => item.id === file.id))" @dblclick="activeFile?.id === file.id && emit('access')">
+              <span class="file-slab__face"><small>{{ file.title }}</small><i>{{ file.status || 'RECORD' }}</i></span>
               <span class="file-slab__edge" />
             </button>
             <div v-if="column.files.length === 0" class="rack-empty">NO LINKED RECORDS</div>
