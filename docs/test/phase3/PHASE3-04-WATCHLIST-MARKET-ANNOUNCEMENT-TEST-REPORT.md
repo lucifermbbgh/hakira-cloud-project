@@ -92,3 +92,10 @@ python3 scripts/docker-healthcheck.py
 | 15 | PARTIAL | 17 容器；B0/B1/B2 RUNNING；B2 ledger/心跳/checkpoint；healthcheck exit=0 | ci-local、doc-lint、checksum 本轮未重跑；旧接口回归未全面 |
 
 **最小补证顺序**：① AC-07 处置/抑制/REOPEN；② AC-08 两次 REPLAY；③ AC-03 degraded+恢复+OPEN stale；④ AC-05 无阈值账户；⑤ AC-10 多持仓/多关注；⑥ AC-13 交易时段真实 collector 时延；顺手 AC-01/02/09/12/14/15。matrix 仅证据缺口，无代码 blocking。
+
+## 八、2026-12-28 运行补记 — 主行情源故障与显式 TENCENT_QT 回退
+
+- 13:00 开盘后 `EASTMONEY_PUSH2_QUOTE` 连续 `HTTP_ERROR`（last success 09:30），healthcheck OPEN 阶段 FAIL；CNINFO 12:32 的 DNS 错误 13:02 自恢复。
+- 新增降级路径测试：`test_fetches_tencent_fallback_when_eastmoney_transport_fails`（collector quote adapter；Tencent GBK 解析+source=TENCENT_QT）、`acceptsTencentQtFallbackSourceAndStoresSnapshot`（B2 Flink QuoteData 允许 TENCENT_QT 并落 snapshot）。collector **148/148 PASS**；`mvn -pl hakira-ledger-flink test` PASS。
+- 用 savepoint 重启 B2（jobId `e79a27d657d7678495f7168031319ff6`）后，`market_quote_snapshot` 出现 `TENCENT_QT` 行；13:11 一轮 8/8 codesOk（7 条 TENCENT_QT + 159915 仍 `EASTMONEY_PUSH2`）；13:12:47 与 13:18 的 healthcheck 均 exit 0。回退后全量 `ci-local --with-write` exit 0。
+- **边界**：主源仍为 EASTMONEY_PUSH2，TENCENT_QT 仅在主源传输失败时使用且 source 明示，不静默改标。这是对 D1「v1 单源」的窄运行例外，**待用户确认是否保留**；若拒绝，回退补丁并接受源故障期间降级 FAIL。详见 PHASE3-11 预审报告 v0.6。
