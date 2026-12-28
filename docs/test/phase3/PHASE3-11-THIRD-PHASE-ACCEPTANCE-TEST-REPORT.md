@@ -1,7 +1,7 @@
 # PHASE3-11 三期总验收 — 预审报告
 
 > **文档 ID：** DOC-PHASE3-11-REPORT
-> **版本：** v0.3 · 2026-12-27
+> **版本：** v0.4 · 2026-12-28
 > **阶段：** PHASE3-11 · 三期总验收（预审）
 > **状态：** 🚧 预审完成 — 待用户验收（未签收）
 > **维护人：** hakira
@@ -268,10 +268,21 @@
 - 1/4 BUILD/TEST OK；2/4 doc-lint 0 error / 2 warning（FE-5/FE-7 既有）；3/4 `SMOKE PASSED`（25 项只读）；4/4 `WRITE SMOKE PASSED`：voucher lifecycle、POSTED void guard、reverse reason + audit、stock inbound + audit；脚本按约定清理测试数据。
 - 与 §3.1 的 23:32 只读快照相比，本次补齐了 with-write 回归门禁。B-01 仍未完全关闭（真实 trade/entry 全链、stop/失败重试真实路径），**预审仍未签收**。
 
-## 十、变更记录
+## 十一、v0.4 补充 — 2026-12-28：AI 决策回补（影子）与健康门禁全绿
+
+- **新增补证**：[AI 交易分析决策回补 — 2026-12-01 → 2026-12-25](../../../analysis/ai-trading-backfill-20261201-20261228/SUMMARY.md)（19 个交易日；每日 19 份逐日报告 + 12-28 盘前待执行）。
+- **范围/口径**：医药生物 79 只（SW21-MED 子树）+ 银行 38 只研究池（market_instrument 名称含“银行”；现有 SW21-BANK 快照仅 9 只，已在报告披露）；每行业 SCORE Top10、每行业 200,000 元初始现金、每只 100 股、开盘买入、次日开盘全部卖出；费用按 0.025%/5 元起 + 过户 + 卖出印花税。12-28 日线未入库，仅盘前候选，未计收益。
+- **结果**：400,000 → 396,390.89 元，累计 **−0.9023%**（医药 −0.6903%、银行 −1.1143%）；同期沪深300 −5.1401%，但平均暴露仅约 25.4%、19 天；不能据此认定策略有效。358 笔已卖出、93 笔盈利（25.98%），累计费用 4,758.11 元，最大回撤 −1.5374%。已披露 002432 的 LIMIT_UP/LIMIT_DOWN 未成交与未卖持仓；12-25 收盘仍有 20 笔持仓。
+- **审计/规则**：截至 12-25 `audit_finding` 按 first_seen 累计 6 条（OPEN 5）；量价规则 19×2×10 = 380 次 SCORE Top10 命中，其中 314 个也在 Top10 内通过辅助 TRIGGER；报告含逐日现金、费用、可追溯的 358 笔 round-trip。指标/排名复算对 `quant_metric_value` 2,133 个值、`quant_rule_result` 158 个分数/排名 **0 mismatch**。
+- **边界**：这是**影子研究回补**，不是正式 `quant_decision`/`trade_order`/`trade_fill`/`journal_entry`/`quant_daily_run`/链，不写 `formalEligible` 前瞻样本；**不关闭 B-01，也不改变五条终局判据预审结论，仍待用户验收**。
+- **健康门禁修复**：`market_ops.sh source-status` 先改到当前列名（`last_error_code/last_error_msg/last_ok_meta_json`）；`docker-healthcheck.py` 的 collector 调度日志检查改为在最近 500 行里找 `[collector] next run/start` 标记（不再被 watch-thread 的 Kafka 日志挡住）；`data-collector` 对 CNINFO 合法零结果 `totalAnnouncement=0 + announcements=null` 视为空数组（`total>0` 却缺失仍报 PARSE_ERROR），新增回归测试。
+- **验证**：collector 全量单测（容器内）**147/147 OK**；重建 collector 后 CNINFO `degraded=0、consecutive_failures=0`；**2026-12-28 11:53 左右复跑 `python3 scripts/docker-healthcheck.py` → `== 全部通过 ==`、exit 0**（仅保留既有 FE-5/FE-7 文档与 PHASE3-10 无 NORMAL 的 WARN）。提交并推送：`d1269252`、`f80c836a`、`294da51e`。
+
+## 十二、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v0.1 | 2026-12-27 | 首版预审报告：当前门禁/运行/DB 证据、阶段 review 索引、五判据矩阵、B-01（含 Lead 23:39 真实 BACKFILL 6-stage/replay/lineage，剩余 NORMAL 11-stage 与真实 trade/entry 为阻断）、API v3.40 关闭、待用户决定边界、AC-01～24 预审结果；未签收 |
 | v0.2 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；B-01 剩余收窄为真实 trade/entry + stop/失败重试真实路径 |
 | v0.3 | 2026-12-27 | 全量 ci-local --with-write 通过（WRITE SMOKE PASSED）；预审仍未签收 |
+| v0.4 | 2026-12-28 | 新增 12-01 至 12-25 的 AI 交易决策影子回补（19 日报告/现金流/审计累计/规则命中），修复并复验 CNINFO 零结果解析与健康门禁；healthcheck 全绿（exit 0），完整预审仍待用户验收 |
