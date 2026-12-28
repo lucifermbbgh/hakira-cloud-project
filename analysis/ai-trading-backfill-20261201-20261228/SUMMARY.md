@@ -85,6 +85,7 @@
 - 复盘汇总（按行业/按 SCORE 排名组/最佳最差交易）：[REVIEW-SUMMARY.md](REVIEW-SUMMARY.md)。
 - `daily/2026-12-01.md` … `daily/2026-12-25.md`：19 份逐日报告（盘前量化分析 + 规则判 + 开盘交易 + 日终现金流/权益表 + 交易决策复盘 + 审计/规则累计）。
 - `daily/2026-12-28-preopen.md`：今天（12-28）盘前 Top10 待执行清单（用 12-25 收盘信号；未成交、非日终）。
+- `daily-cashflow.csv`：19 天两行业+合计的期初现金、卖出净额、买入含费、期末现金、市值、权益、收益率；`daily-audit-rule-cumulative.csv`：每日审计发现累计、audit_run 最新值、SCORE/触发命中累计。
 - `daily-summary.csv` / `.json`：19 天汇总；`quant-candidates-top10.csv`：每天每行业 Top10 的 9 指标/分数/排名；`roundtrips.csv`：358 笔已卖出记录；`equity.csv`：每日权益。
 - `generate_backfill_report.py`：生成与模拟代码（含审计查询）；`write_markdown_reports.py`：逐日报告；`write_summary.py`：本文件；`stats.json`、`probe_metrics.py`、`probe_score.py`。
 
