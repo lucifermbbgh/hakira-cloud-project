@@ -82,6 +82,7 @@
 
 ## 文件索引
 
+- 复盘汇总（按行业/按 SCORE 排名组/最佳最差交易）：[REVIEW-SUMMARY.md](REVIEW-SUMMARY.md)。
 - `daily/2026-12-01.md` … `daily/2026-12-25.md`：19 份逐日报告（盘前量化分析 + 规则判 + 开盘交易 + 日终现金流/权益表 + 交易决策复盘 + 审计/规则累计）。
 - `daily/2026-12-28-preopen.md`：今天（12-28）盘前 Top10 待执行清单（用 12-25 收盘信号；未成交、非日终）。
 - `daily-summary.csv` / `.json`：19 天汇总；`quant-candidates-top10.csv`：每天每行业 Top10 的 9 指标/分数/排名；`roundtrips.csv`：358 笔已卖出记录；`equity.csv`：每日权益。
