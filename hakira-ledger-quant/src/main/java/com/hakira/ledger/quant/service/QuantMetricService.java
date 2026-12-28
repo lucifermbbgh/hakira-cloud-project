@@ -79,6 +79,25 @@ public class QuantMetricService {
         return metricMapper.listValuesForCode(date, code);
     }
 
+    public List<Map<String, Object>> series(String metricCode, String code, String fromStr, String toStr, boolean cumulative) {
+        if (metricCode == null || metricCode.isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "metricCode 必填");
+        if (code == null || code.isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "code 必填");
+        LocalDate to = resolveDate(toStr);
+        LocalDate from = fromStr == null || fromStr.isBlank() ? to.minusDays(90) : resolveDate(fromStr);
+        if (from.isAfter(to)) throw new BizException(BizErrorCode.BIZ_ERROR, "from 不能晚于 to");
+        if (from.isBefore(to.minusDays(366))) throw new BizException(BizErrorCode.BIZ_ERROR, "时间序列最多 366 天");
+        List<Map<String, Object>> rows = metricMapper.listSeries(metricCode.trim(), code.trim(), from, to);
+        if (cumulative) {
+            BigDecimal running = BigDecimal.ZERO;
+            for (Map<String, Object> row : rows) {
+                Object v = row.get("value");
+                if (v instanceof Number n) running = running.add(new BigDecimal(n.toString()));
+                row.put("cumulativeValue", running);
+            }
+        }
+        return rows;
+    }
+
     /** 计算并持久化某日、某行业（L1 含所有二级）的 9 个指标；幂等 upsert。 */
     public Map<String, Object> compute(String dateStr, String industryCode) {
         LocalDate date = resolveDate(dateStr);

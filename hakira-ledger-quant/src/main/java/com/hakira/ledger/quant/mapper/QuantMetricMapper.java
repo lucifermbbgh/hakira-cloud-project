@@ -37,6 +37,12 @@ public interface QuantMetricMapper {
             "WHERE trade_date = #{tradeDate} AND code = #{code} ORDER BY metric_code")
     List<Map<String, Object>> listValuesForCode(@Param("tradeDate") LocalDate tradeDate, @Param("code") String code);
 
+    @Select("SELECT trade_date AS tradeDate, metric_code AS metricCode, code, value, computed_at AS computedAt " +
+            "FROM quant_metric_value WHERE metric_code = #{metricCode} AND code = #{code} " +
+            "AND trade_date BETWEEN #{fromDate} AND #{toDate} ORDER BY trade_date")
+    List<Map<String, Object>> listSeries(@Param("metricCode") String metricCode, @Param("code") String code,
+                                         @Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate);
+
     @Select("<script>SELECT code, metric_code AS metricCode, value FROM quant_metric_value " +
             "WHERE trade_date = #{tradeDate} AND code IN " +
             "<foreach collection='codes' item='c' open='(' separator=',' close=')'>#{c}</foreach></script>")

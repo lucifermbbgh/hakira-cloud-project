@@ -66,6 +66,17 @@ public class QuantController {
         return Result.returnSuccess(metricService.values(tradeDate, code));
     }
 
+    @Operation(summary = "指标时间序列（累计可选）", description = "GET /quant/metrics/series?metricCode=RSI14&code=600566&from=2026-11-01&to=2026-11-30&cumulative=false；返回逐日值和可选累计和")
+    @GetMapping("/metrics/series")
+    public Result<List<Map<String, Object>>> metricSeries(
+            @RequestParam("metricCode") String metricCode,
+            @RequestParam("code") String code,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "cumulative", defaultValue = "false") boolean cumulative) {
+        return Result.returnSuccess(metricService.series(metricCode, code, from, to, cumulative));
+    }
+
     @Operation(summary = "量化规则列表（含 items）", description = "TRIGGER / SCORE 两种；示例规则 QR-MED-TRIGGER-V1、QR-MED-SCORE-V1")
     @GetMapping("/rules")
     public Result<List<Map<String, Object>>> rules() { return Result.returnSuccess(ruleService.list()); }
