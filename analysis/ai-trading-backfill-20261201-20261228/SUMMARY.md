@@ -69,6 +69,7 @@
 - **截至生成时 2026-12-28（全系统）**：`audit_finding` 11 条（HIGH 11；OPEN 10 / ACK 1）；规则分布：CASH_MISMATCH 4、COST_MISMATCH 1、VOUCHER_WITHOUT_FILL 2、STREAM-001 2、STREAM-002 2；`audit_rule` 8 条启用。**这些是系统审计域累计，不是本次影子回补生成**。
 - **量化 SCORE**：19 天 × 2 行业 × Top10 = **380 次 Top10 命中**（TopN=10 = `triggered=1`）；实际买入 **378 笔**，未成交 2 笔（12-21 医药 002432 LIMIT_UP；12-25 医药 002432 LIMIT_DOWN），另有 12-25 002432 跌停未卖出。
 - **TRIGGER 基础条件**：全样本累计通过 医药 516 次、银行 469 次（按每天统计，不是去重股票数）；在 380 个 Top10 名单中 314 个同时通过 TRIGGER。
+- **B3 全量日审计（3-05，官方日终审计指标）**：仅 2026-12-25 有成功 attempt `QPA-20261225-AUDIT_FULL-0001`（run `QPR-20261225-AUDIT_FULL`，SUCCESS）：`ruleCount=8`、`totalHits=2`、`dailyAnomalyHits=2`、`reconcileOnlyHits=0`；命中 `VOUCHER_WITHOUT_FILL 1`、`COST_MISMATCH 1`，其余 6 条 rule 0 命中。没有更早的 B3 attempt，故不能把这份“累计”说成全期每日审计覆盖。
 - 每日的逐笔审计累计、规则命中、交易与复盘都在 `daily/<日期>.md` 和 `daily-summary.csv`；358 笔已卖出记录在 `roundtrips.csv`。
 
 ## 交易明细与异常
