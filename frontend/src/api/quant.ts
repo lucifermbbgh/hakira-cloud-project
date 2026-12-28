@@ -438,3 +438,76 @@ export async function getQuantDecisionStats(params: { accountId?: string; from?:
     profitFactor: optionalNumber(record, 'profitFactor'), maxDrawdownPct: numberValue(record, 'maxDrawdownPct'),
   }
 }
+
+export interface Decision360Blocker {
+  code: string
+  message: string
+  nextStep?: string
+  action?: string
+}
+
+export interface Decision360Precheck {
+  state: string
+  canReview: boolean
+  canCancel: boolean
+  primaryBlocker: string | null
+  blockers: Decision360Blocker[]
+  warnings: Decision360Blocker[]
+  counts: {
+    plannedQty?: number
+    linkedOrderCount?: number
+    linkedFillCount?: number
+    buyQty?: number
+    sellQty?: number
+    openQty?: number
+    reviewCount?: number
+    reviewAuditCount?: number
+  }
+  executionWindow?: { decisionDate?: string; nextTradingDate?: string | null; today?: string; passed?: boolean }
+  reviewCount?: number
+  reviewAuditCount?: number
+  formalEligible?: boolean
+  legacy?: boolean
+}
+
+export interface Decision360TimelineItem {
+  at: string
+  type?: string
+  title?: string
+  actor?: string
+  refId?: string
+}
+
+export interface Decision360Missing {
+  field: string
+  reason?: string
+}
+
+export interface Decision360 {
+  generatedAt: string
+  decisionId: string
+  legacy: boolean
+  formalEligible: boolean
+  precheck: Decision360Precheck
+  decisionDoc: {
+    completeness?: { frozen?: boolean; memoFrozen?: boolean }
+    memo?: unknown
+    snapshot?: { contentHash?: string; captureStage?: string; dataCutoff?: string } | null
+  }
+  execution: {
+    linked: boolean
+    orders: Record<string, unknown>[]
+    fills: Record<string, unknown>[]
+    vouchers: Record<string, unknown>[]
+    voucherGaps: Record<string, unknown>[]
+    auditLog: Record<string, unknown>[]
+    summary?: { orderCount?: number; fillCount?: number; buyAmount?: number | null; sellAmount?: number | null; fees?: number | null }
+  }
+  timeline: Decision360TimelineItem[]
+  missing: Decision360Missing[]
+  legacyCompat?: { notice?: string } | null
+}
+
+export async function getQuantDecision360(decisionId: string): Promise<Decision360> {
+  return request<Decision360>({ url: `/quant/decisions/${encodeURIComponent(decisionId)}/360`, method: 'GET' })
+}
