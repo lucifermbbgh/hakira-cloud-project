@@ -64,7 +64,7 @@
 9. **公告待复核不是告警**：不设 severity、不算情绪/方向/目标价；`inferences` 恒空并有说明；只按官方代码关联；误关联/重开留痕；复核动作 append-only + `requestId` 幂等 + `state_after_json` + audit_log 镜像。
 10. **四个时间不混用**：`occurredAt`（源时间/事件时间）、`receivedAt`（Kafka）、`visibleAt`（入库，as-of 边界）、`detectedAt`（评估时刻）分列；`asOf` 只读以 `visible_at ≤ asOf` 过滤；不用 `detectedAt` 作 as-of 过滤；`occurred_at` 不当交易日。
 11. **不改旧世界**：不改旧表/旧接口/旧扫描；B2 不写 `risk_alert`/`audit_finding`/`trade_*`/`journal_*`；B1 兼容小改默认行为不变并有回归测试。
-12. **数据源边界**：只官方公告+公开 POC 单源；限速/退避/单飞，不绕限流、不抓全市场、不落 PDF 全文、不重分发；不接付费/授权外源。
+12. **数据源边界**：只官方公告+公开 POC 单源；限速/退避/受控并发，不绕限流、不抓全市场、不落 PDF 全文、不重分发；不接付费/授权外源。
 13. **不新增常驻容器**（仍 17）；不加 topic/分区/保留；`stream_job_run` 用新 `job_code=STREAM_MARKET_REVIEW`；不写 `data_snapshot`/`data_quality_result`（PHASE3-05）。
 
 ### 1.4 对 B1 的兼容性小改（实现必须同时完成）
@@ -365,7 +365,7 @@ WHERE r.role_code = 'AUDITOR';
 **线程与进程**：
 
 - `daily_scheduler.main()` 中的 `main-loop` 仍是唯一的前台调度循环；`start_watch_threads()` 创建两个 daemon 线程（`watch-quote`、`watch-announce`），各自独立异常捕获（单轮异常只记日志+状态，不杀线程），`WATCH_ENABLED=0` 时不启动/不 import kafka。
-- 每类来源同一时刻只跑一个轮次（单飞）；请求在轮内顺序执行；不使用线程池并发请求同一源。
+- 每类来源同一时刻只跑一个轮次（单轮）；报价轮内按 `WATCH_QUOTE_CONCURRENCY` 分片并发（默认 8，线程池）；公告仍顺序执行。
 - `COLLECT_ON_START` 仅控制原有日终采集补采，不影响 watch 开关；`WATCH_ENABLED` 默认 `1`（POC），可在 compose 中关闭。
 - DB 连接：复用 `market_collector.db` 的 pymysql 连接配置（`MARKET_DB_HOST/PORT/NAME/USER/PASSWORD`）；每次轮次/需要时开短连接，只读查询 + 状态 upsert；连接失败 → 本轮失败（不写半截）。
 - Kafka 连接：线程内懒初始化 `KafkaPublisher`；连接/发送失败后下次轮次重建，不缓存坏连接。
@@ -405,7 +405,7 @@ timeout = WATCH_HTTP_TIMEOUT_SECONDS（默认 10s）；单次请求；不做并�
 
 - `secid`：`market_instrument.market == SSE → 1`；`SZSE → 0`；其他/缺失 → `MARKET_UNSUPPORTED`（不猜）。**不能**沿用 AkShare `stock_bid_ask_em` 的“6 开头=1”判断（会错判 5 开头的 SSE ETF）。
 - 单标的接口（不是全市场列表）；只对有效范围代码请求。
-- 请求间隔：同一轮每个代码之间 `WATCH_QUOTE_REQUEST_INTERVAL_MS`（默认 500ms）；轮与轮之间 `WATCH_QUOTE_POLL_SECONDS`（默认 60s）。
+- 并发与请求间隔：`WATCH_QUOTE_CONCURRENCY`（默认 8，范围 1–32）个 worker 分片并发；同一 worker 的相邻代码之间 `WATCH_QUOTE_REQUEST_INTERVAL_MS`（默认 500ms）。并发模式下 `WATCH_QUOTE_POLL_SECONDS` 按轮次 start-to-start 预算（扣本轮耗时）；失败退避仍完整等待。
 
 **响应与错误分类**：
 
@@ -588,6 +588,7 @@ UPSERT (source_key, scope_key) — INSERT ... ON DUPLICATE KEY UPDATE 全部列
 | `WATCH_QUOTE_ENABLED` / `WATCH_ANNOUNCEMENT_ENABLED` | `1` / `1` | 分来源启停 |
 | `WATCH_QUOTE_POLL_SECONDS` | `60` | 行情轮询周期（仅 OPEN） |
 | `WATCH_QUOTE_REQUEST_INTERVAL_MS` | `500` | 行情轮内请求间隔 |
+| `WATCH_QUOTE_CONCURRENCY` | `8` | 行情并发 worker 数（1–32；每 worker 分片） |
 | `MARKET_QUOTE_STALE_AFTER_SECONDS` | `300` | 采集 stale 判定（collector）与 API `freshness`（quant，application.yml 同名配置 `market.quote-stale-after-seconds`）须一致 |
 | `WATCH_ANNOUNCEMENT_POLL_SECONDS` | `600` | 公告轮询周期 |
 | `WATCH_ANNOUNCEMENT_REQUEST_INTERVAL_MS` | `1000` | 公告轮内请求间隔 |
@@ -1446,6 +1447,7 @@ ListItem：`announcementKey, source, sourceAnnouncementId, title, url, pdfUrl, p
 | `KAFKA_BOOTSTRAP_SERVERS` | collector（新增）、quant（B1 已有） | compose `kafka:9092`；quant 本地默认 `localhost:29092` |
 | `WATCH_ENABLED` / `WATCH_QUOTE_ENABLED` / `WATCH_ANNOUNCEMENT_ENABLED` | collector | `1`/`1`/`1` |
 | `WATCH_QUOTE_POLL_SECONDS` / `WATCH_QUOTE_REQUEST_INTERVAL_MS` | collector | `60` / `500` |
+| `WATCH_QUOTE_CONCURRENCY` | collector | `8`（1–32，默认 8 并发 worker） |
 | `WATCH_ANNOUNCEMENT_POLL_SECONDS` / `WATCH_ANNOUNCEMENT_REQUEST_INTERVAL_MS` | collector | `600` / `1000` |
 | `WATCH_ANNOUNCEMENT_WINDOW_START` / `WATCH_ANNOUNCEMENT_WINDOW_END` | collector | `07:00` / `23:30` |
 | `WATCH_ANNOUNCEMENT_LOOKBACK_DAYS` / `WATCH_ANNOUNCEMENT_PAGE_CAP` | collector | `7` / `5` |
@@ -1467,6 +1469,7 @@ WATCH_QUOTE_ENABLED: "${WATCH_QUOTE_ENABLED:-1}"
 WATCH_ANNOUNCEMENT_ENABLED: "${WATCH_ANNOUNCEMENT_ENABLED:-1}"
 WATCH_QUOTE_POLL_SECONDS: "60"
 WATCH_QUOTE_REQUEST_INTERVAL_MS: "500"
+WATCH_QUOTE_CONCURRENCY: "8"
 MARKET_QUOTE_STALE_AFTER_SECONDS: "300"
 WATCH_ANNOUNCEMENT_POLL_SECONDS: "600"
 WATCH_ANNOUNCEMENT_REQUEST_INTERVAL_MS: "1000"

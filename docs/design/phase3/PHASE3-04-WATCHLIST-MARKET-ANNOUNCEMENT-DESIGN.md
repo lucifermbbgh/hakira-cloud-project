@@ -47,7 +47,7 @@
 | D11 | **公告待复核不是告警** | 不把公告塞进 `realtime_alert`（不设 severity、不判情绪）；用 `announcement_event.review_status` + `announcement_event_stock`（关联与误关联）+ `announcement_review_action`（append-only，`seq` + `state_after_json` + `request_id` 幂等）。复用 B1 的权限写法、`X-User-Name` 校验、`requestId` 幂等、`audit_log` 镜像与错误码口径；新增权限 `WATCHLIST_MANAGE`、`ANNOUNCEMENT_REVIEW`。 |
 | D12 | **无情绪/预测/目标价** | DDL、事件、API 均不存在 `sentiment` / `sentimentScore` / `targetPrice` / `forecast` 字段；公告详情 `inferences` 固定 `[]` + `inferenceNotice`；`evidence.sectorComparison=null` 并说明行业数据在 PHASE3-07 才接入；不做 LLM 摘要/推断。 |
 | D13 | **复用 B0/B1 运行底座** | Flink 新作业 `STREAM_MARKET_REVIEW`（Flink 名 `b2-stream-market-review`），消费 `market-quote` + `announcement-events`，写 canonical（复用 B0 规范化/SQL 语义）、`market_quote_snapshot`、公告表、B1 告警表；复用 `stream_job_run`/`stream_dlq_event`/`alert_eval_skip`/`data_lineage` 预留；collector 在现有 `collector` 容器内以线程运行 watch 循环（**不新增容器**，仍 17）。 |
-| D14 | **数据源合规边界** | 公开网页接口不等于正式授权；只做内部 POC，限速（默认报价 ≥500ms/请求、公告 ≥1000ms/请求）、单飞、不自建代理绕限流、不重分发、不绕过登录/验证码；只存标题/摘要/URL 与官方链接，不落 PDF 全文；接口与页面始终展示来源/`isPoc`/时间；取得授权或采购前不承诺对外或正式实时。 |
+| D14 | **数据源合规边界** | 公开网页接口不等于正式授权；只做内部 POC，每 worker 限速（默认报价 ≥500ms/请求、公告 ≥1000ms/请求）、同一来源同一时刻单轮、轮内报价按 WATCH_QUOTE_CONCURRENCY（默认 8）受控并发、不自建代理绕限流、不重分发、不绕过登录/验证码；只存标题/摘要/URL 与官方链接，不落 PDF 全文；接口与页面始终展示来源/`isPoc`/时间；取得授权或采购前不承诺对外或正式实时。 |
 | D15 | **旧风控只读并存** | 不修改 `risk_alert` / `audit_finding` / `trade_*` / `journal_*`；旧 `/trade/risk/scan` 的 STOP_LOSS/TAKE_PROFIT 与 B2 新告警来源不同（日终/成交后 vs 盘中快照）。**复用既有 `portfolio_item`/`portfolio_risk_limit` 的止损止盈阈值作为唯一配置源**，不新增阈值表；两者并存与去重策略见 §6.4；是否停用旧扫描留待确认，不在 B2 动旧代码。 |
 
 **第一版用户最少要看到：** 当前持仓/手工关注列表与阈值；最新快照的 来源 / 来源时间 / 采集时间 / 数据年龄 / 休市或过期标识；只来自有效规则的异动卡片（级别、状态、阈值 vs 实际、账户/标的、证据、处置入口）；官方公告（标题/来源/原文链接/发布时间/采集时间/官方代码）、关联到的持仓与关注（账户/数量/成本/组合/为何相关）、待复核状态与复核动作；明确「无情绪分数与涨跌预测」。
@@ -136,7 +136,7 @@
 | 探测 | 结果 | 对设计的影响 |
 |---|---|---|
 | 东财 push2 单标的 GET `https://push2.eastmoney.com/api/qt/stock/get?secid=1.600000&fltt=2&invt=2&fields=...` | `rc=0`，`data` 有 f43 最新价 10.9、f44 高 11.0、f45 低 10.81、f46 开 10.83、f47 总手 401138、f48 金额 438503617.0、f50 量比、f51 涨停 11.89、f52 跌停 9.73、f57 代码、f58 名称、f60 昨收 10.81、f86=1798186311（epoch 秒 → 2026-12-25 16:11:51 +08）、f170 涨幅 0.83 等；`secid=1.510300`（SSE ETF）同样可取 f43/f51/f52/f86/f170 等 | 可用单标的公开 POC 快照；`secid` 必须按 `market_instrument.market`（SSE→1，SZSE→0），**不能**沿用 AkShare `stock_bid_ask_em` 的「代码 6 开头=1」判定（5 开头的 SSE ETF 会错）；**`quoteTime` 取源 f86，绝不拿 `fetchedAt` 冒充**。 |
-| 短时间连续 GET 两个 secid | 第二次探测返回空响应（疑似限流/风控） | 采集必须单飞、限速（默认 ≥500ms/请求）、遇空/429/超时退避（60→120→300s）、不并发轰炸、不换 IP/代理绕限流；失败可见并降级。 |
+| 短时间连续 GET 两个 secid | 第二次探测返回空响应（疑似限流/风控） | 采集必须保守限速（默认每 worker ≥500ms/请求）、遇空/429/超时退避（60→120→300s）、不无界并发、不换 IP/代理绕限流；2026-12-28 用户要求受控并发以支持约 120 个代码的分钟级更新，默认 WATCH_QUOTE_CONCURRENCY=8；若源返回限流/空响应，按退避并降级。 |
 | f86 语义 | 实测值落在 2026-12-25 16:11:51 +08（周五收盘后），不是 15:00 整 | f86 为源侧「最近更新时间」，作为 `quoteTime`/「数据截至」；页面写「来源时间」不写「成交时间」；源字段语义实现前再核。`f124=0` 不可用作时间。 |
 | f292（状态码） | 600000 返回 13，但含义未验证 | v1 **不依据未验证状态码判停牌**；`halted` 无已证实来源时为 `null`，停牌类规则列 B2-MAY。 |
 | CNINFO `new/hisAnnouncement/query`（POST，`column=szse`，`stock=600000,gssh0600000`，`seDate=2025-12-01~2025-12-31`） | 返回 `announcements[]`：`announcementId`、`secCode`、`secName`、`orgId`、`announcementTitle`、`announcementTime`（ms，1767024000000 = 2025-12-30 00:00 +08，日期精度）、`adjunctUrl`（`finalpage/2025-12-30/1224905574.PDF`）、`columnId`、`pageColumn`、`announcementType`（`01010503\|\|...`）、`announcementTypeName=null`、`announcementContent=""`、`secNameList=null` | 公告 adapter 用该公开查询（单只股票、限速、分页）；`publishedAt` 记官方日期（00:00 +08，`publishedAtPrecision=DATE`），不称「凌晨发布」；`announcementTypeName` 空时 `category` 走标题关键词分类（`categoryMethod=KEYWORD_V1`，非影响判断）或为空；`codes[]` 只取官方 `secCode`（`secNameList` 实测 null，多标的仅按 secCode，限制）。 |
@@ -320,7 +320,7 @@ SELECT code FROM market_watch_item WHERE enabled = 1
 - `now.date ≤ max(trade_date)` 且无该日开市行 → `NON_TRADING_DAY`；
 - 有该日开市行：`<09:30` → `PRE_OPEN`；`[09:30,11:30)` 或 `[13:00,15:00)` → `OPEN`；`[11:30,13:00)` → `BREAK`；`≥15:00` → `AFTER_CLOSE`。（v1 不在集合竞价/盘后/收盘补拉时段轮询。）
 
-**采集轮询**：`sessionPhase==OPEN` 时按 `WATCH_QUOTE_POLL_SECONDS`（默认 60）轮询有效范围全部代码；非 OPEN 不轮询（不伪装实时）。单轮内每代码顺序请求、间隔 `WATCH_QUOTE_REQUEST_INTERVAL_MS`（默认 500ms）、单飞不并发；单轮失败按 §5.4 退避。
+**采集轮询**：`sessionPhase==OPEN` 时按 `WATCH_QUOTE_POLL_SECONDS`（默认 60）轮询有效范围全部代码；非 OPEN 不轮询（不伪装实时）。单轮按 `WATCH_QUOTE_CONCURRENCY`（默认 8，1–32）分片并发取数；每个 worker 内相邻请求仍间隔 `WATCH_QUOTE_REQUEST_INTERVAL_MS`（默认 500ms），Kafka 发布仍按原代码顺序在主线程执行。并发模式按轮次开始到开始计算 60 秒预算（扣除本轮耗时）；失败仍按 §5.4 退避。
 
 **`quoteAge = fetchedAt − quoteTime`、`dataAge(now) = now − quoteTime`、`fetchedAge(now) = now − fetchedAt`**；`stale`（采集时）判定：在 `sessionPhase(fetchedAt)==OPEN` 时若 `quoteAge > WATCH_QUOTE_STALE_AFTER_SECONDS`（默认 300s）→ stale `QUOTE_TIME_OLD`；若 `quoteTime` 的上海日期 ≠ 当日 → `PREV_TRADING_DAY`。非 OPEN 采集时（正常不会采集）→ `stale=false`，由会话阶段说明。
 
@@ -611,8 +611,8 @@ Envelope：`eventId=ANN-…`、`type=ANNOUNCEMENT.PUBLISHED`、`source=market-co
 ### 11.2 collector watch 线程（现有容器内）
 
 - `data-collector/daily_scheduler.py` 启动时按 `WATCH_ENABLED` 启两个 daemon 线程（`quote_loop`、`announcement_loop`），独立 try/except 与退避；不阻塞/不终止每日 17:35 采集循环；`COLLECT_ON_START` 与 watch 开关无关。
-- 线程循环：sleep 到下一个 tick → 计算 sessionPhase → 读有效范围（只读 DB）→ 适配源（单飞、限速）→ 组 envelope → Kafka send（`acks=all`）→ 更新 `market_data_source_state`；日志带 `[watch-quote]`/`[watch-announce]` 前缀；异常不抛出线程。
-- 环境变量（默认）：`WATCH_ENABLED=1`、`WATCH_QUOTE_ENABLED=1`、`WATCH_ANNOUNCEMENT_ENABLED=1`、`WATCH_QUOTE_POLL_SECONDS=60`、`WATCH_QUOTE_REQUEST_INTERVAL_MS=500`、`MARKET_QUOTE_STALE_AFTER_SECONDS=300`、`WATCH_ANNOUNCEMENT_POLL_SECONDS=600`、`WATCH_ANNOUNCEMENT_REQUEST_INTERVAL_MS=1000`、`WATCH_ANNOUNCEMENT_WINDOW_START=07:00`、`WATCH_ANNOUNCEMENT_WINDOW_END=23:30`、`WATCH_ANNOUNCEMENT_LOOKBACK_DAYS=7`、`WATCH_ANNOUNCEMENT_PAGE_CAP=5`、`WATCH_HTTP_TIMEOUT_SECONDS=10`、`WATCH_MAX_BACKOFF_SECONDS=1800`。
+- 线程循环：sleep 到下一个 tick → 计算 sessionPhase → 读有效范围（只读 DB）→ 适配源（同一来源单轮、轮内受控并发、每 worker 限速）→ 组 envelope → Kafka send（`acks=all`）→ 更新 `market_data_source_state`；日志带 `[watch-quote]`/`[watch-announce]` 前缀；异常不抛出线程。
+- 环境变量（默认）：`WATCH_ENABLED=1`、`WATCH_QUOTE_ENABLED=1`、`WATCH_ANNOUNCEMENT_ENABLED=1`、`WATCH_QUOTE_POLL_SECONDS=60`、`WATCH_QUOTE_REQUEST_INTERVAL_MS=500`、`WATCH_QUOTE_CONCURRENCY=8`、`MARKET_QUOTE_STALE_AFTER_SECONDS=300`、`WATCH_ANNOUNCEMENT_POLL_SECONDS=600`、`WATCH_ANNOUNCEMENT_REQUEST_INTERVAL_MS=1000`、`WATCH_ANNOUNCEMENT_WINDOW_START=07:00`、`WATCH_ANNOUNCEMENT_WINDOW_END=23:30`、`WATCH_ANNOUNCEMENT_LOOKBACK_DAYS=7`、`WATCH_ANNOUNCEMENT_PAGE_CAP=5`、`WATCH_HTTP_TIMEOUT_SECONDS=10`、`WATCH_MAX_BACKOFF_SECONDS=1800`。
 
 ### 11.3 运维脚本 `scripts/market-ops.sh`（配套 `market_ops.py`）
 
@@ -734,7 +734,7 @@ Envelope：`eventId=ANN-…`、`type=ANNOUNCEMENT.PUBLISHED`、`source=market-co
 
 | 风险 | 级别 | 缓解 |
 |---|---|---|
-| 单源 POC 源不稳定/限流/字段变化（push2 已观察到空响应、f86 语义/closed 时间不理想） | 高 | 保守限速+退避+单飞；state 降级可见；保留最后快照并标 stale/休市；源适配器可替换；实现前重测并留记录；不承诺正式实时；必要时由用户决定第二源/授权 |
+| 单源 POC 源不稳定/限流/字段变化（push2 已观察到空响应、f86 语义/closed 时间不理想） | 高 | 保守限速+退避+受控并发（轮内 8 worker）；state 降级可见；保留最后快照并标 stale/休市；源适配器可替换；实现前重测并留记录；不承诺正式实时；必要时由用户决定第二源/授权 |
 | 公开源条款/合规（无正式开放 API 授权、可能不允许自动化查询/再分发） | 高 | 仅内部 POC、只查关注代码、不抓全市场/PDF 全文、不重分发；用户确认条款；取得授权前不对外；`isPoc` 标识；不绕过限制 |
 | 公告只覆盖股票、dev 持仓多为 ETF → 公告中心可能很少内容 | 高（产品预期） | 明示 `coverage=STOCK_ONLY`、ETF「未覆盖」；不伪造/不用媒体源补；后续阶段评估交易所基金公告源或授权 |
 | 误报/噪音（阈值太敏感、行情瞬时波动、多组合阈值） | 中 | 桶 occurrence（每桶最多一次）+ B1 去重/静默/重开；阈值新 rule_version；默认 5% 与 300s 过期保守；试运行观察后调；多组合取最早触发并记录候选 |

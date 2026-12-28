@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import time as _time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, time as dt_time
 from threading import Thread
@@ -93,6 +94,13 @@ def _env_num(env, name: str, default, cast, minimum=None) -> Any:
     return value
 
 
+def _quote_concurrency_from_env(env) -> int:
+    value = _env_num(env, "WATCH_QUOTE_CONCURRENCY", 8, int, 1)
+    if value > 32:
+        raise ValueError("WATCH_QUOTE_CONCURRENCY must be <= 32")
+    return value
+
+
 @dataclass(frozen=True)
 class WatchConfig:
     watch_enabled: bool = True
@@ -100,6 +108,7 @@ class WatchConfig:
     announcement_enabled: bool = True
     quote_poll_seconds: int = 60
     quote_request_interval_ms: int = 500
+    quote_concurrency: int = 8
     quote_stale_after_seconds: int = 300
     announcement_poll_seconds: int = 600
     announcement_request_interval_ms: int = 1000
@@ -124,6 +133,7 @@ class WatchConfig:
             announcement_enabled=_env_bool(env, "WATCH_ANNOUNCEMENT_ENABLED", True),
             quote_poll_seconds=_env_num(env, "WATCH_QUOTE_POLL_SECONDS", 60, int, 1),
             quote_request_interval_ms=_env_num(env, "WATCH_QUOTE_REQUEST_INTERVAL_MS", 500, int, 0),
+            quote_concurrency=_quote_concurrency_from_env(env),
             quote_stale_after_seconds=_env_num(env, "MARKET_QUOTE_STALE_AFTER_SECONDS", 300, int, 1),
             announcement_poll_seconds=_env_num(env, "WATCH_ANNOUNCEMENT_POLL_SECONDS", 600, int, 1),
             announcement_request_interval_ms=_env_num(
@@ -210,6 +220,64 @@ def _record_source_state(context: WatchContext, conn, prev: dict | None, *, sour
             return dict(prev or {})
 
 
+def _quote_fetch_result(context: WatchContext, code: str, market: str, phase: str) -> dict[str, Any]:
+    cfg = context.config
+    try:
+        raw = fetch_quote(
+            code, market, phase=phase,
+            stale_after_seconds=cfg.quote_stale_after_seconds,
+            timeout_seconds=cfg.http_timeout_seconds,
+            http_get=context.http_get, now_fn=context.now,
+        )
+        return {"code": code, "raw": raw, "error_code": None, "error_message": None}
+    except QuoteFetchError as exc:
+        return {"code": code, "raw": None, "error_code": exc.code, "error_message": f"{code}: {exc.message}"}
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("[watch-quote] unexpected fetch failure code=%s", code)
+        return {"code": code, "raw": None, "error_code": "INTERNAL_ERROR", "error_message": f"{code}: {exc}"}
+
+
+def _quote_fetch_batch(context: WatchContext, codes: list[str], instruments: dict,
+                       phase: str) -> list[dict[str, Any] | None]:
+    """Fetch one quote round; default 8 workers, with per-worker request pacing.
+
+    Fetching runs concurrently, but Kafka publishing stays on the caller thread
+    in original code order. A worker keeps the old request spacing between its
+    own requests; concurrent workers may therefore overlap, by design.
+    """
+    if not codes:
+        return []
+    cfg = context.config
+    workers = max(1, min(int(cfg.quote_concurrency), len(codes)))
+    interval = cfg.quote_request_interval_ms / 1000.0
+
+    def work(indices) -> dict[int, dict[str, Any]]:
+        out: dict[int, dict[str, Any]] = {}
+        for pos, idx in enumerate(indices):
+            if context.stop_event is not None and context.stop_event.is_set():
+                break
+            if pos > 0 and interval > 0:
+                context.sleep(interval)
+            code = codes[idx]
+            inst = instruments.get(code) or {}
+            market = str(inst.get("market") or "").strip().upper()
+            out[idx] = _quote_fetch_result(context, code, market, phase)
+        return out
+
+    if workers == 1:
+        got = work(range(len(codes)))
+        return [got.get(i) for i in range(len(codes))]
+
+    results: list[dict[str, Any] | None] = [None] * len(codes)
+    chunks = [list(range(worker, len(codes), workers)) for worker in range(workers)]
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="watch-quote") as executor:
+        futures = [executor.submit(work, chunk) for chunk in chunks if chunk]
+        for future in futures:
+            for idx, result in future.result().items():
+                results[idx] = result
+    return results
+
+
 def _quote_round(context: WatchContext, conn, now: datetime) -> RoundOutcome:
     cfg = context.config
     started = _time.monotonic()
@@ -234,33 +302,21 @@ def _quote_round(context: WatchContext, conn, now: datetime) -> RoundOutcome:
     meta = {
         "codesRequested": len(codes), "codesOk": 0, "codesFailed": 0,
         "noPriceCodes": 0, "staleQuotes": 0, "published": 0, "roundMs": 0,
+        "quoteConcurrency": max(1, min(int(cfg.quote_concurrency), len(codes))),
     }
     errors: list[str] = []
     first_error_message: str | None = None
     codes_ok = 0
-    for idx, code in enumerate(codes):
-        if context.stop_event is not None and context.stop_event.is_set():
-            break
-        if idx > 0:
-            context.sleep(cfg.quote_request_interval_ms / 1000.0)
-        inst = instruments.get(code) or {}
-        market = str(inst.get("market") or "").strip().upper()
-        try:
-            raw = fetch_quote(
-                code, market, phase=cal.phase,
-                stale_after_seconds=cfg.quote_stale_after_seconds,
-                timeout_seconds=cfg.http_timeout_seconds,
-                http_get=context.http_get, now_fn=context.now,
-            )
-        except QuoteFetchError as exc:
-            errors.append(exc.code)
-            first_error_message = first_error_message or f"{code}: {exc.message}"
+    fetched = _quote_fetch_batch(context, codes, instruments, cal.phase)
+    for item in fetched:
+        if item is None:
             continue
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("[watch-quote] unexpected fetch failure code=%s", code)
-            errors.append("INTERNAL_ERROR")
-            first_error_message = first_error_message or f"{code}: {exc}"
+        code = item["code"]
+        if item["error_code"] is not None:
+            errors.append(item["error_code"])
+            first_error_message = first_error_message or item["error_message"]
             continue
+        raw = item["raw"]
         envelope = quote_envelope(raw.to_data(), context.current_time())
         try:
             context.get_publisher().publish(TOPIC_MARKET_QUOTE, code, envelope)
@@ -513,12 +569,18 @@ def quote_loop(context: WatchContext, stop_event=None, max_rounds: int | None = 
         if max_rounds is not None and rounds >= max_rounds:
             break
         rounds += 1
+        started = _time.monotonic()
         wait = cfg.quote_poll_seconds
         conn = None
         try:
             conn = context.connect()
             outcome = _quote_round(context, conn, context.current_time())
             wait = outcome.wait_seconds
+            # Concurrent quote mode targets start-to-start cadence: a slow
+            # round consumes its share of the 60s budget instead of adding 60s
+            # after the round. Failures keep their full exponential backoff.
+            if outcome.success and cfg.quote_concurrency > 1:
+                wait = max(0.0, wait - max(0.0, _time.monotonic() - started))
         except Exception:  # noqa: BLE001 - single round failure must not kill the thread
             logger.exception("[watch-quote] round failed (thread keeps running)")
         finally:

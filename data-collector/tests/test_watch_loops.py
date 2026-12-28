@@ -1,4 +1,6 @@
 import os
+import threading
+import time
 import unittest
 from datetime import date, datetime, timedelta, time as dt_time
 from unittest.mock import Mock, patch
@@ -81,7 +83,7 @@ def make_scope(codes, instruments=None):
 
 def make_config(**overrides):
     base = dict(
-        quote_poll_seconds=5, quote_request_interval_ms=250,
+        quote_poll_seconds=5, quote_request_interval_ms=250, quote_concurrency=1,
         announcement_poll_seconds=7, announcement_request_interval_ms=300,
         max_backoff_seconds=20, announcement_page_cap=2, http_timeout_seconds=1.0,
         announcement_lookback_days=7,
@@ -131,6 +133,7 @@ class WatchConfigTest(unittest.TestCase):
         self.assertTrue(cfg.announcement_enabled)
         self.assertEqual(cfg.quote_poll_seconds, 60)
         self.assertEqual(cfg.quote_request_interval_ms, 500)
+        self.assertEqual(cfg.quote_concurrency, 8)
         self.assertEqual(cfg.quote_stale_after_seconds, 300)
         self.assertEqual(cfg.announcement_poll_seconds, 600)
         self.assertEqual(cfg.announcement_request_interval_ms, 1000)
@@ -151,6 +154,7 @@ class WatchConfigTest(unittest.TestCase):
             "WATCH_ANNOUNCEMENT_ENABLED": "true",
             "WATCH_QUOTE_POLL_SECONDS": "15",
             "WATCH_QUOTE_REQUEST_INTERVAL_MS": "100",
+            "WATCH_QUOTE_CONCURRENCY": "4",
             "MARKET_QUOTE_STALE_AFTER_SECONDS": "120",
             "WATCH_ANNOUNCEMENT_POLL_SECONDS": "300",
             "WATCH_ANNOUNCEMENT_REQUEST_INTERVAL_MS": "200",
@@ -168,6 +172,7 @@ class WatchConfigTest(unittest.TestCase):
         self.assertTrue(cfg.announcement_enabled)
         self.assertEqual(cfg.quote_poll_seconds, 15)
         self.assertEqual(cfg.quote_request_interval_ms, 100)
+        self.assertEqual(cfg.quote_concurrency, 4)
         self.assertEqual(cfg.quote_stale_after_seconds, 120)
         self.assertEqual(cfg.announcement_poll_seconds, 300)
         self.assertEqual(cfg.announcement_request_interval_ms, 200)
@@ -182,6 +187,8 @@ class WatchConfigTest(unittest.TestCase):
         bad_envs = [
             {"WATCH_QUOTE_POLL_SECONDS": "0"},
             {"WATCH_QUOTE_POLL_SECONDS": "abc"},
+            {"WATCH_QUOTE_CONCURRENCY": "0"},
+            {"WATCH_QUOTE_CONCURRENCY": "33"},
             {"WATCH_ANNOUNCEMENT_WINDOW_START": "25:00"},
             {"WATCH_ANNOUNCEMENT_WINDOW_END": "07:99"},
             {"WATCH_ANNOUNCEMENT_WINDOW_START": "nope"},
@@ -292,6 +299,43 @@ class QuoteLoopTest(unittest.TestCase):
         self.assertEqual(len(self.recorder.calls), 2)
         self.assertEqual(len(self.publisher.published), 4)
 
+    def test_concurrent_120_codes_uses_8_workers_and_keeps_publish_order(self):
+        cfg = make_config(quote_concurrency=8, quote_request_interval_ms=0, quote_poll_seconds=5)
+        self.ctx = make_context(cfg, self.publisher, lambda: self.now, self.sleeps)
+        self.scope = make_scope([f"{600000 + i:06d}" for i in range(120)])
+        guard = threading.Lock()
+        active = 0
+        peak = 0
+        def fetch(code, market, **kwargs):
+            nonlocal active, peak
+            with guard:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.01)
+            with guard:
+                active -= 1
+            return FakeRaw(code)
+        started = time.monotonic()
+        self.run_round(fetch=fetch)
+        elapsed = time.monotonic() - started
+        self.assertEqual(peak, 8)
+        self.assertLess(elapsed, 5)
+        self.assertEqual(len(self.publisher.published), 120)
+        self.assertEqual([p[1] for p in self.publisher.published], self.scope.codes)
+        call = self.recorder.calls[0]
+        self.assertTrue(call["success"])
+        self.assertEqual(call["meta"]["codesOk"], 120)
+        self.assertEqual(call["meta"]["quoteConcurrency"], 8)
+
+    def test_concurrent_success_wait_is_round_elapsed_subtracted_from_60s_budget(self):
+        self.cfg = make_config(quote_concurrency=2, quote_request_interval_ms=0, quote_poll_seconds=5)
+        self.ctx = make_context(self.cfg, self.publisher, lambda: self.now, self.sleeps)
+        self.run_round(fetch=lambda code, market, **kwargs: FakeRaw(code), max_rounds=2)
+        self.assertEqual(len(self.sleeps), 1)
+        self.assertGreater(self.sleeps[0], 4.5)
+        self.assertLessEqual(self.sleeps[0], 5)
+        self.assertEqual(len(self.publisher.published), 4)
+
     def test_partial_failure_publishes_other_code_and_uses_first_error(self):
         def fetch(code, market, **kwargs):
             if code == "000001":
@@ -340,7 +384,7 @@ class QuoteLoopTest(unittest.TestCase):
         self.ctx.publisher = self.publisher
         fetch = Mock(side_effect=lambda code, market, **kw: FakeRaw(code))
         self.run_round(fetch=fetch)
-        self.assertEqual(fetch.call_count, 1)  # abort after publish failure
+        self.assertEqual(fetch.call_count, 2)  # pre-fetched batch; publish failure stops publishing only
         call = self.recorder.calls[0]
         self.assertFalse(call["success"])
         self.assertEqual(call["error_code"], "KAFKA_SEND_FAILED")
