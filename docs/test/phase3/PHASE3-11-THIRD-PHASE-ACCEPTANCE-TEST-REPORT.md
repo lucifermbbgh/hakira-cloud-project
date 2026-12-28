@@ -290,7 +290,7 @@
 - **故障**：13:00 开盘后 `EASTMONEY_PUSH2_QUOTE` degraded=1，last_success=09:30:15；手动行情轮 0/8 成功（`HTTP_ERROR`，早先单标的 159915 Remote end closed）。CNINFO 12:32 曾因容器 DNS 失败，13:02 自动重试成功后恢复。11:53 的「全部通过」是午间 BREAK 窗口（quote 不强制），不能代表开盘时段。
 - **窄回退**：`quote_adapter.fetch_quote` 主源 Eastmoney 失败时回退公开 POC 腾讯 `TENCENT_QT`；`source` 明示实际来源，`isPoc=true`，不把腾讯标成东方财富。原文/设计见 [PHASE3-04 设计](../../design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) 顶部 2026-12-28 运行补记；API 文档补 source 说明。
 - **B2 接受回退源**：Flink `QuoteData` 允许 `EASTMONEY_PUSH2` / `TENCENT_QT`；已用 savepoint 取消并重启 `b2-stream-market-review`（新 jobId `e79a27d657d7678495f7168031319ff6`），重启后出现 TENCENT_QT 的 `market_quote_snapshot`；13:11 一轮 8/8 codesOk（7 条 TENCENT_QT + 159915 EASTMONEY）。
-- **验证**：collector 单测 **148/148 PASS**；Flink 模块测试 PASS（含新增 TENCENT_QT 接受源/快照测试）；13:12:47 `python3 scripts/docker-healthcheck.py` → `== 全部通过 ==`、exit 0。
+- **验证**：collector 单测 **148/148 PASS**；Flink 模块测试 PASS（含新增 TENCENT_QT 接受源/快照测试）；13:12:47 `python3 scripts/docker-healthcheck.py` → `== 全部通过 ==`、exit 0。 13:18 在回退补丁后复跑**全量 `bash scripts/ci-local.sh --with-write` → `CI LOCAL PASSED`、exit 0**（BUILD/TEST OK、25 项只读冒烟 PASSED、WRITE SMOKE PASSED）；随后 healthcheck 仍 exit 0。
 - **边界**：这是对 PHASE3-04 D1「v1 单源」的临时运行例外，**待用户复核是否接受/保留**；若用户要求严格单源，应回退补丁并接受主源故障期间 healthcheck FAIL。未接付费源、未改 B1/B0 或验收判据；整体仍未签收。
 
 ## 十四、变更记录
