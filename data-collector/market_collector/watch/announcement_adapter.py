@@ -281,7 +281,12 @@ def fetch_announcement_page(http_post: Callable | None = None, *, code: str, org
         raise AnnouncementFetchError("PARSE_ERROR", f"not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):
         raise AnnouncementFetchError("PARSE_ERROR", "announcement payload is not an object")
-    if not isinstance(payload.get("announcements"), list):
+    announcements = payload.get("announcements")
+    if announcements is None and _to_int(payload.get("totalAnnouncement")) == 0:
+        # CNINFO returns announcements:null when the valid query has zero rows
+        # (totalAnnouncement=0); this is an empty result, not a parse failure.
+        payload["announcements"] = []
+    elif not isinstance(announcements, list):
         raise AnnouncementFetchError("PARSE_ERROR", "response missing announcements array")
     return payload
 

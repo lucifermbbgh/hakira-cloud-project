@@ -288,7 +288,12 @@ class AnnouncementQueryTest(unittest.TestCase):
         self.assertEqual(calls[0]["timeout"], 7)
         self.assertIn("hakira-cloud-project/PHASE3-04-POC", calls[0]["headers"]["User-Agent"])
         self.assertEqual(calls[0]["headers"]["Referer"], "http://www.cninfo.com.cn/")
-        bad = lambda *a, **k: (200, b'{"totalAnnouncement": 0}')
+        empty_zero = lambda *a, **k: (200, b'{"totalAnnouncement": 0, "announcements": null}')
+        res = fetch_announcement_page(empty_zero, code="600000", org_id="gssh0600000", page_num=1,
+                                      start_date=date(2025, 12, 23), end_date=date(2025, 12, 30))
+        self.assertEqual(res["announcements"], [])
+        # A missing/non-list field is still invalid when there are supposed to be rows.
+        bad = lambda *a, **k: (200, b'{"totalAnnouncement": 1}')
         with self.assertRaises(AnnouncementFetchError) as cm:
             fetch_announcement_page(bad, code="600000", org_id="gssh0600000", page_num=1,
                                     start_date=date(2025, 12, 23), end_date=date(2025, 12, 30))
