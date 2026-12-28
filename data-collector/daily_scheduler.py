@@ -41,7 +41,7 @@ def run_collect() -> int:
     print(f"[collector] start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
     rc = _run_step("calendar", ["sync-calendar"], env)
     if os.getenv("SKIP_DAILY", "0") != "1":
-        rc = max(rc, _run_step("daily", ["sync-daily", "--incremental", "--workers", "4", "--sleep", "0.05",
+        rc = max(rc, _run_step("daily", ["sync-daily", "--incremental", "--workers", "3", "--sleep", "0.05",
                                         "--retries", "3"], env))
     if os.getenv("SKIP_INDEX", "0") != "1":
         rc = max(rc, _run_step("index", ["sync-index", "--retries", "3"], env))

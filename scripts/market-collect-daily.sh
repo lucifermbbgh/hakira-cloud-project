@@ -43,7 +43,7 @@ run() {
 
 run calendar sync-calendar
 if [ "${SKIP_DAILY:-0}" != "1" ]; then
-  run daily sync-daily --incremental --workers 4 --sleep 0.05 --retries 3
+  run daily sync-daily --incremental --workers 3 --sleep 0.05 --retries 3
 fi
 if [ "${SKIP_INDEX:-0}" != "1" ]; then
   run index sync-index --retries 3
