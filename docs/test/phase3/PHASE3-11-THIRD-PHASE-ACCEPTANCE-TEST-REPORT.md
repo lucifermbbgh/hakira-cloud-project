@@ -1,7 +1,7 @@
 # PHASE3-11 三期总验收 — 预审报告
 
 > **文档 ID：** DOC-PHASE3-11-REPORT
-> **版本：** v0.4 · 2026-12-28
+> **版本：** v0.5 · 2026-12-28
 > **阶段：** PHASE3-11 · 三期总验收（预审）
 > **状态：** 🚧 预审完成 — 待用户验收（未签收）
 > **维护人：** hakira
@@ -20,7 +20,7 @@
 
 - **B-01（验收阻断，部分关闭，需关闭剩余或用户明示接受）**：Lead 于 23:39 跑通真实 A3 BACKFILL 6-stage：pipeline **P3_A3_ACCEPT_R16**（ACTIVE v1）→ dailyRun **QDR-20261225-72c2b223**（BACKFILL，2026-12-25）SUCCESS，GUARD / METRIC / RULE_RUN / DECISION_CREATE / EVALUATION / CHAIN_VERIFY 六个 stage 全 SUCCESS；counts decisions=1、pendingConfirmation=1、orders=0、evaluations=0；replay **QCR-20261225-1bbb569a** valid=true、issueCount=0、manifestHash=d9ab17eb…；lineage nodeCount=8 / edgeCount=7。**仍缺 NORMAL 11-stage 全链与真实 trade/entry 联调**（当前 2026-12-27 非交易日/Clock 限制）；`quant_daily_experiment_stop=0`，auto-confirm/stop 闸、失败/重试/取消真实路径未跑；不能称「全链可复现」已全验。
 - **此前发现的 API 文档缺口已在本轮关闭**：预审开始时 API-DOCUMENT 为 v3.39（只到 PHASE3-08）；23:36 Lead 并发更新到 **v3.40**，收录 PHASE3-09 的 5 个 `/quant/research/evaluations` 端点与 PHASE3-10 的 17 个 `/quant/automation` 端点（§六）。OpenAPI/typegen 仍未更新，归前端暂缓边界。
-- **待用户决定/已知边界**：R3 尚无真实评估报告（`quant_evaluation_report=0`、`quant_evaluation_sample=0`；2026-12-27 前无合法 asOfDate）；行业快照只有非官方 MANUAL_SEED；FE-5/6/7 前端未完成（Kimi 额度已尽暂缓）；B0/B1/B2 的 AC 矩阵仍有 PARTIAL/NV（11/9/1、9/9/4、3/11/1）；PHASE3-01 真实 NEXT_OPEN 写链路与 PHASE3-06 新写链路未在 dev 跑。
+- **待用户决定/已知边界**：**v0.5 更新：2026-12-28 已生成首张真实 R3 报告 `EV-20261228-b548a943`（EXPLORATORY、INSUFFICIENT_SAMPLE、sampleCount=0、verdict=null）**——补齐了「有无真实报告」，但没有前瞻样本，仍不能作策略结论；v0.3 表里 `quant_evaluation_report=0` 是 12-27 的历史快照；行业快照只有非官方 MANUAL_SEED；FE-5/6/7 前端未完成（Kimi 额度已尽暂缓）；B0/B1/B2 的 AC 矩阵仍有 PARTIAL/NV（11/9/1、9/9/4、3/11/1）；PHASE3-01 真实 NEXT_OPEN 写链路与 PHASE3-06 新写链路未在 dev 跑。
 - **五条产品终局判据预审**：**0 PASS / 4 PARTIAL / 1 NOT VERIFIED**（§五）。按阶段计划，G6 允许 `EXPLORATORY`；W20 前样本不足属于正常，不是策略无效，但也不能据此宣称「验证通过」。
 
 **建议：** 进入用户验收，但不按「全部通过」签收。请用户先对 B-01 剩余（NORMAL 11-stage + 真实 trade/entry）及 §八的待决事项逐项决定：补证，或者明确以边界签收；Lead 按 §六/§七收口文档（INDEX、ARCHITECTURE、状态）。在用户明示前，所有阶段保持「待用户验收」。
@@ -278,7 +278,14 @@
 - **健康门禁修复**：`market_ops.sh source-status` 先改到当前列名（`last_error_code/last_error_msg/last_ok_meta_json`）；`docker-healthcheck.py` 的 collector 调度日志检查改为在最近 500 行里找 `[collector] next run/start` 标记（不再被 watch-thread 的 Kafka 日志挡住）；`data-collector` 对 CNINFO 合法零结果 `totalAnnouncement=0 + announcements=null` 视为空数组（`total>0` 却缺失仍报 PARSE_ERROR），新增回归测试。
 - **验证**：collector 全量单测（容器内）**147/147 OK**；重建 collector 后 CNINFO `degraded=0、consecutive_failures=0`；**2026-12-28 11:53 左右复跑 `python3 scripts/docker-healthcheck.py` → `== 全部通过 ==`、exit 0**（仅保留既有 FE-5/FE-7 文档与 PHASE3-10 无 NORMAL 的 WARN）。提交并推送：`d1269252`、`f80c836a`、`294da51e`。
 
-## 十二、变更记录
+## 十二、v0.5 补充 — 2026-12-28：首张真实 R3 评估报告（EXPLORATORY，仍 0 样本）
+
+- **动作**：登录 admin 后 `POST /quant/research/evaluations`，body `{"experimentId":"EXP-20261227-ac066181","asOfDate":"2026-12-28","requestId":"lead-r3-eval-20261228-0001"}`（带 `QUANT_MANAGE` + `X-User-Name: admin`）。**resultCode=0**。
+- **生成报告**：`reportId=EV-20261228-b548a943`；`reportHash=dc80bc53c806dccd40499c5635b58fff092abe34e6e09c37d7e44d9e32e555c4`；`generatedAt=2026-12-28T11:54:00.837+08:00`；`generatedBy=admin`。随即 `GET /quant/research/evaluations?experimentId=...` total=1，并 `GET .../evaluations/EV-20261228-b548a943` 复核。
+- **结果**：`asOfDate=2026-12-28`、`windowClosed=true`、`conclusionLevel=EXPLORATORY`、`sampleStatus=INSUFFICIENT_SAMPLE`、`verdict=null`；`minSamples=30`、`primaryMetric=EXCESS_RETURN`、`primaryMetricN=0`、`primaryMetricValue=null`；`blockingReasons=[INSUFFICIENT_SAMPLE, INSUFFICIENT_PRIMARY_METRIC]`；`counts.sampleCount=0`、`formalSampleCount=0`、`linkedCount=0`、`frameCount=0`。窗口 12-21～12-25 已结束，但该实验没有合格的前瞻决策/成交样本。
+- **边界**：这关闭了「`quant_evaluation_report=0` / 无真实报告」这一条；**不等于**验证通过，也不改变五条终局判据预审结论（仍 0 PASS / 4 PARTIAL / 1 NOT VERIFIED）。仅凭 0 样本的 EXPLORATORY 报告不能决定继续/停止策略，不能称 R3 有实证结论。
+
+## 十三、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -286,3 +293,4 @@
 | v0.2 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；B-01 剩余收窄为真实 trade/entry + stop/失败重试真实路径 |
 | v0.3 | 2026-12-27 | 全量 ci-local --with-write 通过（WRITE SMOKE PASSED）；预审仍未签收 |
 | v0.4 | 2026-12-28 | 新增 12-01 至 12-25 的 AI 交易决策影子回补（19 日报告/现金流/审计累计/规则命中），修复并复验 CNINFO 零结果解析与健康门禁；healthcheck 全绿（exit 0），完整预审仍待用户验收 |
+| v0.5 | 2026-12-28 | 生成首张真实 R3 评估报告 EV-20261228-b548a943（EXPLORATORY、INSUFFICIENT_SAMPLE、sampleCount=0、verdict=null）；关闭「无真实报告」项，仍无前瞻样本、未验收 |
