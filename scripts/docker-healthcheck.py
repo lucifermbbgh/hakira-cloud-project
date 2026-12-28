@@ -1043,9 +1043,12 @@ def main():
         except Exception as exc:  # noqa: BLE001
             print(f"[WARN] PHASE3-10 A3 检查异常（不阻断旧检查）: {str(exc)[:240]}")
 
-    rc, out = sh(["docker", "logs", "--tail", "1", "hakira_ledger_collector"])
-    tail = (out or "").splitlines()[-1].strip() if out else ""
-    if "next run" in tail or "start" in tail or "collector" in tail:
+    _rc, out = sh(["docker", "logs", "--tail", "500", "hakira_ledger_collector"])
+    _lines = [line.strip() for line in (out or "").splitlines() if line.strip()]
+    _schedule = [line for line in _lines
+                 if "[collector] next run" in line or "[collector] start" in line]
+    tail = _schedule[-1] if _schedule else (_lines[-1] if _lines else "")
+    if _schedule:
         good("collector 调度日志: " + tail[:160])
     else:
         bad("collector 未见调度日志: " + tail[:160])

@@ -326,10 +326,12 @@ def reconcile_runs(opts):
 
 def source_status(_opts):
     print("== market_data_source_state ==")
-    print("source_key\tlast_attempt_at\tlast_success_at\tconsecutive_failures\tdegraded\tdegraded_since\tlast_error\tlast_ok_meta")
-    print(mysql("SELECT source_key, COALESCE(last_attempt_at,'-'), COALESCE(last_success_at,'-'), consecutive_failures, "
-                "degraded, COALESCE(degraded_since,'-'), COALESCE(LEFT(last_error,160),'-'), COALESCE(LEFT(last_ok_meta,160),'-') "
-                "FROM market_data_source_state ORDER BY source_key;"))
+    print("source_key\tscope\tlast_attempt_at\tlast_success_at\tconsecutive_failures\tdegraded\tdegraded_since\tlast_error\tlast_ok_meta")
+    print(mysql("SELECT source_key, scope_key, COALESCE(last_attempt_at,'-'), COALESCE(last_success_at,'-'), "
+                "consecutive_failures, degraded, COALESCE(degraded_since,'-'), "
+                "COALESCE(LEFT(CONCAT_WS(':', last_error_code, last_error_msg),240),'-'), "
+                "COALESCE(LEFT(last_ok_meta_json,160),'-') "
+                "FROM market_data_source_state ORDER BY source_key, scope_key;"))
     print("== last 24h: snapshots | announcements | pending_review ==")
     print(mysql("SELECT (SELECT COUNT(*) FROM market_quote_snapshot WHERE visible_at >= NOW(3) - INTERVAL 24 HOUR), "
                 "(SELECT COUNT(*) FROM announcement_event WHERE latest_fetched_at >= NOW(3) - INTERVAL 24 HOUR), "
