@@ -84,7 +84,7 @@ public class QuoteData implements Serializable {
 
     /**
      * §4.3 语义校验：必需字段 code/market/quoteTime/fetchedAt/source/isPoc/stale；
-     * source=EASTMONEY_PUSH2；quoteTime 与信封 occurredAt 偏差 ≤1000ms；数值/布尔非法 → MARKET_QUOTE_FIELD_INVALID。
+     * source=EASTMONEY_PUSH2 或公开行情回退 TENCENT_QT；quoteTime 与信封 occurredAt 偏差 ≤1000ms；数值/布尔非法 → MARKET_QUOTE_FIELD_INVALID。
      */
     public static ParseResult parse(NormalizedEvent ev) {
         Map<String, Object> d = RiskJson.parseData(ev.dataJson);
@@ -99,7 +99,9 @@ public class QuoteData implements Serializable {
         String source = text(d, "source");
         if (!code.matches("\\d{6}")) return fail("MARKET_QUOTE_FIELD_INVALID", "code must be 6 digits: " + code);
         if (!"SSE".equals(market) && !"SZSE".equals(market)) return fail("MARKET_QUOTE_FIELD_INVALID", "market must be SSE/SZSE: " + market);
-        if (!"EASTMONEY_PUSH2".equals(source)) return fail("MARKET_SOURCE_UNSUPPORTED", "source=" + source);
+        if (!"EASTMONEY_PUSH2".equals(source) && !"TENCENT_QT".equals(source)) {
+            return fail("MARKET_SOURCE_UNSUPPORTED", "source=" + source);
+        }
 
         List<String> invalid = new ArrayList<>();
         Boolean isPoc = bool(d, "isPoc", invalid);

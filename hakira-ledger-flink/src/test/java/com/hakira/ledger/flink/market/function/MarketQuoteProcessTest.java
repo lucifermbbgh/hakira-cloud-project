@@ -212,6 +212,25 @@ class MarketQuoteProcessTest {
     }
 
     @Test
+    void acceptsTencentQtFallbackSourceAndStoresSnapshot() throws Exception {
+        db.respond(call -> {
+            RecordingJdbc.Reply r = common(call);
+            if (r != null) return r;
+            throw new AssertionError("unexpected SQL: " + call.oneLineSql());
+        });
+        fn.open(new Configuration());
+        Collect c = new Collect();
+        Map<String, Object> d = qdata("9.90", "0.0", "11.00", "9.00", true);
+        d.put("source", "TENCENT_QT");
+        fn.processElement(ev(d), null, c);
+        assertTrue(c.out.isEmpty());
+        RecordingJdbc.Call snap = db.onlyCallContaining("INSERT INTO market_quote_snapshot");
+        assertEquals("TENCENT_QT", String.valueOf(snap.arg(16)));
+        assertEquals(1, metrics.pendingSnapshotsStored());
+        assertEquals(0, metrics.pendingQuotesEvaluated());
+    }
+
+    @Test
     void staleSnapshotIsStoredButNotEvaluatedAndCountsQuotesStale() throws Exception {
         db.respond(call -> {
             RecordingJdbc.Reply r = common(call);

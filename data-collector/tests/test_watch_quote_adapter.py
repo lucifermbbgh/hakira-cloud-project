@@ -274,6 +274,41 @@ class QuoteHttpTest(unittest.TestCase):
         self.assertEqual(call["timeout"], 10)
         self.assertIn("hakira-cloud-project/PHASE3-04-POC", call["headers"]["User-Agent"])
 
+    def test_fetches_tencent_fallback_when_eastmoney_transport_fails(self):
+        fields = [""] * 55
+        values = {0: "1", 1: "浦发银行", 2: "600000", 3: "10.9", 4: "10.81", 5: "10.85",
+                  6: "401138", 30: "20251225145800", 32: "0.83", 33: "11.0", 34: "10.81",
+                  37: "43850", 47: "11.89", 48: "9.73"}
+        for i, v in values.items():
+            fields[i] = v
+        tencent = ('v_sh600000="' + "~".join(fields) + '";\n').encode("gbk")
+        calls = []
+
+        def get(url, *, params=None, headers=None, timeout=None):
+            calls.append(url)
+            if "push2.eastmoney.com" in url:
+                return 503, b"{"
+            return 200, tencent
+
+        raw = fetch_quote("600000", "SSE", phase="OPEN", stale_after_seconds=300,
+                          timeout_seconds=10, http_get=get, now_fn=lambda: FETCHED_AT)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("push2.eastmoney.com", calls[0])
+        self.assertEqual(calls[1], "https://qt.gtimg.cn/q=sh600000")
+        self.assertEqual(raw.source, "TENCENT_QT")
+        self.assertEqual(raw.price, "10.9")
+        self.assertEqual(raw.prev_close, "10.81")
+        self.assertEqual(raw.change_pct, "0.83")
+        self.assertEqual(raw.high, "11")
+        self.assertEqual(raw.low, "10.81")
+        self.assertEqual(raw.volume, 401138)
+        self.assertEqual(raw.amount, "438500000")
+        self.assertEqual(raw.limit_up, "11.89")
+        self.assertEqual(raw.limit_down, "9.73")
+        self.assertEqual(raw.quote_time, datetime(2025, 12, 25, 14, 58, tzinfo=CST))
+        self.assertFalse(raw.stale)
+        self.assertEqual(raw.to_data()["source"], "TENCENT_QT")
+
     def test_unsupported_market_fails_before_any_http_call(self):
         with self.assertRaises(QuoteFetchError) as cm:
             fetch_quote("830001", "BSE", phase="OPEN", http_get=self.getter(),

@@ -17,6 +17,9 @@ from .session import CST, OPEN, to_cst
 
 SOURCE = "EASTMONEY_PUSH2"
 QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
+
+TENCENT_QUOTE_URL = "https://qt.gtimg.cn/q="
+TENCENT_SOURCE = "TENCENT_QT"
 USER_AGENT = "hakira-cloud-project/PHASE3-04-POC (internal)"
 QUOTE_FIELDS = "f43,f44,f45,f46,f47,f48,f50,f51,f52,f57,f58,f60,f86,f169,f170,f168,f124"
 FUTURE_TOLERANCE_SECONDS = 60
@@ -267,13 +270,100 @@ def fetch_quote_json(code: str, market: str, *, timeout_seconds: float = 10.0,
     return payload
 
 
+
+def tencent_symbol(market: str, code: str) -> str:
+    mkt = str(market or "").strip().upper()
+    if mkt == "SSE":
+        return "sh" + str(code)
+    if mkt == "SZSE":
+        return "sz" + str(code)
+    raise QuoteFetchError("MARKET_UNSUPPORTED", f"unsupported market {market!r} for {code}")
+
+
+def fetch_tencent_quote_text(code: str, market: str, *, timeout_seconds: float = 10.0,
+                             http_get: Callable | None = None) -> str:
+    """Public Tencent quote POC; used only when the primary Eastmoney fetch fails."""
+    sym = tencent_symbol(market, code)
+    getter = http_get or default_http_get
+    try:
+        status, body = getter(
+            TENCENT_QUOTE_URL + sym, params=None,
+            headers={"User-Agent": USER_AGENT, "Accept": "*/*"}, timeout=timeout_seconds,
+        )
+    except Exception as exc:  # noqa: BLE001 - classified below
+        raise _classify_http_exception(exc) from exc
+    if status == 429:
+        raise QuoteFetchError("RATE_LIMITED", "TENCENT HTTP 429")
+    if status != 200:
+        raise QuoteFetchError(f"HTTP_{status}", f"TENCENT HTTP {status}")
+    try:
+        return body.decode("gbk") if isinstance(body, (bytes, bytearray)) else str(body)
+    except Exception as exc:  # noqa: BLE001
+        raise QuoteFetchError("PARSE_ERROR", f"Tencent decode: {exc}") from exc
+
+
+def parse_tencent_quote_text(text: str, *, code: str, market: str, fetched_at: datetime,
+                             phase: str, stale_after_seconds: float = 300) -> QuoteRaw:
+    """Parse the public Tencent qt.gtimg.cn quote string into the canonical QuoteRaw."""
+    sym = tencent_symbol(market, code)
+    prefix = 'v_' + sym + '="'
+    start = text.find(prefix)
+    if start < 0:
+        raise QuoteFetchError("PARSE_ERROR", "Tencent quote record missing")
+    end = text.find('"', start + len(prefix))
+    if end < 0:
+        raise QuoteFetchError("PARSE_ERROR", "Tencent quote record not closed")
+    fields = text[start + len(prefix):end].split("~")
+    if len(fields) < 49 or fields[2] != str(code):
+        raise QuoteFetchError("CODE_MISMATCH", f"Tencent code={fields[2] if len(fields) > 2 else None!r}")
+    try:
+        quote_time = datetime.strptime(fields[30].strip(), "%Y%m%d%H%M%S").replace(tzinfo=CST)
+    except (ValueError, IndexError):
+        raise QuoteFetchError("QUOTE_TIME_MISSING", "Tencent quote time missing/invalid")
+    ft = to_cst(fetched_at)
+    if quote_time > ft + timedelta(seconds=FUTURE_TOLERANCE_SECONDS):
+        raise QuoteFetchError("QUOTE_TIME_FUTURE", "quoteTime is more than 60s ahead of fetchedAt")
+    stale, reason = compute_stale(quote_time, ft, phase, stale_after_seconds)
+    amount = None
+    if fields[37] not in ("", "-"):
+        raw_amount = canon_dec(fields[37])
+        if raw_amount is not None:
+            amount = str(Decimal(raw_amount) * 10000)
+    return QuoteRaw(
+        code=str(code), market=str(market or "").strip().upper(),
+        price=_positive_dec(fields[3]), prev_close=_positive_dec(fields[4]),
+        change_pct=canon_dec(fields[32]), high=_positive_dec(fields[33]),
+        low=_positive_dec(fields[34]), volume=_volume_or_none(fields[6]), amount=amount,
+        limit_up=_positive_dec(fields[47]), limit_down=_positive_dec(fields[48]),
+        halted=None, quote_time=quote_time, fetched_at=ft,
+        trade_date=quote_time.astimezone(CST).date().isoformat(),
+        stale=stale, stale_reason=reason, is_poc=True, source=TENCENT_SOURCE, volume_unit="LOT",
+    )
+
+
 def fetch_quote(code: str, market: str, *, phase: str, stale_after_seconds: float = 300,
                 timeout_seconds: float = 10.0, http_get: Callable | None = None,
                 now_fn: Callable[[], datetime] | None = None) -> QuoteRaw:
-    """Fetch + parse one code; fetchedAt is taken after the response is parsed."""
-    payload = fetch_quote_json(code, market, timeout_seconds=timeout_seconds, http_get=http_get)
-    fetched_at = (now_fn or (lambda: datetime.now(CST)))()
-    return parse_quote_payload(
-        payload, code=code, market=market, fetched_at=fetched_at, phase=phase,
-        stale_after_seconds=stale_after_seconds,
-    )
+    """Fetch one quote; primary Eastmoney, then public Tencent POC on failure."""
+    try:
+        payload = fetch_quote_json(code, market, timeout_seconds=timeout_seconds, http_get=http_get)
+        fetched_at = (now_fn or (lambda: datetime.now(CST)))()
+        return parse_quote_payload(
+            payload, code=code, market=market, fetched_at=fetched_at, phase=phase,
+            stale_after_seconds=stale_after_seconds,
+        )
+    except QuoteFetchError as primary:
+        if primary.code == "MARKET_UNSUPPORTED":
+            raise
+    try:
+        text = fetch_tencent_quote_text(code, market, timeout_seconds=timeout_seconds, http_get=http_get)
+        fetched_at = (now_fn or (lambda: datetime.now(CST)))()
+        return parse_tencent_quote_text(
+            text, code=code, market=market, fetched_at=fetched_at, phase=phase,
+            stale_after_seconds=stale_after_seconds,
+        )
+    except QuoteFetchError as fallback_error:
+        raise QuoteFetchError(
+            fallback_error.code,
+            f"eastmoney={primary.code}; tencent={fallback_error.code}: {fallback_error.message}",
+        ) from fallback_error

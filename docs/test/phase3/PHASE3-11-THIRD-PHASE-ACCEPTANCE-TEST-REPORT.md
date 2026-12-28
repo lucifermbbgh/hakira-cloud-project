@@ -1,7 +1,7 @@
 # PHASE3-11 三期总验收 — 预审报告
 
 > **文档 ID：** DOC-PHASE3-11-REPORT
-> **版本：** v0.5 · 2026-12-28
+> **版本：** v0.6 · 2026-12-28
 > **阶段：** PHASE3-11 · 三期总验收（预审）
 > **状态：** 🚧 预审完成 — 待用户验收（未签收）
 > **维护人：** hakira
@@ -285,7 +285,15 @@
 - **结果**：`asOfDate=2026-12-28`、`windowClosed=true`、`conclusionLevel=EXPLORATORY`、`sampleStatus=INSUFFICIENT_SAMPLE`、`verdict=null`；`minSamples=30`、`primaryMetric=EXCESS_RETURN`、`primaryMetricN=0`、`primaryMetricValue=null`；`blockingReasons=[INSUFFICIENT_SAMPLE, INSUFFICIENT_PRIMARY_METRIC]`；`counts.sampleCount=0`、`formalSampleCount=0`、`linkedCount=0`、`frameCount=0`。窗口 12-21～12-25 已结束，但该实验没有合格的前瞻决策/成交样本。
 - **边界**：这关闭了「`quant_evaluation_report=0` / 无真实报告」这一条；**不等于**验证通过，也不改变五条终局判据预审结论（仍 0 PASS / 4 PARTIAL / 1 NOT VERIFIED）。仅凭 0 样本的 EXPLORATORY 报告不能决定继续/停止策略，不能称 R3 有实证结论。
 
-## 十三、变更记录
+## 十三、v0.6 补充 — 2026-12-28：B2 主行情源故障 → 显式 TENCENT_QT 公开 POC 回退
+
+- **故障**：13:00 开盘后 `EASTMONEY_PUSH2_QUOTE` degraded=1，last_success=09:30:15；手动行情轮 0/8 成功（`HTTP_ERROR`，早先单标的 159915 Remote end closed）。CNINFO 12:32 曾因容器 DNS 失败，13:02 自动重试成功后恢复。11:53 的「全部通过」是午间 BREAK 窗口（quote 不强制），不能代表开盘时段。
+- **窄回退**：`quote_adapter.fetch_quote` 主源 Eastmoney 失败时回退公开 POC 腾讯 `TENCENT_QT`；`source` 明示实际来源，`isPoc=true`，不把腾讯标成东方财富。原文/设计见 [PHASE3-04 设计](../../design/phase3/PHASE3-04-WATCHLIST-MARKET-ANNOUNCEMENT-DESIGN.md) 顶部 2026-12-28 运行补记；API 文档补 source 说明。
+- **B2 接受回退源**：Flink `QuoteData` 允许 `EASTMONEY_PUSH2` / `TENCENT_QT`；已用 savepoint 取消并重启 `b2-stream-market-review`（新 jobId `e79a27d657d7678495f7168031319ff6`），重启后出现 TENCENT_QT 的 `market_quote_snapshot`；13:11 一轮 8/8 codesOk（7 条 TENCENT_QT + 159915 EASTMONEY）。
+- **验证**：collector 单测 **148/148 PASS**；Flink 模块测试 PASS（含新增 TENCENT_QT 接受源/快照测试）；13:12:47 `python3 scripts/docker-healthcheck.py` → `== 全部通过 ==`、exit 0。
+- **边界**：这是对 PHASE3-04 D1「v1 单源」的临时运行例外，**待用户复核是否接受/保留**；若用户要求严格单源，应回退补丁并接受主源故障期间 healthcheck FAIL。未接付费源、未改 B1/B0 或验收判据；整体仍未签收。
+
+## 十四、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -294,3 +302,4 @@
 | v0.3 | 2026-12-27 | 全量 ci-local --with-write 通过（WRITE SMOKE PASSED）；预审仍未签收 |
 | v0.4 | 2026-12-28 | 新增 12-01 至 12-25 的 AI 交易决策影子回补（19 日报告/现金流/审计累计/规则命中），修复并复验 CNINFO 零结果解析与健康门禁；healthcheck 全绿（exit 0），完整预审仍待用户验收 |
 | v0.5 | 2026-12-28 | 生成首张真实 R3 评估报告 EV-20261228-b548a943（EXPLORATORY、INSUFFICIENT_SAMPLE、sampleCount=0、verdict=null）；关闭「无真实报告」项，仍无前瞻样本、未验收 |
+| v0.6 | 2026-12-28 | B2 东方财富源故障后加显式 TENCENT_QT 公开 POC 回退（不静默、source 明示）；collector 148 tests、Flink PASS、savepoint 重启后 healthcheck 全绿；仍待用户复核与验收 |
