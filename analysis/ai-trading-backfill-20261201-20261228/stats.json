@@ -1,0 +1,22 @@
+{
+  "period": "2026-12-01..2026-12-25",
+  "initialTotal": "400000.00",
+  "finalEquity": "396390.89",
+  "totalReturnPct": "-0.9023",
+  "realizedNetPnl": "-2624.63",
+  "winTrips": 93,
+  "roundTrips": 358,
+  "winRatePct": "25.98",
+  "avgNetReturnPct": "-0.6913",
+  "maxDrawdownPct": "-1.5374",
+  "cumFees": "4758.11",
+  "cumTurnover": "1922210.00",
+  "benchmarkCsi300Pct": "-5.1401",
+  "medFinal": "198619.41",
+  "bankFinal": "197771.48",
+  "medReturnPct": "-0.6903",
+  "bankReturnPct": "-1.1143",
+  "auditFindingsAllTime": 11,
+  "auditFindingsThrough1225": 6,
+  "auditRules": 8
+}
