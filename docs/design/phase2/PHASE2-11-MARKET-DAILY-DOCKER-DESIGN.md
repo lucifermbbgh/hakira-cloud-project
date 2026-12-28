@@ -1,6 +1,6 @@
 # PHASE2-11 行情每日采集与 Docker 服务部署 — 设计文档
 
-> **版本：** v1.0 · 2026-12-22
+> **版本：** v1.2 · 2026-12-28
 > **阶段：** PHASE2-11（行情运维 / Docker 化部署）
 > **状态：** ✅ 开发/测试完成（待验收）
 > **模块：** `docker-compose.yml`、`docker/Dockerfile.collector`、`data-collector/daily_scheduler.py`、`file/docker-compose-infra.yml`、`hakira-ledger-gateway/src/main/resources/application.yml`、`.dockerignore`
@@ -10,7 +10,7 @@
 ## 一、目标
 
 1. 补齐最新行情（至 2026-12-22：日历/日线/指数/5 分钟线）；
-2. 把每日行情采集做成常驻服务（每交易日 17:35），随应用一起部署；
+2. 把每日行情采集做成常驻服务（每交易日 17:35），随应用一起部署；（17:35 的来源与更正见 §八）
 3. 应用服务从本机 `java -jar` 进程切换到 **Docker Compose** 部署（基础设施 + 7 个应用服务 + 新增 collector 容器）。
 
 ## 二、Docker 拓扑（hakira_ledger_net）
@@ -35,6 +35,7 @@
 **调度器** `data-collector/daily_scheduler.py`：
 
 - 环境变量：`COLLECT_TIME=17:35`（固定 UTC+8）、`COLLECT_ON_START=1`（容器启动立即补采一次）、`SKIP_DAILY/SKIP_INDEX/SKIP_MINUTE=1`；
+- **17:35 的来源与更正见 §八**：没有实测依据的保守设定，不是交易所/行情源标准。
 - 每个工作日到点顺序执行（子进程 `python -m market_collector …`）：`sync-calendar` → `sync-daily --incremental --workers 4 --sleep 0.05 --retries 3` → `sync-index --retries 3` → `sync-minute --interval 5 --workers 3 --sleep 0.03 --retries 3`；
 - 流程与宿主机 `scripts/market-collect-daily.sh` 一致（该脚本仍保留）；仅按周一至周五定时，节假日照跑但采集器按交易日历判定无新交易日 → 幂等；
 - 时间计算用 `datetime.timezone(timedelta(hours=8))`，不依赖 `zoneinfo/tzdata`；
@@ -102,9 +103,41 @@ docker compose up -d --force-recreate gateway
 - **AI 运维约束**（写入 `AGENTS.md`）：每次服务/配置变更后必须运行健康检查；任何容器 Restarting 或日志持续 ERROR 必须定位首因（不得视为“只是刷屏”）；健康检查失败前不得宣称完成。
 - **补修 Nacos 403 登录循环**：健康检查暴露 auth/entry/stock 近 10 分钟 ERROR 240/120/120 条，`naming.security HttpLoginProcessor login failed 403` 每 5s 一次。原因：这三个服务的 yml 有 `username: ${hakira.nacos.username}` / `password: ${hakira.nacos.password}` 占位符，而 Nacos 鉴权关闭（NACOS_AUTH_ENABLE=false）且 compose 未提供值 → 客户端仍尝试登录被拒。处置：compose 给 auth/entry/stock 注入 `HAKIRA_NACOS_USERNAME: ""`、`HAKIRA_NACOS_PASSWORD: ""`（空 → 客户端跳过 login），重建后近 25s ERROR=0，健康检查通过。
 
-## 八、变更记录
+## 八、17:35 采集时点依据与更正（2026-12-28 补记）
+
+**结论：17:35 没有实测依据。它是 PHASE2-11 当时选的保守盘后时间，不是交易所规定、不是行情源 SLA，也不能作为程序/对话的阻塞点。**
+
+### 8.1 当时的选择依据（如实记录）
+
+- 仓内 `data-collector/README.md` 的宿主机 cron 示例是 `30 17 * * 1-5`（17:30）；容器化 `daily_scheduler.py` 的 `COLLECT_TIME` 设成 17:35，compose 同样——只是比原来的 17:30 晚 5 分钟；
+- 当时唯一的出发点是：A 股 15:00 收盘，Sina/腾讯/东财的日线不是收盘瞬间就可取，怕太早采到空数据/被限流，所以留了“盘后 2 小时 35 分”的安全余量；
+- **设计文档当时只写了 `COLLECT_TIME=17:35` 的设定，没有写任何来源、测量或对比**（§三为原文）。这是不足：后来的人容易误以为这个时间有硬依据。
+
+### 8.2 事后实测（只作校准，不改变原设定的事实）
+
+- 2026-12-28 15:10 左右，直接调用新浪日线接口：600036、000001 的 2026-12-28 日线均返回 0 行 → 收盘后立刻采当天日线不一定有数据；
+- 2026-12-24 16:45 曾手动补采成功（12-24 日线已可取）→ 说明 17:35 至少在那天不是最早可用时间，偏保守；
+- 同日探测东方财富接口触发了 `Push2RateLimitError` → 太早或反复轮询可能被限流；不宜简单改成 15:05 密集轮询；
+- 这些只是单日样本，不能得出“行情源一定在 X 点更新”的 SLA。
+
+### 8.3 更正与硬性教训（后续必须遵守）
+
+1. **17:35 只能作为旧日线批采的保守调度时间；不得把它当作“只能等”的理由，也不得让程序/agent 在该点前 sleep 等待。**
+2. 采数前先检查数据是否可用；未就绪才做有限次退避重试（有限次数、有上限），不要无限 while sleep，更不要把等待作为不行动的理由。
+3. 想提前，必须用实际数据测出稳定可用时点（连续几个交易日 15:05 起探少量代表标的、取稳定点 + 缓冲）；`COLLECT_TIME` 可通过环境变量改；未测前不要乱猜一个新时间。
+4. **不要把日终批采和盘中价格混为一谈**：本文件说的是 T 日日线入 `market_daily_bar`；盘中价格/动态市值要有独立的实时/快照行情链路（如 Phase3 的 watch-quote 60 秒快照），不能被 17:35 的日终采集封锁；
+5. 这只是一条日终采集的调度缺陷，**不改变**“收盘后决策 → 下一交易日开盘执行”的防未来函数口径。
+
+### 8.4 关联事实
+
+- `daily_scheduler.py` 到 17:35 前只是 `time.sleep(min(remaining,300))` 看表：每天打印一条 `next run ... (sleep Ns)`，不请求行情源；它不解释“不断等待”的整体观感。
+- （Phase3 当前）还有独立的 watch-quote 约 60 秒 / watch-announcement 约 600 秒轮询；它们与这里的 17:35 日终采集无关。
+- 这段补记是 2026-12-28 对 17:35 成因而做的纠正；原设计正文保留，不改写成看起来有依据的伪历史。
+
+## 九、变更记录
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | v1.0 | 2026-12-22 | 首版：行情补采至 12-22、每日采集容器、7 个应用服务 Docker 化及必要修复 |
 | v1.1 | 2026-12-22 | 补充：Compose 项目命名说明、docker-healthcheck.py、AGENTS 运维约束、auth/entry/stock Nacos 403 登录循环修复 |
+| v1.2 | 2026-12-28 | 补记 17:35 的来源与更正：无实测依据的保守缓冲；不得当程序/对话阻塞点；与盘中行情链路分开 |
