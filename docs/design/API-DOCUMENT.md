@@ -414,6 +414,18 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /quant/decisions/{decisionId}/review-audits | 追加复盘审核（append-only、auditNo 递增）：body {reviewId, requestId?, processVerdict:COMPLIANT/DEVIATION/UNKNOWN, processNote?, judgmentVerdict:RIGHT/WRONG/MIXED/INCONCLUSIVE, judgmentBasis, attribution?[{code, note}], sampleLimitations?[], nextLessons?[], evidenceRefs?[]}；需已有 review；requestId 幂等（request_hash 不含 auditNo）；需 QUANT_MANAGE + X-User-Name |
 | GET | /quant/decisions/stats?accountId=&from=&to= | 累计：decisions/reviewed/winRate/cumulativeNetPnl/cumulativeFees/avgNetReturn/avgExcessReturn/profitFactor/maxDrawdownPct |
 
+
+#### 3.9.1 SELL/EXIT 决策（与 BUY 决策同层级，2026-12-29）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /quant/exit-decisions?accountId=&date=&status=&limit=20 | 卖出决策列表（decisionType=SELL；DRAFT/CONFIRMED）；limit 1–100；读接口 JWT |
+| GET | /quant/exit-decisions/{exitDecisionId} | {decision, items, parentDecision, execution}；items 含 heldQty/availableQty/buyAmount/buyFees/avgCost/observedPrice/sellAmount/sellFees/netReturn/action/exitReason/detail；execution 为父 BUY decision 下同日的 SELL 委托/成交（沿用父子决策对账关系） |
+| POST | /quant/exit-decisions | body {parentDecisionId, tradeDate, note?}；按父 BUY decision 的**开盘前未平持仓**、实际成交成本+买入费用、冻结 exitPolicy、tradeDate 09:30 开盘价生成 DRAFT 卖出决策；同 parent+date 幂等；需 QUANT_MANAGE + X-User-Name |
+| POST | /quant/exit-decisions/{exitDecisionId}/confirm | DRAFT→CONFIRMED；需 QUANT_MANAGE + X-User-Name |
+
+> SELL 决策约定：`source=EXIT_POLICY`，`dataCutoff=tradeDate 09:30`；`action=SELL` 只在开盘实际成本净收益命中 takeProfitNetPct 或 stopLossPct 时，`HOLD` 表示“开盘未触发，等待盘中/收盘”，不是最终持有结论。首版**不使用当日 high/low/close**（不做事后倒推）。同一 parent 的订单仍通过 trade_order.decision_id=parent 绑定，以保持既有 buy/sell 对账；exit decision 用 parentDecisionId+decisionDate 过滤 SELL 委托/成交。卖出决策与买入决策同层，前端可按类型页签/筛选展示。
+
 > A2 约定：决策 source=RULE/MANUAL，确认时冻结 memo 与输入快照；委托通过 `POST /trade/orders` 的 `decisionId` 显式绑定（见 3.4），review 只按 `trade_order.decision_id` 取成交、不读 strategy，旧 `strategy=decisionId` 仅保留为历史只读线索（legacy）。PHASE2-19 旧决策的详情/360/precheck 仍 200 可读（legacy=true；CLOSED 且无 snapshot 的旧复盘显示 LEGACY_READ_ONLY）。exitReason：TAKE_PROFIT_NET / STOP_LOSS / TIME_EXIT / MANUAL；followUp：BULLISH/HOLD/BEARISH/NO_ACTION（只是观点，不做空）。确认、取消、复盘、memo、review-audits 均需 `QUANT_MANAGE` + 非空 `X-User-Name`；读接口 JWT 即可，不新增权限码。详见 [PHASE3-06 设计](phase3/PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) v1.2 / [详细设计](../detailed-design/phase3/PHASE3-06-DECISION-CLOSURE-2.0-DETAILED-DESIGN.md) v1.2。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/controller/QuantDecisionController.java`。
 
 ### 3.10 大数据平台 B0 只读接口（PHASE3-02）
