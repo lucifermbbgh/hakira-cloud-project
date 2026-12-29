@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.44 · 2026-12-29
+> **版本：** v3.45 · 2026-12-29
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -641,6 +641,15 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /quant/research/tca/summary?accountId=&fromDate=&toDate=&asOf= | QUANT_VIEW。只读策略订单执行质量：overview/byPolicy/bySide/slippage/decisionReference/unfilledReasons/warnings。含成单率、数量成交率、买卖成交、费用、换手（gross notional / avg daily equity）、NEXT_OPEN对照market_daily_bar.open的滑点/implementation shortfall；INTRADAY_BF无独立基准返回null（`INTRADAY_BF_NO_INDEPENDENT_BENCHMARK`）；`asOf`按trade_date截断且订单status为当前快照（`CURRENT_ORDER_STATUS_NOT_RECONSTRUCTED_HISTORICALLY`）；决策参考价变化只作信息（`DECISION_REFERENCE_MOVE_IS_NOT_EXECUTION_SLIPPAGE`），不能当成交滑点 |
 
 
+### 3.23 反馈闸门 Shadow 预览（PHASE3-12，只读）
+
+> 因反馈因子验证 `INSUFFICIENT`，此接口仅用于候选级回顾，不是生产策略/闸门，不改 v1 规则、不生成决策订单。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/feedback/gate-preview?accountId=&ruleId=&date=&window=20&lossStreakThreshold=2&outcomeAsOf= | QUANT_VIEW。返回 shadowOnly=true/productionPolicy=false、thresholds、candidates[code/name/rankNo/score/feedback/gateDecision=WOULD_BLOCK\|WOULD_PASS\|NO_FEEDBACK_DATA/wouldBlock/blockReasons/subsequentOutcome=KNOWN_REVIEW_LOOKBACK], comparison（blocked/unblocked 的 review 数、netPnl、winRate）, warnings。`subsequentOutcome` 是候选股票级历史 review 回顾，`retrospectiveOnly=true`，不是当时可知、也不是组合收益。固定 warnings 包括 SHADOW_ONLY_NOT_PRODUCTION_POLICY、FEEDBACK_FACTOR_VALIDATION_INSUFFICIENT、RETROSPECTIVE_OUTCOMES |
+
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -747,3 +756,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.42 | 2026-12-29 | PHASE3-12 交易反馈指标 MVP：/quant/feedback/summary、/quant/feedback/reviews、/quant/feedback/rebuild；phase52 quant_feedback_daily；11项20D反馈指标，as-of可回放 |
 | v3.43 | 2026-12-29 | PHASE3-12 评估 v2：GET /quant/research/evaluations/v2/portfolio（TWR/年化/Sharpe/Sortino/Calmar/IR/maxDD；资本流处理；只读独立于 EVAL_STD_V1） |
 | v3.44 | 2026-12-29 | PHASE3-12 Brinson 行业归因与 TCA 执行质量只读 API 上线；基准为内部等权政策，warnings/不可比价为null |
+| v3.45 | 2026-12-29 | PHASE3-12 反馈闸门 Shadow 预览 API：只读候选级 WOULD_BLOCK/WOULD_PASS，不激活规则，不下单 |
