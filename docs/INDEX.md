@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.72 · 2026-12-29
+> **版本：** v4.73 · 2026-12-29
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -124,7 +124,7 @@ docs/
 | PHASE3-09 | 评估标准与评估报告：统一指标、样本口径、EXPLORATORY（三期 R3） | 🧪 实现 + phase46 迁移 + API 负例 smoke；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) · [测试报告](test/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-TEST-REPORT.md) |
 | PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E + NORMAL 11-stage 集成（mock trade/entry）；独立实现 review APPROVE；待用户验收 | [设计](design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md) |
 | PHASE3-11 | 三期总验收（预审）：全量回归、五条终局判据、证据/缺口收口 | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL + NORMAL 11-stage 集成（mock）已跑，真实 trade/entry 待补 | [设计](design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
-| PHASE3-12 | 交易反馈指标与决策经验闭环（提案，待用户确认） | 📝 设计草案 — 未实施；待确认是否进入 ROADMAP | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) |
+| PHASE3-12 | 交易反馈指标与决策经验闭环（提案，待用户确认） | 🧪 反馈指标层 MVP 已实现：11项20D指标、as-of API；评测v2/因子接入/规则闸门进行中 | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -421,3 +421,4 @@ docs/
 | v4.70 | 2026-12-29 | 登记买卖真实 /page、中文退出模板、正持仓日线 asOf、NOT_CLOSED 复盘前置约束及 REVIEWED 分支验收；86 单测、20/20 E2E，健康检查全部通过 |
 | v4.71 | 2026-12-29 | 新增 PHASE3-12 交易反馈指标与决策经验闭环设计草案（提案，未实施、待确认） |
 | v4.72 | 2026-12-29 | PHASE3-12 v0.2：整合 GIPS/TWR、Brinson 归因、既有 IC/RankIC 因子验证、DSR/多重检验与 TCA 到反馈评价设计 |
+| v4.73 | 2026-12-29 | PHASE3-12 反馈指标层 MVP 实现（phase52 /quant/feedback API，STOCK/INDUSTRY，20D，11指标） |

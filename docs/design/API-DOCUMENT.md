@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.40 · 2026-12-27
+> **版本：** v3.42 · 2026-12-29
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -606,6 +606,17 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 **回放成交字典**：`trade_order` 的 `execution_policy=INTRADAY_BF`、`strategy=INTRADAY_EXIT`、`tif=DAY`、`order_type=LIMIT`、`source=STRATEGY`，`decision_id=父BUY决策`、`portfolio_id=父买入委托的portfolioId`、`signal_date=父决策日`。`trade_fill.trade_time` 为模拟的下一可观察 1min bar 时刻（time exit 用 15:00），不是09:30。`quant_intraday_exit_execution` 记录每 run+code 只落地一次；`unfilledQty` 保留部分成交未回补数量，不造假成交。凭证由既有 `trade_event_outbox` ORDER_FILLED relay 生成。
 
+### 3.19 交易反馈指标（PHASE3-12 MVP，2026-12-29）
+
+> `quant_feedback_daily` 按 accountId/scopeType/scopeId/windowDays/asOf 汇总已闭合 review，只读证据；不改 v1 规则、不生成决策/委托/凭证。首版只物化 `window=20`；`SELL/STOP_LOSS` 之外的 exit_reason 为 MANUAL 时 stopLossCount/pctStopped 为 0。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/feedback/summary?accountId=&scopeType=STOCK\|INDUSTRY&scopeId=&asOf=&window=20 | 返回 accountId/scopeType/scopeId/windowDays/requestedAsOf/definitionVersion=FEEDBACK_V1/asOfDate/status=OK\|NO_FEEDBACK_DATA/sampleCount/fromDate/toDate/sourceDigest/sourceReviewIds/metrics。metrics 含 reviewCount/winRate/netPnl/netReturn/profitFactor/avgWin/avgLoss/lossStreak/stopLossCount/pctStopped/daysSinceLastLoss；无数据时 value 为 null 不补 0。asOf 取 <= 该日最新快照 |
+| GET | /quant/feedback/reviews?accountId=&scopeType=&scopeId=&asOf=&window=20 | 返回构成当前反馈的逐股票/行业 review 列表：reviewId/decisionId/reviewDate/netPnl/buyAmount/buyFees/exitReason/win/netReturn/reviewNetPnl/reviewWin；可回链来源 |
+| POST | /quant/feedback/rebuild?accountId=&window=20&fromDate=&toDate= | 内部重建 quant_feedback_daily；需 QUANT_MANAGE + X-User-Name；不写规则/决策/交易；返回重建统计 |
+
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -709,3 +720,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.39 | 2026-12-27 | PHASE3-04～PHASE3-08 接口追补：PHASE3-04 B2 /quant/market/** 10 接口（并给 B1 的 alerts/summary/rules/eval-skips 加 family 过滤）；PHASE3-05 B3-lite /quant/bigdata/b3/** 5 只读；PHASE3-06 A2 决策闭环 6 新接口（manual/memo/precheck/360/attention/review-audits）与旧决策/委托 decisionId 语义修正；PHASE3-07 R1 /quant/research/** 20 接口；PHASE3-08 R2 同前缀 28 接口（factor-panels/validations/correlations/strategies/backtests/experiments/reports） |
 | v3.40 | 2026-12-27 | PHASE3-09 R3 评估标准与报告：/quant/research/evaluations 5 接口（生成/列表/详情/样本/导出，EXPLORATORY/FORMAL、不可变报告）；PHASE3-10 A3 自动化日跑与全链复现：/quant/automation/** 17 接口（pipelines/daily-runs/retry/cancel/verify/replays/lineage/attention/experiment status/tick），auto-confirm 默认 OFF，ensure&advance/requestId 幂等；QUANT_VIEW/QUANT_MANAGE |
 | v3.41 | 2026-12-29 | 1分钟盘中退出评估（模拟，/quant/intraday-exit/**）；受控内部回放成交 API（/trade/intraday-backfill/**，非正式前瞻，INTRADAY_BF）；phase50/51 表；先 evaluate 后显式 confirm+reason 才落正式 order/fill/outbox/voucher |
+| v3.42 | 2026-12-29 | PHASE3-12 交易反馈指标 MVP：/quant/feedback/summary、/quant/feedback/reviews、/quant/feedback/rebuild；phase52 quant_feedback_daily；11项20D反馈指标，as-of可回放 |
