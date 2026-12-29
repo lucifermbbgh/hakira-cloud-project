@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.43 · 2026-12-29
+> **版本：** v3.44 · 2026-12-29
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -626,6 +626,21 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /quant/research/evaluations/v2/portfolio?accountId=&fromDate=&toDate=&benchmarkCode=IDX-000300&riskFreeRate=0 | 需 QUANT_VIEW。返回 standard=EVAL_STD_V2、schemaVersion、status=OK\|INSUFFICIENT_DATA、accountId/asOfDate/fromDate/toDate/openingDate/sampleDays、benchmark/assumptions/opening/closing、metrics、dataQuality、capitalFlows、warnings、daily。metrics 含 TWR、年化收益/波动、Sharpe、Sortino、Calmar、maxDrawdown、maxDrawdownDurationDays、benchmarkTwr、excessReturn、annualizedExcessReturn、trackingErrorAnnualized、informationRatio 等。缺行情/基准不补 0；发现期间新外部资本流抛 EVAL_V2_IN_PERIOD_CAPITAL_FLOW_UNSUPPORTED。年化按252日、riskFreeRate 默认0并给 warning；短样本仅供评价 |
 
 
+### 3.21 Brinson 行业归因（PHASE3-12，只读）
+
+> 基准 `INTERNAL_EW_50_50`（医药/银行每日各50%的内部等权政策基准），**不是官方/可交易指数**；静态行业成员 2026-12-23，20个交易日的诊断口径。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/research/attributions/brinson?accountId=&fromDate=&toDate= | QUANT_VIEW。返回 standard=BRINSON_ATTRIBUTION_V1、status、summary（portfolioReturnCompounded/benchmarkReturnCompounded/excessReturnCompounded/allocationEffect/selectionEffect/interactionEffect/totalEffect/linkingGap）、sectors（行业+现金）、daily、benchmark、methodology、warnings、dataQuality。组合权重由 trade_fill 重建、日收益用 pre_close→close；现金作为 sector。含 `BENCHMARK_INTERNAL_NOT_OFFICIAL`、`INDUSTRY_MEMBERSHIP_STATIC`、`BRINSON_RETURNS_GROSS_OF_FEES` 等 warnings，不补造缺失基准 |
+
+### 3.22 交易执行质量 TCA（PHASE3-12，只读）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/research/tca/summary?accountId=&fromDate=&toDate=&asOf= | QUANT_VIEW。只读策略订单执行质量：overview/byPolicy/bySide/slippage/decisionReference/unfilledReasons/warnings。含成单率、数量成交率、买卖成交、费用、换手（gross notional / avg daily equity）、NEXT_OPEN对照market_daily_bar.open的滑点/implementation shortfall；INTRADAY_BF无独立基准返回null（`INTRADAY_BF_NO_INDEPENDENT_BENCHMARK`）；`asOf`按trade_date截断且订单status为当前快照（`CURRENT_ORDER_STATUS_NOT_RECONSTRUCTED_HISTORICALLY`）；决策参考价变化只作信息（`DECISION_REFERENCE_MOVE_IS_NOT_EXECUTION_SLIPPAGE`），不能当成交滑点 |
+
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -731,3 +746,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.41 | 2026-12-29 | 1分钟盘中退出评估（模拟，/quant/intraday-exit/**）；受控内部回放成交 API（/trade/intraday-backfill/**，非正式前瞻，INTRADAY_BF）；phase50/51 表；先 evaluate 后显式 confirm+reason 才落正式 order/fill/outbox/voucher |
 | v3.42 | 2026-12-29 | PHASE3-12 交易反馈指标 MVP：/quant/feedback/summary、/quant/feedback/reviews、/quant/feedback/rebuild；phase52 quant_feedback_daily；11项20D反馈指标，as-of可回放 |
 | v3.43 | 2026-12-29 | PHASE3-12 评估 v2：GET /quant/research/evaluations/v2/portfolio（TWR/年化/Sharpe/Sortino/Calmar/IR/maxDD；资本流处理；只读独立于 EVAL_STD_V1） |
+| v3.44 | 2026-12-29 | PHASE3-12 Brinson 行业归因与 TCA 执行质量只读 API 上线；基准为内部等权政策，warnings/不可比价为null |

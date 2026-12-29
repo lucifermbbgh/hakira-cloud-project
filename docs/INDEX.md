@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.75 · 2026-12-29
+> **版本：** v4.76 · 2026-12-29
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -124,7 +124,7 @@ docs/
 | PHASE3-09 | 评估标准与评估报告：统一指标、样本口径、EXPLORATORY（三期 R3） | 🧪 实现 + phase46 迁移 + API 负例 smoke；独立实现 review APPROVE（3 blocking 已修）；待用户验收 | [设计](design/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) · [测试报告](test/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-TEST-REPORT.md) |
 | PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E + NORMAL 11-stage 集成（mock trade/entry）；独立实现 review APPROVE；待用户验收 | [设计](design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md) |
 | PHASE3-11 | 三期总验收（预审）：全量回归、五条终局判据、证据/缺口收口 | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL + NORMAL 11-stage 集成（mock）已跑，真实 trade/entry 待补 | [设计](design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
-| PHASE3-12 | 交易反馈指标与决策经验闭环（实施中） | 🧪 反馈指标层、评估v2、3个 FB 因子接入既有 R2 验证（探索性 INSUFFICIENT；未晋级、不改v1） | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) |
+| PHASE3-12 | 交易反馈指标与决策经验闭环（实施中） | 🧪 反馈指标层、评估v2、FB因子探索验证、Brinson归因、TCA已上线；闸门/shadow待做 | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -424,3 +424,4 @@ docs/
 | v4.73 | 2026-12-29 | PHASE3-12 反馈指标层 MVP 实现（phase52 /quant/feedback API，STOCK/INDUSTRY，20D，11指标） |
 | v4.74 | 2026-12-29 | PHASE3-12 评估 v2 已上线：TWR/风险调整/基准超额只读接口（EVAL_STD_V2），真实 SIM-QTEST-01 smoke 通过 |
 | v4.75 | 2026-12-29 | PHASE3-12 phase53：3个 FB 指标注册；接入 R2 FactorValidation（17日/5,214标的/425 OK；h5 RankIC 0.1514 等）；探索性 INSUFFICIENT，不晋级 |
+| v4.76 | 2026-12-29 | PHASE3-12 Brinson（allocation/selection/interaction；内部50/50等权）与 TCA（成单率/滑点/shortfall/换手）只读接口上线 |
