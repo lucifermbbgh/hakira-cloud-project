@@ -144,7 +144,8 @@ public class DecisionPrecheckService {
                 for (Map.Entry<String, Map<String, Object>> e : itemByCode.entrySet()) {
                     long[] q = qtyByCode.get(e.getKey());
                     long bq = q == null ? 0 : q[0], sq = q == null ? 0 : q[1];
-                    if (bq != sq || sq == 0) closedQty = false;
+                    // 未实际买入的零计划项不构成未平仓；只有买入过的代码才要求买卖数量闭合。
+                    if (bq > 0 && sq != bq) closedQty = false;
                 }
                 if (buyQty > 0 && (!closedQty || openQty != 0)) {
                     blockers.add(blocker("NOT_CLOSED", "尚有持仓未卖出/数量不闭合", "按退出策略创建带同一 decisionId 的 SELL 委托（数量≤已买成交）", "CREATE_LINKED_ORDER"));
