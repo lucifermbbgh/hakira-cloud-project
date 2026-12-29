@@ -1,7 +1,7 @@
 # PHASE3-12 交易反馈指标与决策经验闭环 — 设计
 
 > **文档 ID：** DOC-PHASE3-12-FEEDBACK-DESIGN
-> **版本：** v0.1 · 2026-12-29
+> **版本：** v0.2 · 2026-12-29
 > **阶段：** PHASE3-12（建议新增，待用户确认；尚未进入 ROADMAP）
 > **状态：** 📝 设计草案 — 尚未实施、未改现有规则
 > **维护人：** hakira
@@ -186,6 +186,92 @@ quant_feedback_daily  +  发布到 quant_metric_value（FB_* 只读指标）
 8. **多重比较**：只从少数先验假设里选，记录被否决的尝试。
 
 当前 29 天 / 37 条复盘样本只够用来检查链路与数据；**不足以确认任何因子权重的有效性**。
+
+
+## 6A. 与成熟评价框架的整合（v0.2 新增）
+
+这次不再另外发明一套“评价体系”，而是把公开成熟方法映射到我们已有的 R1/R2/R3：能复用的先用，缺的再补。
+
+### 6A.1 已存在、直接复用
+
+| 已有能力 | 现有出处 | 反馈层怎么用 |
+|---|---|---|
+| IC / RankIC、分层 Q1..Qq、多 horizon 衰减、因子相关性 | PHASE3-08 的 `quant_factor_validation` / `quant_factor_correlation` | 把 `FB_*` 当作新的 factor panel，调用既有验证；**不另写一套 IC 公式**。只有通过验证的反馈特征才允许进入规则 |
+| 固定基准、逐周期 benchmarkReturn / excessReturn、样本状态、n、warnings | PHASE3-09 评估规范 | 继续用预登记 benchmark；不允许用 review 中硬编码 000300 的值代替。反馈评价与正式评估分开 |
+| 决策、成交、费用、review、MAE/MFE、netReturn | PHASE3-06 / trade | 作为 feedback 的唯一事实来源；不复制、不手改；所有汇总按 `review_date/as_of` 可回链 |
+
+因此：**IC/RankIC/分层/衰减不是本次新造，而是把既有 R2 验证框架接到反馈因子上。**
+
+### 6A.2 业绩风险与资金口径（补 PHASE3-09 v1 的缺口）
+
+PHASE3-09 v1 明确不支持 Sharpe、Sortino、Calmar、年化收益、IR、t 值/置信区间。建议新增一个独立的“评估 v2”仅做展示/评价，不改其 v1 冻结集合：
+
+- 收益：**时间加权收益率 TWR**（账户有 12-01 前 1.9M 注入，不能直接拿期末权益除初始资金）、年化收益；
+- 风险调整：Sharpe、Sortino、Calmar、信息比率 IR、最大回撤及回撤持续时长；
+- 收益/回撤要注明样本长度；短样本年化收益只能标为“年化换算，不可当预测”。
+
+### 6A.3 Brinson 归因（区分行业配置与选股）
+
+借用 Brinson 归因，将组合相对基准的超额收益拆成：**配置（allocation）、选股（selection）、交互（interaction）**。
+
+- 两行业问题要回答：赚的钱是“超配医药”还是“医药内部选股好”；不能用行业盈亏简单相加替代。
+- 需要连续、时点的行业权重与行业基准；当前只有行业等权可作内部参照时必须标 `INTERNAL_EW`，不称官方基准。
+- 反馈层先在 STOCK/INDUSTRY 上暴露，Brinson 只作为评估输出，不直接变成买入评分。
+
+### 6A.4 因子评价（借鉴 Qlib / Alphalens，不复制代码）
+
+Qlib 和 Alphalens 的公开做法适合把“交易结果反馈”当 alpha 因子来验证：
+
+- **IC / RankIC / ICIR**：反馈分数是否能预测未来收益；逐日横截面相关，不能用全期一个汇总值；
+- **分层收益**：按反馈分数分组，比较 Q1..Qq 的 forward return，并计算 top-bottom；
+- **Turnover / 衰减**：反馈分数变化导致多频繁换仓；roll window 的衰减；
+- **信号覆盖**：每个日期有 feedback 的股票数，样本不足显式置空；
+- **样本外**：只能把 T-1 的反馈分数映射到 T 的 forward return，绝不能用 T 的结果回算 T 的因子。
+
+这些评价直接走已有的 `FactorValidation` 管道。首版建议只尝试 3 个候选反馈因子：`FB_LOSS_STREAK`、`FB_WIN_RATE_20D`、`FB_NET_PNL_20D`；`FB_STOP_LOSS_COUNT_20D` 作为预警，不直接做打分。
+
+### 6A.5 多重检验与回测过拟合
+
+参考 Harvey, Liu & Zhu (2016) 与 Bailey & López de Prado (2014) 的 Deflated Sharpe Ratio：
+
+- 记录**试过多少种窗口/阈值/权重**，不能只报最好的一组；
+- 因子晋级门槛包含多重比较/Deflated Sharpe/PBO（建议）；
+- 没有预登记的新规则只允许 shadow，不允许进生产 BUY；
+- 样本量不足（例如每层 <20 个已闭合 review，或回看交易日不足）就显示 INSUFFICIENT，不产出可执行结论。
+
+### 6A.6 交易执行质量（TCA）
+
+借鉴 implementation shortfall（Perold 1988）思想，补执行层：
+
+- 滑点 = 实际成交价 vs 决策当时可见价/开盘参考价（按 side 符号定义）；
+- 成交率、部分成交剩余、未成交原因、机会成本；
+- 换手率、容量与行业集中度；
+- TCA 只反映“执行好不好”，不能混进“选股 alpha”的胜率。
+
+### 6A.7 推荐调整后的五层评价
+
+1. **事实层**：decision、order、fill、review、voucher（不可变）；
+2. **反馈指标层**：`quant_feedback_daily` 的 `FB_*`（作为候选因子）；
+3. **因子验证层**：复用 IC/RankIC/分层/衰减/相关性；
+4. **组合评价/归因层**：TWR、Sharpe/Sortino/Calmar/IR、回撤、Brinson 归因；
+5. **统计与晋级门禁**：样本量、置信区间、DSR/PBO、多重检验、样本外、影子运行。
+
+### 6A.8 实施优先级（仍为提案）
+
+- 必做且改动小：把 `FB_*` 接到既有 `FactorValidation`；补 TWR；补评价 v2（Sharpe/Sortino/Calmar/IR）；
+- 必做但需要数据：Brinson 归因（需要时点行业权重与行业基准）；
+- 后置：DSR/PBO、完整 TCA、容量模型；这些先作为评价报告，不进入当前 v1 规则。
+
+### 6A.9 参考来源
+
+- [CFA Institute — GIPS 2020 概览](https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/overview-of-the-global-investment-performance-standards)
+- [CFA Institute — Performance Attribution（Brinson 归因综述）](https://rpc.cfainstitute.org/-/media/documents/book/rf-lit-review/2019/rflr-performance-attribution.pdf)
+- [Alphalens](https://pypi.org/project/alphalens/0.1.2/) · [Microsoft Qlib 文档](https://qlib.readthedocs.io/en/latest/)
+- [Harvey, Liu & Zhu (2016) — … and the Cross-Section of Expected Returns](https://academic.oup.com/rfs/article-abstract/29/1/5/1843824?login=false)
+- [Bailey & López de Prado — The Deflated Sharpe Ratio](https://development.semanticscholar.org/paper/The-Deflated-Sharpe-Ratio%3a-Correcting-for-Selection-Bailey-Prado/950f37470615dc6ae6e1f45f735408af11c48251)
+- 实现落差（Implementation Shortfall）为 Perold (1988) 提出的交易成本分析框架；本设计只借用概念，不引入新的交易算法。
+
+上述来源用于方法与验收口径参考；不代表我们已经引入这些项目的代码、数据或许可。
 
 ## 7. 拟增 API（未实现）
 
