@@ -99,6 +99,7 @@ run_sql phase45_research_validation_backtest.sql
 run_sql phase46_evaluation_report.sql
 run_sql phase47_automated_daily_run.sql
 run_sql phase48_quant_exit_decision.sql
+run_sql phase49_quant_bank_industry.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "

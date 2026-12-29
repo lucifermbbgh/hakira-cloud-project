@@ -415,6 +415,8 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /quant/decisions/stats?accountId=&from=&to= | 累计：decisions/reviewed/winRate/cumulativeNetPnl/cumulativeFees/avgNetReturn/avgExcessReturn/profitFactor/maxDrawdownPct |
 
 
+> 银行行业研究池：`quant_industry_node.SW21-BANK / quant_industry_member` 为按 A 股名称包含“银行”的 38 只非 ST/ACTIVE 银行研究池（source=`bank_name_pool_20261229`），**不是**官方申万 SW21-BANK 快照（官方快照仅 9 只）。`QR-BANK-SCORE-V1` 复用 `QR-MED-SCORE-V1` 的 5 个指标、权重、TopN10；所有 9 个指标定义共用，不新增指标 code。迁移：`file/phase49_quant_bank_industry.sql`。
+
 #### 3.9.1 SELL/EXIT 决策（与 BUY 决策同层级，2026-12-29）
 
 | 方法 | 路径 | 说明 |
