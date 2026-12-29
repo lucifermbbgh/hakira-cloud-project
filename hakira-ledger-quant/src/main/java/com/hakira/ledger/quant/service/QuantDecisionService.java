@@ -56,6 +56,20 @@ public class QuantDecisionService {
     private final ExperimentGuard experimentGuard;
 
     @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> page(String accountId, String dateStr, String status, String sourceStr, Integer page, Integer size) {
+        int p = page == null || page < 1 ? 1 : page;
+        int s = size == null ? 20 : Math.max(1, Math.min(100, size));
+        String acc = accountId == null || accountId.isBlank() ? null : accountId.trim();
+        LocalDate date = dateStr == null || dateStr.isBlank() ? null : LocalDate.parse(dateStr.trim());
+        String st = status == null || status.isBlank() ? null : status.trim();
+        String src = sourceStr == null || sourceStr.isBlank() ? null : sourceStr.trim();
+        long total = decisionMapper.countDecisionsFiltered(acc, date, st, src);
+        List<Map<String, Object>> rows = decisionMapper.listDecisionsPage(acc, date, st, src, s, (p - 1) * s);
+        for (Map<String,Object> x : rows) x.put("decisionType", "BUY");
+        Map<String, Object> out = new LinkedHashMap<>(); out.put("items", rows); out.put("page", p); out.put("size", s); out.put("total", total);
+        out.put("totalPages", (total + s - 1) / s); return out;
+    }
+
     public Map<String, Object> create(QuantDecisionCreateRequest req, String operator) {
         if (req == null || req.getRunId() == null || req.getRunId().isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "runId 不能为空");
         String op = DecisionSupport.requireOperator(operator);

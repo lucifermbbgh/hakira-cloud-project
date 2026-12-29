@@ -34,6 +34,14 @@ public class QuantExitDecisionController {
         return Result.returnSuccess(service.list(accountId, date, status, limit));
     }
 
+    @Operation(summary = "卖出决策服务端分页", description = "page>=1,size 1..100；返回 {items,page,size,total,totalPages}")
+    @GetMapping("/page")
+    public Result<Map<String,Object>> page(@RequestParam(value="accountId", required=false) String accountId,
+            @RequestParam(value="date", required=false) String date, @RequestParam(value="status", required=false) String status,
+            @RequestParam(value="page", defaultValue="1") Integer page, @RequestParam(value="size", defaultValue="20") Integer size) {
+        return Result.returnSuccess(service.page(accountId, date, status, page, size));
+    }
+
     @Operation(summary = "卖出决策详情")
     @GetMapping("/{exitDecisionId}")
     public Result<Map<String,Object>> detail(@PathVariable("exitDecisionId") String id) { return Result.returnSuccess(service.detail(id)); }

@@ -64,6 +64,18 @@ public class QuantDecisionController {
         return Result.returnSuccess(decisionService.list(accountId, date, status, source, limit));
     }
 
+    @Operation(summary = "决策服务端分页", description = "page>=1,size 1..100；返回 {items,page,size,total,totalPages}")
+    @GetMapping("/page")
+    public Result<Map<String, Object>> page(
+            @RequestParam(value = "accountId", required = false) String accountId,
+            @RequestParam(value = "date", required = false) String date,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "source", required = false) String source,
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "size", defaultValue = "20") Integer size) {
+        return Result.returnSuccess(decisionService.page(accountId, date, status, source, page, size));
+    }
+
     @Operation(summary = "决策详情（含 memo / reviewPrecheck / legacy）", description = "返回 {decision, items, review, memo, reviewPrecheck, legacy}")
     @GetMapping("/{decisionId}")
     public Result<Map<String, Object>> detail(@PathVariable("decisionId") String decisionId) {

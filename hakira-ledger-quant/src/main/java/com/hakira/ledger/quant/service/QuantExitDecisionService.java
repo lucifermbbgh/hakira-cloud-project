@@ -42,6 +42,19 @@ public class QuantExitDecisionService {
         return rows;
     }
 
+    public Map<String,Object> page(String accountId, String date, String status, Integer page, Integer size) {
+        int p = page == null || page < 1 ? 1 : page;
+        int s = size == null ? 20 : Math.max(1, Math.min(100, size));
+        LocalDate d = date == null || date.isBlank() ? null : parseDate(date);
+        String acc = blank(accountId) ? null : accountId.trim();
+        String st = blank(status) ? null : status.trim();
+        long total = exitMapper.count(acc, d, st);
+        List<Map<String,Object>> items = exitMapper.page(acc, d, st, s, (p - 1) * s);
+        for (Map<String,Object> x : items) x.put("decisionType", "SELL");
+        Map<String,Object> out = new LinkedHashMap<>(); out.put("items", items); out.put("page", p); out.put("size", s); out.put("total", total);
+        out.put("totalPages", (total + s - 1) / s); return out;
+    }
+
     public Map<String,Object> detail(String id) {
         Map<String,Object> d = exitMapper.selectById(id);
         if (d == null) throw new BizException(BizErrorCode.BIZ_ERROR, "卖出决策不存在: " + id);

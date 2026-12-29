@@ -39,6 +39,25 @@ public interface QuantDecisionMapper {
     List<Map<String, Object>> listDecisions(@Param("accountId") String accountId, @Param("date") LocalDate date,
                                            @Param("status") String status, @Param("source") String source, @Param("limit") int limit);
 
+    @Select("<script>SELECT COUNT(*) FROM quant_decision <where>" +
+            "<if test='accountId != null'>AND account_id = #{accountId}</if>" +
+            "<if test='date != null'>AND decision_date = #{date}</if>" +
+            "<if test='status != null'>AND status = #{status}</if>" +
+            "<if test='source != null'>AND source = #{source}</if>" +
+            "</where></script>")
+    long countDecisionsFiltered(@Param("accountId") String accountId, @Param("date") LocalDate date,
+                               @Param("status") String status, @Param("source") String source);
+
+    @Select("<script>SELECT " + DECISION_COLUMNS + "FROM quant_decision <where>" +
+            "<if test='accountId != null'>AND account_id = #{accountId}</if>" +
+            "<if test='date != null'>AND decision_date = #{date}</if>" +
+            "<if test='status != null'>AND status = #{status}</if>" +
+            "<if test='source != null'>AND source = #{source}</if>" +
+            "</where> ORDER BY created_at DESC, decision_id DESC LIMIT #{limit} OFFSET #{offset}</script>")
+    List<Map<String, Object>> listDecisionsPage(@Param("accountId") String accountId, @Param("date") LocalDate date,
+                                               @Param("status") String status, @Param("source") String source,
+                                               @Param("limit") int limit, @Param("offset") int offset);
+
     @Select("<script>SELECT " + DECISION_COLUMNS + "FROM quant_decision WHERE status IN ('DRAFT','CONFIRMED') " +
             "<if test='accountId != null'>AND account_id = #{accountId}</if> " +
             "ORDER BY created_at DESC, decision_id DESC</script>")

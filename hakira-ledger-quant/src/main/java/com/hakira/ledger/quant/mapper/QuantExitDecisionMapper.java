@@ -47,6 +47,21 @@ public interface QuantExitDecisionMapper {
     List<Map<String,Object>> list(@Param("accountId") String accountId, @Param("date") LocalDate date,
                                   @Param("status") String status, @Param("limit") int limit);
 
+    @Select("<script>SELECT COUNT(*) FROM quant_exit_decision <where>" +
+            "<if test='accountId != null'>AND account_id = #{accountId}</if>" +
+            "<if test='date != null'>AND decision_date = #{date}</if>" +
+            "<if test='status != null'>AND status = #{status}</if>" +
+            "</where></script>")
+    long count(@Param("accountId") String accountId, @Param("date") LocalDate date, @Param("status") String status);
+
+    @Select("<script>SELECT " + COLS + "FROM quant_exit_decision <where>" +
+            "<if test='accountId != null'>AND account_id = #{accountId}</if>" +
+            "<if test='date != null'>AND decision_date = #{date}</if>" +
+            "<if test='status != null'>AND status = #{status}</if>" +
+            "</where> ORDER BY created_at DESC, exit_decision_id DESC LIMIT #{limit} OFFSET #{offset}</script>")
+    List<Map<String,Object>> page(@Param("accountId") String accountId, @Param("date") LocalDate date,
+                                  @Param("status") String status, @Param("limit") int limit, @Param("offset") int offset);
+
     @Select("SELECT exit_decision_id AS exitDecisionId, code, name, held_qty AS heldQty, available_qty AS availableQty, " +
             "buy_amount AS buyAmount, buy_fees AS buyFees, avg_cost AS avgCost, reference_price AS referencePrice, " +
             "observed_price AS observedPrice, sell_amount AS sellAmount, sell_fees AS sellFees, " +
