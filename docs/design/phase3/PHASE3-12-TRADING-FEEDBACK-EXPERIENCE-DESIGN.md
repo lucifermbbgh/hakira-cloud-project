@@ -3,7 +3,7 @@
 > **文档 ID：** DOC-PHASE3-12-FEEDBACK-DESIGN
 > **版本：** v0.2 · 2026-12-29
 > **阶段：** PHASE3-12（建议新增，待用户确认；尚未进入 ROADMAP）
-> **状态：** 📝 设计草案 — 尚未实施、未改现有规则
+> **状态：** 🚧 实施中 — 反馈指标层与评估 v2 已上线；因子接入/规则闸门推进中
 > **维护人：** hakira
 > **上游：** [第三期量化研究分析与大数据平台 — 总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [三期 B 大数据与实时智能 — 设计](BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md) · [ROADMAP](../../requirements/ROADMAP.md) · [INDEX](../../INDEX.md)
 > **关联：** [PHASE3-06 决策闭环 2.0](PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) · [PHASE3-09 评估标准](PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) · [API 文档](../API-DOCUMENT.md)

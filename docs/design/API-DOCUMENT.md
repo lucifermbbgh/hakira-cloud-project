@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.42 · 2026-12-29
+> **版本：** v3.43 · 2026-12-29
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -617,6 +617,15 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /quant/feedback/rebuild?accountId=&window=20&fromDate=&toDate= | 内部重建 quant_feedback_daily；需 QUANT_MANAGE + X-User-Name；不写规则/决策/交易；返回重建统计 |
 
 
+### 3.20 组合风险评价 v2（PHASE3-12，只读）
+
+> `EVAL_STD_V2` 独立于 EVAL_STD_V1，不改原评估报告/公式；由 trade_fill + market_daily_bar 重建每日权益，支持 2026-11-30 期初 1.9M 资本注入；不是正式前瞻结论。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/research/evaluations/v2/portfolio?accountId=&fromDate=&toDate=&benchmarkCode=IDX-000300&riskFreeRate=0 | 需 QUANT_VIEW。返回 standard=EVAL_STD_V2、schemaVersion、status=OK\|INSUFFICIENT_DATA、accountId/asOfDate/fromDate/toDate/openingDate/sampleDays、benchmark/assumptions/opening/closing、metrics、dataQuality、capitalFlows、warnings、daily。metrics 含 TWR、年化收益/波动、Sharpe、Sortino、Calmar、maxDrawdown、maxDrawdownDurationDays、benchmarkTwr、excessReturn、annualizedExcessReturn、trackingErrorAnnualized、informationRatio 等。缺行情/基准不补 0；发现期间新外部资本流抛 EVAL_V2_IN_PERIOD_CAPITAL_FLOW_UNSUPPORTED。年化按252日、riskFreeRate 默认0并给 warning；短样本仅供评价 |
+
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -721,3 +730,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.40 | 2026-12-27 | PHASE3-09 R3 评估标准与报告：/quant/research/evaluations 5 接口（生成/列表/详情/样本/导出，EXPLORATORY/FORMAL、不可变报告）；PHASE3-10 A3 自动化日跑与全链复现：/quant/automation/** 17 接口（pipelines/daily-runs/retry/cancel/verify/replays/lineage/attention/experiment status/tick），auto-confirm 默认 OFF，ensure&advance/requestId 幂等；QUANT_VIEW/QUANT_MANAGE |
 | v3.41 | 2026-12-29 | 1分钟盘中退出评估（模拟，/quant/intraday-exit/**）；受控内部回放成交 API（/trade/intraday-backfill/**，非正式前瞻，INTRADAY_BF）；phase50/51 表；先 evaluate 后显式 confirm+reason 才落正式 order/fill/outbox/voucher |
 | v3.42 | 2026-12-29 | PHASE3-12 交易反馈指标 MVP：/quant/feedback/summary、/quant/feedback/reviews、/quant/feedback/rebuild；phase52 quant_feedback_daily；11项20D反馈指标，as-of可回放 |
+| v3.43 | 2026-12-29 | PHASE3-12 评估 v2：GET /quant/research/evaluations/v2/portfolio（TWR/年化/Sharpe/Sortino/Calmar/IR/maxDD；资本流处理；只读独立于 EVAL_STD_V1） |
