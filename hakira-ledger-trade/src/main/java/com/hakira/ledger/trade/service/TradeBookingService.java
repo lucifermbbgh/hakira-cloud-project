@@ -329,6 +329,36 @@ public class TradeBookingService {
         return rows;
     }
 
+    /** 账户已实现盈亏汇总：直接聚合 pnlDaily 的 netPnl/fees/realizedGross；空区间返回 0，不改用其它口径。 */
+    public Map<String, Object> pnlSummary(String fromDate, String toDate, String accountId) {
+        List<Map<String, Object>> rows = pnlDaily(fromDate, toDate, accountId);
+        BigDecimal net = BigDecimal.ZERO, fees = BigDecimal.ZERO, gross = BigDecimal.ZERO;
+        String actualFrom = null, actualTo = null;
+        for (Map<String, Object> row : rows) {
+            BigDecimal rn = decOrZero(row.get("netPnl"));
+            BigDecimal rf = decOrZero(row.get("fees"));
+            BigDecimal rg = decOrZero(row.get("realizedGross"));
+            net = net.add(rn); fees = fees.add(rf); gross = gross.add(rg);
+            String d = row.get("tradeDate") == null ? null : String.valueOf(row.get("tradeDate"));
+            if (d != null && !d.isBlank()) {
+                if (actualFrom == null || d.compareTo(actualFrom) < 0) actualFrom = d;
+                if (actualTo == null || d.compareTo(actualTo) > 0) actualTo = d;
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("accountId", accountId); out.put("fromDate", fromDate); out.put("toDate", toDate);
+        out.put("days", rows.size()); out.put("actualFromDate", actualFrom); out.put("actualToDate", actualTo);
+        out.put("cumulativeNetPnl", net.setScale(2, RoundingMode.HALF_UP));
+        out.put("cumulativeFees", fees.setScale(2, RoundingMode.HALF_UP));
+        out.put("realizedGross", gross.setScale(2, RoundingMode.HALF_UP));
+        return out;
+    }
+
+    private BigDecimal decOrZero(Object v) {
+        if (v == null) return BigDecimal.ZERO;
+        return v instanceof BigDecimal b ? b : new BigDecimal(String.valueOf(v));
+    }
+
     public Map<String, Object> reconcile(String accountId) {
         LocalDate from = LocalDate.of(2000, 1, 1);
         LocalDate to = LocalDate.of(2100, 1, 1);

@@ -167,6 +167,15 @@ public class TradeController {
         return Result.returnSuccess(tradeBookingService.pnlDaily(fromDate, toDate, accountId));
     }
 
+    @Operation(summary = "账户已实现盈亏汇总", description = "聚合 /trade/pnl/daily 的 netPnl/fees/realizedGross；按账户和日期区间过滤")
+    @GetMapping("/pnl/summary")
+    public Result<Map<String, Object>> pnlSummary(
+            @RequestParam(value = "fromDate", defaultValue = "2000-01-01") String fromDate,
+            @RequestParam(value = "toDate", defaultValue = "2100-01-01") String toDate,
+            @RequestParam(value = "accountId", required = false) String accountId) {
+        return Result.returnSuccess(tradeBookingService.pnlSummary(fromDate, toDate, accountId));
+    }
+
     @Operation(summary = "标的字典（前端下拉）", description = "返回交易域可交易的标的列表（代码、名称等）。")
     @GetMapping("/instruments")
     public Result<List<Map<String, Object>>> instruments() {

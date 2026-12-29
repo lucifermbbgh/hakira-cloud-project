@@ -281,6 +281,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /trade/positions/unlock?tradeDate=&accountId= | T+1 日终解锁：qty_available=qty_total（幂等；不产生凭证；交易日 15:05 自动调度同名逻辑） |
 | POST | /trade/accounts | 交易账户开户（PHASE2-12）：body {accountId,name,initialCash} → trade_account + TRADE_ACCOUNT 辅助值 + ACCOUNT_OPENED outbox 事件 → entry 生成 1002/4001 开户凭证（带 TRADE_ACCOUNT 辅助维度） |
 | GET | /trade/pnl/daily?fromDate=&toDate=&accountId= | 已实现盈亏日序列（PHASE2-12 可传 accountId 过滤；不传全量兼容） |
+| GET | /trade/pnl/summary?fromDate=&toDate=&accountId= | 账户已实现盈亏汇总（聚合 `/trade/pnl/daily`）：{accountId,fromDate,toDate,days,actualFromDate,actualToDate,cumulativeNetPnl,cumulativeFees,realizedGross}；无数据 days=0 且合计为 0 |
 | GET | /trade/reconcile?accountId= | 交易域与账簿对账（汇总） |
 | GET | /trade/reconcile/detail?accountId= | 对账明细（按标的对比持仓成本与 1101） |
 | POST | /trade/outbox/relay | 立即投递 outbox（NEW→Kafka；返回 scanned/sent/failed） |
