@@ -55,12 +55,15 @@ public class QuantDecisionController {
 
     @Operation(summary = "决策列表", description = "accountId/date/status/source 过滤；limit 1-100 默认 20；返回 decision 新字段（source/backfill 等）")
     @GetMapping
-    public Result<List<Map<String, Object>>> list(
+    public Result<Object> list(
             @RequestParam(value = "accountId", required = false) String accountId,
             @RequestParam(value = "date", required = false) String date,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "source", required = false) String source,
-            @RequestParam(value = "limit", defaultValue = "20") Integer limit) {
+            @RequestParam(value = "limit", defaultValue = "20") Integer limit,
+            @RequestParam(value = "page", required = false) Integer page,
+            @RequestParam(value = "size", required = false) Integer size) {
+        if (page != null) return Result.returnSuccess(decisionService.page(accountId, date, status, source, page, size));
         return Result.returnSuccess(decisionService.list(accountId, date, status, source, limit));
     }
 

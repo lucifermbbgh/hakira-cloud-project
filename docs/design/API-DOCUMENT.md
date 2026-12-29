@@ -417,6 +417,8 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > 银行行业研究池：`quant_industry_node.SW21-BANK / quant_industry_member` 为按 A 股名称包含“银行”的 38 只非 ST/ACTIVE 银行研究池（source=`bank_name_pool_20261229`），**不是**官方申万 SW21-BANK 快照（官方快照仅 9 只）。`QR-BANK-SCORE-V1` 复用 `QR-MED-SCORE-V1` 的 5 个指标、权重、TopN10；所有 9 个指标定义共用，不新增指标 code。迁移：`file/phase49_quant_bank_industry.sql`。
 
+> 服务端分页（2026-12-29，符合 KIMI-20261229-013）：`GET /quant/decisions` 与 `GET /quant/exit-decisions` 传入 `page`（从1开始）+ `size`（1..100）时返回 `{items,page,size,total,totalPages}`；不传 page 保留旧 `List` + limit 兼容。另有 `/quant/decisions/page`、`/quant/exit-decisions/page` 同形接口。`/quant/decisions` 的 items 带 `decisionType=BUY`，`/quant/exit-decisions` 的 items 带 `decisionType=SELL`。已验证：decisions total 26，exit-decisions total 133。
+
 #### 3.9.1 SELL/EXIT 决策（与 BUY 决策同层级，2026-12-29）
 
 | 方法 | 路径 | 说明 |
