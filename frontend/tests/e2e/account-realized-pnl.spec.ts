@@ -46,6 +46,9 @@ test('账户截至今日与指定区间实现盈亏独立于复盘样本统计',
   await expect(overview).toContainText(`查询区间：最早记录 至 ${today}`)
   await expect(overview).toContainText(`实际记录：${allRows[0].tradeDate} 至 ${allRows.at(-1).tradeDate}`)
   await expect(overview).toContainText('不含持仓浮动盈亏')
+  const datasets = (await readApi(page, '/market/datasets?dataType=DAILY')).data
+  const marketAsOf = datasets.reduce((latest: string, item: any) => item.dateTo && item.dateTo > latest ? item.dateTo : latest, '')
+  await expect(page.getByTestId('dashboard-valuation-asof')).toContainText(`DAILY 数据集 asOf ${marketAsOf}`)
   await page.screenshot({ path: 'test-results/account-realized-pnl-dashboard.png', fullPage: true })
 
   await page.goto('/quant/research/decisions?type=BUY')

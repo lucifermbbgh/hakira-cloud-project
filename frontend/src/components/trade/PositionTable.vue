@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import Decimal from 'decimal.js'
 
 import MoneyText from '@/components/common/MoneyText.vue'
 import type { TradePosition } from '@/api/trade'
@@ -8,12 +9,16 @@ const props = defineProps<{
   positions: TradePosition[]
   loading?: boolean
 }>()
-const hasMarketValue = computed(() => props.positions.some((item) => item.marketValue !== null))
-const hasPnl = computed(() => props.positions.some((item) => item.unrealizedPnl !== null))
+const positivePositions = computed(() => props.positions.filter((item) => {
+  if (item.quantity === null) return false
+  try { return new Decimal(item.quantity).gt(0) } catch { return false }
+}))
+const hasMarketValue = computed(() => positivePositions.value.some((item) => item.marketValue !== null))
+const hasPnl = computed(() => positivePositions.value.some((item) => item.unrealizedPnl !== null))
 </script>
 
 <template>
-  <el-table :data="positions" v-loading="loading" stripe row-key="code" class="position-table">
+  <el-table :data="positivePositions" v-loading="loading" stripe row-key="code" class="position-table">
     <el-table-column prop="code" label="标的代码" min-width="130" fixed="left" />
     <el-table-column prop="name" label="标的名称" min-width="130">
       <template #default="{ row }">{{ row.name || '--' }}</template>

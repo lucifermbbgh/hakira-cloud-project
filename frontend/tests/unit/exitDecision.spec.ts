@@ -26,16 +26,12 @@ describe('SELL/EXIT 决策 API', () => {
     expect(detail.execution.fills[0]?.fillId).toBe('FILL-1')
   })
 
-  it('分页使用真实 page/size/total，旧数组响应只标记限量而不伪造总数', async () => {
-    requestMock.mockResolvedValueOnce({ items: [{ exitDecisionId: 'EXD-1', decisionType: 'SELL' }], total: 133, page: 2, size: 20 })
+  it('分页使用真实 /page 与 page/size/total/totalPages', async () => {
+    requestMock.mockResolvedValueOnce({ items: [{ exitDecisionId: 'EXD-1', decisionType: 'SELL' }], total: 133, totalPages: 7, page: 2, size: 20 })
     const page = await getExitDecisionPage({ accountId: 'SIM-QTEST-01', page: 2, size: 20 })
-    expect(page).toMatchObject({ total: 133, page: 2, size: 20, limited: false })
+    expect(page).toMatchObject({ total: 133, totalPages: 7, page: 2, size: 20 })
     expect(page.items).toHaveLength(1)
-    expect(requestMock).toHaveBeenCalledWith({ url: '/quant/exit-decisions', method: 'GET', params: { accountId: 'SIM-QTEST-01', page: 2, size: 20 } })
-
-    requestMock.mockResolvedValueOnce([{ exitDecisionId: 'EXD-1', decisionType: 'SELL' }])
-    const legacy = await getExitDecisionPage({ page: 1, size: 20 })
-    expect(legacy).toMatchObject({ total: null, page: 1, size: 1, limited: true })
+    expect(requestMock).toHaveBeenCalledWith({ url: '/quant/exit-decisions/page', method: 'GET', params: { accountId: 'SIM-QTEST-01', page: 2, size: 20 } })
   })
 
   it('创建与确认只使用约定写接口', async () => {

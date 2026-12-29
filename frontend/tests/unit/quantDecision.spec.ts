@@ -7,6 +7,7 @@ import {
   createQuantDecision,
   getQuantDecision,
   getQuantDecisions,
+  getQuantDecisionPage,
   getQuantDecisionStats,
   getQuantDecision360,
   previewQuantDecision,
@@ -33,9 +34,18 @@ describe('量化决策与复盘 API', () => {
     expect(requestMock).toHaveBeenLastCalledWith({ url: '/quant/decisions', method: 'GET', params: { limit: 20 } })
   })
 
+  it('买入分页使用真实 /page 并保留 totalPages', async () => {
+    requestMock.mockResolvedValue({ items: [{ decisionId: 'QD-1', decisionType: 'BUY', ruleVersion: 1 }], total: 26, totalPages: 2, page: 1, size: 20 })
+    const result = await getQuantDecisionPage({ accountId: 'SIM-QTEST-01', source: 'RULE', page: 1, size: 20 })
+    expect(result).toMatchObject({ total: 26, totalPages: 2, page: 1, size: 20 })
+    expect(result.items[0]).toMatchObject({ decisionId: 'QD-1', ruleVersion: 1 })
+    expect(requestMock).toHaveBeenCalledWith({ url: '/quant/decisions/page', method: 'GET', params: { accountId: 'SIM-QTEST-01', source: 'RULE', page: 1, size: 20 } })
+  })
+
   it('详情适配买前项与嵌套逐股复盘', async () => {
     requestMock.mockResolvedValue({
       decision: { decisionId: 'QD-1', ruleId: 'QR-MED-SCORE-V1', ruleVersion: 1, exitPolicy: { stopLossPct: 0.03 } },
+      reviewPrecheck: { state: 'NOT_READY', canReview: false, canCancel: false, primaryBlocker: 'NOT_CLOSED', blockers: [{ code: 'NOT_CLOSED', message: '尚有持仓未卖出/数量不闭合' }], warnings: [], counts: { openQty: 100 }, executionWindow: { passed: true } },
       items: [{ rankNo: 1, code: '000423', name: '东阿阿胶', score: '78.74', triggered: true, targetWeight: 0.1, plannedQty: 200, referencePrice: 49.9, estimatedAmount: 9980 }],
       review: {
         reviewId: 'QR-1', reviewDate: '2026-12-23', buyAmount: 53123, sellAmount: 53285, fees: 87.7,
@@ -51,6 +61,8 @@ describe('量化决策与复盘 API', () => {
     const detail = await getQuantDecision('QD/1')
     expect(requestMock).toHaveBeenCalledWith({ url: '/quant/decisions/QD%2F1', method: 'GET' })
     expect(detail.decision.exitPolicy).toEqual({ stopLossPct: 0.03 })
+    expect(detail.reviewPrecheck).toMatchObject({ state: 'NOT_READY', canReview: false, primaryBlocker: 'NOT_CLOSED' })
+    expect(detail.reviewPrecheck?.blockers[0]?.message).toBe('尚有持仓未卖出/数量不闭合')
     expect(detail.items[0]).toMatchObject({ code: '000423', score: 78.74, plannedQty: 200, estimatedAmount: 9980 })
     expect(detail.review).toMatchObject({ netPnl: 74.3, orderCount: 12, fillCount: 12, win: true })
     expect(detail.review?.items[0]).toMatchObject({ code: '000423', buyQty: 200, sellQty: 200, netPnl: 20 })

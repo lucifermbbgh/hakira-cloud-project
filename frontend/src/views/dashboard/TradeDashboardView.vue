@@ -91,6 +91,7 @@ usePolling(loadData).start()
     <DataState :loading="loading && !data" :error="error" :empty="false" @retry="loadData"><template v-if="data">
       <AccountSummaryCards :account="accountStore.selectedAccount" :overview="data.overview" :positions="data.positions" />
       <AccountRealizedPnlCard :account-id="accountId" :rows="data.dailyPnl" :from-date="pnlRange?.[0]" :to-date="pnlRange?.[1] ?? today" :loading="loading" :error="error" @retry="loadData" />
+      <el-alert :title="`持仓估值口径：最新可用日线收盘；DAILY 数据集 asOf ${data.marketDate || '未提供'}。仅展示正持仓，市值与浮动盈亏随最新日线更新。`" type="info" :closable="false" class="page-notice" data-testid="dashboard-valuation-asof" />
       <div class="dashboard-grid"><el-card class="panel-card" shadow="never"><template #header><div class="panel-title">当前持仓 <small>{{ data.positions.length }} 个标的</small></div></template><PositionTable :positions="data.positions" /></el-card><el-card class="panel-card position-distribution-card" shadow="never">
           <template #header><div class="panel-title">持仓市值分布 <small>{{ accountId }}<span v-if="data.marketDate"> · 数据截至 {{ data.marketDate }}</span></small></div></template>
           <template v-if="chartPositions.length">

@@ -1,6 +1,11 @@
 import { request } from '@/api/http'
+import type { PageResult } from '@/api/result'
 import { expectRecord, expectRecordArray, readField, readString } from '@/api/runtime'
 import type { UnknownRecord } from '@/api/runtime'
+
+export interface QuantPage<T> extends PageResult<T> {
+  totalPages: number
+}
 
 export interface QuantIndustry {
   industryCode: string
@@ -123,6 +128,19 @@ function numberValue(record: UnknownRecord, key: string): number {
 function optionalNumber(record: UnknownRecord, key: string): number | undefined {
   const value = readField(record, key)
   return value === undefined || value === null ? undefined : Number(value)
+}
+
+function toQuantPage<T>(data: unknown, label: string, mapItem: (record: UnknownRecord) => T, page: number, size: number): QuantPage<T> {
+  const record = expectRecord(data, label)
+  const total = numberValue(record, 'total')
+  const responseSize = numberValue(record, 'size') || size
+  return {
+    items: expectRecordArray(readField(record, 'items') ?? [], label).map(mapItem),
+    total,
+    page: numberValue(record, 'page') || page,
+    size: responseSize,
+    totalPages: numberValue(record, 'totalPages') || Math.ceil(total / responseSize),
+  }
 }
 
 function toRule(value: unknown): QuantRule {
@@ -366,6 +384,7 @@ export interface QuantDecisionDetail {
   decision: QuantDecision
   items: QuantDecisionItem[]
   review: QuantDecisionReview | null
+  reviewPrecheck?: Decision360Precheck
 }
 
 export interface QuantPreviewItem {
@@ -422,6 +441,27 @@ function toDecision(value: unknown): QuantDecision {
   }
 }
 
+function toDecisionReviewPrecheck(value: unknown): Decision360Precheck | undefined {
+  if (!value) return undefined
+  const record = expectRecord(value, '复盘前置检查')
+  return {
+    state: readString(record, 'state'),
+    canReview: readField(record, 'canReview') === true,
+    canCancel: readField(record, 'canCancel') === true,
+    primaryBlocker: readString(record, 'primaryBlocker') || null,
+    blockers: expectRecordArray(readField(record, 'blockers') ?? [], '复盘阻塞').map((item) => ({
+      code: readString(item, 'code'), message: readString(item, 'message'), nextStep: readString(item, 'nextStep') || undefined, action: readString(item, 'action') || undefined,
+    })),
+    warnings: expectRecordArray(readField(record, 'warnings') ?? [], '复盘提示').map((item) => ({
+      code: readString(item, 'code'), message: readString(item, 'message'), nextStep: readString(item, 'nextStep') || undefined, action: readString(item, 'action') || undefined,
+    })),
+    counts: expectRecord(readField(record, 'counts') ?? {}, '复盘计数') as Decision360Precheck['counts'],
+    executionWindow: expectRecord(readField(record, 'executionWindow') ?? {}, '执行窗口'),
+    reviewCount: numberValue(record, 'reviewCount'), reviewAuditCount: numberValue(record, 'reviewAuditCount'),
+    formalEligible: readField(record, 'formalEligible') === true, legacy: readField(record, 'legacy') === true,
+  }
+}
+
 function toDecisionDetail(value: unknown): QuantDecisionDetail {
   const record = expectRecord(value, '决策详情')
   const reviewValue = readField(record, 'review')
@@ -445,6 +485,7 @@ function toDecisionDetail(value: unknown): QuantDecisionDetail {
   }
   return {
     decision: toDecision(readField(record, 'decision')), review,
+    reviewPrecheck: toDecisionReviewPrecheck(readField(record, 'reviewPrecheck')),
     items: expectRecordArray(readField(record, 'items') ?? [], '买前决策项').map((item) => ({
       rankNo: numberValue(item, 'rankNo'), code: readString(item, 'code'), name: readString(item, 'name'), score: optionalNumber(item, 'score'),
       triggered: readField(item, 'triggered') === true, targetWeight: numberValue(item, 'targetWeight'), plannedQty: numberValue(item, 'plannedQty'),
@@ -456,6 +497,11 @@ function toDecisionDetail(value: unknown): QuantDecisionDetail {
 export async function getQuantDecisions(params: { accountId?: string; date?: string; status?: string; limit?: number } = {}): Promise<QuantDecision[]> {
   const data = await request<unknown>({ url: '/quant/decisions', method: 'GET', params: { ...params, limit: params.limit ?? 20 } })
   return expectRecordArray(data, '决策列表').map(toDecision)
+}
+
+export async function getQuantDecisionPage(params: { accountId?: string; date?: string; status?: string; source?: string; page: number; size: number }): Promise<QuantPage<QuantDecision>> {
+  const data = await request<unknown>({ url: '/quant/decisions/page', method: 'GET', params })
+  return toQuantPage(data, '买入决策分页', toDecision, params.page, params.size)
 }
 
 export async function getQuantDecision(decisionId: string): Promise<QuantDecisionDetail> {
@@ -766,24 +812,11 @@ function toExitDecision(value: unknown): ExitDecision {
   }
 }
 
-export interface ExitDecisionPage {
-  items: ExitDecision[]
-  total: number | null
-  page: number
-  size: number
-  limited: boolean
-}
+export type ExitDecisionPage = QuantPage<ExitDecision>
 
 export async function getExitDecisionPage(params: { accountId?: string; date?: string; status?: string; page: number; size: number }): Promise<ExitDecisionPage> {
-  const data = await request<unknown>({ url: '/quant/exit-decisions', method: 'GET', params })
-  if (Array.isArray(data)) {
-    return { items: expectRecordArray(data, '卖出决策列表').map(toExitDecision), total: null, page: 1, size: data.length, limited: true }
-  }
-  const record = expectRecord(data, '卖出决策分页')
-  const items = expectRecordArray(readField(record, 'items') ?? [], '卖出决策列表').map(toExitDecision)
-  const totalValue = readField(record, 'total')
-  const total = totalValue === undefined || totalValue === null ? null : Number(totalValue)
-  return { items, total, page: numberValue(record, 'page') || params.page, size: numberValue(record, 'size') || params.size, limited: total === null }
+  const data = await request<unknown>({ url: '/quant/exit-decisions/page', method: 'GET', params })
+  return toQuantPage(data, '卖出决策分页', toExitDecision, params.page, params.size)
 }
 
 export async function getExitDecisions(params: { accountId?: string; date?: string; status?: string; limit?: number } = {}): Promise<ExitDecision[]> {

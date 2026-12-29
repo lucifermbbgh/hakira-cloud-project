@@ -115,7 +115,7 @@ onMounted(load)
     </el-card>
     <DataState :loading="requestState.loading.value && !requestState.data.value" :error="requestState.error.value" :empty="!requestState.loading.value && decisions.length === 0" empty-text="当前条件没有卖出决策；这不是没有父买入决策" @retry="load">
       <el-card class="panel-card exit-list-card" shadow="never">
-        <template #header><div class="panel-title"><span>卖出决策列表</span><small v-if="listData && !listData.limited">共 {{ listData.total }} 条 · 第 {{ page }} 页</small><small v-else>当前接口仅返回最近 {{ decisions.length }} 条 · 完整分页待契约</small></div></template>
+        <template #header><div class="panel-title"><span>卖出决策列表</span><small v-if="listData">共 {{ listData.total }} 条 · 第 {{ listData.page }} / {{ listData.totalPages }} 页</small></div></template>
         <el-table :data="decisions" border stripe highlight-current-row row-key="exitDecisionId" max-height="620" @row-click="selectDecision">
           <el-table-column prop="exitDecisionId" label="卖出决策 ID" min-width="225"><template #default="{ row }"><span class="entry-id">{{ row.exitDecisionId }}</span></template></el-table-column>
           <el-table-column prop="decisionDate" label="决策日" width="110" />
@@ -126,8 +126,7 @@ onMounted(load)
           <el-table-column label="创建时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template></el-table-column>
           <el-table-column label="操作" width="160" fixed="right"><template #default="{ row }"><el-button link type="primary" @click.stop="selectDecision(row)">查看档案与执行</el-button></template></el-table-column>
         </el-table>
-        <el-alert v-if="listData?.limited" title="后端当前仅支持限量列表；这里只展示真实返回值，不伪造总数或翻页。服务端 page/size/total 契约上线后自动启用分页。" type="info" :closable="false" class="list-limit-notice" />
-        <el-pagination v-else-if="listData && listData.total !== null" class="list-pagination" background :current-page="page" :page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="listData.total" layout="total, sizes, prev, pager, next, jumper" @current-change="changePage" @size-change="changeSize" />
+        <el-pagination v-if="listData" class="list-pagination" background :current-page="page" :page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="listData.total" layout="total, sizes, prev, pager, next, jumper" @current-change="changePage" @size-change="changeSize" />
       </el-card>
     </DataState>
 

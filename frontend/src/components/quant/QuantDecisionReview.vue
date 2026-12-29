@@ -5,7 +5,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { getNextTradingDay } from '@/api/market'
 import { getDailyPnl } from '@/api/trade'
-import { cancelQuantDecision, confirmQuantDecision, getQuantDecision, getQuantDecisions, getQuantDecisionStats, previewQuantDecision, reviewQuantDecision } from '@/api/quant'
+import { cancelQuantDecision, confirmQuantDecision, getQuantDecision, getQuantDecisionPage, getQuantDecisionStats, previewQuantDecision, reviewQuantDecision } from '@/api/quant'
 import type { QuantDecision } from '@/api/quant'
 import { getErrorMessage } from '@/api/result'
 import DataState from '@/components/common/DataState.vue'
@@ -22,6 +22,8 @@ const accountId = ref('')
 const status = ref('')
 const date = ref('')
 const statsRange = ref<[string, string] | null>(null)
+const page = ref(1)
+const pageSize = ref(20)
 const selectedId = ref('')
 const detailVisible = ref(false)
 const activeReport = ref('detail')
@@ -33,18 +35,30 @@ const saving = ref(false)
 const reviewVisible = ref(false)
 const reviewForm = reactive({ reviewDate: dayjs().format('YYYY-MM-DD'), exitReason: 'TIME_EXIT', followUp: 'NO_ACTION', followUpNote: '' })
 const requestState = useRequest(async () => {
-  const [decisions, stats, dailyPnl] = await Promise.all([
-    getQuantDecisions({ accountId: accountId.value || undefined, date: date.value || undefined, status: status.value || undefined, limit: 100 }),
+  const [decisionPage, stats, dailyPnl] = await Promise.all([
+    getQuantDecisionPage({ accountId: accountId.value || undefined, date: date.value || undefined, status: status.value || undefined, page: page.value, size: pageSize.value }),
     getQuantDecisionStats({ accountId: accountId.value || undefined, from: statsRange.value?.[0], to: statsRange.value?.[1] }),
     getDailyPnl(statsRange.value?.[0], statsRange.value?.[1] ?? dayjs().format('YYYY-MM-DD'), accountId.value || undefined),
   ])
-  return { decisions, stats, dailyPnl }
+  return { decisions: decisionPage.items, decisionPage, stats, dailyPnl }
 })
 const detailState = useRequest(getQuantDecision)
 const previewState = useRequest(previewQuantDecision)
 const data = computed(() => requestState.data.value)
 const detail = computed(() => detailState.data.value)
 const preview = computed(() => previewState.data.value)
+const reviewActionHint = computed(() => {
+  if (!detail.value) return ''
+  if (!props.canManage) return '需要 QUANT_MANAGE 权限才能生成复盘'
+  if (detail.value.decision.status !== 'CONFIRMED') return '只有 CONFIRMED 决策可以生成复盘'
+  const precheck = detail.value.reviewPrecheck
+  if (!precheck) return '复盘前置状态未提供，不能生成复盘'
+  if (!precheck.canReview) {
+    const blocker = precheck.blockers.find((item) => item.code === precheck.primaryBlocker) ?? precheck.blockers[0]
+    return blocker?.message || '当前决策未满足复盘条件'
+  }
+  return ''
+})
 function pct(value: number | null | undefined): string { return value === undefined || value === null ? '--' : formatPercent(value) }
 async function loadPreviewTradingDay(row: QuantDecision): Promise<void> {
   const current = ++previewCalendarSequence
@@ -88,6 +102,9 @@ async function load(): Promise<void> {
   else if (!selected && props.initialDecisionId) await selectDecisionById(props.initialDecisionId)
   else if (!selected) { selectedId.value = ''; detailVisible.value = false; detailState.reset() }
 }
+function search(): void { page.value = 1; void load() }
+function changePage(value: number): void { page.value = value; void load() }
+function changeSize(value: number): void { pageSize.value = value; page.value = 1; void load() }
 async function action(type: 'confirm' | 'cancel'): Promise<void> {
   if (!selectedId.value) return
   try { await ElMessageBox.confirm(type === 'confirm' ? '确认后决策将冻结，是否继续？' : '确认取消该 DRAFT 决策？', type === 'confirm' ? '确认决策' : '取消决策', { type: 'warning' }) } catch { return }
@@ -121,7 +138,7 @@ onMounted(load)
   <div class="coverage-toolbar"><span>创建 BUY 草案需要明确的规则运行来源；请先在运行结果看板选择一个已完成批次。</span><router-link :to="{ name: 'QuantRuns' }"><el-button>去选择规则运行</el-button></router-link></div>
   <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!data && !requestState.loading.value" @retry="load">
     <template v-if="data">
-      <el-card class="panel-card filter-card" shadow="never"><el-form inline @submit.prevent="load"><el-form-item label="账户"><el-input v-model="accountId" clearable style="width: 160px" /></el-form-item><el-form-item label="状态"><el-select v-model="status" clearable style="width: 140px"><el-option v-for="item in ['DRAFT','CONFIRMED','CLOSED','CANCELLED']" :key="item" :label="item" :value="item" /></el-select></el-form-item><el-form-item label="决策日期"><el-date-picker v-model="date" value-format="YYYY-MM-DD" style="width: 155px" /></el-form-item><el-form-item label="统计区间"><el-date-picker v-model="statsRange" type="daterange" value-format="YYYY-MM-DD" style="width: 250px" /></el-form-item><el-form-item><el-button native-type="submit" type="primary">查询</el-button><el-button @click="statsRange = null; load()">截至今日</el-button></el-form-item></el-form></el-card>
+      <el-card class="panel-card filter-card" shadow="never"><el-form inline @submit.prevent="search"><el-form-item label="账户"><el-input v-model="accountId" clearable style="width: 160px" /></el-form-item><el-form-item label="状态"><el-select v-model="status" clearable style="width: 140px"><el-option v-for="item in ['DRAFT','CONFIRMED','CLOSED','CANCELLED']" :key="item" :label="item" :value="item" /></el-select></el-form-item><el-form-item label="决策日期"><el-date-picker v-model="date" value-format="YYYY-MM-DD" style="width: 155px" /></el-form-item><el-form-item label="统计区间"><el-date-picker v-model="statsRange" type="daterange" value-format="YYYY-MM-DD" style="width: 250px" /></el-form-item><el-form-item><el-button native-type="submit" type="primary">查询</el-button><el-button @click="statsRange = null; search()">截至今日</el-button></el-form-item></el-form></el-card>
       <AccountRealizedPnlCard :account-id="accountId" :rows="data.dailyPnl" :from-date="statsRange?.[0]" :to-date="statsRange?.[1] ?? dayjs().format('YYYY-MM-DD')" :loading="requestState.loading.value" :error="requestState.error.value" @retry="load" />
       <section class="decision-review-stats" data-testid="review-sample-stats">
         <div class="decision-section-heading"><strong>复盘样本统计</strong><span>胜率、净盈亏、费用、收益率和回撤仅统计已有 review 的样本；决策总数包含未复盘。</span></div>
@@ -137,7 +154,7 @@ onMounted(load)
         </div>
       </section>
       <el-card class="panel-card decision-list-card" shadow="never" v-loading="saving">
-        <template #header><div class="panel-title"><span>买入决策列表</span><small>最近 {{ data.decisions.length }} 条 · 限量查询不分页</small></div></template>
+        <template #header><div class="panel-title"><span>买入决策列表</span><small>共 {{ data.decisionPage.total }} 条 · 第 {{ data.decisionPage.page }} / {{ data.decisionPage.totalPages }} 页</small></div></template>
         <el-table :data="data.decisions" border stripe highlight-current-row row-key="decisionId" max-height="620" @row-click="selectDecision">
           <el-table-column prop="decisionId" label="决策 ID" min-width="225"><template #default="{ row }"><span class="entry-id">{{ row.decisionId }}</span></template></el-table-column>
           <el-table-column prop="decisionDate" label="决策日" width="110" />
@@ -148,7 +165,7 @@ onMounted(load)
           <el-table-column label="创建时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template></el-table-column>
           <el-table-column label="操作" width="115" fixed="right"><template #default="{ row }"><el-button link type="primary" @click.stop="selectDecision(row)">查看档案</el-button></template></el-table-column>
         </el-table>
-        <el-alert v-if="data.decisions.length === 100" title="买入决策当前契约最多返回 100 条，未提供 total；不能据此判断全部记录数。" type="info" :closable="false" class="list-limit-notice" />
+        <el-pagination class="list-pagination" background :current-page="page" :page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="data.decisionPage.total" layout="total, sizes, prev, pager, next, jumper" @current-change="changePage" @size-change="changeSize" />
       </el-card>
     </template>
   </DataState>
@@ -161,7 +178,7 @@ onMounted(load)
         <el-tabs v-model="activeReport" class="decision-report-tabs">
           <el-tab-pane label="买前决策报告" name="detail"><el-table :data="detail.items" border stripe row-key="code"><el-table-column prop="rankNo" label="排名" width="70" /><el-table-column prop="code" label="代码" width="100" /><el-table-column prop="name" label="名称" min-width="130" /><el-table-column label="分数" width="90" align="right"><template #default="{ row }">{{ row.score?.toFixed(2) ?? '--' }}</template></el-table-column><el-table-column label="目标权重" width="110" align="right"><template #default="{ row }">{{ pct(row.targetWeight) }}</template></el-table-column><el-table-column prop="plannedQty" label="计划数量" width="110" align="right" /><el-table-column prop="referencePrice" label="参考价" width="110" align="right" /><el-table-column label="预估金额" min-width="130" align="right"><template #default="{ row }"><MoneyText :value="row.estimatedAmount" /></template></el-table-column><el-table-column label="入选 TopN" width="90"><template #default="{ row }">{{ row.triggered ? '是' : '否' }}</template></el-table-column></el-table></el-tab-pane>
           <el-tab-pane label="T+1 预览" name="preview"><el-alert v-if="previewCalendarError" :title="previewCalendarError" type="error" :closable="false" class="page-notice"><el-button link type="primary" :disabled="!detail" @click="detail && loadPreviewTradingDay(detail.decision)">重试日历</el-button></el-alert><el-form inline @submit.prevent="loadPreview"><el-form-item label="预览交易日"><el-date-picker v-model="previewDate" value-format="YYYY-MM-DD" :clearable="false" :disabled="previewCalendarLoading" /></el-form-item><el-form-item><el-button native-type="submit" type="primary" :loading="previewCalendarLoading" :disabled="!previewDate || previewCalendarLoading || !!previewCalendarError">生成只读预览</el-button></el-form-item></el-form><DataState :loading="previewState.loading.value" :error="previewState.error.value" :empty="!preview && !previewState.loading.value" empty-text="选择交易日生成 T+1 假设费后预览"><template v-if="preview"><el-descriptions :column="3" border class="page-notice"><el-descriptions-item label="开盘缺口">{{ pct(preview.summary.openGapPct) }}</el-descriptions-item><el-descriptions-item label="开盘假设费后收益">{{ pct(preview.summary.avgHypoNetReturnOpen) }}</el-descriptions-item><el-descriptions-item label="收盘假设费后收益">{{ pct(preview.summary.avgHypoNetReturnClose) }}</el-descriptions-item><el-descriptions-item label="开盘止损">{{ preview.summary.openStopCount }}</el-descriptions-item><el-descriptions-item label="盘中止损">{{ preview.summary.intradayStopCount }}</el-descriptions-item><el-descriptions-item label="止盈">{{ preview.summary.takeProfitCount }}</el-descriptions-item></el-descriptions><el-alert :title="preview.feeModel" type="info" :closable="false" class="page-notice" /><el-table :data="preview.items" border stripe row-key="code"><el-table-column prop="code" label="代码" width="100" /><el-table-column prop="name" label="名称" min-width="130" /><el-table-column prop="plannedQty" label="数量" width="90" align="right" /><el-table-column label="开盘缺口" width="110" align="right"><template #default="{ row }">{{ pct(row.openGapPct) }}</template></el-table-column><el-table-column label="开盘费后收益" min-width="130" align="right"><template #default="{ row }">{{ pct(row.hypoNetReturnOpen) }}</template></el-table-column><el-table-column label="收盘费后收益" min-width="130" align="right"><template #default="{ row }">{{ pct(row.hypoNetReturnClose) }}</template></el-table-column><el-table-column label="止损/止盈标记" min-width="190"><template #default="{ row }"><el-tag v-if="row.openStopTriggered" type="danger">开盘止损</el-tag><el-tag v-if="row.intradayStopTouched" type="danger">盘中止损</el-tag><el-tag v-if="row.takeProfitTouched" type="success">止盈</el-tag><span v-if="!row.openStopTriggered && !row.intradayStopTouched && !row.takeProfitTouched">--</span></template></el-table-column></el-table></template></DataState></el-tab-pane>
-          <el-tab-pane label="复盘报告" name="review"><el-empty v-if="!detail.review" description="尚未生成复盘"><el-button :disabled="!props.canManage || detail.decision.status !== 'CONFIRMED'" type="primary" @click="reviewVisible = true">生成复盘</el-button></el-empty><template v-else><el-descriptions :column="4" border><el-descriptions-item label="买入金额"><MoneyText :value="detail.review.buyAmount" /></el-descriptions-item><el-descriptions-item label="卖出金额"><MoneyText :value="detail.review.sellAmount" /></el-descriptions-item><el-descriptions-item label="费用"><MoneyText :value="detail.review.fees" /></el-descriptions-item><el-descriptions-item label="毛盈亏"><MoneyText :value="detail.review.grossPnl" signed /></el-descriptions-item><el-descriptions-item label="净盈亏"><MoneyText :value="detail.review.netPnl" signed /></el-descriptions-item><el-descriptions-item label="净收益">{{ pct(detail.review.netReturn) }}</el-descriptions-item><el-descriptions-item label="基准收益">{{ pct(detail.review.benchmarkReturn) }}</el-descriptions-item><el-descriptions-item label="超额收益">{{ pct(detail.review.excessReturn) }}</el-descriptions-item><el-descriptions-item label="MAE">{{ pct(detail.review.mae) }}</el-descriptions-item><el-descriptions-item label="MFE">{{ pct(detail.review.mfe) }}</el-descriptions-item><el-descriptions-item label="开盘缺口">{{ pct(detail.review.openGapPct) }}</el-descriptions-item><el-descriptions-item label="是否盈利"><el-tag :type="detail.review.win ? 'success' : 'danger'">{{ detail.review.win ? '是' : '否' }}</el-tag></el-descriptions-item><el-descriptions-item label="退出原因">{{ detail.review.exitReason }}</el-descriptions-item><el-descriptions-item label="后续观点">{{ detail.review.followUp }}</el-descriptions-item><el-descriptions-item label="复盘日">{{ detail.review.reviewDate }}</el-descriptions-item><el-descriptions-item label="说明" :span="4">{{ detail.review.followUpNote || '--' }}</el-descriptions-item></el-descriptions><div class="coverage-toolbar"><strong>逐股明细</strong><span class="text-muted">委托 {{ detail.review.orderCount }} · 成交 {{ detail.review.fillCount }}</span></div><el-table :data="detail.review.items" border stripe row-key="code"><el-table-column prop="code" label="代码" width="100" /><el-table-column prop="name" label="名称" min-width="120" /><el-table-column label="买/卖数量" width="110" align="right"><template #default="{ row }">{{ row.buyQty }} / {{ row.sellQty }}</template></el-table-column><el-table-column label="买/卖均价" width="130" align="right"><template #default="{ row }">{{ row.buyAvgPrice }} / {{ row.sellAvgPrice }}</template></el-table-column><el-table-column label="净盈亏" min-width="110" align="right"><template #default="{ row }"><MoneyText :value="row.netPnl" signed /></template></el-table-column><el-table-column label="净收益" width="100" align="right"><template #default="{ row }">{{ pct(row.netReturn) }}</template></el-table-column><el-table-column label="MAE / MFE" min-width="150" align="right"><template #default="{ row }">{{ pct(row.mae) }} / {{ pct(row.mfe) }}</template></el-table-column><el-table-column label="开盘缺口" width="110" align="right"><template #default="{ row }">{{ pct(row.openGapPct) }}</template></el-table-column></el-table></template></el-tab-pane>
+          <el-tab-pane label="复盘报告" name="review"><el-empty v-if="!detail.review" description="尚未生成复盘"><el-button :disabled="!!reviewActionHint" type="primary" @click="reviewVisible = true">生成复盘</el-button><p v-if="reviewActionHint" class="review-action-hint" data-testid="review-action-hint">{{ reviewActionHint }}</p></el-empty><template v-else><el-descriptions :column="4" border><el-descriptions-item label="买入金额"><MoneyText :value="detail.review.buyAmount" /></el-descriptions-item><el-descriptions-item label="卖出金额"><MoneyText :value="detail.review.sellAmount" /></el-descriptions-item><el-descriptions-item label="费用"><MoneyText :value="detail.review.fees" /></el-descriptions-item><el-descriptions-item label="毛盈亏"><MoneyText :value="detail.review.grossPnl" signed /></el-descriptions-item><el-descriptions-item label="净盈亏"><MoneyText :value="detail.review.netPnl" signed /></el-descriptions-item><el-descriptions-item label="净收益">{{ pct(detail.review.netReturn) }}</el-descriptions-item><el-descriptions-item label="基准收益">{{ pct(detail.review.benchmarkReturn) }}</el-descriptions-item><el-descriptions-item label="超额收益">{{ pct(detail.review.excessReturn) }}</el-descriptions-item><el-descriptions-item label="MAE">{{ pct(detail.review.mae) }}</el-descriptions-item><el-descriptions-item label="MFE">{{ pct(detail.review.mfe) }}</el-descriptions-item><el-descriptions-item label="开盘缺口">{{ pct(detail.review.openGapPct) }}</el-descriptions-item><el-descriptions-item label="是否盈利"><el-tag :type="detail.review.win ? 'success' : 'danger'">{{ detail.review.win ? '是' : '否' }}</el-tag></el-descriptions-item><el-descriptions-item label="退出原因">{{ detail.review.exitReason }}</el-descriptions-item><el-descriptions-item label="后续观点">{{ detail.review.followUp }}</el-descriptions-item><el-descriptions-item label="复盘日">{{ detail.review.reviewDate }}</el-descriptions-item><el-descriptions-item label="说明" :span="4">{{ detail.review.followUpNote || '--' }}</el-descriptions-item></el-descriptions><div class="coverage-toolbar"><strong>逐股明细</strong><span class="text-muted">委托 {{ detail.review.orderCount }} · 成交 {{ detail.review.fillCount }}</span></div><el-table :data="detail.review.items" border stripe row-key="code"><el-table-column prop="code" label="代码" width="100" /><el-table-column prop="name" label="名称" min-width="120" /><el-table-column label="买/卖数量" width="110" align="right"><template #default="{ row }">{{ row.buyQty }} / {{ row.sellQty }}</template></el-table-column><el-table-column label="买/卖均价" width="130" align="right"><template #default="{ row }">{{ row.buyAvgPrice }} / {{ row.sellAvgPrice }}</template></el-table-column><el-table-column label="净盈亏" min-width="110" align="right"><template #default="{ row }"><MoneyText :value="row.netPnl" signed /></template></el-table-column><el-table-column label="净收益" width="100" align="right"><template #default="{ row }">{{ pct(row.netReturn) }}</template></el-table-column><el-table-column label="MAE / MFE" min-width="150" align="right"><template #default="{ row }">{{ pct(row.mae) }} / {{ pct(row.mfe) }}</template></el-table-column><el-table-column label="开盘缺口" width="110" align="right"><template #default="{ row }">{{ pct(row.openGapPct) }}</template></el-table-column></el-table></template></el-tab-pane>
         </el-tabs>
       </el-card>
     </DataState>
@@ -176,4 +193,6 @@ onMounted(load)
 .decision-section-heading strong { color: #16233c; font-size: 16px; }
 .decision-section-heading span { color: var(--app-muted); font-size: 12px; }
 .list-limit-notice { margin-top: 14px; }
+.list-pagination { justify-content: flex-end; margin-top: 16px; }
+.review-action-hint { max-width: 520px; margin: 12px auto 0; color: #8a6a27; font-size: 12px; line-height: 1.6; }
 </style>

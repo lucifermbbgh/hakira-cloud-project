@@ -40,6 +40,14 @@ test('持仓与估值页按选中账户显示真实现金概览', async ({ page 
   await expect(overview).toContainText(money(body.positionCost))
   await expect(overview).toContainText(`持仓标的数 ${body.positionCount}`)
   await expect(overview).toContainText('SIM-QTEST-01')
+  const positionsBody = (await readApi(page, '/trade/positions?accountId=SIM-QTEST-01')).data
+  expect(body.positionCount).toBe(positionsBody.length)
+  expect(positionsBody.every((item: any) => Number(item.quantity) > 0)).toBe(true)
+  await expect(page.locator('.position-table .el-table__body tbody tr')).toHaveCount(positionsBody.length)
+  const datasets = (await readApi(page, '/market/datasets?dataType=DAILY')).data
+  const marketAsOf = datasets.reduce((latest: string, item: any) => item.dateTo && item.dateTo > latest ? item.dateTo : latest, '')
+  await expect(page.getByTestId('position-valuation-asof')).toContainText(`DAILY 数据集 asOf ${marketAsOf}`)
+  await expect(page.getByTestId('position-valuation-asof')).toContainText('仅展示持仓数量大于 0 的标的')
   await page.screenshot({ path: 'test-results/account-cash-overview.png', fullPage: true })
 
   expect(writes).toEqual([])

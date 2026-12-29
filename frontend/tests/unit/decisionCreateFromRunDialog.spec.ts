@@ -35,6 +35,8 @@ describe('从已选运行创建 BUY 草案', () => {
     expect(wrapper.text()).toContain('医药趋势质量评分')
     expect(wrapper.text()).toContain('QRUN-1')
     expect(wrapper.text()).toContain('BACKFILL 历史回补')
+    expect(wrapper.text()).toContain('退出策略（中文模板）')
+    expect(wrapper.text()).not.toContain('退出策略 JSON')
     expect(createMock).not.toHaveBeenCalled()
     const submit = wrapper.find('[data-testid="submit-run-decision"]')
     expect(submit.attributes('disabled')).toBeDefined()
@@ -44,7 +46,10 @@ describe('从已选运行创建 BUY 草案', () => {
     await submit.trigger('click')
     await flushPromises()
     expect(confirmMock).toHaveBeenCalled()
-    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ runId: 'QRUN-1', accountId: 'SIM-QTEST-01', backfill: true, backfillReason: '复核历史策略' }))
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
+      runId: 'QRUN-1', accountId: 'SIM-QTEST-01', backfill: true, backfillReason: '复核历史策略',
+      exitPolicy: { takeProfitNetPct: 0.005, stopLossPct: 0.03, stopRule: 'T+1_OPEN_GAP_OR_INTRADAY', timeExit: 'T+1_CLOSE' },
+    }))
     expect(wrapper.emitted('created')?.[0]?.[0]).toMatchObject({ decisionId: 'QD-NEW' })
     wrapper.unmount()
   })

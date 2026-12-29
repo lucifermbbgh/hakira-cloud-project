@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v2.0 · 2026-12-29
+> **版本：** v2.1 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -212,7 +212,7 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - `ExitDecisionDetail`：decision/items/parentDecision/execution；execution.linked/orders/fills 为空时保护空集合。
 - 列表、详情、父 BUY 和 execution 通过独立 `ExitDecisionReview.vue` 呈现；`DecisionArchiveView.vue` 负责同层页签、最近档案上下文和 `type/decisionId/exitDecisionId` 查询参数。
 - BUY/SELL 默认只显示列表，点击后打开 88% 详情抽屉；`DecisionSnapshotEvidence.vue` 的候选二级抽屉使用 `append-to-body`，避免嵌套遮挡。
-- `getExitDecisionPage` 请求 page/size；分页对象读取 items/total/page/size，旧数组响应返回 `limited=true,total=null`，页面只显示真实条数与缺口提示，不能伪造分页。
+- `getQuantDecisionPage` / `getExitDecisionPage` 分别请求 `/quant/decisions/page`、`/quant/exit-decisions/page`，统一通过 `toQuantPage` 读取 items/total/totalPages/page/size；两个列表均只渲染当前页，页码与 pageSize 变化重新请求。
 - SELL 决策确认状态与执行状态分开：DRAFT/CONFIRMED 不代表委托未成交或撤单，执行摘要直接展示 linked、orders.length、fills.length。
 - 实际卖出与等待复核不混用：`SELL` 为动作，`HOLD` 为 09:30 未触发后的等待状态；FILLED 订单/成交只在 execution 页签作为事实证明。
 - 创建和确认按钮按 QUANT_MANAGE 可用，均需人工确认，自动化测试只验证契约和只读路径。
@@ -230,8 +230,14 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 
 - `QuantRunDashboard.vue` 只在已选 run 上下文提供“用当前批次创建 BUY 草案”；canManage、DONE、hitCount>0 任一不满足时显示原因并禁用。
 - `DecisionCreateFromRunDialog.vue` 初始化账户选项，展示规则/run/日期/行业/状态/命中数；modelValue 初始即为 true 时也必须初始化。空命中批次数量上限使用 `max(1,hitCount)` 防止 Element Plus `min>max`，但提交仍禁用。
-- `CreateQuantDecisionPayload` 包含 runId/accountId/totalBudget/maxItems/exitPolicy/note/backfill/backfillReason；创建响应按真实 QuantDecisionDetail 适配并深链新建决策。
+- `CreateQuantDecisionPayload` 包含 runId/accountId/totalBudget/maxItems/exitPolicy/note/backfill/backfillReason；创建响应按真实 QuantDecisionDetail 适配并深链新建决策。退出策略不允许手输 JSON：表单使用 takeProfitPct/stopLossPct 的百分比数字与 stopRule/timeExit 中文模板，`buildExitPolicy` 用 Decimal 除以 100 后映射既有四字段。
 - 非今日 run 强制 backfill=true 并填写原因，明确非正式前瞻样本；提交前二次确认，仅创建 DRAFT，不自动确认、建单或撮合。自动化只读，单测 Mock 写请求验证负载。
+
+### 12.3 复盘前置检查与按钮状态
+
+- `QuantDecisionDetail.reviewPrecheck` 通过 `toDecisionReviewPrecheck` 读取 state/canReview/canCancel/primaryBlocker/blockers/warnings/counts，避免只依赖 Decision 360 而详情按钮失去约束。
+- `QuantDecisionReview.reviewActionHint` 依次检查 QUANT_MANAGE、CONFIRMED、precheck 是否存在和 canReview；不可复盘时按钮禁用，并显示 primaryBlocker.message，缺失 precheck 时也不默认可提交。
+- 真实 NOT_CLOSED 用例必须同时验证 360 blocker 与按钮禁用；REVIEWED 样例验证空 blockers 和审核提示。自动化只读，不点击生成复盘。
 
 ## 十三、变更记录
 
@@ -248,3 +254,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.8 | 2026-12-29 | 候选评价使用大抽屉；指标小弹窗可跳独立详情，规则定义与命中/任务按路由分流 |
 | v1.9 | 2026-12-29 | 增加 ExitDecision/Item/Detail 读取模型与独立 SELL 组件、同层档案页签及父决策导航 |
 | v2.0 | 2026-12-29 | 增加 AccountRealizedPnlCard、运行创建组件、历史回补负载、买卖详情抽屉与 SELL 分页/旧响应兼容模型 |
+| v2.1 | 2026-12-29 | 增加统一 QuantPage、买卖 /page 列表和中文 exitPolicy 表单/Decimal 映射，移除档案旧数组回退 |

@@ -10,7 +10,7 @@ import { formatDateTime } from '@/utils/formatDateTime'
 
 const action = ref('')
 const requestState = useRequest(async () => {
-  const [overview, logs] = await Promise.all([getTradeOpsOverview(), getTradeOpsLogs({ action: action.value || undefined, limit: 200 })])
+  const [overview, logs] = await Promise.all([getTradeOpsOverview(), getTradeOpsLogs({ action: action.value || undefined, limit: 50 })])
   return { overview, logs }
 })
 const data = computed(() => requestState.data.value)
@@ -34,9 +34,10 @@ onMounted(load)
           <div class="ops-status-list"><div v-for="(count, status) in data.overview.ordersByStatus" :key="status"><StatusTag :status="status" /><strong>{{ count }}</strong></div></div>
         </el-card>
         <el-card class="panel-card reconcile-panel" shadow="never">
-          <template #header><div class="panel-title">操作流水 <small>最近 {{ data.logs.length }} 条，限量查询不分页</small></div></template>
+          <template #header><div class="panel-title">操作流水 <small>最近 {{ data.logs.length }} 条 · 限量接口无 total</small></div></template>
           <el-form inline @submit.prevent="load" class="filter-form"><el-form-item label="操作类型"><el-input v-model="action" clearable placeholder="例如 ORDER_CREATED" style="width: 240px" /></el-form-item><el-form-item><el-button native-type="submit" type="primary">筛选</el-button></el-form-item></el-form>
-          <el-table :data="data.logs" border stripe row-key="id">
+          <el-alert v-if="data.logs.length === 50" title="仅展示最近 50 条；当前接口未提供 total 或服务端分页，不能据此判断全部记录数。" type="info" :closable="false" class="page-notice" />
+          <el-table :data="data.logs" border stripe row-key="id" max-height="620">
             <el-table-column label="时间" min-width="175"><template #default="{ row }">{{ formatDateTime(row.occurredAt) }}</template></el-table-column>
             <el-table-column prop="operator" label="操作人" width="140" /><el-table-column prop="action" label="操作" min-width="190" />
             <el-table-column label="实体" min-width="250"><template #default="{ row }"><div class="subject-cell"><span>{{ row.entityType }}</span><strong class="entry-id">{{ row.entityId }}</strong></div></template></el-table-column>

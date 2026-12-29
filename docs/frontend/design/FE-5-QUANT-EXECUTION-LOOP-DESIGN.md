@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 总体设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
-> **版本：** v2.0 · 2026-12-29
+> **版本：** v2.1 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -122,7 +122,7 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 
 - 同层页签只负责导航：`DecisionArchiveView.vue` 按 `type=BUY/SELL` 分开买入和卖出，不在旧 BUY 组件上叠加类型分支；各自保留最近打开的 decisionId/exitDecisionId，往返时不丢上下文。
 - BUY/SELL 均为列表优先，点击“查看档案”后打开 88% 详情抽屉，不自动把首条长报告堆在列表下；候选评价二级抽屉挂到页面主体。
-- SELL 列表优先使用 `GET /quant/exit-decisions` 的 accountId/date/status/page/size，读取 `{items,total,page,size}`；旧数组响应只标记限量，不能伪造 total 或翻页，也不发起 N+1 详情请求。
+- BUY/SELL 列表分别使用 `GET /quant/decisions/page`、`GET /quant/exit-decisions/page` 的 accountId/date/status/page/size，读取 `{items,total,totalPages,page,size}`；只渲染当前页，不发起 N+1 详情请求。
 - SELL 的 DRAFT/CONFIRMED 只表示档案确认状态，与委托 NEW/FILLED/CANCELLED 和实际成交分开；DRAFT 不代表未成交或撤单，必须打开 execution 核验 linked/orders/fills。
 - 每个 item 按 heldQty/availableQty/avgCost/observedPrice/buy/sellAmount/buy/sellFees/netReturn/action/exitReason/detail 展示实际成本与阈值；HOLD 只表示 09:30 未触发，必须显示 nextCheck 与等待语义。
 - execution.orders/fills 独立展示并说明仍挂父 BUY decisionId；父决策只读深链，不把父决策改成 SELL。
@@ -134,8 +134,9 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 1. **复盘样本统计**：`GET /quant/decisions/stats` 的 decisions/reviewed 显示“决策总数/其中已复盘”；胜率、累计净盈亏、费用、收益率、Profit Factor 和最大回撤明确只统计已有 review。空比率保持未提供，不把 null 当 0。
 2. **账户实现盈亏**：`GET /trade/pnl/daily` 是另一口径，按 accountId/fromDate/toDate 查询真实日序列，以 Decimal 汇总 netPnl/fees/realizedGross；默认截至今天，支持自定义区间，显示查询区间与实际首末记录日，不含浮动盈亏且不与复盘样本相加。
 3. **运行创建 BUY**：入口位于运行结果看板的已选 run，不再裸填 Run ID。展示中文规则名、ruleId/version、runId、tradeDate、行业、状态和命中/TopN；仅 DONE、hitCount>0 且有 QUANT_MANAGE 时可进入。
-4. **创建确认**：用户确认账户、预算、maxItems、退出策略和备注后二次提交；非今日 run 必须 `backfill=true + backfillReason`，明确 BACKFILL 非正式前瞻样本。创建只生成 DRAFT，不自动确认或下单，自动化只打开并取消。
-5. **长列表边界**：SELL 服务端 `page/size/total` 契约未上线前只展示真实限量结果与缺口提示；上线后才启用分页。BUY 当前仍按契约显示限量 100 条，未提供 total 时不伪造总记录数。
+4. **创建确认**：用户通过账户下拉、预算、maxItems、中文退出模板和备注完成配置；费后止盈/止损用百分比数字输入，触发方式和时间退出用中文选项，提交时由 Decimal 转换为既有 exitPolicy。非今日 run 必须 `backfill=true + backfillReason`，明确 BACKFILL 非正式前瞻样本。创建只生成 DRAFT，不自动确认或下单，自动化只打开并取消。
+5. **长列表边界**：BUY/SELL 均通过 `/page` 使用真实 page/size/total/totalPages，默认每页 20，支持 10/20/50/100；页码和每页条数变化都重新查询服务端，不在前端累计拼接或全量渲染。
+6. **复盘动作约束**：详情读取 reviewPrecheck，CONFIRMED 之外或 canReview=false 时禁用“生成复盘”，并显示 primaryBlocker 的人话原因。NOT_CLOSED 是尚有持仓未卖出/数量不闭合，不能误写为系统 bug；已 REVIEWED 决策不伪造阻塞。
 
 ## 十、变更记录
 
@@ -152,3 +153,4 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 | v1.8 | 2026-12-29 | 候选评价改为大抽屉，指标/规则目录与独立详情分离，命中审查提供显式判定入口 |
 | v1.9 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；买入候选语义统一为入选 TopN |
 | v2.0 | 2026-12-29 | 复盘样本与账户实现盈亏分区；运行批次创建 BUY 上下文、历史回补校验、买卖列表/详情抽屉及 SELL 真实分页契约 |
+| v2.1 | 2026-12-29 | BUY/SELL 均接入真实 /page 与 totalPages；退出策略改为百分比与中文模板，不再手输 JSON |

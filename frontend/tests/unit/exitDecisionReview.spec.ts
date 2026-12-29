@@ -24,7 +24,7 @@ const detail: ExitDecisionDetail = {
 }
 
 describe('独立 SELL 决策档案', () => {
-  beforeEach(() => { listMock.mockReset(); detailMock.mockReset(); listMock.mockResolvedValue({ items: [detail.decision], total: null, page: 1, size: 1, limited: true }); detailMock.mockResolvedValue(detail) })
+  beforeEach(() => { listMock.mockReset(); detailMock.mockReset(); listMock.mockResolvedValue({ items: [detail.decision], total: 1, totalPages: 1, page: 1, size: 20 }); detailMock.mockResolvedValue(detail) })
   it('区分止盈、等待复核和实际执行', async () => {
     const wrapper = mount(ExitDecisionReview, { props: { canManage: true, initialExitDecisionId: 'EXD-1' }, global: { plugins: [ElementPlus], stubs: { RouterLink: { template: '<a><slot /></a>' } } }, attachTo: document.body })
     await flushPromises()

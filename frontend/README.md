@@ -44,13 +44,13 @@ docker compose up -d --build --no-deps frontend
 | 阶段 | 页面与能力 |
 |---|---|
 | FE-0 | 登录、主布局、认证守卫、统一请求与通用组件 |
-| FE-1 | 多账户权益/盈亏/持仓估值与现金概览、截至今日/区间账户已实现盈亏总卡、成交与委托执行、行情研究、策略净值/成交/决策、组合风控、运营与链上存证 |
+| FE-1 | 多账户权益/盈亏/正持仓与最新日线 asOf、现金概览、截至今日/区间账户已实现盈亏总卡、成交与委托执行、行情研究、策略净值/成交/决策、组合风控、运营与链上存证 |
 | FE-2 | 凭证、账簿、三大报表、CSV/XLSX、模板覆盖与导出记录、预算执行/差异、批处理对账 |
 | FE-3 | 审计看板、规则、命中处置、跑批、日志、凭证追溯 |
 | FE-4 | 用户角色、角色权限、科目/辅助核算/标的/账户字典 |
 | 量化研究 | 左侧子菜单：标的与行业 `/quant/research/catalog`、指标目录 `/quant/research/metrics`、规则目录 `/quant/research/rules`、规则命中审查 `/quant/research/hits`、运行任务 `/quant/research/runs`、决策与复盘 `/quant/research/decisions`；指标详情 `/quant/research/metrics/:metricCode`、规则详情 `/quant/research/rules/:ruleId` 为独立动态路由 |
 | FE-7 | 指标参数草稿、真实序列与累计和、规则定义/命中/任务分离、多根行业树；实例持久化、独立指标排名、批次质量和完整实验流程仍为后续边界 |
-| FE-5 | 买入/卖出决策同层档案：复盘样本与账户实现盈亏分区、运行批次创建 BUY（历史回补原因）、列表优先与详情抽屉、BUY Decision 360、SELL 退出判断与 execution；创建/确认需人工二次确认，SELL 完整服务端分页待后端契约 |
+| FE-5 | 买入/卖出决策同层档案：复盘样本与账户实现盈亏分区、运行批次创建 BUY（历史回补原因与中文退出模板）、真实 /page 分页、详情抽屉、BUY Decision 360、SELL 退出判断与 execution；创建/确认需人工二次确认 |
 | FE-6 | 实时运营 → 数据底座 `/realtime/bigdata`：LIVE/checkpoint、DLQ、快照质量与日终 attempts，全部只读 |
 
 正式报表模板由后端 `quant-cas-v1` 管理，旧 `/accounting/report-templates` 仅保留重定向，不提供旧行编辑。
@@ -68,11 +68,11 @@ docker compose up -d --build --no-deps frontend
 
 - 类型生成：auth/entry/stock/trade/task 全部通过。
 - 类型检查：通过。
-- Vitest：28 个文件、83/83 用例通过。
+- Vitest：29 个文件、86/86 用例通过。
 - 生产构建：通过，2434 个模块，仅有主包和 BaseChart 分包体积提示。
-- Playwright：18/19 真实网关 E2E 通过（含账户实现盈亏、运行创建、买卖档案抽屉、Decision 360、动态饼图及原有回归）；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
+- Playwright：**20/20 真实网关 E2E 通过**（含买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、Decision 360 及原有回归）。
 - FE-3 人工写验收：跑批 DONE，真实命中 ACK=1，处置留痕复核通过。
-- 文档校验：0 错误、2 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql` 未登记目录约定，由后端处理）。
-- Docker healthcheck：未通过。`GET /chain/verify` 因 `202612@OPEN` 期间存证哈希不一致返回 `valid=false`；近 10 分钟错误日志为 0，但 B0/B1/B2 三个 LIVE 均未 RUNNING。前端类型、83/83 单测、构建和 18/19 E2E 均通过，唯一 E2E 失败为链上校验。
+- 文档校验：0 错误、3 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql`、`file/phase50_quant_intraday_exit.sql` 未登记目录约定，由后端处理）。
+- Docker healthcheck：**全部通过**。`GET /chain/verify` 为 valid=true（31 区块、753 记录、471 匹配凭证）；近 10 分钟错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=33；前端类型、86/86 单测、构建和 20/20 E2E 均通过。
 
 详细结果见 `../docs/frontend/test/` 下各 FE 阶段测试报告，本次新增交互与待补契约见 FE-5、FE-7 报告。

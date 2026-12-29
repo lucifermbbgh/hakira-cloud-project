@@ -91,6 +91,7 @@ test('二期行情、组合、运营与存证只读验收', async ({ page }) => 
   await waitForApi(page, '/trade/ops/overview', () => page.goto('/trade/operations'))
   await expect(page.getByRole('heading', { name: '交易运营与操作流水' })).toBeVisible()
   await expect(page.getByText('委托状态分布', { exact: true })).toBeVisible()
+  await expect(page.locator('.panel-title').filter({ hasText: '操作流水' })).toContainText('限量接口无 total')
   await expect(page.locator('.el-table__body tbody tr').first()).toBeVisible()
 
   const verification = await waitForApi(page, '/chain/verify', () => page.goto('/audit/chain'))

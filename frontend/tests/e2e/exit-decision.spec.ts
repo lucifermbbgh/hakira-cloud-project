@@ -28,16 +28,13 @@ test('独立 SELL 决策档案展示退出判断、等待复核与真实执行',
   await expect(page).toHaveURL(/type=SELL/)
   const list = page.locator('.exit-list-card')
   await expect(list.locator('.el-table__body tbody tr').first()).toBeVisible()
-  const listBody = (await readApi(page, '/quant/exit-decisions?page=1&size=20')).data
-  const listRows = Array.isArray(listBody) ? listBody : listBody.items
-  await expect(list.locator('.el-table__body tbody tr')).toHaveCount(listRows.length)
-  expect(listRows.length).toBeLessThanOrEqual(20)
+  const listBody = (await readApi(page, '/quant/exit-decisions/page?page=1&size=20')).data
+  await expect(list.locator('.el-table__body tbody tr')).toHaveCount(listBody.items.length)
+  expect(listBody.items.length).toBeLessThanOrEqual(20)
   await expect(page.getByTestId('exit-decision-detail')).toHaveCount(0)
-  if (Array.isArray(listBody)) await expect(list).toContainText('完整分页待契约')
-  else {
-    await expect(list).toContainText(`共 ${listBody.total} 条`)
-    await expect(list.locator('.el-pagination')).toBeVisible()
-  }
+  await expect(list).toContainText(`共 ${listBody.total} 条`)
+  await expect(list).toContainText(`第 ${listBody.page} / ${listBody.totalPages} 页`)
+  await expect(list.locator('.el-pagination')).toBeVisible()
   await page.screenshot({ path: 'test-results/exit-decision-list.png', fullPage: true })
 
   await page.goto('/quant/research/decisions?type=SELL&exitDecisionId=' + exitId)

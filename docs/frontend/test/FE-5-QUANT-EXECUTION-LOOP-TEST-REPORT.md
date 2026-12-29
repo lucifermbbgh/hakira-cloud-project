@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环 — A1 与 Decision 360 只读切片测试报告
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT
-> **版本：** v1.5 · 2026-12-29
+> **版本：** v1.6 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环
@@ -79,17 +79,25 @@
 - `AccountRealizedPnlCard.vue` 独立使用 `/trade/pnl/daily`，以 Decimal 汇总 netPnl/fees/realizedGross，默认截至今天并支持区间。真实 SIM-QTEST-01：截至 12-29 净盈亏 187.32、费用 1651.91；12-01～17 净盈亏 284.11、费用 1457.12。查询区间和实际首末记录日同时展示，不与复盘样本相加。
 - 创建 BUY 入口移到运行看板已选批次，展示中文规则/run/日期/行业/状态/命中数。DONE、hitCount>0、QUANT_MANAGE 任一不满足均禁用；历史 run 必须 backfillReason，提交负载标 backfill=true，二次确认仅创建 DRAFT。E2E 只打开并取消弹窗，未执行创建。
 - BUY/SELL 均为列表优先、点击打开 88% 详情抽屉；同层页签保留各自最近档案，嵌套候选抽屉使用 append-to-body。SELL 决策确认状态与委托成交状态明确分开，详情顶部直接显示 linked/委托数/成交数，DRAFT 不推断撤单。
-- SELL 分页请求已支持 `{items,total,page,size}`；当前真实后端仍返回旧数组、每页 20 条，页面显示“完整分页待契约”，不伪造 total 或翻页。服务端契约已通过 `KIMI-20261229-013` 提交，待后端 ACK 和 API 文档落盘。
+- BUY/SELL 分别接入 `/quant/decisions/page`、`/quant/exit-decisions/page`，统一读取 items/total/totalPages/page/size，默认 20 条并支持 10/20/50/100。真实 `decision-archive-pages.spec.ts` 已分别翻到第 2 页核对响应、行数、首条 ID 和总页数，不自动堆出详情。
+- 创建弹窗不再出现 Run ID/账户编号文本框或退出策略 JSON。run 上下文只读，账户下拉，费后止盈/止损为百分比数字，触发方式与时间退出为中文模板；单测验证 Decimal 映射为既有四字段，真实弹窗截图 `run-decision-create.png`。
+- 持仓表格只渲染 quantity>0，真实 SIM-QTEST-01 为 20 行且与 positionCount 一致；持仓页与驾驶舱标明“最新可用日线收盘”和 DAILY 数据集 asOf。截图 `account-cash-overview.png`、`account-realized-pnl-dashboard.png`。
 - 专项真实 E2E 已通过：账户截至今日与区间盈亏、BUY 抽屉切换与运行创建、SELL 列表/父子往返/执行证据、运行任务回归。截图：`account-realized-pnl-dashboard.png`、`decision-pnl-separated.png`、`quant-decisions.png`、`exit-decision-list.png`、`exit-decision-archive.png`。
+
+### 3.7 NOT_CLOSED 复盘前置约束
+
+- `QuantDecisionDetail` 新增 reviewPrecheck 运行时适配，按钮不再只检查 CONFIRMED；canReview=false 或 precheck 缺失时禁用，并显示真实 blocker。
+- 真实用例动态查找 NOT_CLOSED 决策，核对“尚有持仓未卖出/数量不闭合”，Decision 360 显示阻塞及下一步，复盘页签显示同一原因且“生成复盘”按钮禁用；未发写请求，截图 `decision-not-closed.png`。
+- 另一真实决策已为 CLOSED/REVIEWED、blockers=[]，页面显示已复盘及尚未追加复盘审核提示，不伪造旧 NOT_CLOSED 异常。stats 继续只含已复盘样本。
 
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：28 个文件，**83/83 通过**；含 Decision 360 主阻塞/已复盘分支、真实 RULE 因子贡献、多条规则评价、SELL 决策与分页、账户现金/实现盈亏和运行创建测试。
+- `npm run test:unit`：29 个文件，**86/86 通过**；含 Decision 360 主阻塞/已复盘分支、真实 RULE 因子贡献、多条规则评价、买卖分页、账户现金/实现盈亏、正持仓、运行创建与复盘前置测试。
 - `npm run build`：通过，2434 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**18/19 通过**，包含账户实现盈亏、运行创建、SELL 列表/抽屉、Decision 360、动态饼图、现金概览、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0、NEXT_OPEN 和原有业务回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。`GET /chain/verify` 返回 `valid=false`，具体为 `202612@OPEN` 期间快照与存证哈希不一致（`PERIOD_MISMATCH`，matchedPeriods=5、mismatchedPeriods=1）；近 10 分钟应用/采集/Flink 错误日志为 0，但 B0/B1/B2 三个 LIVE 均未 RUNNING。网关登录、量化接口和 18/19 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
-- `bash scripts/doc-lint.sh`：0 错误、2 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql` 未登记目录约定，由后端处理）。
+- `npm run test:e2e`：**20/20 通过**，包含买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、SELL 列表/抽屉、Decision 360、动态饼图、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0 和原有业务回归。
+- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（31 区块、753 记录、471 匹配凭证）；近 10 分钟应用/采集/Flink 错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=33。网关登录、量化接口和 20/20 前端 E2E 均正常。
+- `bash scripts/doc-lint.sh`：0 错误、3 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql`、`file/phase50_quant_intraday_exit.sql` 未登记目录约定，由后端处理）。
 - `git diff --check`：通过。
 
 截图：`frontend/test-results/decision-evidence-360.png`（候选与零数量原因）、`decision-evidence-360-factors.png`（评分贡献）、`decision-candidate-evaluation.png`（单评分规则与预算约束分项评价）、`exit-decision-archive.png`（独立 SELL 档案）、`account-cash-overview.png`（现金概览）、`decision-evidence-360-legacy.png`（历史兼容）。
@@ -113,3 +121,4 @@
 | v1.3 | 2026-12-29 | 候选评价改为大抽屉，指标/规则目录与独立详情分离，命中审查提供显式判定入口 |
 | v1.4 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；78 单测、17/18 E2E，链上期间哈希校验待后端 |
 | v1.5 | 2026-12-29 | 复盘样本与账户实现盈亏分区、运行创建来源/回补校验、买卖详情抽屉和 SELL 分页兼容；83 单测、18/19 E2E，完整分页与链上/基础设施健康待后端 |
+| v1.6 | 2026-12-29 | 买卖真实 /page 与第 2 页验收、中文退出模板、正持仓 asOf、NOT_CLOSED 按钮约束与 REVIEWED 分支通过专项 E2E；86 单测、20/20 E2E，健康检查全部通过 |

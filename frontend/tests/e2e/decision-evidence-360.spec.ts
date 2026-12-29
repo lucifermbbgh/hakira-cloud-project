@@ -46,12 +46,16 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
   await waitForApi(page, '/login', () => page.getByRole('button', { name: '登 录' }).click())
   await waitForApi(page, '/quant/rules', () => page.goto('/quant/research'))
   await openQuantMenu(page)
-  await waitForApi(page, '/quant/decisions', () => page.getByRole('menuitem', { name: '决策与复盘', exact: true }).click())
+  await waitForApi(page, '/quant/decisions/page', () => page.getByRole('menuitem', { name: '决策与复盘', exact: true }).click())
+  const largePage = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/decisions/page' && new URL(response.url()).searchParams.get('size') === '100')
+  await page.locator('.decision-list-card .el-pagination .el-select').click()
+  await page.getByRole('option', { name: '100条/页' }).click()
+  expect((await largePage).status()).toBe(200)
 
   const panel = page.locator('[data-testid="decision-evidence-360"]')
   await expect(panel).toHaveCount(0)
-  const draftList = await readApi(page, '/quant/decisions?limit=100')
-  const draft = draftList.data.find((item: any) => item.status === 'DRAFT')
+  const draftList = await readApi(page, '/quant/decisions/page?page=1&size=100')
+  const draft = draftList.data.items.find((item: any) => item.status === 'DRAFT')
   expect(draft).toBeTruthy()
   const draftId = draft.decisionId
   await waitForApi(page, `/quant/decisions/${draftId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: draftId }).click())
@@ -141,6 +145,26 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
   await expect(panel).toContainText('不计入显式执行证据')
   await expect(page.getByRole('button', { name: '生成复盘', exact: true })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/decision-evidence-360-legacy.png', fullPage: true })
+
+  let notClosed: { id: string; message: string } | undefined
+  for (const item of draftList.data.items) {
+    const candidate = (await readApi(page, `/quant/decisions/${item.decisionId}`)).data
+    if (candidate.reviewPrecheck?.primaryBlocker === 'NOT_CLOSED') {
+      const blocker = candidate.reviewPrecheck.blockers.find((entry: any) => entry.code === 'NOT_CLOSED')
+      notClosed = { id: item.decisionId, message: blocker.message }
+      break
+    }
+  }
+  expect(notClosed).toBeTruthy()
+  if (!notClosed) throw new Error('未找到真实 NOT_CLOSED 决策')
+  await page.keyboard.press('Escape')
+  await waitForApi(page, `/quant/decisions/${notClosed.id}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: notClosed.id }).click())
+  await expect(panel).toContainText(notClosed.message)
+  const decisionDetail = page.locator('.decision-detail-card')
+  await decisionDetail.getByRole('tab', { name: '复盘报告', exact: true }).click()
+  await expect(decisionDetail.getByTestId('review-action-hint')).toHaveText(notClosed.message)
+  await expect(decisionDetail.getByRole('button', { name: '生成复盘', exact: true })).toBeDisabled()
+  await page.screenshot({ path: 'test-results/decision-not-closed.png', fullPage: true })
 
   expect(writes).toEqual([])
   expect(downstream).toEqual([])
