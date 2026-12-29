@@ -592,6 +592,20 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 > A3 约定：前缀 `/quant/automation`（gateway 9000 → quant 9045）。GET 需 `QUANT_VIEW`；全部 POST/PUT 需 `QUANT_MANAGE` + 非空 `X-User-Name`（缺失→1000 MISSING_OPERATOR，写入 triggered_by 与 A3_* audit_log）；无新权限码。列表 limit 默认 20（1–100）、offset≥0，total 为真实 COUNT；日期 yyyy-MM-dd、时间 ISO-8601 +08:00。**自动确认默认 OFF**：`a3.auto-confirm.mode` / 环境变量 `A3_AUTO_CONFIRM_MODE` 仅 `OFF`/`EXPERIMENT_ONLY`，创建 daily run 时冻结进 `autoConfirmPolicy`，全程按快照；没有 HTTP 接口能把任意 DRAFT 批量确认。即使 `EXPERIMENT_ONLY`，也须 AUTO_CONFIRM 内部闸门全部通过（NORMAL、RULE、非回溯、预登记且 autoConfirmAllowed=true、窗口内、未停止、规则版本对齐、正式闸门通过且在 formalDeadlineAt 前）才以 `system:a3-auto-confirm` 调 A2 confirm；OFF 时只统计待人工确认，决策留 DRAFT。写语义：`POST daily-runs` 是 ensure&advance（NORMAL 按 def+tradeDate 自然键幂等；BACKFILL 每次新 runSeq、以 requestId 幂等；无可单独 resume 端点；FAILED/WAITING 的 detail 仍 resultCode=0，锁忙 1000）；retry 仅 FAILED 或崩溃 RUNNING；cancel 不改委托/凭证且仅限 PENDING/WAITING/EXPIRED/FAILED；verify 只追加 replay，不重算业务；tick 不重做已成功阶段，PAUSED 定义不新建 run。自动步骤操作人 `system:a3-daily`。实现：`hakira-ledger-quant/src/main/java/com/hakira/ledger/quant/automation/AutomationController.java`；详见 [PHASE3-10 设计](phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) v1.2 / [详细设计](../detailed-design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DETAILED-DESIGN.md) v1.2。
 
+### 3.18 1分钟盘中退出评估与受控回放成交（2026-12-29）
+
+> **非正式前瞻**：以下 API 只用于历史（12-18～12-29）回补/复盘；不是正式 NEXT_OPEN+MARKET 前瞻口径。所有 evaluate 结果均保存在独立 `quant_intraday_exit_*` 表，不写 `trade_order`/`trade_fill`。只有显式调用 `/trade/intraday-backfill/execute` 后，才会按已确认的模拟结果落地正式委托/成交；未成交/歧义/跌停/成交量不足结果不会落单。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /quant/intraday-exit/evaluate | body {exitDecisionId, participationRate?:0.10}；要求 exit decision=CONFIRMED；只评估 action=HOLD 的项（SELL项记 SKIPPED_OPEN_ACTION_*）。用 market_minute_bar interval_min=1 回放；同 exitDecisionId 幂等。返回 {run:{runId,...summary}, items:[...]}。需 QUANT_MANAGE |
+| GET | /quant/intraday-exit?accountId=&tradeDate=&limit= | 1分钟评估 run 列表（limit 默认20、最大100）；每个 run 含 summary.outcomes |
+| GET | /quant/intraday-exit/{runId} | 1分钟评估详情 {run, items[]}；items 的 outcome：SIMULATED_FILLED_TAKE_PROFIT / SIMULATED_FILLED_STOP_LOSS / SIMULATED_PARTIAL_VOLUME_CAP / SIMULATED_TIME_EXIT / UNFILLED_LIMIT_DOWN / UNFILLED_VOLUME / UNFILLED_NO_NEXT_BAR / UNFILLED_NO_PRICE / AMBIGUOUS_BAR / NO_BARS / NO_TRADE / SKIPPED_OPEN_ACTION_* / UNSUPPORTED_TIME_EXIT_POLICY；simFill* 均为模拟，不是真实成交 |
+| POST | /trade/intraday-backfill/execute | **内部回补，非正式前瞻**。body {runId, confirm:"EXECUTE_INTRADAY_BACKFILL", reason:"至少8字"}；需 TRADE_ORDER + X-User-Name。对 4 类可落地结果（SIMULATED_FILLED_TAKE_PROFIT / SIMULATED_FILLED_STOP_LOSS / SIMULATED_TIME_EXIT / SIMULATED_PARTIAL_VOLUME_CAP）按 simFillTime/simFillPrice/simFillQty 写 trade_order+trade_fill+outbox→凭证。T+1可用不足、父决策未确认、没有portfolioId则拒绝整体回填（事务回滚）；未成交/AMBIGUOUS不落单。同 run 重放返回 ALREADY_BOOKED。 |
+| GET | /trade/intraday-backfill/executions?runId= | 回补落地映射：code/outcome/price/requestedQty/bookedQty/unfilledQty/orderId/fillId/entryId/voucherNo/simulatedFillTime/consumedTradeTime/commission/...；表 quant_intraday_exit_execution |
+
+**回放成交字典**：`trade_order` 的 `execution_policy=INTRADAY_BF`、`strategy=INTRADAY_EXIT`、`tif=DAY`、`order_type=LIMIT`、`source=STRATEGY`，`decision_id=父BUY决策`、`portfolio_id=父买入委托的portfolioId`、`signal_date=父决策日`。`trade_fill.trade_time` 为模拟的下一可观察 1min bar 时刻（time exit 用 15:00），不是09:30。`quant_intraday_exit_execution` 记录每 run+code 只落地一次；`unfilledQty` 保留部分成交未回补数量，不造假成交。凭证由既有 `trade_event_outbox` ORDER_FILLED relay 生成。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -694,3 +708,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.38 | 2026-12-26 | PHASE3-03 B1 实时风险与交易复核：/quant/realtime/** 6 只读 + 1 处置写；ALERT_VIEW/ALERT_DISPOSE/ALERT_CLOSE_REVIEW/RISK_OVERRIDE；asOf；12 rules |
 | v3.39 | 2026-12-27 | PHASE3-04～PHASE3-08 接口追补：PHASE3-04 B2 /quant/market/** 10 接口（并给 B1 的 alerts/summary/rules/eval-skips 加 family 过滤）；PHASE3-05 B3-lite /quant/bigdata/b3/** 5 只读；PHASE3-06 A2 决策闭环 6 新接口（manual/memo/precheck/360/attention/review-audits）与旧决策/委托 decisionId 语义修正；PHASE3-07 R1 /quant/research/** 20 接口；PHASE3-08 R2 同前缀 28 接口（factor-panels/validations/correlations/strategies/backtests/experiments/reports） |
 | v3.40 | 2026-12-27 | PHASE3-09 R3 评估标准与报告：/quant/research/evaluations 5 接口（生成/列表/详情/样本/导出，EXPLORATORY/FORMAL、不可变报告）；PHASE3-10 A3 自动化日跑与全链复现：/quant/automation/** 17 接口（pipelines/daily-runs/retry/cancel/verify/replays/lineage/attention/experiment status/tick），auto-confirm 默认 OFF，ensure&advance/requestId 幂等；QUANT_VIEW/QUANT_MANAGE |
+| v3.41 | 2026-12-29 | 1分钟盘中退出评估（模拟，/quant/intraday-exit/**）；受控内部回放成交 API（/trade/intraday-backfill/**，非正式前瞻，INTRADAY_BF）；phase50/51 表；先 evaluate 后显式 confirm+reason 才落正式 order/fill/outbox/voucher |

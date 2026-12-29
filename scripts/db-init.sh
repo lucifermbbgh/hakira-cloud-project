@@ -101,6 +101,7 @@ run_sql phase47_automated_daily_run.sql
 run_sql phase48_quant_exit_decision.sql
 run_sql phase49_quant_bank_industry.sql
 run_sql phase50_quant_intraday_exit.sql
+run_sql phase51_quant_intraday_exit_execution.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "
