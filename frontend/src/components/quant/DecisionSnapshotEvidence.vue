@@ -265,9 +265,9 @@ watch(() => props.data.decisionId, () => {
         </div>
       </el-tab-pane>
     </el-tabs>
-    <el-dialog v-model="candidateDialogVisible" width="92%" top="3vh" destroy-on-close :title="`${selectedCandidate?.code ?? ''} ${selectedCandidate?.name ?? ''} · 规则与约束评价`">
+    <el-drawer v-model="candidateDialogVisible" size="88%" direction="rtl" destroy-on-close :title="`${selectedCandidate?.code ?? ''} ${selectedCandidate?.name ?? ''} · 规则与约束评价`">
       <DecisionCandidateEvaluation v-if="selectedCandidate" :candidate="selectedCandidate" :factor="selectedCandidateFactor" :calculation="selectedCandidateCalculation" :rule="rule" :constraints="constraints" :metrics="snapshot.metrics ?? []" :evaluations="selectedCandidateEvaluations" />
-    </el-dialog>
+    </el-drawer>
     <QuantMetricEvidenceDialog v-model="metricDialogVisible" :metric="dialogMetric" :observation="dialogObservation" />
   </section>
   <el-alert v-else title="该决策没有冻结输入快照，无法还原当时的规则、因子贡献和候选排除原因。" type="info" :closable="false" class="reconcile-panel" />

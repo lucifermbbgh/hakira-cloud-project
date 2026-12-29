@@ -189,10 +189,22 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '指标库', menuPath: '/quant/research/metrics', quantTab: 'metrics' },
       },
       {
+        path: 'quant/research/metrics/:metricCode',
+        name: 'QuantMetricDetail',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '指标详情', menuPath: '/quant/research/metrics', quantTab: 'metricDetail' },
+      },
+      {
         path: 'quant/research/rules',
         name: 'QuantRules',
         component: () => import('@/views/quant/QuantResearchView.vue'),
         meta: { title: '规则库', menuPath: '/quant/research/rules', quantTab: 'rules' },
+      },
+      {
+        path: 'quant/research/rules/:ruleId',
+        name: 'QuantRuleDetail',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '规则详情', menuPath: '/quant/research/rules', quantTab: 'ruleDetail' },
       },
       {
         path: 'quant/research/hits',

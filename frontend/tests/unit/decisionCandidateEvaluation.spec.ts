@@ -17,7 +17,7 @@ const baseProps = {
 
 describe('候选多规则与约束评价', () => {
   it('当前单评分规则与预算约束分别展示，并直接解释一手金额否决', () => {
-    const wrapper = mount(DecisionCandidateEvaluation, { props: baseProps, global: { plugins: [ElementPlus] } })
+    const wrapper = mount(DecisionCandidateEvaluation, { props: baseProps, global: { plugins: [ElementPlus], stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
     expect(wrapper.text()).toContain('当前只有一条评分规则')
     expect(wrapper.text()).toContain('评分 82.34/100，排名第 4')
     expect(wrapper.text()).toContain('进入 Top 10，评分规则通过')
@@ -31,7 +31,7 @@ describe('候选多规则与约束评价', () => {
       { candidateCode: candidate.code, ruleId: 'QR-TRIGGER', ruleName: '流动性和趋势否决规则', ruleType: 'TRIGGER', outcome: 'VETO', reason: '阈值未通过', metrics: [{ metricCode: 'ROC20', value: 0.059386, operator: '>', threshold1: 0.1, pass: false }] },
       { candidateCode: candidate.code, ruleId: 'QR-RISK', ruleName: '风险信息规则', ruleType: 'RISK', outcome: 'INSUFFICIENT', reason: '缺少实时风险快照' },
     ]
-    const wrapper = mount(DecisionCandidateEvaluation, { props: { ...baseProps, evaluations }, global: { plugins: [ElementPlus] }, attachTo: document.body })
+    const wrapper = mount(DecisionCandidateEvaluation, { props: { ...baseProps, evaluations }, global: { plugins: [ElementPlus], stubs: { RouterLink: { template: '<a><slot /></a>' } } }, attachTo: document.body })
     expect(wrapper.text()).toContain('展示 3 条后端规则/约束评价')
     expect(wrapper.text()).toContain('评分规则甲')
     expect(wrapper.text()).toContain('流动性和趋势否决规则')

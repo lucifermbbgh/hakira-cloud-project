@@ -1,6 +1,8 @@
 import ElementPlus from 'element-plus'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 import type { QuantIndustry, QuantRule } from '@/api/quant'
 import QuantRulesView from '@/views/quant/QuantRulesView.vue'

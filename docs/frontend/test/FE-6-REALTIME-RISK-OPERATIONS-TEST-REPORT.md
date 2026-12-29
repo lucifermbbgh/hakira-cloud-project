@@ -1,7 +1,7 @@
 # FE-6 实时风险与运营中心 — B0 数据底座只读切片测试报告
 
 > **文档 ID：** DOC-FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT
-> **版本：** v1.2 · 2026-12-29
+> **版本：** v1.3 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-6 · 实时风险与运营中心
@@ -53,9 +53,9 @@
 
 - `npm run typecheck`：通过。
 - `npm run test:unit`：23 个文件，**73/73 通过**。
-- `npm run build`：通过，2412 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run build`：通过，2418 个模块，仅有主包和 BaseChart 分包体积提示。
 - `npm run test:e2e`：**16/16 通过**，包含 B0、指标参数/弹窗、命中审查、运行任务、Decision 360 及原有全部真实网关回归。
-- `python3 scripts/docker-healthcheck.py`：10:39 检出 Nacos 9848 Connection refused（`RestartCount=19`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。B0 只读页面与前端回归通过，但全栈健康门禁未通过。
+- `python3 scripts/docker-healthcheck.py`：11:15 检出 Nacos 9848 Connection refused（`RestartCount=20`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。B0 只读页面与前端回归通过，但全栈健康门禁未通过。
 - `bash scripts/doc-lint.sh`：0 错误、0 警告。
 - `git diff --check`：通过。
 
@@ -72,3 +72,4 @@
 | v1.0 | 2026-12-26 | B0 数据底座只读切片：API、页面、真实 E2E、全量回归与健康检查通过 |
 | v1.1 | 2026-12-29 | 回归更新为 69 单测、15 E2E；Nacos/quant 旧异常已滚出窗口，B2 Flink JDBC `wait_timeout` 使全栈健康门禁未通过 |
 | v1.2 | 2026-12-29 | 回归更新为 73 单测、16 E2E；Nacos 反复重启及三个 LIVE 未运行使全栈健康门禁仍未通过 |
+| v1.3 | 2026-12-29 | 目录/独立详情与候选抽屉结构改造通过 73 单测、16 E2E；后端健康阻塞单独记录 |

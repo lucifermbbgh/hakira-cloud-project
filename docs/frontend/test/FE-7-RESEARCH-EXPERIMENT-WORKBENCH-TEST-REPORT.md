@@ -1,7 +1,7 @@
 # FE-7 研究与实验工作台 — 指标、规则与行业只读切片测试报告
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT
-> **版本：** v1.1 · 2026-12-29
+> **版本：** v1.2 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
@@ -43,11 +43,11 @@ FE-5 的 `QD-20261228230511446896` 已验证真实 RULE 快照：`snapshot.rule/
 
 - `npm run typecheck`：通过。
 - `npm run test:unit`：23 个文件，**73/73 通过**；新增参数草稿、指标阈值弹窗、多条规则评价、预算否决及 `detail.passed` 适配测试。
-- `npm run build`：通过，2412 个模块；仅有主包和 BaseChart 分包体积提示。
+- `npm run build`：通过，2418 个模块；仅有主包和 BaseChart 分包体积提示。
 - `docker compose up -d --build --no-deps frontend`：构建及部署成功，E2E 使用更新后的生产页面。
 - `npm run test:e2e`：**16/16 通过**，含独立命中审查、参数与弹窗、运行任务、Decision 360、B0 和原有全部业务回归。
 - 真实 E2E 不使用 Mock；业务写请求、下游端口直连、console/page error 均为 0。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。10:39 检出 Nacos 9848 Connection refused（`RestartCount=19`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。网关登录、量化接口和 16/16 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
+- `python3 scripts/docker-healthcheck.py`：**未通过**。11:15 检出 Nacos 9848 Connection refused（`RestartCount=20`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。网关登录、量化接口和 16/16 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
 - 健康检查另有非官方行业种子、研究快照日期差距及 A3 待人工确认等 warning，仍归对应后端阶段复核；本轮不修改业务数据。
 
 截图：
@@ -151,9 +151,18 @@ metrics[]: {
 
 每条候选可有多条评价，预算、可下单性和数据质量约束使用 `evaluationType` 区分，不强塞进单个 ruleId。后端负责提供中文原因和原始证据；前端只格式化，不自行生成多规则共识。
 
+### 6.5 目录与独立详情的信息架构
+
+- 指标主页 `/quant/research/metrics` 只保留组合筛选与全宽目录，点击 `/quant/research/metrics/{metricCode}` 后展示定义、参数、观测、序列和质量，支持返回目录。
+- 规则主页 `/quant/research/rules` 只保留组合筛选与全宽目录，点击 `/quant/research/rules/{ruleId}` 后展示定义、条件、动作、退出和版本，再按上下文跳转命中审查或运行任务。
+- 命中审查提供明确“查看判定”按钮，逐项展开实际值、阈值、权重和通过结果；运行看板不再重复股票命中清单。
+- 跨页指标小弹窗保留快速核对，并提供“打开完整指标页”；决策候选使用大抽屉展示多规则/约束评价，保留决策报告上下文。
+- 截图新增 `quant-metric-catalog.png`、`quant-metric-detail.png`、`quant-rule-catalog.png`、`quant-rule-detail.png`，均由真实网关和生产页面生成。
+
 ## 七、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-29 | 标的与行业、独立指标库、规则库只读切片；69 单测、15 E2E 通过；B2 Flink JDBC 健康门禁待后端恢复 |
 | v1.1 | 2026-12-29 | 参数草稿、指标证据弹窗、独立命中审查、运行任务与多规则评价读取层；73 单测、16 E2E 通过；补实例/命中/任务/多评价契约 |
+| v1.2 | 2026-12-29 | 目录与独立指标/规则详情分离，跨页小弹窗与候选大抽屉按场景区分；真实往返和截图验收通过 |

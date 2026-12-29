@@ -52,6 +52,10 @@ describe('认证路由', () => {
     expect(router.currentRoute.value.name).toBe('QuantRules')
     await router.push('/quant/research/hits')
     expect(router.currentRoute.value.name).toBe('QuantRuleHits')
+    await router.push('/quant/research/metrics/ROC20')
+    expect(router.currentRoute.value.name).toBe('QuantMetricDetail')
+    await router.push('/quant/research/rules/QR-MED-TRIGGER-V1')
+    expect(router.currentRoute.value.name).toBe('QuantRuleDetail')
     await router.push('/quant/research')
     expect(router.currentRoute.value.name).toBe('QuantCatalog')
 

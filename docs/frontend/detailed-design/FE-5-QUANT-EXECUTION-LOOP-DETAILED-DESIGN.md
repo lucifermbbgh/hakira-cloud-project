@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.7 · 2026-12-29
+> **版本：** v1.8 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -217,3 +217,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.5 | 2026-12-28 | 补 Decision 360 主阻塞匹配、空集合与 legacy 兼容；增加只读切片测试报告 |
 | v1.6 | 2026-12-29 | 补真实 RULE snapshot.rule/factorTrace/candidates/calculation/constraints 模型与组件；完整执行写验收待授权 |
 | v1.7 | 2026-12-29 | 增加 DecisionCandidateEvaluation 与 ruleEvaluations/evaluationType 可选模型；真实单规则与预算约束分项呈现 |
+| v1.8 | 2026-12-29 | 候选评价使用大抽屉；指标小弹窗可跳独立详情，规则定义与命中/任务按路由分流 |

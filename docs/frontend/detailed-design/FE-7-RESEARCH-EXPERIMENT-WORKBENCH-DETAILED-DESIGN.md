@@ -1,7 +1,7 @@
 # FE-7 研究与实验工作台 — 详细设计
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN
-> **版本：** v1.2 · 2026-12-29
+> **版本：** v1.3 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
@@ -17,6 +17,8 @@
 | 已落地文件/目录 | 当前职责 |
 |---|---|
 | `views/quant/QuantMetricsView.vue` | 指标定义、单日值、真实时间序列/累计和、规则横截面证据及质量缺口 |
+| `views/quant/QuantMetricDetailView.vue` | 独立指标详情路由：定义、参数、观测、序列、横截面和计算质量 |
+| `views/quant/QuantRuleDetailView.vue` | 独立规则详情路由：条件、动作、退出、版本及命中/任务跳转 |
 | `components/quant/QuantMetricParameterEditor.vue` | window/输入字段/方向/归一化/频率/版本的可编辑未保存草稿；观测区间独立 |
 | `components/quant/QuantMetricEvidenceDialog.vue` | 中文定义、实际观测、阈值、权重与 pass/fail 计算依据 |
 | `views/quant/QuantRuleHitsView.vue` | 多规则/行业/日期/命中/条件判定筛选与逐条证据 |
@@ -166,3 +168,4 @@ FE-5 负责 Decision 360、委托/成交和复盘细节；FE-6 负责数据异�
 | v1.0 | 2026-12-26 | FE-7 详设：研究向导、快照/多根树、因子回测、样本进度、评估报告与测试边界 |
 | v1.1 | 2026-12-29 | 落地独立指标/规则/行业页面、多根树和只读测试；真实接口缺口及健康门禁见测试报告 |
 | v1.2 | 2026-12-29 | 补参数编辑、指标证据弹窗、命中审查、任务看板和候选多评价组件；无数据时保持禁用或空态 |
+| v1.3 | 2026-12-29 | 新增指标/规则独立详情视图和动态路由，目录只做筛选与选择，补完整页面返回链路 |

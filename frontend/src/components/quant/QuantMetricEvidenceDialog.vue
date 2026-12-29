@@ -60,6 +60,7 @@ const explanation = computed(() => {
       <el-alert v-else title="这是规则定义证据，尚未选择观测标的，不能伪造当前值或通过结果。" type="info" :closable="false" class="metric-evidence-explanation" />
     </template>
     <el-empty v-else description="接口未提供该指标的中文定义与公式" />
+    <template v-if="metric" #footer><router-link :to="{ name: 'QuantMetricDetail', params: { metricCode: metric.metricCode } }" @click="emit('update:modelValue', false)"><el-button type="primary">打开完整指标页</el-button></router-link></template>
   </el-dialog>
 </template>
 

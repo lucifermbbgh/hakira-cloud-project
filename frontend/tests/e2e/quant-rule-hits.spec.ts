@@ -35,7 +35,7 @@ test('规则命中审查区分手工运行、数据日期与逐项阈值证据',
   const mainTable = hitPage.locator('.panel-card').last().locator('.el-table').first()
   expect(errors).toEqual([])
   await expect(mainTable.locator('.el-table__body > tbody > tr')).toHaveCount(detailBody.data.results.length)
-  await mainTable.locator('.el-table__expand-icon').first().click()
+  await mainTable.getByRole('button', { name: '查看判定', exact: true }).first().click()
   const evidence = mainTable.locator('.rule-hit-evidence')
   const firstItem = detailBody.data.results[0].detail.items[0]
   await expect(evidence.locator('.el-table tbody tr')).toHaveCount(detailBody.data.results[0].detail.items.length)
@@ -44,11 +44,12 @@ test('规则命中审查区分手工运行、数据日期与逐项阈值证据',
   await expect(dialog).toContainText(firstItem.metricCode)
   await expect(dialog).toContainText('64.820214 < 70 → 通过（后端返回）')
   await expect(dialog).toContainText(detailBody.data.results[0].name)
+  await expect(dialog.getByRole('link', { name: '打开完整指标页' })).toHaveAttribute('href', '/quant/research/metrics/RSI14')
   await dialog.screenshot({ path: 'test-results/quant-metric-evidence-dialog.png' })
   await dialog.locator('.el-dialog__headerbtn').click()
   await expect(dialog).toBeHidden()
   await page.screenshot({ path: 'test-results/quant-rule-hits.png', fullPage: true })
-  await mainTable.locator('.el-table__expand-icon').first().click()
+  await mainTable.getByRole('button', { name: '查看判定', exact: true }).first().click()
 
   await hitPage.locator('.filter-card .el-radio-button').filter({ hasText: /^命中$/ }).click()
   await expect(mainTable.locator('.el-table__body > tbody > tr')).toHaveCount(detailBody.data.results.filter((item: any) => item.triggered).length)

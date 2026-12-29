@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环 — A1 与 Decision 360 只读切片测试报告
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT
-> **版本：** v1.2 · 2026-12-29
+> **版本：** v1.3 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环
@@ -60,7 +60,7 @@
 
 ### 3.4 候选规则与约束评价读取层
 
-- 每个候选可打开独立评价明细，显示中文规则名、规则版本、实际指标值、阈值、比较结果、贡献或否决原因。
+- 每个候选可通过大抽屉打开独立评价明细，保留当前决策报告上下文，显示中文规则名、规则版本、实际指标值、阈值、比较结果、贡献或否决原因。
 - 当前真实数据只有一条 SCORE 规则与预算/可下单性约束；两组意见分开呈现，不冒充多规则综合。惠泰医疗显示评分 82.34/100、排名第 4，同时以“一手 100 股金额 29,131.00 元 > 目标金额 9,500.00 元”解释预算否决。
 - 指标名、实际值、权重和阈值可打开同一证据弹窗；TRIGGER 使用真实 `detail.passed` 与逐项 pass，SCORE 明确非布尔评分。
 - 已支持可选 `ruleEvaluations` 数组和 `evaluationType=RULE/CONSTRAINT/DATA_QUALITY`，按 `PASS/VETO/INSUFFICIENT` 展示多条意见；当前响应未提供，未见伪造多规则数据。精确待补字段见 FE-7 测试报告 §6.4。
@@ -69,9 +69,9 @@
 
 - `npm run typecheck`：通过。
 - `npm run test:unit`：23 个文件，**73/73 通过**；含 Decision 360 主阻塞、真实 RULE 因子贡献、多条规则评价与一手预算否决测试。
-- `npm run build`：通过，2412 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run build`：通过，2418 个模块，仅有主包和 BaseChart 分包体积提示。
 - `npm run test:e2e`：**16/16 通过**，包含完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0、NEXT_OPEN 和原有业务回归。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。10:39 检出 Nacos 9848 Connection refused（`RestartCount=19`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。网关登录、量化接口、凭证链、行情和 16/16 前端 E2E 正常，但不能据此宣称全栈健康门禁通过。
+- `python3 scripts/docker-healthcheck.py`：**未通过**。11:15 检出 Nacos 9848 Connection refused（`RestartCount=20`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。网关登录、量化接口、凭证链、行情和 16/16 前端 E2E 正常，但不能据此宣称全栈健康门禁通过。
 - `git diff --check`：通过。
 
 截图：`frontend/test-results/decision-evidence-360.png`（候选与零数量原因）、`decision-evidence-360-factors.png`（评分贡献）、`decision-candidate-evaluation.png`（单评分规则与预算约束分项评价）、`decision-evidence-360-legacy.png`（历史兼容）。
@@ -92,3 +92,4 @@
 | v1.0 | 2026-12-28 | A1 与 Decision 360 只读切片验收；接受 `9e6ef9be` 为草稿，补主阻塞/legacy/动态样例，完整写闭环待授权 |
 | v1.1 | 2026-12-29 | 真实 RULE 快照、79 条因子/候选轨迹、零数量计算与约束验收；69 单测、15 E2E 通过，B2 Flink JDBC 健康门禁待恢复 |
 | v1.2 | 2026-12-29 | 候选多规则评价读取层与一手预算否决说明；73 单测、16 E2E 通过，当前真实多规则数据仍待后端 |
+| v1.3 | 2026-12-29 | 候选评价改为大抽屉，指标/规则目录与独立详情分离，命中审查提供显式判定入口 |

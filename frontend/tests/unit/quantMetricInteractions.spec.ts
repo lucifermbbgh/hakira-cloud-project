@@ -22,7 +22,7 @@ describe('指标参数与证据交互', () => {
   it('指标弹窗用实际值、阈值和后端 pass 解释判定', async () => {
     const wrapper = mount(QuantMetricEvidenceDialog, {
       props: { modelValue: true, metric, observation: { code: '000423', name: '东阿阿胶', tradeDate: '2026-12-22', value: 64.820214, operator: '<', threshold1: 70, pass: true, sourceLabel: '真实 TRIGGER run' } },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { plugins: [ElementPlus], stubs: { RouterLink: { template: '<a><slot /></a>' } } }, attachTo: document.body,
     })
     await nextTick()
     expect(document.body.textContent).toContain('Wilder RSI(14)')

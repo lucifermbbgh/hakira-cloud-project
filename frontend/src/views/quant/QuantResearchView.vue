@@ -11,7 +11,9 @@ import QuantCatalog from '@/components/quant/QuantCatalog.vue'
 import QuantDecisionReview from '@/components/quant/QuantDecisionReview.vue'
 import QuantRunDashboard from '@/components/quant/QuantRunDashboard.vue'
 import QuantMetricsView from '@/views/quant/QuantMetricsView.vue'
+import QuantMetricDetailView from '@/views/quant/QuantMetricDetailView.vue'
 import QuantRuleHitsView from '@/views/quant/QuantRuleHitsView.vue'
+import QuantRuleDetailView from '@/views/quant/QuantRuleDetailView.vue'
 import QuantRulesView from '@/views/quant/QuantRulesView.vue'
 import { useRequest } from '@/composables/useRequest'
 
@@ -20,8 +22,10 @@ const router = useRouter()
 const activeTab = computed(() => String(route.meta.quantTab ?? 'catalog'))
 const descriptions: Record<string, string> = {
   catalog: '按真实行业样本树筛选标的，查看单股指标值；历史成分 as-of 待数据契约补充',
-  metrics: '复核指标定义、真实值与时间序列，以及规则运行中的横截面证据',
-  rules: '按类型复核规则定义、版本与退出参数，点击指标条件查看计算依据',
+  metrics: '搜索并选择真实指标，进入独立详情复核定义、参数与观测证据',
+  metricDetail: '独立指标详情：定义、参数草稿、实际观测、时间序列与计算质量',
+  rules: '组合筛选规则目录，点击进入独立规则详情',
+  ruleDetail: '独立规则详情：定义、条件、动作、退出和版本，关联命中与任务',
   hits: '按规则、行业、日期、命中和条件判定筛选真实候选，逐条复核指标证据',
   runs: '审查手工规则任务、批次、状态与输出摘要，耗时和质量缺口如实展示',
   decisions: '查看决策、买前报告、T+1 预览与逐股复盘',
@@ -65,8 +69,10 @@ onMounted(async () => {
     <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!data && !requestState.loading.value" @retry="loadRules">
       <template v-if="data">
         <QuantCatalog v-if="activeTab === 'catalog'" :industries="data.industries" :metrics="data.metrics" />
-        <QuantMetricsView v-else-if="activeTab === 'metrics'" :metrics="data.metrics" :industries="data.industries" :rules="data.rules" />
-        <QuantRulesView v-else-if="activeTab === 'rules'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :selected-rule-id="selectedRuleId" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
+        <QuantMetricsView v-else-if="activeTab === 'metrics'" :metrics="data.metrics" />
+        <QuantMetricDetailView v-else-if="activeTab === 'metricDetail'" :metrics="data.metrics" :industries="data.industries" :rules="data.rules" />
+        <QuantRulesView v-else-if="activeTab === 'rules'" :rules="data.rules" :industries="data.industries" :selected-rule-id="selectedRuleId" @select="selectedRuleId = $event" />
+        <QuantRuleDetailView v-else-if="activeTab === 'ruleDetail'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
         <QuantRuleHitsView v-else-if="activeTab === 'hits'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" />
         <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
         <QuantDecisionReview v-else-if="activeTab === 'decisions'" :can-manage="canManage" />

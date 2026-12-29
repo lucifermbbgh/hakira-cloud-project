@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TableInstance } from 'element-plus'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -25,6 +26,7 @@ const passStates = ref<string[]>([])
 const keyword = ref('')
 const selectedRunId = ref(typeof route.query.runId === 'string' ? route.query.runId : '')
 const metricDialogVisible = ref(false)
+const hitTable = ref<TableInstance>()
 const dialogMetric = ref<QuantMetric>()
 const dialogObservation = ref<QuantMetricObservation>()
 const requestState = useRequest(async () => {
@@ -84,6 +86,7 @@ function openMetric(row: HitRow, item: QuantResultItem): void {
   metricDialogVisible.value = true
 }
 function changeRules(): void { selectedRunId.value = '' }
+function toggleEvidence(row: HitRow): void { hitTable.value?.toggleRowExpansion(row) }
 function passLabel(row: HitRow): string {
   if (row.result.detail.passed === true) return '通过'
   if (row.result.detail.passed === false) return '未通过'
@@ -120,7 +123,7 @@ onMounted(() => { if (ruleIds.value.length) void requestState.execute() })
     <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!!data && filteredRows.length === 0" :empty-text="emptyText" @retry="requestState.execute">
       <el-card class="panel-card" shadow="never">
         <template #header><div class="panel-title">规则命中清单 / 审查 <small>展开每条候选查看实际值、阈值、权重与判定依据</small></div></template>
-        <el-table :data="filteredRows" border stripe max-height="650" row-key="hitKey">
+        <el-table ref="hitTable" :data="filteredRows" border stripe max-height="650" row-key="hitKey">
           <el-table-column type="expand">
             <template #default="{ row }">
               <div class="rule-hit-evidence">
@@ -143,6 +146,7 @@ onMounted(() => { if (ruleIds.value.length) void requestState.execute() })
           <el-table-column label="评分" width="90" align="right"><template #default="{ row }">{{ row.result.score?.toFixed(2) ?? '--' }}</template></el-table-column>
           <el-table-column label="状态" width="90"><template #default="{ row }"><StatusTag :status="row.run.status" /></template></el-table-column>
           <el-table-column label="证据项" width="85" align="right"><template #default="{ row }">{{ row.result.detail.items.length }}</template></el-table-column>
+          <el-table-column label="判定依据" width="115"><template #default="{ row }"><el-button link type="primary" @click="toggleEvidence(row)">查看判定</el-button></template></el-table-column>
         </el-table>
       </el-card>
     </DataState>
