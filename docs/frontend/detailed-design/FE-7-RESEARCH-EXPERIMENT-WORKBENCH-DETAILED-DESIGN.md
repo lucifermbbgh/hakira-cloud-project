@@ -1,18 +1,27 @@
 # FE-7 研究与实验工作台 — 详细设计
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN
-> **版本：** v1.0 · 2026-12-26
+> **版本：** v1.1 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
-> **阶段状态：** 📝 设计中（对应阶段接口未定；本轮不实现）
+> **阶段状态：** 🚧 进行中（标的与行业、指标库、规则库只读切片通过；完整研究/实验流程待实现）
 > **关联：** [总体设计](../design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) · [第三期总体设计](../../design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [FE-5 详细设计](FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md)
 
 ---
 
 ## 一、当前交付边界
 
-本轮只确定 FE-7 的页面、视图模型与交互方案，不修改 `frontend/`、不生成类型、不执行研究写任务、不新增测试报告。以下文件是后续实现的建议影响面，具体以 PHASE3-07/08/09 契约为准。
+本轮已按用户批准实现指标—规则—行业只读切片，不执行研究写任务，不伪造批次质量或独立指标排名。完整研究向导、回测、预登记和评估报告仍按后续契约实现。
+
+| 已落地文件/目录 | 当前职责 |
+|---|---|
+| `views/quant/QuantMetricsView.vue` | 指标定义、单日值、真实时间序列/累计和、规则横截面证据及质量缺口 |
+| `views/quant/QuantRulesView.vue` | SCORE/TRIGGER/EXIT 分类、规则定义/版本、运行历史和逐项命中证据 |
+| `components/quant/QuantCatalog.vue` | 独立标的与行业页、真实成员与单股指标值 |
+| `utils/quantResearch.ts` | 多根递归行业树、未归属节点与数值格式 |
+
+后续实现的建议影响面：
 
 | 建议文件/目录 | 后续职责 |
 |---|---|
@@ -75,7 +84,7 @@ EvaluationSample    { registered, executed, reviewed, noTrade, rejected, skipped
 
 ## 五、多根递归行业树
 
-`QuantCatalog.vue` 的 `treeData` 改为按 `parentCode` 建立节点映射后递归组树：
+`buildIndustryTree` 按 `parentCode` 建立节点映射后递归组树，`QuantCatalog.vue` 只负责展示与选择：
 
 1. 保留原始 `industryCode` 唯一键，避免不同标准下仅按名称合并。
 2. 每个节点挂接其真实 parentCode 对应子节点，不限制只取一层。
@@ -150,3 +159,4 @@ FE-5 负责 Decision 360、委托/成交和复盘细节；FE-6 负责数据异�
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-26 | FE-7 详设：研究向导、快照/多根树、因子回测、样本进度、评估报告与测试边界 |
+| v1.1 | 2026-12-29 | 落地独立指标/规则/行业页面、多根树和只读测试；真实接口缺口及健康门禁见测试报告 |

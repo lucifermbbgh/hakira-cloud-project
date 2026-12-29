@@ -89,8 +89,9 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
           <el-icon><TrendCharts /></el-icon>
           <span>量化研究</span>
         </template>
-        <el-menu-item index="/quant/research/catalog">行业与指标目录</el-menu-item>
-        <el-menu-item index="/quant/research/rules">规则编辑器</el-menu-item>
+        <el-menu-item index="/quant/research/catalog">标的与行业</el-menu-item>
+        <el-menu-item index="/quant/research/metrics">指标库</el-menu-item>
+        <el-menu-item index="/quant/research/rules">规则库</el-menu-item>
         <el-menu-item index="/quant/research/runs">运行结果看板</el-menu-item>
         <el-menu-item index="/quant/research/decisions">决策与复盘</el-menu-item>
       </el-sub-menu>

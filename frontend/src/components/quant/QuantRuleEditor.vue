@@ -25,7 +25,7 @@ function choose(ruleId: string): void {
   const rule = props.rules.find((item) => item.ruleId === ruleId)
   if (!rule) return
   editingId.value = rule.ruleId
-  draft.value = { ruleId: rule.ruleId, ruleName: rule.ruleName, ruleType: rule.ruleType, logicOp: rule.logicOp, industryCode: rule.industryCode, description: rule.description, topN: rule.topN, status: rule.status, items: rule.items.map((item) => ({ ...item })) }
+  draft.value = { ruleId: rule.ruleId, ruleName: rule.ruleName, ruleType: rule.ruleType === 'TRIGGER' ? 'TRIGGER' : 'SCORE', logicOp: rule.logicOp, industryCode: rule.industryCode, description: rule.description, topN: rule.topN, status: rule.status, items: rule.items.map((item) => ({ ...item })) }
   emit('select', ruleId)
 }
 function newRule(): void { editingId.value = ''; draft.value = blankRule(); emit('select', '') }

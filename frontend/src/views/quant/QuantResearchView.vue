@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getQuantIndustries, getQuantMetrics, getQuantRules } from '@/api/quant'
@@ -9,16 +9,18 @@ import DataState from '@/components/common/DataState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import QuantCatalog from '@/components/quant/QuantCatalog.vue'
 import QuantDecisionReview from '@/components/quant/QuantDecisionReview.vue'
-import QuantRuleEditor from '@/components/quant/QuantRuleEditor.vue'
 import QuantRunDashboard from '@/components/quant/QuantRunDashboard.vue'
+import QuantMetricsView from '@/views/quant/QuantMetricsView.vue'
+import QuantRulesView from '@/views/quant/QuantRulesView.vue'
 import { useRequest } from '@/composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
 const activeTab = computed(() => String(route.meta.quantTab ?? 'catalog'))
 const descriptions: Record<string, string> = {
-  catalog: '按行业与指标目录研究真实股票池和逐项指标值',
-  rules: '配置 TRIGGER/SCORE 规则与指标条件，并复核版本与参数',
+  catalog: '按真实行业样本树筛选标的，查看单股指标值；历史成分 as-of 待数据契约补充',
+  metrics: '复核指标定义、真实值与时间序列，以及规则运行中的横截面证据',
+  rules: '按类型复核规则定义、版本、运行历史与逐项命中证据',
   runs: '复核真实运行排名、净值表现与逐项指标明细',
   decisions: '查看决策、买前报告、T+1 预览与逐股复盘',
 }
@@ -27,6 +29,10 @@ const selectedRuleId = ref('')
 const selectedRunId = ref('')
 const runKey = ref(0)
 const canManage = ref(false)
+watch(() => [route.query.ruleId, route.query.runId], ([ruleId, runId]) => {
+  if (typeof ruleId === 'string') selectedRuleId.value = ruleId
+  selectedRunId.value = typeof runId === 'string' ? runId : ''
+}, { immediate: true })
 const requestState = useRequest(async () => {
   const [rules, metrics, industries] = await Promise.all([getQuantRules(), getQuantMetrics(), getQuantIndustries()])
   return { rules, metrics, industries }
@@ -56,8 +62,9 @@ onMounted(async () => {
     <PageHeader title="量化研究工作台" :description="description" />
     <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!data && !requestState.loading.value" @retry="loadRules">
       <template v-if="data">
-        <QuantCatalog v-if="activeTab === 'catalog'" />
-        <QuantRuleEditor v-else-if="activeTab === 'rules'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :selected-rule-id="selectedRuleId" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
+        <QuantCatalog v-if="activeTab === 'catalog'" :industries="data.industries" :metrics="data.metrics" />
+        <QuantMetricsView v-else-if="activeTab === 'metrics'" :metrics="data.metrics" :industries="data.industries" :rules="data.rules" />
+        <QuantRulesView v-else-if="activeTab === 'rules'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :selected-rule-id="selectedRuleId" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
         <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
         <QuantDecisionReview v-else-if="activeTab === 'decisions'" :can-manage="canManage" />
       </template>

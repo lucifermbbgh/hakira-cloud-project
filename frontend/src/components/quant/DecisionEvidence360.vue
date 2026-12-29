@@ -4,6 +4,7 @@ import { computed, watch } from 'vue'
 import { getQuantDecision360 } from '@/api/quant'
 import type { Decision360 } from '@/api/quant'
 import DataState from '@/components/common/DataState.vue'
+import DecisionSnapshotEvidence from '@/components/quant/DecisionSnapshotEvidence.vue'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime } from '@/utils/formatDateTime'
 
@@ -14,7 +15,17 @@ watch(() => props.decisionId, (id) => {
   if (id) void state.execute(id)
 }, { immediate: true })
 const data = computed<Decision360 | undefined>(() => state.data.value)
-const primaryBlocker = computed(() => data.value?.precheck.blockers?.[0] ?? null)
+const blockers = computed(() => data.value?.precheck.blockers ?? [])
+const warnings = computed(() => data.value?.precheck.warnings ?? [])
+const missing = computed(() => data.value?.missing ?? [])
+const timeline = computed(() => data.value?.timeline ?? [])
+const vouchers = computed(() => data.value?.execution.vouchers ?? [])
+const voucherGaps = computed(() => data.value?.execution.voucherGaps ?? [])
+const legacyStrategyCount = computed(() => data.value?.legacyCompat?.strategyMatchedOrderCount ?? 0)
+const primaryBlocker = computed(() => {
+  const code = data.value?.precheck.primaryBlocker
+  return blockers.value.find((item) => item.code === code) ?? blockers.value[0] ?? null
+})
 const snapshotHash = computed(() => data.value?.decisionDoc.snapshot?.contentHash ?? '')
 const missingLabels: Record<string, string> = { snapshot: '决策快照', memo: '决策说明书', review: '复盘' }
 const stateLabels: Record<string, string> = { NOT_READY: '证据未就绪', READY: '可复盘', REVIEWED: '已复盘', LEGACY_READ_ONLY: '历史只读' }
@@ -36,6 +47,9 @@ function boolLabel(value: boolean | undefined): string { return value ? '是' : 
           <span class="evidence360__sub">只读聚合 · 生成于 {{ formatDateTime(data.generatedAt) }}</span>
         </div>
         <div class="evidence360__tags">
+          <el-tag v-if="data.decision?.source" type="info" effect="plain">{{ data.decision.source }}</el-tag>
+          <el-tag v-if="data.decision?.status === 'DRAFT'" type="warning" effect="plain">DRAFT 未确认</el-tag>
+          <el-tag v-if="data.decision?.backfill || data.decisionDoc.snapshot?.captureStage === 'BACKFILL'" type="warning" effect="plain">BACKFILL 历史回补</el-tag>
           <el-tag :type="stateTag(data.precheck.state)" effect="light">{{ stateLabel(data.precheck.state) }}</el-tag>
           <el-tag :type="data.formalEligible ? 'success' : 'info'" effect="plain">{{ data.formalEligible ? '正式前瞻样本' : '非正式 / 仅研究' }}</el-tag>
           <el-tag v-if="data.legacy" type="warning" effect="plain">历史 legacy 数据</el-tag>
@@ -54,8 +68,8 @@ function boolLabel(value: boolean | undefined): string { return value ? '是' : 
         <div class="evidence360__metric"><span>计划数量</span><strong>{{ data.precheck.counts?.plannedQty ?? '--' }}</strong></div>
         <div class="evidence360__metric"><span>关联委托</span><strong>{{ data.precheck.counts?.linkedOrderCount ?? 0 }}</strong></div>
         <div class="evidence360__metric"><span>关联成交</span><strong>{{ data.precheck.counts?.linkedFillCount ?? 0 }}</strong></div>
-        <div class="evidence360__metric"><span>凭证</span><strong>{{ data.execution.vouchers.length }}</strong></div>
-        <div class="evidence360__metric"><span>凭证缺口</span><strong>{{ data.execution.voucherGaps.length }}</strong></div>
+        <div class="evidence360__metric"><span>凭证</span><strong>{{ vouchers.length }}</strong></div>
+        <div class="evidence360__metric"><span>凭证缺口</span><strong>{{ voucherGaps.length }}</strong></div>
         <div class="evidence360__metric"><span>复盘</span><strong>{{ data.precheck.reviewCount ?? 0 }}</strong></div>
       </div>
 
@@ -74,32 +88,36 @@ function boolLabel(value: boolean | undefined): string { return value ? '是' : 
         <el-descriptions-item label="买入 / 卖出 / 未平仓">{{ data.precheck.counts?.buyQty ?? '--' }} / {{ data.precheck.counts?.sellQty ?? '--' }} / {{ data.precheck.counts?.openQty ?? '--' }}</el-descriptions-item>
       </el-descriptions>
 
-      <el-alert v-if="data.legacyCompat?.notice" :title="data.legacyCompat.notice" type="info" :closable="false" />
-      <div v-if="data.precheck.blockers.length > 1" class="evidence360__list">
+      <DecisionSnapshotEvidence :data="data" />
+
+      <el-alert v-if="data.legacyCompat?.notice" :title="data.legacyCompat.notice" type="info" :closable="false">
+        <div v-if="legacyStrategyCount" class="evidence360__next">历史 strategy 命中 {{ legacyStrategyCount }} 笔，仅作历史线索，不计入显式执行证据。</div>
+      </el-alert>
+      <div v-if="blockers.length > 1" class="evidence360__list">
         <h5>全部阻塞</h5>
         <ul>
-          <li v-for="item in data.precheck.blockers.slice(1)" :key="item.code"><code>{{ item.code }}</code> {{ item.message }}<span v-if="item.nextStep"> — {{ item.nextStep }}</span></li>
+          <li v-for="item in blockers.slice(1)" :key="item.code"><code>{{ item.code }}</code> {{ item.message }}<span v-if="item.nextStep"> — {{ item.nextStep }}</span></li>
         </ul>
       </div>
       <div class="evidence360__cols">
         <div class="evidence360__list">
           <h5>缺失项</h5>
-          <ul v-if="data.missing.length">
-            <li v-for="item in data.missing" :key="item.field">{{ missingLabels[item.field] ?? item.field }}：{{ reasonLabel(item.reason) }}</li>
+          <ul v-if="missing.length">
+            <li v-for="item in missing" :key="item.field">{{ missingLabels[item.field] ?? item.field }}：{{ reasonLabel(item.reason) }}</li>
           </ul>
           <span v-else class="text-muted">无</span>
         </div>
         <div class="evidence360__list">
           <h5>时间线</h5>
-          <ul v-if="data.timeline.length">
-            <li v-for="(item, index) in data.timeline" :key="index"><time>{{ formatDateTime(item.at) }}</time> · {{ item.title ?? item.type }}<span v-if="item.actor"> · {{ item.actor }}</span></li>
+          <ul v-if="timeline.length">
+            <li v-for="(item, index) in timeline" :key="index"><time>{{ formatDateTime(item.at) }}</time> · {{ item.title ?? item.type }}<span v-if="item.actor"> · {{ item.actor }}</span></li>
           </ul>
           <span v-else class="text-muted">无</span>
         </div>
       </div>
-      <div v-if="data.precheck.warnings.length" class="evidence360__list">
+      <div v-if="warnings.length" class="evidence360__list">
         <h5>提示</h5>
-        <ul><li v-for="item in data.precheck.warnings" :key="item.code"><code>{{ item.code }}</code> {{ item.message }}</li></ul>
+        <ul><li v-for="item in warnings" :key="item.code"><code>{{ item.code }}</code> {{ item.message }}</li></ul>
       </div>
     </section>
   </DataState>

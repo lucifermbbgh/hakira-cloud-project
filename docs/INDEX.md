@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.63 · 2026-12-27
+> **版本：** v4.65 · 2026-12-29
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -272,11 +272,13 @@ docs/
 | [FE-4 系统管理测试报告](frontend/test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) | 系统管理真实验收与安全边界 |
 | [FE-5 决策与执行闭环总体设计](frontend/design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) | PHASE3-01/06：NEXT_OPEN 委托、真日历、组合风控、手工决策与显式绑定 |
 | [FE-5 决策与执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托模型、组合选择、执行结果、预览日期、复盘 precheck 与测试设计 |
+| [FE-5 A1 与 Decision 360 只读切片测试报告](frontend/test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) | A1 与 Decision 360 真实样例、RULE 快照/因子/候选/约束、legacy 兼容、全量回归及后续写闭环需求 |
 | [FE-6 实时风险与运营中心总体设计](frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) | 今日决策台、账簿/交易复核、行情/公告事件、风险处置与运营追溯 |
 | [FE-6 实时风险与运营中心详细设计](frontend/detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) | 今日卡片、轮询/时效、处置状态、公告复核与测试设计 |
 | [FE-6 B0 数据底座只读切片测试报告](frontend/test/FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT.md) | LIVE/DLQ/快照/质量/pipeline attempts 的真实验收、全量回归与健康证据 |
 | [FE-7 研究与实验工作台总体设计](frontend/design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) | 数据快照、因子/回测、实验预登记、评估报告与多根树 |
 | [FE-7 研究与实验工作台详细设计](frontend/detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) | 研究向导、样本纪律、证据链、递归树与测试设计 |
+| [FE-7 指标、规则与行业只读切片测试报告](frontend/test/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md) | 独立指标库、真实序列/累计和、规则库、多根树、横截面证据与缺口契约 |
 | [NOVA 前端系统优化升级方案（用户参考）](frontend/NOVA 前端系统优化升级方案.md) | V1.0，仅作视觉与空间引擎参考，非批准实施方案 |
 | [NOVA 前端系统优化升级方案 V1.1 图文版（用户参考）](frontend/NOVA_前端系统优化升级方案_V1.1_图文版.docx) | 图文概念与主题参考，非批准实施方案 |
 | [NOVA 独立前端原型开发交接与新对话提示](frontend/NOVA-PROTOTYPE-HANDOFF-2026-12-26.md) | frontend-nova 独立目录、运行拓扑、首批范围、真实接口、验收与协作边界 |
@@ -409,3 +411,5 @@ docs/
 | v4.61 | 2026-12-27 | 登记 PHASE3-11 总验收预审三件套（待用户验收）；A3 真实 BACKFILL E2E；API-DOCUMENT v3.40 |
 | v4.62 | 2026-12-27 | A3 NORMAL 11-stage 集成测试通过（固定 Clock、mock trade/entry）；quant 312 tests；验收报告 v0.2 |
 | v4.63 | 2026-12-27 | 全量 ci-local --with-write 通过（WRITE SMOKE PASSED）；验收预审报告 v0.3 |
+| v4.64 | 2026-12-28 | 接受 Decision 360 草稿并完成接管复核；登记 FE-5 A1 与 Decision 360 只读切片测试报告 |
+| v4.65 | 2026-12-29 | 登记 FE-7 指标、规则与行业只读切片测试报告；FE-5 增加真实 RULE 快照、评分贡献、候选与数量约束证据 |

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createQuantRule, getQuantIndustries, getQuantMembers, getQuantMetricValues, getQuantMetrics, getQuantRuleRuns, getQuantRun, getQuantRules, runQuantRule, updateQuantRule } from '@/api/quant'
+import { createQuantRule, getQuantIndustries, getQuantMembers, getQuantMetricValues, getQuantMetrics, getQuantMetricSeries, getQuantRuleRuns, getQuantRun, getQuantRules, runQuantRule, updateQuantRule } from '@/api/quant'
 import type { QuantRulePayload } from '@/api/quant'
 import { request } from '@/api/http'
 
@@ -21,11 +21,21 @@ describe('量化研究 API', () => {
     expect(rules[0]?.items[0]).toMatchObject({ operator: '<', threshold1: 70 })
     expect(rules[1]?.items[0]).toMatchObject({ weight: 30 })
   })
+  it('规则类型不被默认适配成 SCORE', async () => {
+    requestMock.mockResolvedValue([{ ruleId: 'R-EXIT', ruleName: '退出', ruleType: 'EXIT', logicOp: 'AND', items: [] }])
+    expect((await getQuantRules())[0]?.ruleType).toBe('EXIT')
+  })
   it('运行历史与结果适配逐项 value/percentile 明细', async () => {
     requestMock.mockResolvedValueOnce([{ runId: 'QRUN-1', ruleId: 'R2', universeSize: 79, hitCount: 10, avgScore: 52.99 }]).mockResolvedValueOnce({ run: { runId: 'QRUN-1', ruleId: 'R2', universeSize: 79, hitCount: 10 }, results: [{ rankNo: 1, code: '603939', name: '益丰药房', score: 81.9, triggered: true, detail: { items: [{ metricCode: 'ROC20', value: 0.115, percentile: 0.9177 }] } }] })
     await getQuantRuleRuns('R2', 100)
     const detail = await getQuantRun('QRUN-1')
     expect(detail.results[0]?.detail.items[0]).toMatchObject({ value: 0.115, percentile: 0.9177 })
+  })
+  it('指标时间序列透传区间与累计参数，保留 0 和 computedAt', async () => {
+    requestMock.mockResolvedValue([{ tradeDate: '2026-12-22', metricCode: 'ROC20', code: '000423', value: 0, computedAt: '2026-12-23T22:10:58', cumulativeValue: 0.12 }])
+    const series = await getQuantMetricSeries({ metricCode: 'ROC20', code: '000423', from: '2026-11-01', to: '2026-12-22', cumulative: true })
+    expect(requestMock).toHaveBeenCalledWith({ url: '/quant/metrics/series', method: 'GET', params: { metricCode: 'ROC20', code: '000423', from: '2026-11-01', to: '2026-12-22', cumulative: true } })
+    expect(series[0]).toMatchObject({ value: 0, cumulativeValue: 0.12, computedAt: '2026-12-23T22:10:58' })
   })
   it('规则保存和运行使用约定写请求', async () => {
     requestMock.mockResolvedValue({ run: { runId: 'QRUN-1', ruleId: 'R2' }, results: [] })

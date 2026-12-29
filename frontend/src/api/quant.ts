@@ -47,7 +47,7 @@ export interface QuantRuleItem {
 export interface QuantRule {
   ruleId: string
   ruleName: string
-  ruleType: 'TRIGGER' | 'SCORE'
+  ruleType: 'TRIGGER' | 'SCORE' | 'EXIT' | string
   logicOp: 'AND' | 'OR'
   industryCode: string
   description: string
@@ -129,7 +129,7 @@ function toRule(value: unknown): QuantRule {
   const record = expectRecord(value, '量化规则')
   return {
     ruleId: readString(record, 'ruleId'), ruleName: readString(record, 'ruleName'),
-    ruleType: readString(record, 'ruleType') === 'TRIGGER' ? 'TRIGGER' : 'SCORE',
+    ruleType: readString(record, 'ruleType') || 'UNKNOWN',
     logicOp: readString(record, 'logicOp') === 'OR' ? 'OR' : 'AND', industryCode: readString(record, 'industryCode'),
     description: readString(record, 'description'), topN: optionalNumber(record, 'topN'), status: readString(record, 'status'),
     version: numberValue(record, 'version'), createdBy: readString(record, 'createdBy'), createdAt: readString(record, 'createdAt'), updatedAt: readString(record, 'updatedAt'),
@@ -197,6 +197,24 @@ export async function getQuantMetrics(): Promise<QuantMetric[]> {
 export async function getQuantMetricValues(tradeDate: string, code: string): Promise<QuantMetricValue[]> {
   const data = await request<unknown>({ url: '/quant/metrics/values', method: 'GET', params: { tradeDate, code } })
   return expectRecordArray(data, '指标值').map((record) => ({ metricCode: readString(record, 'metricCode'), value: optionalNumber(record, 'value') ?? null }))
+}
+
+export interface QuantMetricSeriesItem {
+  tradeDate: string
+  metricCode: string
+  code: string
+  value: number | null
+  computedAt: string
+  cumulativeValue?: number | null
+}
+
+export async function getQuantMetricSeries(params: { metricCode: string; code: string; from?: string; to?: string; cumulative?: boolean }): Promise<QuantMetricSeriesItem[]> {
+  const data = await request<unknown>({ url: '/quant/metrics/series', method: 'GET', params })
+  return expectRecordArray(data, '指标时间序列').map((record) => ({
+    tradeDate: readString(record, 'tradeDate'), metricCode: readString(record, 'metricCode'), code: readString(record, 'code'),
+    value: optionalNumber(record, 'value') ?? null, computedAt: readString(record, 'computedAt'),
+    cumulativeValue: optionalNumber(record, 'cumulativeValue') ?? null,
+  }))
 }
 
 export async function getQuantRules(): Promise<QuantRule[]> {
@@ -483,16 +501,123 @@ export interface Decision360Missing {
   reason?: string
 }
 
+export interface Decision360SnapshotRule {
+  ruleId: string
+  ruleVersion?: number
+  currentVersion?: number
+  definitionComplete?: boolean
+  ruleName?: string
+  ruleType?: string
+  logicOp?: string
+  industryCode?: string
+  topN?: number
+  description?: string
+  status?: string
+  items?: QuantRuleItem[]
+  warnings?: unknown[]
+}
+
+export interface Decision360FactorItem {
+  metricCode: string
+  rawValue?: number | null
+  percentile?: number | null
+  direction?: string
+  weight?: number | null
+  contributionPoints?: number | null
+  contributionShare?: number | null
+  pass?: boolean | null
+  operator?: string | null
+  threshold1?: number | null
+  threshold2?: number | null
+}
+
+export interface Decision360FactorTrace {
+  code: string
+  name?: string
+  selected?: boolean
+  rankNo?: number
+  score?: number | null
+  triggered?: boolean
+  traceStatus?: string
+  items?: Decision360FactorItem[]
+}
+
+export interface Decision360Candidate {
+  code: string
+  name?: string
+  rankNo?: number
+  score?: number | null
+  triggered?: boolean
+  selected?: boolean
+  orderable?: boolean
+  reasonCode?: string
+  reason?: string | null
+}
+
+export interface Decision360Calculation {
+  code: string
+  targetWeight?: number
+  targetAmount?: number
+  referencePrice?: number
+  plannedQty?: number
+  estimatedAmount?: number
+  formula?: string
+  inputs?: { totalBudget?: number; targetWeight?: number; referencePrice?: number; lotSize?: number }
+  rounding?: string
+}
+
+export interface Decision360Snapshot {
+  schemaVersion?: string
+  contentHash?: string
+  captureStage?: string
+  dataCutoff?: string
+  createdAt?: string
+  frozenAt?: string | null
+  universe?: { type?: string; industryCode?: string; size?: number; runId?: string; codes?: string[]; note?: string | null }
+  rule?: Decision360SnapshotRule | null
+  metrics?: QuantMetric[]
+  metricsDefinitionComplete?: boolean
+  factorTrace?: Decision360FactorTrace[]
+  candidates?: Decision360Candidate[]
+  constraints?: Record<string, unknown>
+  calculation?: Decision360Calculation[]
+  sourceRefs?: unknown[]
+  unknowns?: { field?: string; reason?: string; detail?: string }[]
+  roundingNote?: string | null
+  factorTraceNotApplicable?: boolean | string
+}
+
 export interface Decision360 {
   generatedAt: string
   decisionId: string
   legacy: boolean
   formalEligible: boolean
+  decision?: {
+    decisionId?: string
+    source?: string
+    decisionDate?: string
+    accountId?: string
+    ruleId?: string
+    ruleVersion?: number
+    runId?: string
+    totalBudget?: number
+    maxItems?: number
+    status?: string
+    dataCutoff?: string
+    note?: string
+    backfill?: boolean
+    backfillReason?: string
+    createdAt?: string
+    createdBy?: string
+    exitPolicy?: Record<string, unknown>
+  }
+  items?: QuantDecisionItem[]
   precheck: Decision360Precheck
   decisionDoc: {
     completeness?: { frozen?: boolean; memoFrozen?: boolean }
+    provenance?: Record<string, string>
     memo?: unknown
-    snapshot?: { contentHash?: string; captureStage?: string; dataCutoff?: string } | null
+    snapshot?: Decision360Snapshot | null
   }
   execution: {
     linked: boolean
@@ -501,11 +626,21 @@ export interface Decision360 {
     vouchers: Record<string, unknown>[]
     voucherGaps: Record<string, unknown>[]
     auditLog: Record<string, unknown>[]
+    reconciliation?: Record<string, unknown>[]
+    ops?: Record<string, unknown>[]
     summary?: { orderCount?: number; fillCount?: number; buyAmount?: number | null; sellAmount?: number | null; fees?: number | null }
   }
+  review?: QuantDecisionReview | null
+  reviewAudits?: Record<string, unknown>[]
   timeline: Decision360TimelineItem[]
   missing: Decision360Missing[]
-  legacyCompat?: { notice?: string } | null
+  legacyCompat?: {
+    isLegacy?: boolean
+    snapshotMissing?: boolean
+    strategyMatchedOrderCount?: number
+    strategyMatchedOrderIds?: string[]
+    notice?: string
+  } | null
 }
 
 export async function getQuantDecision360(decisionId: string): Promise<Decision360> {

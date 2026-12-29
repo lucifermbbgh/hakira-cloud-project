@@ -1,7 +1,7 @@
 # FE-6 实时风险与运营中心 — B0 数据底座只读切片测试报告
 
 > **文档 ID：** DOC-FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT
-> **版本：** v1.0 · 2026-12-26
+> **版本：** v1.1 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-6 · 实时风险与运营中心
@@ -52,10 +52,10 @@
 ## 四、自动化与健康门禁
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：18 个文件，**60/60 通过**。
-- `npm run build`：通过，2386 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**13/13 通过**，包含 B0 专项及原有全部真实网关回归。
-- `python3 scripts/docker-healthcheck.py`：首轮全部通过，B0 LIVE RUNNING、checkpoint 新鲜；后续新增 B1 门禁出现 `STREAM_RISK_REVIEW` 未启动及 Nacos/Flink 重连日志，待后端恢复后复跑。
+- `npm run test:unit`：21 个文件，**69/69 通过**。
+- `npm run build`：通过，2399 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run test:e2e`：**15/15 通过**，包含 B0、指标库、规则库、Decision 360 及原有全部真实网关回归。
+- `python3 scripts/docker-healthcheck.py`：09:26 仍为 Nacos 9848 旧日志与 quant ClientAbort；09:31 这些旧异常已滚出窗口，但剩余 `flink_taskmanager=5`：B2 `CanonicalEventWriter.write` 使用失效 MySQL 连接并触发 `wait_timeout`，导致 Kafka 记录反序列化失败。B0/B1/B2 LIVE 探针正常，但全栈健康门禁未通过。
 - `bash scripts/doc-lint.sh`：0 错误；其余 warning 为阶段测试报告与后端 SQL 登记，由对应负责人处理。
 - `git diff --check`：通过。
 
@@ -70,3 +70,4 @@
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-26 | B0 数据底座只读切片：API、页面、真实 E2E、全量回归与健康检查通过 |
+| v1.1 | 2026-12-29 | 回归更新为 69 单测、15 E2E；Nacos/quant 旧异常已滚出窗口，B2 Flink JDBC `wait_timeout` 使全栈健康门禁未通过 |

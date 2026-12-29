@@ -1,11 +1,11 @@
 # FE-7 研究与实验工作台 — 总体设计
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN
-> **版本：** v1.0 · 2026-12-26
+> **版本：** v1.1 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
-> **阶段状态：** 📝 设计中（对应阶段接口未定；本轮不实现）
+> **阶段状态：** 🚧 进行中（标的与行业、指标库、规则库只读切片通过；完整研究/实验流程待实现）
 > **关联：** [前端进度](../README.md) · [第三期总体设计](../../design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [三期阶段计划](../../design/phase3/THIRD-PHASE-STAGE-PLAN-DESIGN.md) · [FE-5 设计](FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [FE-6 设计](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)
 
 ---
@@ -61,7 +61,11 @@ FE-7 对应 PHASE3-07 研究数据底座、PHASE3-08 因子验证/策略回测/�
 | 实验管理 | `/quant/research/experiments` | 预登记、样本进度、偏离、人工/规则对照 |
 | 评估报告 | `/quant/research/reports` | 指标口径、样本分母、结论等级和全链追溯 |
 
-现有行业/指标、规则编辑器、运行结果继续保留并纳入对应工作区；现有「决策与复盘」仍由 FE-5 承接，FE-7 只保留链接，避免双入口编辑同一决策。
+现有「决策与复盘」仍由 FE-5 承接，FE-7 只保留链接，避免双入口编辑同一决策。
+
+本轮已落地的只读工作区为：标的与行业 `/quant/research/catalog`、指标库 `/quant/research/metrics`、规则库 `/quant/research/rules`、运行结果 `/quant/research/runs`。指标库展示真实定义、单日值、时间序列、可选累计和及 SCORE 横截面证据；不把综合评分排名称为单指标独立排名。规则库优先展示定义与证据，维护入口折叠保留且不会自动写。EXIT 无独立实体时明确空态，决策退出参数不冒充规则。指标频率、定义 as-of、来源、批次、质量和独立指标 rank/rankTotal 未提供时保持未提供，不从其他接口推断。
+
+上述切片不改变完整 FE-7 的范围与后续门禁；真实测试见 [FE-7 只读切片测试报告](../test/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md)。
 
 ## 五、数据与股票池工作台
 
@@ -118,10 +122,11 @@ FE-7 对应 PHASE3-07 研究数据底座、PHASE3-08 因子验证/策略回测/�
 - 金额使用 Decimal/MoneyText，比率、日期和状态统一格式化；大数据表格仅使用真实分页或限量语义。
 - 自动化不真实运行回测写任务、登记实验、确认决策或下单；真实写验收另行授权。
 - 实现后执行 typegen、typecheck、unit、build、真实网关只读 E2E、doc-lint 和 Docker healthcheck。
-- 测试报告 `FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md` 在实现验收后新增，本轮不创建占位文件。
+测试报告 [FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md](../test/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md) 已记录当前只读切片；后续完整实现继续追加，不能用切片替代整体验收。
 
 ## 十、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-26 | FE-7 初版：研究旅程、数据/因子/回测/实验/评估工作区、样本纪律与跨 FE 边界 |
+| v1.1 | 2026-12-29 | 标的与行业、指标库、规则库只读切片落地；真实序列/累计和与 SCORE 横截面证据，完整研究流程继续推进 |

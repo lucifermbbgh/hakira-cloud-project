@@ -1,18 +1,18 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.4 · 2026-12-26
+> **版本：** v1.6 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
-> **阶段状态：** 🚧 进行中（A1 前端适配与全量只读回归通过；真实写验收未执行）
+> **阶段状态：** 🚧 进行中（A1 与 Decision 360 只读切片通过；完整写闭环待授权）
 > **关联：** [总体设计](../design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md)
 
 ---
 
 ## 一、当前交付边界
 
-本轮已完成 A1 前端适配与只读测试，未执行真实业务写操作、未新增测试报告。下列文件是后续实现的影响面。
+本轮已完成 A1 前端适配、Decision 360 只读证据与真实网关回归，未执行真实业务写操作。A1 文件影响面如下；Decision 360 的实际字段与组件边界见第十节。
 
 | 预计文件 | 后续职责 |
 |---|---|
@@ -23,7 +23,7 @@
 | `frontend/src/components/trade/TradeExecutionResult.vue` | 成交/拒绝/跳过/过期结果纯展示，含剩余过期数量 |
 | `frontend/src/components/quant/QuantDecisionReview.vue` | 决策预览使用真实下一交易日 |
 | `frontend/tests/unit/`、`frontend/tests/e2e/` | 参数与适配单测、真实网关只读回归 |
-| PHASE3-06 对应页面 | 手工决策、显式关联、复盘前置校验与 Decision 360，待该阶段契约 |
+| PHASE3-06 对应页面 | `DecisionEvidence360.vue` 负责状态/precheck/legacy，`DecisionSnapshotEvidence.vue` 负责真实快照、因子、候选、计算与血缘；完整写闭环待授权 |
 
 后端 API 实现后运行 `npm run typegen`；`src/api/types/trade.ts` 只由生成器更新。
 
@@ -164,7 +164,7 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - A1 不修改 `strategy=decisionId` 的既有约定，不在决策页新增自动下单按钮；A2 再处理强绑定。
 - 不修改既有 7 节点/79 成员/3 规则的量化回归基线；多根树修复归 FE-7 / PHASE3-07。
 
-## 八、后续测试设计（本轮不执行实现测试）
+## 八、测试设计（当前只读切片已执行）
 
 ### 8.1 单测
 
@@ -193,16 +193,17 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - [FE-6](../design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)：负责实时告警知悉/处置、公告复核、今日决策台和运营血缘，不在 FE-5 重复实现。
 - [FE-7](../design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)：负责多根递归行业树、因子/回测/实验与评估；FE-5 只链接对应决策或实验结果。
 
-## 十、Decision 360 字段与交互边界（待 PHASE3-06 契约）
+## 十、Decision 360 字段与交互边界（真实只读快照）
 
-- `decisionContext`：decisionId/source/ruleId/ruleVersion/runId/decisionDate/dataCutoff/accountId/status、hypothesis/note、budget/maxItems/exitPolicy，以及 datasetVersionId/universeSnapshotId/factorBatchId/strategyVersionId/engineVersion/inputChecksum（若已有）。
-- `candidates`：rankNo/code/name/score/triggered/selected/selectedReason/exclusionReason，及每项 `metricTraces` 的 metricCode/metricName/value/unit/direction/operator/thresholds/percentile/weight/pass/scoreContribution；未选候选与缺失数据原因必须可读。
-- `executionComparison`：plannedQty/referencePrice/targetWeight/estimatedAmount 与实际 order/fill/avgFillPrice/filledAmount/fees/openGap/状态，另含 executionPolicy/signalDate/portfolioId/orderType/tif/participationRate、风控与整手/T+1 限制。
-- `reviewEvaluation`：分析过程各维度 status/evaluation/evidenceRefs，与现有 netPnl/netReturn/benchmark/excess/mae/mfe/win 分开；审核人、审核时间、审核方法和版本必须可追踪。
-- `lessons`：category/finding/evidenceRefs/suggestedAction/requiresNewExperiment；参数变化只能形成新实验建议，不回写历史决策。
-- `limitations`：sampleUnit/sampleCount/isExploratory/dataLimitations/attributionMethod；没有可靠的因子收益归因方法时显示不支持，不伪造贡献百分比。
+- `decision`：decisionId/source/ruleId/ruleVersion/runId/decisionDate/dataCutoff/accountId/status、note、totalBudget/maxItems/exitPolicy、backfill/backfillReason；状态与历史回补不由前端推断。
+- `decisionDoc.snapshot.rule`：冻结规则 ID/版本/当前版本/类型/TopN/items/description/definitionComplete，配合 universe/runId/dataCutoff/contentHash/frozenAt 还原输入上下文。
+- `factorTrace`：按标的分组的 code/name/rankNo/score/selected/triggered/traceStatus/items；items 使用真实 rawValue/percentile/direction/weight/contributionPoints/contributionShare，贡献只解释评分。
+- `candidates`：rankNo/code/name/score/triggered/selected/orderable/reasonCode/reason；保留未触发、未入选与入选不可下单的原因，不只展示成交标的。
+- `calculation + constraints`：targetWeight/targetAmount/referencePrice/lotSize/plannedQty/estimatedAmount/formula/rounding，及预算、权重、价格基准、NEXT_OPEN、DAY、正式订单类型和冻结退出参数。只有实际目标金额不足参考价一手金额时，前端补充该可读解释。
+- `decisionDoc.provenance/memo/unknowns/sourceRefs`：区分规则元数据、快照事实、后端推导和缺失人工说明；未提供的历史版本、引用与复盘审核保留未知/空态。
+- `precheck/execution/review/reviewAudits/timeline/missing/legacyCompat`：主阻塞、显式关联、订单/成交/凭证计数、复盘审核、执行窗口与历史 strategy 线索分别展示。
 
-指标贡献优先展示评分公式和可重算明细。因子对最终盈亏的归因需要独立方法与限制说明，不能用 weight × value 自行推导。现有页面继续保留买前 items、T+1 preview 和数值复盘，新增解释通过明确 runId、decisionId、order/fill/voucher 证据链接组装。
+`DecisionEvidence360.vue` 负责状态、阻塞、执行窗口与缺失提示；`DecisionSnapshotEvidence.vue` 负责说明书、因子证据、候选原因、数量约束和血缘。指标贡献优先展示评分公式和可重算明细，不能用 weight × value 自行推导盈亏贡献。后续仍需授权的完整链为 memo→confirm→decisionId 显式建单→execute→review→review-audits；无真实闭环样本时不把只读证据标成完整执行验收。
 
 ## 十一、变更记录
 
@@ -213,3 +214,5 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.2 | 2026-12-26 | A1 适配落地：日历与组合前置校验、结构化执行结果、legacy 详情和真实预览日期；验收差距见交付说明 |
 | v1.3 | 2026-12-26 | 全量 E2E 与健康检查通过；真实写链路仍未验收 |
 | v1.4 | 2026-12-26 | 增加 Decision 360 解释字段、证据边界和复盘审核方法 |
+| v1.5 | 2026-12-28 | 补 Decision 360 主阻塞匹配、空集合与 legacy 兼容；增加只读切片测试报告 |
+| v1.6 | 2026-12-29 | 补真实 RULE snapshot.rule/factorTrace/candidates/calculation/constraints 模型与组件；完整执行写验收待授权 |

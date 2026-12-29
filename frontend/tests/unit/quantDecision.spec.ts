@@ -8,6 +8,7 @@ import {
   getQuantDecision,
   getQuantDecisions,
   getQuantDecisionStats,
+  getQuantDecision360,
   previewQuantDecision,
   reviewQuantDecision,
 } from '@/api/quant'
@@ -85,5 +86,14 @@ describe('量化决策与复盘 API', () => {
     expect(requestMock).toHaveBeenNthCalledWith(3, { url: '/quant/decisions/QD%2F1/confirm', method: 'POST' })
     expect(requestMock).toHaveBeenNthCalledWith(4, { url: '/quant/decisions/QD%2F1/cancel', method: 'POST' })
     expect(requestMock).toHaveBeenNthCalledWith(5, { url: '/quant/decisions/QD%2F1/review', method: 'POST', data: reviewPayload })
+  })
+
+  it('Decision 360 聚合使用编码后的决策 ID 并保留证据结构', async () => {
+    requestMock.mockResolvedValue({ generatedAt: '2026-12-28T16:40:00+08:00', decisionId: 'QD/1', legacy: true, formalEligible: false, precheck: { state: 'LEGACY_READ_ONLY', blockers: [], warnings: [], counts: {} }, decisionDoc: { completeness: { frozen: false, memoFrozen: false }, snapshot: null }, execution: { linked: false, orders: [], fills: [], vouchers: [], voucherGaps: [], auditLog: [] }, timeline: [], missing: [], legacyCompat: { notice: '历史线索', strategyMatchedOrderCount: 13 } })
+    const result = await getQuantDecision360('QD/1')
+    expect(requestMock).toHaveBeenCalledWith({ url: '/quant/decisions/QD%2F1/360', method: 'GET' })
+    expect(result).toMatchObject({ decisionId: 'QD/1', legacy: true, formalEligible: false, legacyCompat: { strategyMatchedOrderCount: 13 } })
+    expect(result.execution.linked).toBe(false)
+    expect(result.precheck.state).toBe('LEGACY_READ_ONLY')
   })
 })

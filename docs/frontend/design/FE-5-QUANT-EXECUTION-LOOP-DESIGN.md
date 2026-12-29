@@ -1,11 +1,11 @@
 # FE-5 决策与执行闭环前端 — 总体设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
-> **版本：** v1.4 · 2026-12-26
+> **版本：** v1.6 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
-> **阶段状态：** 🚧 进行中（A1 前端适配与全量只读回归通过；真实写验收未执行）
+> **阶段状态：** 🚧 进行中（A1 与 Decision 360 只读切片通过；完整写闭环待授权）
 > **关联：** [前端进度](../README.md) · [PHASE3-01 设计](../../design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DESIGN.md) · [PHASE3-01 详细设计](../../detailed-design/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-DETAILED-DESIGN.md) · [FE-6 设计](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [FE-7 设计](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)
 
 ---
@@ -35,7 +35,7 @@ FE-5 承载三期「决策与执行闭环」前端，对应 PHASE3-01 模拟执�
 | 批次 | 前端范围 | 当前状态与边界 |
 |---|---|---|
 | A1 / PHASE3-01 | NEXT_OPEN 委托、组合选择、日历、执行结果、决策预览日期修正、legacy 展示 | 后端接口与前端适配已落盘；全量只读回归通过，真实写验收待授权 |
-| A2 / PHASE3-06 | 手工决策入口、decision→order/fill→review 强绑定、复盘 precheck、Decision 360 | 待该阶段契约；不把 strategy 字符串当作长期外键 |
+| A2 / PHASE3-06 | 手工决策入口、decision→order/fill→review 强绑定、复盘 precheck、Decision 360 | Decision 360 真实快照/因子/候选/约束只读证据已通过；手工决策及完整执行写闭环待授权 |
 
 实时账簿/交易复核、持仓与公告事件、告警处置和日跑运营归 [FE-6](FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md)；时点行业、因子验证、回测、实验预登记、评估报告和多根递归树归 [FE-7](FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md)。FE-5 只通过 Decision 360 与上述页面互链，不重复建设。
 
@@ -102,9 +102,9 @@ FE-5 承载三期「决策与执行闭环」前端，对应 PHASE3-01 模拟执�
 - 实现后先 typegen，再执行 typecheck、unit、build、真实网关只读 E2E、doc-lint 和 Docker healthcheck。
 - 单测覆盖 NEXT_OPEN 参数、legacy 兼容、周五到下一开市日、无日历、组合过滤和执行结果映射；E2E 不真实建单、改单、撤单、撮合或写 fills。
 - 真实 NEXT_OPEN 写链路需用户另行授权，使用专用账户/组合并核对 fills、委托汇总、凭证、reconcile、chain 和 ops；未执行前不得宣称写链路验收完成。
-- 测试报告 `FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md` 在实现与验收后新增，本轮不创建占位报告。
+- 测试报告 [FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md](../test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) 记录当前只读验收；后续完整写闭环另行授权。
 
-## 七、Decision 360 解释与复盘审核方案（待 PHASE3-06 契约）
+## 七、Decision 360 解释与复盘审核（只读快照已落地，完整闭环待授权）
 
 Decision 360 在现有决策列表与数值复盘之上，分为三个工作区，不虚构解释字段：
 
@@ -114,7 +114,9 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 
 页面明确区分事实、后端可重算推导和人工/模型评价，不能用盈亏反推分析过程一定正确，也不能把指标权重直接解释为盈亏贡献。已有 `/quant/runs/{runId}` 的指标值、percentile、weight、direction、score、rankNo 可用于解释；缺失信息通过空态和“暂不支持”展示。
 
-后续接口需提供：决策假设与不可变输入快照、指标 trace/评分公式/贡献、候选与排除原因、计划与实际执行对照、过程审核评价及证据引用、局限与下一次建议。自动评价如采用模型，还需模型版本、提示/输入校验和与证据边界；不得只返回无出处的结论文本。
+完整决策闭环还需：真实 CONFIRMED 样本的假设与 memo、计划与实际执行对照、过程审核评价及证据引用、局限与下一次建议。自动评价如采用模型，还需模型版本、提示/输入校验和与证据边界；不得只返回无出处的结论文本。
+
+当前 `GET /quant/decisions/{id}/360` 已提供 RULE 真实快照，页面已展开 rule、factorTrace、candidates、calculation、constraints、precheck、missing、provenance、unknowns、sourceRefs 和 reviewAudits。DRAFT/NOT_CONFIRMED、无委托、BACKFILL 与正式前瞻资格明确分开；`plannedQty=0` 保留后端 reason，只有目标金额确实不足参考价一手金额时才补充对应解释。legacy 无快照时不伪造因子贡献，复盘审核空数组不生成自动评价。完整确认、建单、成交与审核写闭环仍待授权。
 
 ## 八、变更记录
 
@@ -125,3 +127,5 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 | v1.2 | 2026-12-26 | A1 前端实现：NEXT_OPEN 表单、组合、真实日历、执行结果与复盘预览；全量回归受环境阻塞，真实写验收未执行 |
 | v1.3 | 2026-12-26 | 环境恢复后全量 12/12 E2E 与健康门禁通过；真实写验收仍待单独授权 |
 | v1.4 | 2026-12-26 | 增加 Decision 360 决策说明书、执行证据、复盘审核与下一次启发方案 |
+| v1.5 | 2026-12-28 | 接受 `9e6ef9be` 为只读草稿；补 primaryBlocker、legacy 类型与动态样例，完整闭环待授权 |
+| v1.6 | 2026-12-29 | Decision 360 展开真实 RULE 快照、因子评分贡献、候选排除原因、数量计算与约束；仍不替代写闭环 |

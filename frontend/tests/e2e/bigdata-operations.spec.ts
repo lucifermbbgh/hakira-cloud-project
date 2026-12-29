@@ -83,17 +83,20 @@ test('B0 数据底座流作业、DLQ、快照质量与日终账本只读验收',
   await snapshotDrawer.locator('.el-drawer__close-btn').click()
 
   await page.getByRole('tab', { name: '日终账本', exact: true }).click()
-  const pipeline = pipelineBody.data.items[0]
+  const pipeline = pipelineBody.data.items.find((item: { pipelineDefinitionId: string }) => item.pipelineDefinitionId === 'P3_B0_DAILY_CLOSE')
+  expect(pipeline).toBeTruthy()
   await expect(page.locator('main')).toContainText(pipeline.runId)
-  await expect(page.locator('main')).toContainText(`最近日终：${pipeline.status} · attempt ${pipeline.attempt}`)
+  await expect(page.locator('main')).toContainText(`最近日终：${pipelineBody.data.items[0].status} · attempt ${pipelineBody.data.items[0].attempt}`)
   const pipelineDetailPending = page.waitForResponse((response) => new URL(response.url()).pathname === `/quant/bigdata/pipeline-runs/${pipeline.runId}`)
-  await page.getByRole('button', { name: 'Attempts', exact: true }).first().click()
+  await page.locator('.el-table__body tbody tr').filter({ hasText: pipeline.runId }).getByRole('button', { name: 'Attempts', exact: true }).click()
   await pipelineDetailPending
   const pipelineDetailBody = await readApi(page, `/quant/bigdata/pipeline-runs/${pipeline.runId}`)
   const pipelineDrawer = page.getByRole('dialog', { name: '日终运行 Attempts' })
   await expect(pipelineDrawer).toBeVisible()
   await expect(pipelineDrawer.locator('.el-table__body tbody tr')).toHaveCount(pipelineDetailBody.data.attempts.length)
-  await expect(pipelineDrawer).toContainText(pipelineDetailBody.data.attempts[0].outputSnapshotId)
+  const outputSnapshotId = pipelineDetailBody.data.attempts.find((attempt: { outputSnapshotId?: string }) => attempt.outputSnapshotId)?.outputSnapshotId
+  expect(outputSnapshotId).toBeTruthy()
+  await expect(pipelineDrawer).toContainText(outputSnapshotId)
   await page.screenshot({ path: 'test-results/bigdata-operations.png' })
 
   expect(writes).toEqual([])

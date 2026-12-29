@@ -180,13 +180,19 @@ export const routes: RouteRecordRaw[] = [
         path: 'quant/research/catalog',
         name: 'QuantCatalog',
         component: () => import('@/views/quant/QuantResearchView.vue'),
-        meta: { title: '行业与指标目录', menuPath: '/quant/research/catalog', quantTab: 'catalog' },
+        meta: { title: '标的与行业', menuPath: '/quant/research/catalog', quantTab: 'catalog' },
+      },
+      {
+        path: 'quant/research/metrics',
+        name: 'QuantMetrics',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '指标库', menuPath: '/quant/research/metrics', quantTab: 'metrics' },
       },
       {
         path: 'quant/research/rules',
         name: 'QuantRules',
         component: () => import('@/views/quant/QuantResearchView.vue'),
-        meta: { title: '规则编辑器', menuPath: '/quant/research/rules', quantTab: 'rules' },
+        meta: { title: '规则库', menuPath: '/quant/research/rules', quantTab: 'rules' },
       },
       {
         path: 'quant/research/runs',
