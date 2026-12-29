@@ -374,6 +374,10 @@ def sync_minute(db: MarketDb, source: AkShareSource, *, interval: int = 5,
     missing = [c for c in universe if c not in instruments]
     last_day = settled_trading_day(db, end)
     done = db.completed_settled_codes("MINUTE", last_day) if resume else set()
+    if resume and done:
+        # 同一 MINUTE 完成记录不区分 interval；只跳过确有本周期数据的标的。
+        cov = db.minute_coverage(interval)
+        done = {c for c in done if cov.get(c) == str(last_day)}
     todo = [i for i in targets if i["code"] not in done]
     dataset_id = db.create_dataset("MINUTE", None, last_day, 0, batch)
     stats = {"batch": batch, "dataset_id": dataset_id, "interval": interval,
