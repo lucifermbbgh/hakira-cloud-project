@@ -309,6 +309,15 @@ class QuoteHttpTest(unittest.TestCase):
         self.assertFalse(raw.stale)
         self.assertEqual(raw.to_data()["source"], "TENCENT_QT")
 
+    def test_both_sources_fail_returns_quote_error_with_both_codes(self):
+        def get(url, *, params=None, headers=None, timeout=None):
+            return 503, b"{"
+        with self.assertRaises(QuoteFetchError) as cm:
+            fetch_quote("600000", "SSE", phase="OPEN", http_get=get, now_fn=lambda: FETCHED_AT)
+        self.assertEqual(cm.exception.code, "HTTP_503")
+        self.assertIn("eastmoney=HTTP_503", str(cm.exception))
+        self.assertIn("tencent=HTTP_503", str(cm.exception))
+
     def test_unsupported_market_fails_before_any_http_call(self):
         with self.assertRaises(QuoteFetchError) as cm:
             fetch_quote("830001", "BSE", phase="OPEN", http_get=self.getter(),

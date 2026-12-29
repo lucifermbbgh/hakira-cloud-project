@@ -345,6 +345,7 @@ def fetch_quote(code: str, market: str, *, phase: str, stale_after_seconds: floa
                 timeout_seconds: float = 10.0, http_get: Callable | None = None,
                 now_fn: Callable[[], datetime] | None = None) -> QuoteRaw:
     """Fetch one quote; primary Eastmoney, then public Tencent POC on failure."""
+    primary_code = "UNKNOWN"
     try:
         payload = fetch_quote_json(code, market, timeout_seconds=timeout_seconds, http_get=http_get)
         fetched_at = (now_fn or (lambda: datetime.now(CST)))()
@@ -353,7 +354,8 @@ def fetch_quote(code: str, market: str, *, phase: str, stale_after_seconds: floa
             stale_after_seconds=stale_after_seconds,
         )
     except QuoteFetchError as primary:
-        if primary.code == "MARKET_UNSUPPORTED":
+        primary_code = primary.code
+        if primary_code == "MARKET_UNSUPPORTED":
             raise
     try:
         text = fetch_tencent_quote_text(code, market, timeout_seconds=timeout_seconds, http_get=http_get)
@@ -365,5 +367,5 @@ def fetch_quote(code: str, market: str, *, phase: str, stale_after_seconds: floa
     except QuoteFetchError as fallback_error:
         raise QuoteFetchError(
             fallback_error.code,
-            f"eastmoney={primary.code}; tencent={fallback_error.code}: {fallback_error.message}",
+            f"eastmoney={primary_code}; tencent={fallback_error.code}: {fallback_error.message}",
         ) from fallback_error
