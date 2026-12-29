@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 总体设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
-> **版本：** v1.8 · 2026-12-29
+> **版本：** v1.9 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -118,7 +118,16 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 
 当前 `GET /quant/decisions/{id}/360` 已提供 RULE 真实快照，页面已展开 rule、factorTrace、candidates、calculation、constraints、precheck、missing、provenance、unknowns、sourceRefs 和 reviewAudits。DRAFT/NOT_CONFIRMED、无委托、BACKFILL 与正式前瞻资格明确分开；`plannedQty=0` 保留后端 reason，只有目标金额确实不足参考价一手金额时才补充对应解释。legacy 无快照时不伪造因子贡献，复盘审核空数组不生成自动评价。完整确认、建单、成交与审核写闭环仍待授权。
 
-## 八、变更记录
+## 八、独立 SELL/EXIT 决策档案
+
+- 同层页签只负责导航：`DecisionArchiveView.vue` 按 `type=BUY/SELL` 分开买入和卖出，不在旧 BUY 组件上叠加类型分支。
+- SELL 列表使用 `GET /quant/exit-decisions` 的 accountId/date/status/limit；详情使用 `GET /quant/exit-decisions/{id}` 的 decision/items/parentDecision/execution。
+- 每个 item 按 heldQty/availableQty/avgCost/observedPrice/buy/sellAmount/buy/sellFees/netReturn/action/exitReason/detail 展示实际成本与阈值；HOLD 只表示 09:30 未触发，必须显示 nextCheck 与等待语义。
+- execution.orders/fills 独立展示并说明仍挂父 BUY decisionId；父决策只读深链，不把父决策改成 SELL。
+- 创建与确认分别调用 POST `/quant/exit-decisions`、`POST /quant/exit-decisions/{id}/confirm`，只在用户二次确认后执行，自动化不真实提交。
+- 买入候选区的 SCORE triggered 统一为“入选 TopN”，selected/orderable/linkedOrder/linkedFill 不混用。
+
+## 九、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -131,3 +140,4 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 | v1.6 | 2026-12-29 | Decision 360 展开真实 RULE 快照、因子评分贡献、候选排除原因、数量计算与约束；仍不替代写闭环 |
 | v1.7 | 2026-12-29 | 每候选支持多条规则/约束评价读取层与一手预算否决说明；当前不伪造多规则综合数据 |
 | v1.8 | 2026-12-29 | 候选评价改为大抽屉，指标/规则目录与独立详情分离，命中审查提供显式判定入口 |
+| v1.9 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；买入候选语义统一为入选 TopN |

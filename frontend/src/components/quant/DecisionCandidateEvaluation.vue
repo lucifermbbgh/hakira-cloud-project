@@ -15,6 +15,7 @@ interface EvaluationView {
   title: string
   subtitle: string
   outcome: string
+  displayOutcome?: string
   summary: string
   rows: EvidenceRow[]
 }
@@ -54,11 +55,12 @@ const scoreEvaluation = computed<EvaluationView>(() => {
   const hasScore = props.candidate.score !== null && props.candidate.score !== undefined
   const outcome = !hasScore || props.candidate.rankNo === undefined ? 'INSUFFICIENT' : props.candidate.triggered ? 'PASS' : 'VETO'
   const comparison = hasScore ? `评分 ${props.candidate.score?.toFixed(2)}/100，排名第 ${props.candidate.rankNo ?? '--'}；` : '未提供完整评分或排名；'
-  const result = outcome === 'PASS' ? `进入 Top ${props.rule?.topN ?? '--'}，评分规则通过。` : outcome === 'VETO' ? `未进入 Top ${props.rule?.topN ?? '--'}，评分规则否决。` : '无法判断评分规则结果。'
+  const result = outcome === 'PASS' ? `进入 Top ${props.rule?.topN ?? '--'}，评分入选；仍需检查下单约束。` : outcome === 'VETO' ? `未进入 Top ${props.rule?.topN ?? '--'}，评分未入选。` : '无法判断评分规则结果。'
   return {
     key: props.rule?.ruleId ?? 'SCORE_UNKNOWN', title: props.rule?.ruleName ?? '评分规则中文名称未提供',
     subtitle: `${props.rule?.ruleId ?? '规则 ID 未提供'} · v${props.rule?.ruleVersion ?? '--'} · SCORE`, outcome,
-    summary: `${outcome === 'INSUFFICIENT' ? '信息不足：' : outcome === 'PASS' ? '通过：' : '否决：'}${comparison}${result}`,
+    summary: `${comparison}${result}`,
+    displayOutcome: outcome === 'PASS' ? '入选 TopN' : outcome === 'VETO' ? '未入选' : '信息不足',
     rows: (props.factor?.items ?? []).map((item) => ({ ...item, metricCode: item.metricCode, value: item.rawValue, code: props.candidate.code, name: props.candidate.name, sourceLabel: 'decisionDoc.snapshot.factorTrace' })),
   }
 })
@@ -67,6 +69,7 @@ const backendEvaluations = computed<EvaluationView[]>(() => (props.evaluations ?
   title: evaluation.ruleName ?? '规则中文名称未提供',
   subtitle: `${evaluation.ruleId ?? '规则 ID 未提供'} · v${evaluation.ruleVersion ?? '--'} · ${evaluation.evaluationType ?? evaluation.ruleType ?? '未知类型'}`,
   outcome: evaluation.outcome,
+  displayOutcome: evaluation.ruleType === 'SCORE' ? (evaluation.outcome === 'PASS' ? '入选 TopN' : evaluation.outcome === 'VETO' ? '未入选' : '信息不足') : undefined,
   summary: evaluation.reason || evaluation.reasonCode || '未提供评价理由',
   rows: (evaluation.metrics ?? []).map((item) => ({ ...item, code: props.candidate.code, name: props.candidate.name, sourceLabel: evaluation.evidenceRef || 'decision_rule_evaluation' })),
 })))
@@ -102,7 +105,7 @@ function openMetric(row: EvidenceRow): void {
     </el-descriptions>
 
     <el-card v-for="evaluation in evaluationViews" :key="evaluation.key" shadow="never" class="candidate-evaluation-card" :data-testid="evaluation.key === 'BUDGET' ? 'candidate-budget-evaluation' : undefined">
-      <template #header><div class="candidate-evaluation-heading"><div><strong>{{ evaluation.title }}</strong><span>{{ evaluation.subtitle }}</span></div><el-tag :type="outcomeType(evaluation.outcome)">{{ outcomeLabel(evaluation.outcome) }}</el-tag></div></template>
+      <template #header><div class="candidate-evaluation-heading"><div><strong>{{ evaluation.title }}</strong><span>{{ evaluation.subtitle }}</span></div><el-tag :type="outcomeType(evaluation.outcome)">{{ evaluation.displayOutcome ?? outcomeLabel(evaluation.outcome) }}</el-tag></div></template>
       <p class="candidate-evaluation-reason">{{ evaluation.summary }}</p>
       <el-table v-if="evaluation.rows.length" :data="evaluation.rows" border size="small">
         <el-table-column label="指标（中文名 / 代码）" min-width="190"><template #default="{ row }"><el-button link type="primary" @click="openMetric(row)">{{ metricLabel(row.metricCode) }}（{{ row.metricCode }}）</el-button></template></el-table-column>

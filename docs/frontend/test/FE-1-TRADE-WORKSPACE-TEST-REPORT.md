@@ -1,7 +1,7 @@
 # FE-1 交易工作台 — 测试报告
 
 > **文档 ID：** DOC-FE-1-TRADE-WORKSPACE-TEST-REPORT
-> **版本：** v3.4 · 2026-12-24
+> **版本：** v3.5 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-1 · 一期交易工作台与二期交易域扩展
@@ -75,6 +75,13 @@ SIM-001 返回 10 行，饼图和图例仅使用 8 行正市值数据，159949 �
 
 保持服务运行并等待旧日志自然退出默认 10 分钟窗口后，复跑 `python3 scripts/docker-healthcheck.py` 全部通过：9/9 应用与采集、5/5 基础设施运行，近 10 分钟 ERROR/Exception 为 0；登录、169 条委托查询、7 个行业节点、链 `valid=true`（19 区块、359 记录、165 匹配凭证）、行情 2026-12-23 和 collector 调度均正常。`hakira_ledger_frontend` 保持 healthy。
 
+### 3.7 账户现金概览（2026-12-29）
+
+- `PositionsView.vue` 在账户选择器下增加全宽 `AccountCashOverview.vue`，复用真实 `GET /trade/account?accountId=`，以 `cashAvailable` 为主卡，配合同账户 `totalEquity/marketValue/unrealizedPnl`；辅助展示 `initialCash/positionCost/positionCount`。
+- 切账户先清空上一账户数据，再并行查询资金与持仓；资金和持仓分别 loading/error/retry，空仓仍显示现金，`cashAvailable=0` 显示 0.00，不把 initialCash 或 cash 误当 cashAvailable。
+- 真实 `SIM-QTEST-01` 响应与页面金额、持仓数逐项一致；新增 2 条组件单测和 1 条真实 E2E，截图 `frontend/test-results/account-cash-overview.png`。
+- 本轮 26 个单测文件 78/78 通过；全量 E2E 17/18，通过现金、SELL、决策等场景，唯一失败为后端 `202612@OPEN` 期间存证哈希不一致，未据此宣称全栈健康。
+
 ## 四、变更记录
 
 | 版本 | 日期 | 变更 |
@@ -85,3 +92,4 @@ SIM-001 返回 10 行，饼图和图例仅使用 8 行正市值数据，159949 �
 | v3.2 | 2026-12-23 | 健康检查全绿；饼图正市值过滤、数字与行情日期验收通过 |
 | v3.3 | 2026-12-23 | 量化研究可视化与 Docker Nginx 前端验收通过 |
 | v3.4 | 2026-12-24 | 量化决策、T+1 预览与复盘验收；51 单测、11 E2E 与健康门禁通过 |
+| v3.5 | 2026-12-29 | 持仓账户现金概览通过真实接口与 E2E；SELL 独立档案通过，链上期间哈希校验待后端 |

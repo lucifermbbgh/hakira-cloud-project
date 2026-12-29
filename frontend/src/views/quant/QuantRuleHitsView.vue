@@ -104,7 +104,7 @@ onMounted(() => { if (ruleIds.value.length) void requestState.execute() })
           <el-form-item label="规则（可搜索、多选）"><el-select v-model="ruleIds" multiple filterable collapse-tags collapse-tags-tooltip style="width: 100%" @change="changeRules"><el-option v-for="rule in props.rules" :key="rule.ruleId" :label="`${rule.ruleName}（${rule.ruleId}）`" :value="rule.ruleId" /></el-select></el-form-item>
           <el-form-item label="行业（多选）"><el-select v-model="industryCodes" multiple filterable collapse-tags style="width: 100%"><el-option v-for="industry in props.industries" :key="industry.industryCode" :label="`${industry.industryName}（${industry.industryCode}）`" :value="industry.industryCode" /></el-select></el-form-item>
           <el-form-item label="数据日期范围"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" style="width: 100%" /></el-form-item>
-          <el-form-item label="命中状态"><el-radio-group v-model="hitState"><el-radio-button value="ALL">全部</el-radio-button><el-radio-button value="HIT">命中</el-radio-button><el-radio-button value="MISS">未命中</el-radio-button></el-radio-group></el-form-item>
+          <el-form-item label="命中 / 入选状态"><el-radio-group v-model="hitState"><el-radio-button value="ALL">全部</el-radio-button><el-radio-button value="HIT">命中</el-radio-button><el-radio-button value="MISS">未命中</el-radio-button></el-radio-group></el-form-item>
           <el-form-item label="条件判定（多选）"><el-select v-model="passStates" multiple collapse-tags style="width: 100%"><el-option label="通过" value="PASS" /><el-option label="未通过" value="FAIL" /><el-option label="非布尔评分 / 信息不足" value="UNKNOWN" /></el-select></el-form-item>
           <el-form-item label="股票、规则或运行 ID"><el-input v-model="keyword" clearable placeholder="输入中文名称、股票代码或 QRUN ID" /></el-form-item>
         </div>
@@ -141,7 +141,7 @@ onMounted(() => { if (ruleIds.value.length) void requestState.execute() })
           <el-table-column prop="run.tradeDate" label="数据日期" width="110" />
           <el-table-column label="规则（中文名 / ID）" min-width="220"><template #default="{ row }"><div class="subject-cell"><strong>{{ row.rule.ruleName }}</strong><span>{{ row.rule.ruleId }} · v{{ row.run.ruleVersion }}</span></div></template></el-table-column>
           <el-table-column label="股票" min-width="150"><template #default="{ row }"><div class="subject-cell"><strong>{{ row.result.name }}</strong><span>{{ row.result.code }}</span></div></template></el-table-column>
-          <el-table-column label="命中" width="90"><template #default="{ row }"><el-tag :type="row.result.triggered ? 'success' : 'info'">{{ row.result.triggered ? '命中' : '未命中' }}</el-tag></template></el-table-column>
+          <el-table-column label="命中" width="90"><template #default="{ row }"><el-tag :type="row.result.triggered ? 'success' : 'info'">{{ row.rule.ruleType === 'SCORE' ? (row.result.triggered ? '入选 TopN' : '未入选') : (row.result.triggered ? '命中' : '未命中') }}</el-tag></template></el-table-column>
           <el-table-column label="条件判定" min-width="160"><template #default="{ row }">{{ passLabel(row) }}</template></el-table-column>
           <el-table-column label="评分" width="90" align="right"><template #default="{ row }">{{ row.result.score?.toFixed(2) ?? '--' }}</template></el-table-column>
           <el-table-column label="状态" width="90"><template #default="{ row }"><StatusTag :status="row.run.status" /></template></el-table-column>

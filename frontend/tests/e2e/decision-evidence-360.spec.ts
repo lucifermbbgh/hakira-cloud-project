@@ -50,14 +50,17 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
 
   const panel = page.locator('[data-testid="decision-evidence-360"]')
   await expect(panel).toBeVisible()
-  const draftId = await page.locator('.decision-list-card .entry-id').first().textContent()
-  expect(draftId).toBeTruthy()
+  const draftList = await readApi(page, '/quant/decisions?limit=100')
+  const draft = draftList.data.find((item: any) => item.status === 'DRAFT')
+  expect(draft).toBeTruthy()
+  const draftId = draft.decisionId
+  await waitForApi(page, `/quant/decisions/${draftId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: draftId }).click())
   const draftBody = await readApi(page, `/quant/decisions/${draftId}/360`)
   expect(draftBody.data.precheck.primaryBlocker).toBe('NOT_CONFIRMED')
   await expect(panel).toContainText('决策尚未确认')
   await expect(panel).toContainText('先确认决策')
   await expect(panel).toContainText('未关联')
-  await expect(panel).toContainText('非正式 / 仅研究')
+  await expect(panel).toContainText(draftBody.data.formalEligible ? '正式前瞻样本' : '非正式 / 仅研究')
 
   const confirmedId = 'QD-20261223224905901357'
   await waitForApi(page, `/quant/decisions/${confirmedId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: confirmedId }).click())
@@ -72,10 +75,12 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
   const ruleBody = await readApi(page, `/quant/decisions/${ruleDecisionId}/360`)
   const ruleSnapshot = ruleBody.data.decisionDoc.snapshot
   expect(ruleBody.data.decision.source).toBe('RULE')
-  expect(ruleBody.data.precheck.primaryBlocker).toBe('NOT_CONFIRMED')
   expect(ruleSnapshot.factorTrace.length).toBeGreaterThan(0)
+  const primaryBlocker = ruleBody.data.precheck.blockers.find((item: any) => item.code === ruleBody.data.precheck.primaryBlocker)
+  expect(primaryBlocker).toBeTruthy()
   await expect(panel).toContainText('RULE')
-  await expect(panel).toContainText('DRAFT 未确认')
+  await expect(panel).toContainText(primaryBlocker.message)
+  await expect(panel).toContainText(primaryBlocker.nextStep)
   await expect(panel).toContainText('BACKFILL 历史回补')
   await expect(panel).toContainText(ruleSnapshot.rule.ruleId)
   await panel.getByRole('tab', { name: /指标与评分证据/ }).click()

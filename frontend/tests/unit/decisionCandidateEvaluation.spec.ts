@@ -20,7 +20,7 @@ describe('候选多规则与约束评价', () => {
     const wrapper = mount(DecisionCandidateEvaluation, { props: baseProps, global: { plugins: [ElementPlus], stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
     expect(wrapper.text()).toContain('当前只有一条评分规则')
     expect(wrapper.text()).toContain('评分 82.34/100，排名第 4')
-    expect(wrapper.text()).toContain('进入 Top 10，评分规则通过')
+    expect(wrapper.text()).toContain('进入 Top 10，评分入选；仍需检查下单约束')
     expect(wrapper.text()).toContain('一手 100 股金额 29,131.00 元 > 目标金额 9,500.00 元，预算不足，不可下单')
     expect(wrapper.findAll('.candidate-evaluation-card')).toHaveLength(2)
   })

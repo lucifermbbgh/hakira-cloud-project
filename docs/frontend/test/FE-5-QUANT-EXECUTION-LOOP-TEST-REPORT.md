@@ -1,11 +1,11 @@
 # FE-5 决策与执行闭环 — A1 与 Decision 360 只读切片测试报告
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT
-> **版本：** v1.3 · 2026-12-29
+> **版本：** v1.4 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环
-> **阶段状态：** 🚧 进行中（A1 与 Decision 360 只读证据通过；完整决策闭环写验收待授权）
+> **阶段状态：** 🚧 进行中（A1、Decision 360 与独立 SELL 只读证据通过；完整决策闭环写验收待授权）
 > **关联：** [总体设计](../design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](../detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · [PHASE3-01 后端报告](../../test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) · [PHASE3-02 B0 报告](../../test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)
 
 ---
@@ -65,16 +65,25 @@
 - 指标名、实际值、权重和阈值可打开同一证据弹窗；TRIGGER 使用真实 `detail.passed` 与逐项 pass，SCORE 明确非布尔评分。
 - 已支持可选 `ruleEvaluations` 数组和 `evaluationType=RULE/CONSTRAINT/DATA_QUALITY`，按 `PASS/VETO/INSUFFICIENT` 展示多条意见；当前响应未提供，未见伪造多规则数据。精确待补字段见 FE-7 测试报告 §6.4。
 
+### 3.5 独立 SELL/EXIT 决策档案
+
+- `DecisionArchiveView.vue` 提供同层「买入决策档案 / 卖出决策档案」页签；`ExitDecisionReview.vue` 独立实现 SELL 列表、详情、逐项退出判断和 execution，不把 BUY 组件换类型复用。
+- 真实 `EXD-20261229151114038DCF8` 展示 7 items：000538 开盘净收益 0.71% 费后止盈，其他 6 只仅 09:30 未触发、等待盘中/收盘复核；HOLD 明确不是最终持有结论，`nextCheck=INTRADAY_STOP_TAKE_OR_TIME_EXIT`。
+- execution 独立显示 `ORD-20261229143533828913` 与 `FILL-ORD-20261229143533828913-1`，说明仍挂父 BUY decisionId 用于原闭环对账；可返回父 BUY 原始 360 档案，不改父决策。
+- 提供父 BUY 创建 DRAFT、CONFIRMED 确认按钮，均需人工二次确认；E2E 只读取和取消创建弹窗，未调用 POST。
+- 候选区默认展示全部入选 TopN，补目标金额/一手金额/计划数量/预估金额；SCORE triggered 改为入选 TopN 而非触发买入，orderable 与真实执行分列。
+
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：23 个文件，**73/73 通过**；含 Decision 360 主阻塞、真实 RULE 因子贡献、多条规则评价与一手预算否决测试。
-- `npm run build`：通过，2418 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**16/16 通过**，包含完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0、NEXT_OPEN 和原有业务回归。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。11:15 检出 Nacos 9848 Connection refused（`RestartCount=20`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。网关登录、量化接口、凭证链、行情和 16/16 前端 E2E 正常，但不能据此宣称全栈健康门禁通过。
+- `npm run test:unit`：26 个文件，**78/78 通过**；含 Decision 360 主阻塞、真实 RULE 因子贡献、多条规则评价、SELL 决策与现金概览测试。
+- `npm run build`：通过，2427 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run test:e2e`：**17/18 通过**，包含 SELL 独立档案、现金概览、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0、NEXT_OPEN 和原有业务回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
+- `python3 scripts/docker-healthcheck.py`：**未通过**。`GET /chain/verify` 返回 `valid=false`，具体为 `202612@OPEN` 期间快照与存证哈希不一致（`PERIOD_MISMATCH`，matchedPeriods=5、mismatchedPeriods=1）；近 10 分钟 gateway/auth/entry/stock/trade/workflow/task/collector/flink_taskmanager 有 ERROR/Exception，B0/B1/B2 三个 LIVE 均未 RUNNING。网关登录、量化接口和 17/18 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
+- `bash scripts/doc-lint.sh`：0 错误、1 警告（后端 `file/phase48_quant_exit_decision.sql` 未登记目录约定，由后端处理）。
 - `git diff --check`：通过。
 
-截图：`frontend/test-results/decision-evidence-360.png`（候选与零数量原因）、`decision-evidence-360-factors.png`（评分贡献）、`decision-candidate-evaluation.png`（单评分规则与预算约束分项评价）、`decision-evidence-360-legacy.png`（历史兼容）。
+截图：`frontend/test-results/decision-evidence-360.png`（候选与零数量原因）、`decision-evidence-360-factors.png`（评分贡献）、`decision-candidate-evaluation.png`（单评分规则与预算约束分项评价）、`exit-decision-archive.png`（独立 SELL 档案）、`account-cash-overview.png`（现金概览）、`decision-evidence-360-legacy.png`（历史兼容）。
 
 ## 五、完整 FE-5 闭环仍需
 
@@ -93,3 +102,4 @@
 | v1.1 | 2026-12-29 | 真实 RULE 快照、79 条因子/候选轨迹、零数量计算与约束验收；69 单测、15 E2E 通过，B2 Flink JDBC 健康门禁待恢复 |
 | v1.2 | 2026-12-29 | 候选多规则评价读取层与一手预算否决说明；73 单测、16 E2E 通过，当前真实多规则数据仍待后端 |
 | v1.3 | 2026-12-29 | 候选评价改为大抽屉，指标/规则目录与独立详情分离，命中审查提供显式判定入口 |
+| v1.4 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；78 单测、17/18 E2E，链上期间哈希校验待后端 |

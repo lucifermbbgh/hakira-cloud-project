@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.8 · 2026-12-29
+> **版本：** v1.9 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -205,7 +205,16 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 
 `DecisionEvidence360.vue` 负责状态、阻塞、执行窗口与缺失提示；`DecisionSnapshotEvidence.vue` 负责说明书、因子证据、候选原因、数量约束和血缘；`DecisionCandidateEvaluation.vue` 负责每个候选的多条规则/约束评价。当前只有真实 SCORE 与预算约束时不冒充多规则共识；可选 `ruleEvaluations[]` 使用 `evaluationType=RULE/CONSTRAINT/DATA_QUALITY`、`outcome=PASS/VETO/INSUFFICIENT`、中文规则名和逐项指标证据，预算否决以一手金额与目标金额直接比较。指标贡献优先展示评分公式和可重算明细，不能用 weight × value 自行推导盈亏贡献。后续仍需授权的完整链为 memo→confirm→decisionId 显式建单→execute→review→review-audits；无真实闭环样本时不把只读证据标成完整执行验收。
 
-## 十一、变更记录
+## 十一、独立 SELL/EXIT 读取模型与交互
+
+- `ExitDecision`：exitDecisionId/parentDecisionId/decisionType/source/decisionDate/dataCutoff/accountId/status/policyJson/parentRuleId/parentRuleVersion/note/createdAt/confirmedAt。
+- `ExitDecisionItem`：code/name/heldQty/availableQty/buyAmount/buyFees/avgCost/observedPrice/sellAmount/sellFees/netReturn/action/exitReason/detail；detail 的 thresholds/costBasis/explain/nextCheck 原样展示，不由前端重算。
+- `ExitDecisionDetail`：decision/items/parentDecision/execution；execution.linked/orders/fills 为空时保护空集合。
+- 列表、详情、父 BUY 和 execution 通过独立 `ExitDecisionReview.vue` 呈现；`DecisionArchiveView.vue` 只负责同层页签和 `type/decisionId/exitDecisionId` 查询参数。
+- 实际卖出与等待复核不混用：`SELL` 为动作，`HOLD` 为 09:30 未触发后的等待状态；FILLED 订单/成交只在 execution 页签作为事实证明。
+- 创建和确认按钮按 QUANT_MANAGE 可用，均需人工确认，自动化测试只验证契约和只读路径。
+
+## 十二、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -218,3 +227,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.6 | 2026-12-29 | 补真实 RULE snapshot.rule/factorTrace/candidates/calculation/constraints 模型与组件；完整执行写验收待授权 |
 | v1.7 | 2026-12-29 | 增加 DecisionCandidateEvaluation 与 ruleEvaluations/evaluationType 可选模型；真实单规则与预算约束分项呈现 |
 | v1.8 | 2026-12-29 | 候选评价使用大抽屉；指标小弹窗可跳独立详情，规则定义与命中/任务按路由分流 |
+| v1.9 | 2026-12-29 | 增加 ExitDecision/Item/Detail 读取模型与独立 SELL 组件、同层档案页签及父决策导航 |

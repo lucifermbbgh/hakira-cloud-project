@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test'
-import type { Page, Response } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { openQuantMenu } from './navigation'
 
-async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Response> {
+async function readApi(page: Page, path: string): Promise<Record<string, any>> {
+  const token = await page.evaluate(() => localStorage.getItem('hakira-ledger.token'))
+  return page.evaluate(async ({ path, token }) => {
+    const response = await fetch(`http://localhost:9000${path}`, { headers: { Authorization: `Bearer ${token}` } })
+    return response.json()
+  }, { path, token })
+}
+
+async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Record<string, any>> {
   const pending = page.waitForResponse((response) => {
     const url = new URL(response.url())
     return url.origin === 'http://localhost:9000' && url.pathname === path && response.request().method() !== 'OPTIONS'
@@ -11,9 +19,10 @@ async function waitForApi(page: Page, path: string, action: () => Promise<unknow
   await action()
   const response = await pending
   expect(response.status()).toBe(200)
-  const body = await response.json()
+  if (path === '/login') return {}
+  const body = await readApi(page, path)
   expect(body.resultCode ?? body.code).toBe(0)
-  return response
+  return body
 }
 
 test('PHASE3-01 NEXT_OPEN 表单、legacy 与真实日历只读验收', async ({ page }) => {
@@ -39,7 +48,8 @@ test('PHASE3-01 NEXT_OPEN 表单、legacy 与真实日历只读验收', async ({
   await page.getByRole('button', { name: '新建委托' }).click()
   const dialog = page.getByRole('dialog', { name: '新建委托' })
   await expect(dialog).toBeVisible()
-  expect((await portfolios).status()).toBe(200)
+  const portfolioBody = await (await portfolios).json()
+  expect(portfolioBody.resultCode ?? portfolioBody.code).toBe(0)
   const calendarBody = await (await calendar).json()
   const latest = calendarBody.data.filter((item: { isOpen: number }) => item.isOpen === 1).at(-1)
   const signalInput = dialog.locator('.el-form-item').filter({ hasText: '信号日（使用收盘后数据）' }).locator('input')
@@ -58,8 +68,14 @@ test('PHASE3-01 NEXT_OPEN 表单、legacy 与真实日历只读验收', async ({
   const accountSelect = dialog.locator('.el-form-item').filter({ hasText: '账户' }).first().locator('.el-select')
   await accountSelect.click()
   await page.locator('.el-select-dropdown__item:visible').filter({ hasText: '量化对照-AI' }).click()
-  await expect(dialog).toContainText('该账户暂无可用 ACTIVE 组合')
-  await expect(dialog.getByRole('button', { name: '提交委托' })).toBeDisabled()
+  const hasActivePortfolio = portfolioBody.data.some((item: any) => item.accountId === 'SIM-QTEST-01' && item.status === 'ACTIVE')
+  if (hasActivePortfolio) {
+    await expect(dialog).toContainText('量化对照-AI-2026-12回补')
+    await expect(dialog.getByRole('button', { name: '提交委托' })).toBeEnabled()
+  } else {
+    await expect(dialog).toContainText('该账户暂无可用 ACTIVE 组合')
+    await expect(dialog.getByRole('button', { name: '提交委托' })).toBeDisabled()
+  }
   await accountSelect.click()
   await page.locator('.el-select-dropdown__item:visible').filter({ hasText: '模拟账户01' }).click()
   await dialog.locator('.el-form-item').filter({ hasText: '投资组合（归属账户）' }).locator('.el-select').click()
@@ -78,8 +94,7 @@ test('PHASE3-01 NEXT_OPEN 表单、legacy 与真实日历只读验收', async ({
   await dialog.getByRole('button', { name: '取消', exact: true }).click()
 
   const firstOrderId = await page.locator('.el-table__body .entry-id').first().textContent()
-  const detailResponse = await waitForApi(page, `/trade/orders/${firstOrderId}`, () => page.locator('.el-table__body .entry-id').first().click())
-  const detailBody = await detailResponse.json()
+  const detailBody = await waitForApi(page, `/trade/orders/${firstOrderId}`, () => page.locator('.el-table__body .entry-id').first().click())
   const drawer = page.locator('.el-drawer')
   await expect(drawer).toBeVisible()
   await expect(drawer).toContainText('历史兼容')

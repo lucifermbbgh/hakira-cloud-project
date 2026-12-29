@@ -8,7 +8,7 @@ import { getCurrentIdentity } from '@/api/system'
 import DataState from '@/components/common/DataState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import QuantCatalog from '@/components/quant/QuantCatalog.vue'
-import QuantDecisionReview from '@/components/quant/QuantDecisionReview.vue'
+import DecisionArchiveView from '@/components/quant/DecisionArchiveView.vue'
 import QuantRunDashboard from '@/components/quant/QuantRunDashboard.vue'
 import QuantMetricsView from '@/views/quant/QuantMetricsView.vue'
 import QuantMetricDetailView from '@/views/quant/QuantMetricDetailView.vue'
@@ -75,7 +75,7 @@ onMounted(async () => {
         <QuantRuleDetailView v-else-if="activeTab === 'ruleDetail'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
         <QuantRuleHitsView v-else-if="activeTab === 'hits'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" />
         <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
-        <QuantDecisionReview v-else-if="activeTab === 'decisions'" :can-manage="canManage" />
+        <DecisionArchiveView v-else-if="activeTab === 'decisions'" :can-manage="canManage" />
       </template>
     </DataState>
   </section>

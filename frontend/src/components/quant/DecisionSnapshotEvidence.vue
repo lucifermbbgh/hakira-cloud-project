@@ -15,7 +15,7 @@ import { metricNumber } from '@/utils/quantResearch'
 const props = defineProps<{ data: Decision360 }>()
 const activeSection = ref('rule')
 const selectedFactorCode = ref('')
-const candidateFilter = ref<'issues' | 'selected' | 'unselected' | 'all'>('issues')
+const candidateFilter = ref<'issues' | 'orderable' | 'selected' | 'unselected' | 'all'>('selected')
 const candidateDialogVisible = ref(false)
 const selectedCandidate = ref<Decision360Candidate>()
 const metricDialogVisible = ref(false)
@@ -36,6 +36,7 @@ const blockedCandidates = computed(() => selectedCandidates.value.filter((item) 
 const orderableCount = computed(() => selectedCandidates.value.filter((item) => item.orderable).length)
 const candidateRows = computed(() => candidates.value.filter((item) => {
   if (candidateFilter.value === 'issues') return item.selected && !item.orderable
+  if (candidateFilter.value === 'orderable') return item.selected && item.orderable
   if (candidateFilter.value === 'selected') return item.selected
   if (candidateFilter.value === 'unselected') return !item.selected
   return true
@@ -92,6 +93,11 @@ function metricName(metricCode: string): string {
 function calculationFor(code: string) {
   return calculations.value.find((item) => item.code === code)
 }
+function oneLotAmountFor(code: string): string | null {
+  const calculation = calculationFor(code)
+  if (calculation?.referencePrice === undefined || !calculation.inputs?.lotSize) return null
+  return new Decimal(calculation.referencePrice).times(calculation.inputs.lotSize).toFixed(2)
+}
 function openCandidate(candidate: Decision360Candidate): void {
   selectedCandidate.value = candidate
   candidateDialogVisible.value = true
@@ -130,7 +136,7 @@ function candidateReason(candidate: Decision360Candidate): string {
 watch(() => props.data.decisionId, () => {
   activeSection.value = 'rule'
   selectedFactorCode.value = factors.value.find((item) => item.selected)?.code ?? factors.value[0]?.code ?? ''
-  candidateFilter.value = 'issues'
+  candidateFilter.value = 'selected'
   selectedCandidate.value = undefined
   candidateDialogVisible.value = false
   metricDialogVisible.value = false
@@ -144,7 +150,7 @@ watch(() => props.data.decisionId, () => {
       <div><span>预计成交金额</span><strong><MoneyText :value="estimatedAmount" /></strong><small>未含费用 · 计划 {{ data.precheck.counts?.plannedQty ?? '--' }} 股</small></div>
       <div><span>预算余额</span><strong><MoneyText :value="remainingBudget" /></strong><small>按参考价与整手向下取整</small></div>
       <div><span>候选 / 入选</span><strong>{{ snapshot.universe?.size ?? candidates.length }} / {{ selectedCandidates.length }}</strong><small>{{ rule?.ruleType ?? '--' }} · Top {{ rule?.topN ?? '--' }}</small></div>
-      <div><span>入选但不可下单</span><strong :class="{ 'is-warning': blockedCandidates.length }">{{ blockedCandidates.length }}</strong><small>必须逐条复核原因</small></div>
+      <div><span>入选但约束否决</span><strong :class="{ 'is-warning': blockedCandidates.length }">{{ blockedCandidates.length }}</strong><small>必须逐条复核原因</small></div>
     </div>
 
     <el-tabs v-model="activeSection" class="decision-snapshot__tabs">
@@ -214,7 +220,7 @@ watch(() => props.data.decisionId, () => {
 
       <el-tab-pane :label="`候选与排除原因（${candidates.length}）`" name="candidates">
         <el-card shadow="never" class="decision-snapshot__card" data-testid="decision-candidate-evidence">
-          <template #header><div class="decision-snapshot__heading"><strong>入选不等于可下单</strong><el-radio-group v-model="candidateFilter" size="small"><el-radio-button value="issues">不可下单 {{ blockedCandidates.length }}</el-radio-button><el-radio-button value="selected">全部入选 {{ selectedCandidates.length }}</el-radio-button><el-radio-button value="unselected">未入选 {{ candidates.length - selectedCandidates.length }}</el-radio-button><el-radio-button value="all">全部 {{ candidates.length }}</el-radio-button></el-radio-group></div></template>
+          <template #header><div class="decision-snapshot__heading"><strong>入选不等于可下单</strong><el-radio-group v-model="candidateFilter" size="small"><el-radio-button value="issues">约束否决 {{ blockedCandidates.length }}</el-radio-button><el-radio-button value="orderable">可下单 {{ orderableCount }}</el-radio-button><el-radio-button value="selected">入选 TopN {{ selectedCandidates.length }}</el-radio-button><el-radio-button value="unselected">未入选 {{ candidates.length - selectedCandidates.length }}</el-radio-button><el-radio-button value="all">全部 {{ candidates.length }}</el-radio-button></el-radio-group></div></template>
           <el-alert v-if="blockedCandidates.length" :title="`${orderableCount} 只入选标的可下单，${blockedCandidates.length} 只入选标的计划数量为 0 或不可下单；原因来自 candidates 与 calculation。`" type="warning" :closable="false" class="page-notice" />
           <el-table :data="candidateRows" border stripe max-height="520" :row-class-name="({ row }: { row: Decision360Candidate }) => row.selected && !row.orderable ? 'decision-snapshot__blocked' : ''">
             <el-table-column prop="rankNo" label="排名" width="70" align="right" />
@@ -222,7 +228,10 @@ watch(() => props.data.decisionId, () => {
             <el-table-column prop="name" label="名称" min-width="115" />
             <el-table-column label="综合分" width="90" align="right"><template #default="{ row }">{{ row.score?.toFixed(2) ?? '--' }}</template></el-table-column>
             <el-table-column label="入选 / 可下单" width="125"><template #default="{ row }"><el-tag :type="row.selected ? 'success' : 'info'" size="small">{{ row.selected ? '入选' : '未入选' }}</el-tag> / {{ row.orderable ? '可下单' : '不可下单' }}</template></el-table-column>
+            <el-table-column label="目标金额" width="115" align="right"><template #default="{ row }"><MoneyText :value="calculationFor(row.code)?.targetAmount" /></template></el-table-column>
+            <el-table-column label="一手金额" width="115" align="right"><template #default="{ row }"><MoneyText :value="oneLotAmountFor(row.code)" /></template></el-table-column>
             <el-table-column label="计划数量" width="100" align="right"><template #default="{ row }">{{ calculationFor(row.code)?.plannedQty ?? '--' }}</template></el-table-column>
+            <el-table-column label="预估金额" width="115" align="right"><template #default="{ row }"><MoneyText :value="calculationFor(row.code)?.estimatedAmount" /></template></el-table-column>
             <el-table-column label="真实原因" min-width="310"><template #default="{ row }">{{ candidateReason(row) }}</template></el-table-column>
             <el-table-column label="规则与约束评价" width="145"><template #default="{ row }"><el-button link type="primary" :data-testid="`candidate-evaluation-${row.code}`" @click="openCandidate(row)">查看评价明细</el-button></template></el-table-column>
           </el-table>

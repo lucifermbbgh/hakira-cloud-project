@@ -1,7 +1,7 @@
 # 前端工程文档与交付进度
 
 > **文档 ID：** DOC-FE-INDEX
-> **版本：** v3.10 · 2026-12-29
+> **版本：** v3.11 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **关联：** [../INDEX.md](../INDEX.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
@@ -51,9 +51,9 @@ docs/frontend/
 
 ## 五、二期交易域扩展
 
-FE-1 已扩展行情研究、7 个策略运行与净值/成交/决策、多账户与 T+1、完整委托执行、组合风控、运营日志和链上存证。二期专项 43/43 单测、9/9 E2E 通过；写操作只读验收，task JDBC SSL 异常和行情盘前时间窗口均已修复；最新 Docker healthcheck 全部通过，详见 FE-1 测试报告。
+FE-1 已扩展行情研究、7 个策略运行与净值/成交/决策、多账户与 T+1、完整委托执行、组合风控、运营日志和链上存证。二期专项 43/43 单测、9/9 E2E 通过；写操作只读验收，task JDBC SSL 异常和行情盘前时间窗口均已修复；二期交付时 Docker healthcheck 全部通过，当前回归状态详见各 FE 测试报告。
 
-量化研究工作台已完成行业/指标目录、TRIGGER/SCORE 编辑、运行结果看板，以及「决策与复盘」第 4 页签。决策页覆盖列表筛选、累计统计、买前报告、T+1 假设费后预览和逐股复盘；真实 CLOSED/CONFIRMED 样例已验收，不自动下单或导出报告。全量 51/51 单测、11/11 E2E 通过，自动化业务写请求为 0。
+量化研究工作台已采用左侧子菜单，覆盖标的与行业、指标库、规则库、规则命中审查、运行结果看板及独立「决策与复盘」页面。决策页覆盖列表筛选、累计统计、买前报告、T+1 假设费后预览和逐股复盘；真实 CLOSED/CONFIRMED 样例已验收，不自动下单或导出报告。全量 51/51 单测、11/11 E2E 通过，自动化业务写请求为 0。
 
 前端已加入统一 Compose，以 `hakira_ledger_frontend` Nginx 容器提供 5173 服务，生产构建与 SPA 回退已验证。
 
@@ -61,7 +61,7 @@ FE-1 已扩展行情研究、7 个策略运行与净值/成交/决策、多账�
 
 | 阶段 | 范围与对应后端阶段 | 状态 | 交付证据 |
 |---|---|---|---|
-| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360 | 🚧 进行中；A1 与 Decision 360 真实快照/因子/候选/约束只读切片通过，完整写闭环待授权 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · [测试报告](test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) |
+| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360；独立 SELL/EXIT 档案 | 🚧 进行中；A1、Decision 360 与独立 SELL 只读切片通过，完整写闭环待授权 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · [测试报告](test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) |
 | FE-6 | 实时风险与运营中心：PHASE3-03 账簿/交易复核、PHASE3-04 持仓行情/公告事件、PHASE3-10 运营追溯；负责今日决策台页面壳与统一卡片协议 | 🚧 进行中；B0 数据底座只读切片通过，B1 新增健康门禁待后端恢复 | [设计](design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [详细设计](detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · [B0 测试报告](test/FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT.md) |
 | FE-7 | 研究与实验工作台：PHASE3-07 时点数据/因子目录/多根树、PHASE3-08 因子验证/回测/实验预登记、PHASE3-09 评估报告 | 🚧 进行中；指标参数/弹窗、规则定义/命中/任务分离只读切片通过，完整研究/实验流程待实现 | [设计](design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) · [详细设计](detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) · [只读切片测试](test/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md) |
 
@@ -95,3 +95,4 @@ W1 的 NEXT_OPEN 前端适配已完成，量化研究现有六个工作区使用
 | v3.8 | 2026-12-29 | 标的与行业、独立指标库、规则库与真实 RULE 360 证据落地；69 单测、15 E2E 通过，B2 Flink JDBC 健康门禁待恢复 |
 | v3.9 | 2026-12-29 | 指标参数草稿与证据弹窗、独立规则命中审查、运行任务看板、候选多规则评价读取层；73 单测、16 E2E 通过 |
 | v3.10 | 2026-12-29 | 指标/规则目录与独立详情路由分离，跨页小弹窗与候选大抽屉按场景区分；73 单测、16 E2E 通过 |
+| v3.11 | 2026-12-29 | 持仓现金概览、独立 SELL 决策档案、候选数量与入选语义落地；78 单测、17/18 E2E，链上校验待后端 |

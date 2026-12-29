@@ -693,3 +693,99 @@ export interface Decision360 {
 export async function getQuantDecision360(decisionId: string): Promise<Decision360> {
   return request<Decision360>({ url: `/quant/decisions/${encodeURIComponent(decisionId)}/360`, method: 'GET' })
 }
+
+export interface ExitDecision {
+  exitDecisionId: string
+  parentDecisionId: string
+  decisionType: 'SELL' | string
+  source: string
+  decisionDate: string
+  dataCutoff: string
+  accountId: string
+  status: string
+  policyJson: string
+  parentRuleId: string
+  parentRuleVersion: number
+  note: string
+  createdAt: string
+  createdBy: string
+  updatedAt: string
+  confirmedAt?: string
+  confirmedBy?: string
+}
+
+export interface ExitDecisionItem {
+  code: string
+  name: string
+  heldQty: number | null
+  availableQty: number | null
+  buyAmount: number | null
+  buyFees: number | null
+  avgCost: number | null
+  observedPrice: number | null
+  sellAmount: number | null
+  sellFees: number | null
+  netReturn: number | null
+  action: 'SELL' | 'HOLD' | string
+  exitReason: string
+  detail: Record<string, unknown>
+}
+
+export interface ExitDecisionDetail {
+  decision: ExitDecision
+  items: ExitDecisionItem[]
+  parentDecision: QuantDecision | null
+  execution: {
+    linked: boolean
+    orders: Record<string, unknown>[]
+    fills: Record<string, unknown>[]
+  }
+}
+
+function toExitDecision(value: unknown): ExitDecision {
+  const record = expectRecord(value, '卖出决策')
+  return {
+    exitDecisionId: readString(record, 'exitDecisionId'), parentDecisionId: readString(record, 'parentDecisionId'),
+    decisionType: readString(record, 'decisionType') || 'SELL', source: readString(record, 'source'), decisionDate: readString(record, 'decisionDate'),
+    dataCutoff: readString(record, 'dataCutoff'), accountId: readString(record, 'accountId'), status: readString(record, 'status'),
+    policyJson: readString(record, 'policyJson'), parentRuleId: readString(record, 'parentRuleId'), parentRuleVersion: numberValue(record, 'parentRuleVersion'),
+    note: readString(record, 'note'), createdAt: readString(record, 'createdAt'), createdBy: readString(record, 'createdBy'), updatedAt: readString(record, 'updatedAt'),
+    confirmedAt: readString(record, 'confirmedAt') || undefined, confirmedBy: readString(record, 'confirmedBy') || undefined,
+  }
+}
+
+export async function getExitDecisions(params: { accountId?: string; date?: string; status?: string; limit?: number } = {}): Promise<ExitDecision[]> {
+  const data = await request<unknown>({ url: '/quant/exit-decisions', method: 'GET', params: { ...params, limit: params.limit ?? 20 } })
+  return expectRecordArray(data, '卖出决策列表').map(toExitDecision)
+}
+
+export async function getExitDecision(exitDecisionId: string): Promise<ExitDecisionDetail> {
+  const record = expectRecord(await request<unknown>({ url: `/quant/exit-decisions/${encodeURIComponent(exitDecisionId)}`, method: 'GET' }), '卖出决策详情')
+  const execution = expectRecord(readField(record, 'execution') ?? {}, '卖出执行证据')
+  return {
+    decision: toExitDecision(readField(record, 'decision')),
+    items: expectRecordArray(readField(record, 'items') ?? [], '卖出决策明细').map((item) => ({
+      code: readString(item, 'code'), name: readString(item, 'name'), heldQty: optionalNumber(item, 'heldQty') ?? null,
+      availableQty: optionalNumber(item, 'availableQty') ?? null, buyAmount: optionalNumber(item, 'buyAmount') ?? null,
+      buyFees: optionalNumber(item, 'buyFees') ?? null, avgCost: optionalNumber(item, 'avgCost') ?? null,
+      observedPrice: optionalNumber(item, 'observedPrice') ?? null, sellAmount: optionalNumber(item, 'sellAmount') ?? null,
+      sellFees: optionalNumber(item, 'sellFees') ?? null, netReturn: optionalNumber(item, 'netReturn') ?? null,
+      action: readString(item, 'action') || 'UNKNOWN', exitReason: readString(item, 'exitReason'),
+      detail: expectRecord(readField(item, 'detail') ?? {}, '卖出判断明细'),
+    })),
+    parentDecision: readField(record, 'parentDecision') ? toDecision(readField(record, 'parentDecision')) : null,
+    execution: {
+      linked: readField(execution, 'linked') === true,
+      orders: expectRecordArray(readField(execution, 'orders') ?? [], '卖出关联委托'),
+      fills: expectRecordArray(readField(execution, 'fills') ?? [], '卖出关联成交'),
+    },
+  }
+}
+
+export function createExitDecision(payload: { parentDecisionId: string; tradeDate: string; note?: string }): Promise<unknown> {
+  return request({ url: '/quant/exit-decisions', method: 'POST', data: payload })
+}
+
+export function confirmExitDecision(exitDecisionId: string): Promise<unknown> {
+  return request({ url: `/quant/exit-decisions/${encodeURIComponent(exitDecisionId)}/confirm`, method: 'POST' })
+}
