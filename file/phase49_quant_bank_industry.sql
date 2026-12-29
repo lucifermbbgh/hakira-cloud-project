@@ -26,3 +26,10 @@ VALUES ('QR-BANK-SCORE-V1', 1, 'TREND_STRENGTH', 30.00),
        ('QR-BANK-SCORE-V1', 3, 'VOL20', 20.00),
        ('QR-BANK-SCORE-V1', 4, 'AMT20', 15.00),
        ('QR-BANK-SCORE-V1', 5, 'RSI14', 10.00);
+
+-- 交易域标的白名单：TradeOrderService 校验 trade_instrument，而 quant 行业池只看 market_instrument。
+INSERT IGNORE INTO trade_instrument(code,name,market,asset_class,currency,lot_size,tick_size,price_limit_pct,t_plus,commission_rate,commission_min,stamp_duty_rate,transfer_fee_rate,tradable)
+SELECT code,name,market,asset_type,'CNY',lot_size,tick_size,COALESCE(price_limit_pct,10),t_plus,0.000250,5.00,0.000000,0.000010,1
+FROM market_instrument
+WHERE asset_type='STOCK' AND status='ACTIVE' AND name LIKE '%银行%'
+  AND code NOT IN (SELECT code FROM trade_instrument);
