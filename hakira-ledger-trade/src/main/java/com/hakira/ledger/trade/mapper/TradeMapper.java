@@ -162,6 +162,21 @@ public interface TradeMapper {
             "WHERE p.account_id = #{accountId} AND p.qty_total > 0 ORDER BY p.code")
     List<Map<String, Object>> listPositionsByAccount(@Param("accountId") String accountId);
 
+    @Select("SELECT COUNT(*) FROM trade_position WHERE account_id = #{accountId} AND qty_total > 0")
+    long countActivePositions(@Param("accountId") String accountId);
+
+    @Select("SELECT p.account_id AS accountId, p.code AS code, COALESCE(mi.name, ti.name) AS name, p.qty_total AS quantity, " +
+            "p.qty_available AS qtyAvailable, p.cost_amount AS costAmount, p.cost_price AS costPrice, " +
+            "COALESCE(p.last_price, lp.close) AS lastPrice, " +
+            "ROUND(p.qty_total * COALESCE(p.last_price, lp.close, p.cost_price), 2) AS marketValue, " +
+            "ROUND(p.qty_total * COALESCE(p.last_price, lp.close, p.cost_price) - p.cost_amount, 2) AS unrealizedPnl " +
+            "FROM trade_position p " +
+            "LEFT JOIN trade_instrument ti ON ti.code = p.code " +
+            "LEFT JOIN market_instrument mi ON mi.code = p.code " +
+            "LEFT JOIN market_daily_bar lp ON lp.code=p.code AND lp.trade_date=(SELECT MAX(b.trade_date) FROM market_daily_bar b WHERE b.code=p.code) " +
+            "WHERE p.account_id = #{accountId} AND p.qty_total > 0 ORDER BY p.code LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> listActivePositionsPage(@Param("accountId") String accountId, @Param("limit") int limit, @Param("offset") int offset);
+
     /** 账户级科目余额（PHASE2-12）：带 TRADE_ACCOUNT 辅助维度；历史无维度分录归属默认户 SIM-001。 */
     @Select("SELECT COALESCE(SUM(l.debit_amount - l.credit_amount), 0) FROM journal_entry_line l " +
             "WHERE l.subject_code = #{subject} AND l.entry_date >= #{from} AND l.entry_date < #{to} " +

@@ -267,6 +267,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 |------|------|------|
 | POST | /trade/fills | 已停用（PHASE3-01）：先校验 TRADE_ORDER，再固定返回 1000「/trade/fills 已停用，请使用 /trade/orders + /trade/orders/execute」；历史 GET /trade/fills 保留 |
 | GET | /trade/positions?accountId= | 持仓列表（含名称/市值/浮动盈亏；qtyAvailable 为 T+1 当日可卖数；PHASE2-12 可传 accountId 只看该账户，不传仍全量兼容） |
+| GET | /trade/positions/page?accountId=&page=1&size=20 | 当前正持仓服务端分页，返回 {items,page,size,total,totalPages}；默认过滤 qty_total=0；市值/浮盈亏按最新日线收盘价（或 last_price）估值 |
 | GET | /trade/account?accountId= | 账户总览（现金+市值=总权益） |
 | GET | /trade/instruments | 标的字典（前端下拉） |
 | GET | /trade/accounts | 模拟账户字典 |

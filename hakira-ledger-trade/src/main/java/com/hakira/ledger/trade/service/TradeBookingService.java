@@ -206,6 +206,16 @@ public class TradeBookingService {
         return tradeMapper.listPositionsByAccount(accountId.trim());
     }
 
+    public Map<String, Object> positionsPage(String accountId, Integer page, Integer size) {
+        if (accountId == null || accountId.isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "accountId 必填");
+        if (!accountId.matches("[A-Za-z0-9_-]{1,32}")) throw new BizException(BizErrorCode.BIZ_ERROR, "accountId 非法");
+        int p = page == null || page < 1 ? 1 : page;
+        int sz = size == null ? 20 : Math.max(1, Math.min(100, size));
+        long total = tradeMapper.countActivePositions(accountId.trim());
+        List<Map<String,Object>> rows = tradeMapper.listActivePositionsPage(accountId.trim(), sz, (p-1)*sz);
+        Map<String,Object> out = new LinkedHashMap<>(); out.put("items", rows); out.put("page", p); out.put("size", sz); out.put("total", total); out.put("totalPages", (total + sz - 1) / sz); return out;
+    }
+
     /** 账户总览：现金 + 持仓市值 = 总权益 */
     public Map<String, Object> accountSummary(String accountId) {
         Map<String, Object> account = tradeMapper.selectAccountSummary(accountId);

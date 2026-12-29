@@ -74,6 +74,14 @@ public class TradeController {
         return Result.returnSuccess(tradeBookingService.positions(accountId));
     }
 
+    @Operation(summary = "当前持仓服务端分页", description = "返回当前正持仓 items + page/size/total；按最新日线收盘估值")
+    @GetMapping("/positions/page")
+    public Result<Map<String, Object>> positionsPage(@RequestParam("accountId") String accountId,
+            @RequestParam(value="page", defaultValue="1") Integer page,
+            @RequestParam(value="size", defaultValue="20") Integer size) {
+        return Result.returnSuccess(tradeBookingService.positionsPage(accountId, page, size));
+    }
+
     @Operation(summary = "T+1 日终解锁（PHASE2-12）", description = "交易日日终把 qty_available 置为 qty_total（T+1 可卖解锁）；可按 accountId；幂等，不产生凭证。交易日 15:05 另有自动解锁。")
     @PostMapping("/positions/unlock")
     public Result<Map<String, Object>> unlockPositions(
