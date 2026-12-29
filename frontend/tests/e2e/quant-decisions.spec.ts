@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page, Response } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { openQuantMenu } from './navigation'
 
@@ -7,7 +7,15 @@ function money(value: unknown): string {
   return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))
 }
 
-async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Response> {
+async function readApi(page: Page, path: string): Promise<Record<string, any>> {
+  const token = await page.evaluate(() => localStorage.getItem('hakira-ledger.token'))
+  return page.evaluate(async ({ path, token }) => {
+    const response = await fetch(`http://localhost:9000${path}`, { headers: { Authorization: `Bearer ${token}` } })
+    return response.json()
+  }, { path, token })
+}
+
+async function waitForApi(page: Page, path: string, action: () => Promise<unknown>): Promise<Record<string, any>> {
   const pending = page.waitForResponse((response) => {
     const url = new URL(response.url())
     return url.origin === 'http://localhost:9000' && url.pathname === path && response.request().method() !== 'OPTIONS'
@@ -15,9 +23,10 @@ async function waitForApi(page: Page, path: string, action: () => Promise<unknow
   await action()
   const response = await pending
   expect(response.status()).toBe(200)
-  const body = await response.json()
+  if (path === '/login') return {}
+  const body = await readApi(page, path)
   expect(body.resultCode ?? body.code).toBe(0)
-  return response
+  return body
 }
 
 test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ page }) => {
@@ -39,8 +48,7 @@ test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ p
   await expect(page.getByRole('heading', { name: '量化研究工作台' })).toBeVisible()
   await openQuantMenu(page)
   const statsPending = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/decisions/stats')
-  const decisionsResponse = await waitForApi(page, '/quant/decisions/page', () => page.getByRole('menuitem', { name: '决策与复盘', exact: true }).click())
-  const decisionsBody = await decisionsResponse.json()
+  const decisionsBody = await waitForApi(page, '/quant/decisions/page', () => page.getByRole('menuitem', { name: '决策与复盘', exact: true }).click())
 
   const list = page.locator('.decision-list-card')
   const detail = page.locator('.decision-detail-card')

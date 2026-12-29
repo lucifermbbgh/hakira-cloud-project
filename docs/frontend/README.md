@@ -1,7 +1,7 @@
 # 前端工程文档与交付进度
 
 > **文档 ID：** DOC-FE-INDEX
-> **版本：** v3.13 · 2026-12-29
+> **版本：** v3.14 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **关联：** [../INDEX.md](../INDEX.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
@@ -61,7 +61,7 @@ FE-1 已扩展行情研究、7 个策略运行与净值/成交/决策、多账�
 
 | 阶段 | 范围与对应后端阶段 | 状态 | 交付证据 |
 |---|---|---|---|
-| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360；独立 SELL/EXIT 档案；复盘样本与账户实现盈亏分区；运行批次创建 BUY 与中文退出模板；买卖真实 /page 分页 | 🚧 进行中；A1、Decision 360 与独立 SELL 只读切片通过，完整写闭环待授权 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · [测试报告](test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) |
+| FE-5 | 决策与执行闭环：PHASE3-01 NEXT_OPEN 委托/真日历/组合风控；PHASE3-06 手工决策、显式绑定、复盘 precheck 与 Decision 360；独立 SELL/EXIT 档案；复盘样本与账户实现盈亏分区；运行批次创建 BUY 与中文退出模板；买卖真实 /page 分页；PHASE3-12 交易反馈与评价工作区 | 🚧 进行中；A1、Decision 360、独立 SELL 与 PHASE3-12 只读工作区通过，完整写闭环待授权 | [设计](design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · [测试报告](test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) |
 | FE-6 | 实时风险与运营中心：PHASE3-03 账簿/交易复核、PHASE3-04 持仓行情/公告事件、PHASE3-10 运营追溯；负责今日决策台页面壳与统一卡片协议 | 🚧 进行中；B0 数据底座只读切片通过，B1 新增健康门禁待后端恢复 | [设计](design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) · [详细设计](detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) · [B0 测试报告](test/FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT.md) |
 | FE-7 | 研究与实验工作台：PHASE3-07 时点数据/因子目录/多根树、PHASE3-08 因子验证/回测/实验预登记、PHASE3-09 评估报告 | 🚧 进行中；指标参数/弹窗、规则定义/命中/任务分离只读切片通过，完整研究/实验流程待实现 | [设计](design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DESIGN.md) · [详细设计](detailed-design/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN.md) · [只读切片测试](test/FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT.md) |
 
@@ -98,3 +98,4 @@ W1 的 NEXT_OPEN 前端适配已完成，量化研究现有六个工作区使用
 | v3.11 | 2026-12-29 | 持仓现金概览、独立 SELL 决策档案、候选数量与入选语义落地；78 单测、17/18 E2E，链上校验待后端 |
 | v3.12 | 2026-12-29 | 复盘样本与账户实现盈亏分区，运行创建 BUY 上下文和历史回补校验，买卖列表/详情抽屉；83 单测、18/19 E2E，SELL 服务端分页及链上/基础设施健康待后端 |
 | v3.13 | 2026-12-29 | 买卖真实 /page 与中文退出模板落地；正持仓日线 asOf、NOT_CLOSED 复盘前置约束及 REVIEWED 分支通过专项验收；86 单测、20/20 E2E，健康检查全部通过 |
+| v3.14 | 2026-12-30 | 新增 PHASE3-12 交易反馈与评价工作区：20D 反馈/来源、组合评价 v2、Brinson、TCA 与 Shadow；33 文件 98 单测、21/21 E2E，INSUFFICIENT 和全部 warnings 可见，健康检查全部通过 |

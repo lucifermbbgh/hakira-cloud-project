@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 总体设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DESIGN
-> **版本：** v2.1 · 2026-12-29
+> **版本：** v2.2 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -138,7 +138,23 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 5. **长列表边界**：BUY/SELL 均通过 `/page` 使用真实 page/size/total/totalPages，默认每页 20，支持 10/20/50/100；页码和每页条数变化都重新查询服务端，不在前端累计拼接或全量渲染。
 6. **复盘动作约束**：详情读取 reviewPrecheck，CONFIRMED 之外或 canReview=false 时禁用“生成复盘”，并显示 primaryBlocker 的人话原因。NOT_CLOSED 是尚有持仓未卖出/数量不闭合，不能误写为系统 bug；已 REVIEWED 决策不伪造阻塞。
 
-## 十、变更记录
+## 十、PHASE3-12 交易反馈与评价工作区
+
+### 10.1 信息架构
+
+- 新增 `/quant/research/feedback`，归入左侧「量化研究 → 交易反馈与评价」，使用局部页签分离反馈指标、组合评价 v2、Brinson、TCA 和反馈闸门 Shadow，不把五类内容堆成长页。
+- 顶部固定反馈因子验证证据：INSUFFICIENT、h20 NO_FORWARD_WINDOW、覆盖率 0.48%、h5 9日/215观测。计算 SUCCESS 只表示任务结束，不表示因子有效或晋级。
+- 账户、反馈 asOf 和评价区间共享；反馈股票/行业卡与来源 review 抽屉分离，gate 候选证据独立抽屉。当前只支持 20D，不伪造 5D/60D、分页或 rebuild 按钮。
+
+### 10.2 展示口径
+
+- 股票与行业反馈仅使用已闭合 review，NO_FEEDBACK_DATA 使用空态；stopLossCount=0 明确来自当前源 exit_reason 全为 MANUAL，其他 null 显示 `--`。
+- 组合评价 v2 展示 TWR、年化、Sharpe/Sortino/Calmar/IR、回撤、权益曲线、资本流与数据质量；21 日短样本的年化与风险调整指标只作信息性展示，warnings 完整可见。
+- Brinson 拆解 allocation/selection/interaction 和 CASH sector，明确内部政策基准、静态成员、毛收益和非官方/不可交易；逐日归因默认收起。
+- TCA 展示成单率、数量成交率、费用、换手、执行口径、方向、滑点与未成交原因。NEXT_OPEN 的 0bps 是约定，INTRADAY_BF 无独立基准保持 `--`，决策参考价只作信息。
+- Shadow 固定 SHADOW ONLY · NOT PRODUCTION；候选时反馈与 retrospectiveOnly 后续 review 分开，比较不作为组合收益，不生成决策/订单/凭证，不调用写接口。
+
+## 十一、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -154,3 +170,4 @@ Decision 360 在现有决策列表与数值复盘之上，分为三个工作区�
 | v1.9 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；买入候选语义统一为入选 TopN |
 | v2.0 | 2026-12-29 | 复盘样本与账户实现盈亏分区；运行批次创建 BUY 上下文、历史回补校验、买卖列表/详情抽屉及 SELL 真实分页契约 |
 | v2.1 | 2026-12-29 | BUY/SELL 均接入真实 /page 与 totalPages；退出策略改为百分比与中文模板，不再手输 JSON |
+| v2.2 | 2026-12-30 | 新增 PHASE3-12 交易反馈与评价工作区：20D 反馈/来源、组合评价 v2、Brinson、TCA、Shadow 和样本不足证据 |

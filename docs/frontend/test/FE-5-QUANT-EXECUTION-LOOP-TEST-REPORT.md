@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环 — A1 与 Decision 360 只读切片测试报告
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT
-> **版本：** v1.6 · 2026-12-29
+> **版本：** v1.7 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环
@@ -90,14 +90,23 @@
 - 真实用例动态查找 NOT_CLOSED 决策，核对“尚有持仓未卖出/数量不闭合”，Decision 360 显示阻塞及下一步，复盘页签显示同一原因且“生成复盘”按钮禁用；未发写请求，截图 `decision-not-closed.png`。
 - 另一真实决策已为 CLOSED/REVIEWED、blockers=[]，页面显示已复盘及尚未追加复盘审核提示，不伪造旧 NOT_CLOSED 异常。stats 继续只含已复盘样本。
 
+### 3.8 PHASE3-12 交易反馈与评价工作区
+
+- 新增 `/quant/research/feedback` 和左侧「交易反馈与评价」入口。局部页签分离反馈指标、组合评价 v2、Brinson、TCA 和 Shadow，全部 GET 只读，无 rebuild/决策/订单/凭证写按钮。
+- 顶部真实验证证据为 INSUFFICIENT、h20 NO_FORWARD_WINDOW、覆盖率 0.48%、h5 9日/215观测；明确 SUCCESS 不是有效因子或晋级。股票/行业反馈展示真实样本与 MANUAL 导致的 stopLossCount=0，NO_FEEDBACK_DATA 使用空态而非 0%。
+- 组合评价 v2 展示 21 日短样本、TWR/Sharpe/Sortino/Calmar/IR、权益曲线、资本流与 RISK_FREE_RATE_ZERO_ASSUMED；Brinson 展示内部非官方/静态/毛收益基准及 CASH sector；TCA 区分 NEXT_OPEN 0bps 与 INTRADAY_BF null。
+- Shadow 明示 SHADOW ONLY · NOT PRODUCTION，候选时反馈与 retrospectiveOnly 后续结果分开，比较不当组合收益。blockReasons 按真实对象读取中文 message，避免 `[object Object]`。
+- 新增 4 个单测文件 12 用例覆盖 API、空态、内部基准、TCA、Shadow 和验证证据；真实 `trading-feedback.spec.ts` 已覆盖正常反馈、合法空数据、反向日期禁用、来源追溯、组合评价、Brinson、TCA、Shadow 与候选证据，写请求/下游直连/浏览器错误均为 0。反向区间不会发送到后端，组合评价/Brinson/TCA 仅在对应页签激活时加载。
+- 截图：`feedback-summary.png`、`feedback-source-reviews.png`、`feedback-evaluation-v2.png`、`feedback-brinson.png`、`feedback-tca.png`、`feedback-gate-shadow.png`、`feedback-gate-evidence.png`。
+
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：29 个文件，**86/86 通过**；含 Decision 360 主阻塞/已复盘分支、真实 RULE 因子贡献、多条规则评价、买卖分页、账户现金/实现盈亏、正持仓、运行创建与复盘前置测试。
-- `npm run build`：通过，2434 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**20/20 通过**，包含买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、SELL 列表/抽屉、Decision 360、动态饼图、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0 和原有业务回归。
-- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（31 区块、753 记录、471 匹配凭证）；近 10 分钟应用/采集/Flink 错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=33。网关登录、量化接口和 20/20 前端 E2E 均正常。
-- `bash scripts/doc-lint.sh`：0 错误、3 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql`、`file/phase50_quant_intraday_exit.sql` 未登记目录约定，由后端处理）。
+- `npm run test:unit`：33 个文件，**98/98 通过**；含 Decision 360、真实 RULE 因子贡献、买卖分页、账户现金/实现盈亏、正持仓、运行创建、复盘前置与 PHASE3-12 反馈评价测试。
+- `npm run build`：通过，2464 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run test:e2e`：**21/21 通过**，包含 PHASE3-12 反馈评价、买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、SELL 列表/抽屉、Decision 360、动态饼图、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0 和原有业务回归。
+- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（34 区块、1061 记录、776 匹配凭证）；近 10 分钟应用/采集/Flink 错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=391。网关登录、量化接口和 20/20 前端 E2E 均正常。
+- `bash scripts/doc-lint.sh`：0 错误、0 警告。
 - `git diff --check`：通过。
 
 截图：`frontend/test-results/decision-evidence-360.png`（候选与零数量原因）、`decision-evidence-360-factors.png`（评分贡献）、`decision-candidate-evaluation.png`（单评分规则与预算约束分项评价）、`exit-decision-archive.png`（独立 SELL 档案）、`account-cash-overview.png`（现金概览）、`decision-evidence-360-legacy.png`（历史兼容）。
@@ -122,3 +131,4 @@
 | v1.4 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；78 单测、17/18 E2E，链上期间哈希校验待后端 |
 | v1.5 | 2026-12-29 | 复盘样本与账户实现盈亏分区、运行创建来源/回补校验、买卖详情抽屉和 SELL 分页兼容；83 单测、18/19 E2E，完整分页与链上/基础设施健康待后端 |
 | v1.6 | 2026-12-29 | 买卖真实 /page 与第 2 页验收、中文退出模板、正持仓 asOf、NOT_CLOSED 按钮约束与 REVIEWED 分支通过专项 E2E；86 单测、20/20 E2E，健康检查全部通过 |
+| v1.7 | 2026-12-30 | 新增 PHASE3-12 交易反馈与评价工作区；33 文件 98 单测、21/21 E2E，样本不足、内部基准、TCA 空滑点和 Shadow 事后语义均通过，健康检查全部通过 |

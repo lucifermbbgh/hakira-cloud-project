@@ -1,0 +1,153 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+async function readApi(page: Page, path: string): Promise<Record<string, any>> {
+  const token = await page.evaluate(() => localStorage.getItem('hakira-ledger.token'))
+  return page.evaluate(async ({ path, token }) => {
+    const response = await fetch(`http://localhost:9000${path}`, { headers: { Authorization: `Bearer ${token}` } })
+    return response.json()
+  }, { path, token })
+}
+function percent(value: number | null, digits = 2): string { return value === null ? '--' : `${(value * 100).toFixed(digits)}%` }
+function money(value: number | null): string { return value === null ? '--' : new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) }
+
+test('PHASE3-12 交易反馈与评价工作区保持真实只读证据边界', async ({ page }) => {
+  const errors: string[] = []
+  const writes: string[] = []
+  const downstream: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('request', (request) => {
+    if (/localhost:(9010|9020|9030|9040|9045|8085|8086)/.test(request.url())) downstream.push(request.url())
+    if (!['GET', 'OPTIONS'].includes(request.method()) && !request.url().endsWith('/login')) writes.push(`${request.method()} ${request.url()}`)
+  })
+
+  await page.goto('/quant/research/feedback')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
+  await page.getByRole('button', { name: '登 录' }).click()
+  await expect(page.getByTestId('trading-feedback-workspace')).toBeVisible()
+  const factorAlert = page.getByTestId('factor-validation-alert')
+  await expect(factorAlert).toContainText('INSUFFICIENT')
+  await expect(factorAlert).toContainText('0.48%')
+  await expect(factorAlert).toContainText('9 日 / 215 观测')
+  await expect(factorAlert).toContainText('NO_FORWARD_WINDOW')
+  await expect(factorAlert).toContainText('不能显示为“有效因子”或晋级生产')
+
+  const stockBody = (await readApi(page, '/quant/feedback/summary?accountId=SIM-QTEST-01&scopeType=STOCK&scopeId=600285&asOf=2026-12-29&window=20')).data
+  const stockCard = page.locator('.feedback-summary-card').first()
+  await expect(stockCard).toContainText(String(stockBody.sampleCount))
+  await expect(stockCard).toContainText(percent(stockBody.metrics.winRate))
+  await expect(stockCard).toContainText(money(stockBody.metrics.netPnl))
+  await expect(stockCard).toContainText(String(stockBody.metrics.lossStreak))
+  await expect(stockCard).toContainText('exit_reason 全为 MANUAL')
+  await expect(page.locator('.feedback-industry-grid .feedback-summary-card')).toHaveCount(2)
+  await stockCard.getByRole('button', { name: `追溯 ${stockBody.sampleCount} 条来源` }).click()
+  const sourceDrawer = page.getByTestId('feedback-source-drawer')
+  const reviewsBody = (await readApi(page, '/quant/feedback/reviews?accountId=SIM-QTEST-01&scopeType=STOCK&scopeId=600285&asOf=2026-12-29&window=20')).data
+  await expect(sourceDrawer).toBeVisible()
+  await expect(sourceDrawer).toContainText(reviewsBody.sourceDigest)
+  await expect(sourceDrawer).toContainText(reviewsBody.items[0].reviewId)
+  await expect(sourceDrawer.locator('.el-table__body tbody tr')).toHaveCount(reviewsBody.items.length)
+  await page.screenshot({ path: 'test-results/feedback-source-reviews.png', fullPage: false })
+  await sourceDrawer.locator('.el-drawer__close-btn').click()
+
+  const globalFilter = page.locator('.filter-card').first()
+  const asOfInput = globalFilter.locator('.el-form-item').filter({ hasText: '反馈 / 评价 asOf' }).locator('input')
+  await asOfInput.fill('2026-11-01')
+  await asOfInput.press('Enter')
+  await expect(page.getByTestId('feedback-range-error')).toContainText('不能早于评价起点')
+  await expect(globalFilter.getByRole('button', { name: '查询', exact: true })).toBeDisabled()
+  const fromDateInput = globalFilter.locator('.el-form-item').filter({ hasText: '评价起点' }).locator('input')
+  await fromDateInput.fill('2026-10-01')
+  await fromDateInput.press('Enter')
+  await expect(globalFilter.getByRole('button', { name: '查询', exact: true })).toBeEnabled()
+  const noDataPending = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/feedback/summary' && new URL(response.url()).searchParams.get('asOf') === '2026-11-01')
+  await globalFilter.getByRole('button', { name: '查询', exact: true }).click()
+  expect((await noDataPending).status()).toBe(200)
+  await expect(stockCard).toContainText('没有已闭合复盘')
+  await expect(stockCard.locator('.feedback-metric-grid')).toHaveCount(0)
+
+  await asOfInput.fill('2026-12-29')
+  await asOfInput.press('Enter')
+  await fromDateInput.fill('2026-12-01')
+  await fromDateInput.press('Enter')
+  await globalFilter.getByRole('button', { name: '查询', exact: true }).click()
+  await expect(stockCard).toContainText(percent(stockBody.metrics.winRate))
+  await page.screenshot({ path: 'test-results/feedback-summary.png', fullPage: true })
+
+  await page.getByRole('tab', { name: '组合评价 v2', exact: true }).click()
+  const evaluationBody = (await readApi(page, '/quant/research/evaluations/v2/portfolio?accountId=SIM-QTEST-01&fromDate=2026-12-01&toDate=2026-12-29&benchmarkCode=IDX-000300&riskFreeRate=0')).data
+  const evaluationPanel = page.locator('#pane-evaluation')
+  await expect(evaluationPanel).toContainText(`${evaluationBody.sampleDays} 个交易日的短样本`)
+  await expect(evaluationPanel).toContainText(percent(evaluationBody.metrics.twr))
+  await expect(evaluationPanel).toContainText(evaluationBody.metrics.sharpeRatio.toFixed(3))
+  await expect(evaluationPanel).toContainText(evaluationBody.metrics.informationRatio.toFixed(3))
+  await expect(evaluationPanel).toContainText('RISK_FREE_RATE_ZERO_ASSUMED')
+  await expect(evaluationPanel).toContainText('1.9M 注入')
+  await expect(evaluationPanel.locator('canvas').first()).toBeVisible()
+  await page.screenshot({ path: 'test-results/feedback-evaluation-v2.png', fullPage: true })
+
+  await page.getByRole('tab', { name: 'Brinson 归因', exact: true }).click()
+  const brinsonBody = (await readApi(page, '/quant/research/attributions/brinson?accountId=SIM-QTEST-01&fromDate=2026-12-01&toDate=2026-12-29')).data
+  const brinsonPanel = page.locator('#pane-brinson')
+  await expect(brinsonPanel).toContainText('非官方、不可交易')
+  await expect(brinsonPanel).toContainText(brinsonBody.benchmark.membershipAsOf)
+  await expect(brinsonPanel).toContainText('毛收益')
+  await expect(brinsonPanel).toContainText(percent(brinsonBody.summary.allocationEffect))
+  await expect(brinsonPanel).toContainText(percent(brinsonBody.summary.selectionEffect))
+  await expect(brinsonPanel).toContainText(percent(brinsonBody.summary.interactionEffect))
+  await expect(brinsonPanel).toContainText('CASH')
+  await expect(brinsonPanel).toContainText('BENCHMARK_INTERNAL_NOT_OFFICIAL')
+  await expect(brinsonPanel).toContainText('INDUSTRY_MEMBERSHIP_STATIC')
+  await expect(brinsonPanel).toContainText('BRINSON_RETURNS_GROSS_OF_FEES')
+  await page.screenshot({ path: 'test-results/feedback-brinson.png', fullPage: true })
+
+  await page.getByRole('tab', { name: 'TCA 执行质量', exact: true }).click()
+  const tcaBody = (await readApi(page, '/quant/research/tca/summary?accountId=SIM-QTEST-01&fromDate=2026-12-01&toDate=2026-12-29&asOf=2026-12-29')).data
+  const tcaPanel = page.locator('#pane-tca')
+  await expect(tcaPanel).toContainText(String(tcaBody.overview.orderCount))
+  await expect(tcaPanel).toContainText(percent(tcaBody.overview.orderFillRate))
+  await expect(tcaPanel).toContainText(money(tcaBody.overview.feeAmount))
+  await expect(tcaPanel).toContainText('订单状态为当前快照')
+  const nextOpenRow = tcaPanel.locator('.el-table__body tbody tr').filter({ hasText: 'NEXT_OPEN' }).first()
+  await expect(nextOpenRow).toContainText('0.00 bps')
+  const intradayRow = tcaPanel.locator('.el-table__body tbody tr').filter({ hasText: 'INTRADAY_BF' }).first()
+  await expect(intradayRow).toContainText('--')
+  await expect(intradayRow).not.toContainText('0.00 bps')
+  await expect(tcaPanel).toContainText('DECISION_REFERENCE_MOVE_IS_NOT_EXECUTION_SLIPPAGE')
+  await page.screenshot({ path: 'test-results/feedback-tca.png', fullPage: true })
+
+  await page.getByRole('tab', { name: '反馈闸门 Shadow', exact: true }).click()
+  const gatePanel = page.getByTestId('feedback-gate-panel')
+  const gateFilter = gatePanel.locator('.filter-card')
+  const gateDateInput = gateFilter.locator('.el-form-item').filter({ hasText: '运行日期' }).locator('input')
+  await gateDateInput.fill('2026-12-25')
+  await gateDateInput.press('Enter')
+  const gatePending = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/feedback/gate-preview' && new URL(response.url()).searchParams.get('date') === '2026-12-25')
+  await gateFilter.getByRole('button', { name: '刷新 Shadow 预览' }).click()
+  expect((await gatePending).status()).toBe(200)
+  const gateBody = (await readApi(page, '/quant/feedback/gate-preview?accountId=SIM-QTEST-01&ruleId=QR-BANK-SCORE-V1&date=2026-12-25&window=20&lossStreakThreshold=2&outcomeAsOf=2026-12-29')).data
+  await expect(gatePanel).toContainText('SHADOW ONLY · NOT PRODUCTION')
+  await expect(gatePanel.locator('.el-table__body tbody tr')).toHaveCount(gateBody.candidates.length)
+  await expect(gatePanel).toContainText(money(gateBody.comparison.unblocked.netPnl))
+  await expect(gatePanel).toContainText(percent(gateBody.comparison.unblocked.winRate))
+  await expect(gatePanel).toContainText('不是组合收益')
+  await expect(gatePanel).toContainText('SHADOW_ONLY_NOT_PRODUCTION_POLICY')
+  const blocked = gateBody.candidates.find((item: any) => item.gateDecision === 'WOULD_BLOCK')
+  expect(blocked).toBeTruthy()
+  const blockedRow = gatePanel.locator('.el-table__body tbody tr').filter({ hasText: blocked.code })
+  await expect(blockedRow).toContainText(String(blocked.feedback.metrics.lossStreak))
+  await page.screenshot({ path: 'test-results/feedback-gate-shadow.png', fullPage: true })
+  await blockedRow.getByRole('button', { name: '查看', exact: true }).click()
+  const gateDrawer = page.locator('.el-drawer:visible')
+  await expect(gateDrawer).toContainText('retrospectiveOnly=true')
+  await expect(gateDrawer).toContainText(blocked.blockReasons[0].message)
+  await expect(gateDrawer).toContainText('不是组合收益')
+  await page.screenshot({ path: 'test-results/feedback-gate-evidence.png', fullPage: false })
+  await gateDrawer.locator('.el-drawer__close-btn').click()
+
+  expect(writes).toEqual([])
+  expect(downstream).toEqual([])
+  expect(errors).toEqual([])
+})

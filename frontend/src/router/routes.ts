@@ -219,6 +219,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '运行结果看板', menuPath: '/quant/research/runs', quantTab: 'runs' },
       },
       {
+        path: 'quant/research/feedback',
+        name: 'QuantFeedback',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '交易反馈与评价', menuPath: '/quant/research/feedback', quantTab: 'feedback' },
+      },
+      {
         path: 'quant/research/decisions',
         name: 'QuantDecisions',
         component: () => import('@/views/quant/QuantResearchView.vue'),

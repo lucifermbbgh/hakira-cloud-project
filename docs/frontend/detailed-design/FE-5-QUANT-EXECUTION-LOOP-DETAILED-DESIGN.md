@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v2.1 · 2026-12-29
+> **版本：** v2.2 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -239,6 +239,16 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - `QuantDecisionReview.reviewActionHint` 依次检查 QUANT_MANAGE、CONFIRMED、precheck 是否存在和 canReview；不可复盘时按钮禁用，并显示 primaryBlocker.message，缺失 precheck 时也不默认可提交。
 - 真实 NOT_CLOSED 用例必须同时验证 360 blocker 与按钮禁用；REVIEWED 样例验证空 blockers 和审核提示。自动化只读，不点击生成复盘。
 
+### 12.4 PHASE3-12 反馈评价组件与接口映射
+
+- `api/feedback.ts`：summary/reviews/gate-preview、反馈因子 validations/panels；验证证据使用真实 validationId/panelId，不根据 ID 前缀推算。
+- `api/evaluation.ts`：portfolio evaluation v2、Brinson、TCA；指标和 nullable 数值与后端字段一致。
+- `TradingFeedbackView.vue` 统一账户/asOf/fromDate 和局部页签；asOf 早于 fromDate 时显示错误并禁止提交，防止评价接口收到反向区间。组合评价、Brinson、TCA 仅在对应页签激活或刷新时加载，避免空反馈页无意义地请求其它服务。`FeedbackSummaryCard` 与 `FeedbackSourceDrawer` 分别承担指标和来源追溯。
+- `FactorValidationAlert` 从 validation/panel 读取 sampleStatus、coverageRatio、h5 nDates/nObs 与 h20 reasons，并展开全部 warnings/limitations。
+- `PortfolioEvaluationPanel` 使用 ECharts 展示 daily equity/cash/positionValue；`BrinsonAttributionPanel` 展示 summary/sectors/daily 折叠区；`TcaSummaryPanel` 用 formatBps/MoneyText 保留 null。
+- `FeedbackGatePanel` 默认用 getQuantRuleRuns 的最近 tradeDate，也可显式选择；候选证据抽屉显示 feedback、blockReasons 和 subsequentOutcome.retrospectiveOnly，比较区明确非组合收益。
+- 所有请求均为 GET 且经 `src/api/http.ts`；不提供 rebuild、创建决策、确认、下单或其他写按钮。E2E 拦截业务写和下游端口直连。
+
 ## 十三、变更记录
 
 | 版本 | 日期 | 变更 |
@@ -255,3 +265,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.9 | 2026-12-29 | 增加 ExitDecision/Item/Detail 读取模型与独立 SELL 组件、同层档案页签及父决策导航 |
 | v2.0 | 2026-12-29 | 增加 AccountRealizedPnlCard、运行创建组件、历史回补负载、买卖详情抽屉与 SELL 分页/旧响应兼容模型 |
 | v2.1 | 2026-12-29 | 增加统一 QuantPage、买卖 /page 列表和中文 exitPolicy 表单/Decimal 映射，移除档案旧数组回退 |
+| v2.2 | 2026-12-30 | 增加反馈/评价 API、五个局部页签、来源与候选证据抽屉、因子验证证据及 blockReasons 对象映射 |

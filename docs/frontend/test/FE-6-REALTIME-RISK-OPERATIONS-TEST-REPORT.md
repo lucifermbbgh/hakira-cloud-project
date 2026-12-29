@@ -1,7 +1,7 @@
 # FE-6 实时风险与运营中心 — B0 数据底座只读切片测试报告
 
 > **文档 ID：** DOC-FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT
-> **版本：** v1.6 · 2026-12-29
+> **版本：** v1.6 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-6 · 实时风险与运营中心
@@ -52,11 +52,11 @@
 ## 四、自动化与健康门禁
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：29 个文件，**86/86 通过**。
-- `npm run build`：通过，2434 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**20/20 通过**，包含 B0、买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、Decision 360、动态饼图及原有全部真实网关回归。
-- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（31 区块、753 记录、471 匹配凭证）；近 10 分钟错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=33。B0 只读页面与前端 20/20 E2E 均正常。
-- `bash scripts/doc-lint.sh`：0 错误、3 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql`、`file/phase50_quant_intraday_exit.sql` 未登记目录约定，由后端处理）。
+- `npm run test:unit`：33 个文件，**98/98 通过**。
+- `npm run build`：通过，2464 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run test:e2e`：**21/21 通过**，包含 B0、PHASE3-12 反馈评价、买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、Decision 360、动态饼图及原有全部真实网关回归。
+- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（34 区块、1061 记录、776 匹配凭证）；近 10 分钟错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=391。B0 只读页面与前端 20/20 E2E 均正常。
+- `bash scripts/doc-lint.sh`：0 错误、0 警告。
 - `git diff --check`：通过。
 
 ## 五、未验收与后续边界
@@ -75,4 +75,4 @@
 | v1.3 | 2026-12-29 | 目录/独立详情与候选抽屉结构改造通过 73 单测、16 E2E；后端健康阻塞单独记录 |
 | v1.4 | 2026-12-29 | 现金概览与 SELL 独立档案通过真实验收；78 单测、17/18 E2E，链上期间哈希校验待后端 |
 | v1.5 | 2026-12-29 | 回归更新为 83 单测、18/19 E2E；近期错误日志恢复为 0，链上与三个 LIVE 健康门禁仍未通过 |
-| v1.6 | 2026-12-29 | 回归更新为 86 单测、20/20 E2E；链上 valid=true、三个 LIVE RUNNING，健康检查全部通过 |
+| v1.6 | 2026-12-30 | 回归更新为 33 文件 98 单测、21/21 E2E；链上 valid=true、三个 LIVE RUNNING，健康检查全部通过 |

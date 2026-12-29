@@ -15,6 +15,7 @@ import QuantMetricDetailView from '@/views/quant/QuantMetricDetailView.vue'
 import QuantRuleHitsView from '@/views/quant/QuantRuleHitsView.vue'
 import QuantRuleDetailView from '@/views/quant/QuantRuleDetailView.vue'
 import QuantRulesView from '@/views/quant/QuantRulesView.vue'
+import TradingFeedbackView from '@/views/quant/TradingFeedbackView.vue'
 import { useRequest } from '@/composables/useRequest'
 
 const route = useRoute()
@@ -28,6 +29,7 @@ const descriptions: Record<string, string> = {
   ruleDetail: '独立规则详情：定义、条件、动作、退出和版本，关联命中与任务',
   hits: '按规则、行业、日期、命中和条件判定筛选真实候选，逐条复核指标证据',
   runs: '审查手工规则任务、批次、状态与输出摘要，耗时和质量缺口如实展示',
+  feedback: '交易反馈与评价：探索性反馈指标、组合风险、归因、执行质量与 shadow 证据',
   decisions: '查看决策、买前报告、T+1 预览与逐股复盘',
 }
 const description = computed(() => descriptions[activeTab.value] ?? '量化研究工作台')
@@ -75,6 +77,7 @@ onMounted(async () => {
         <QuantRuleDetailView v-else-if="activeTab === 'ruleDetail'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
         <QuantRuleHitsView v-else-if="activeTab === 'hits'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" />
         <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" :can-manage="canManage" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
+        <TradingFeedbackView v-else-if="activeTab === 'feedback'" :rules="data.rules" />
         <DecisionArchiveView v-else-if="activeTab === 'decisions'" :can-manage="canManage" />
       </template>
     </DataState>

@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js'
+import dayjs from 'dayjs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -36,7 +37,7 @@ test('账户截至今日与指定区间实现盈亏独立于复盘样本统计',
   await page.locator('.filter-card .el-select').click()
   await page.getByRole('option', { name: /SIM-QTEST-01/ }).click()
   expect((await accountResponse).status()).toBe(200)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = dayjs().format('YYYY-MM-DD')
   const allRows = (await readApi(page, `/trade/pnl/daily?accountId=SIM-QTEST-01&toDate=${today}`)).data
   const overview = page.getByTestId('account-realized-pnl')
   await expect(overview).toBeVisible()
