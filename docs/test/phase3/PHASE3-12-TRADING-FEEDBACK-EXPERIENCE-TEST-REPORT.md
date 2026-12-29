@@ -1,7 +1,7 @@
 # PHASE3-12 交易反馈指标与决策经验闭环 — 测试报告
 
 > **文档 ID：** DOC-PHASE3-12-REPORT
-> **版本：** v0.1 · 2026-12-29
+> **版本：** v0.2 · 2026-12-29
 > **阶段：** PHASE3-12（实施中）
 > **状态：** 开发自测通过（待用户验收）；因子验证不充分，未启用生产规则
 > **维护人：** hakira
@@ -23,7 +23,7 @@
 - `FeedbackCalculatorTest` 4/4；`EvaluationV2CalculatorTest` 3/3；`BrinsonAttributionCalculatorTest` 3/3；`TcaCalculatorTest` 5/5。
 - `FeedbackGatePreviewServiceTest` / `FeedbackGatePreviewContractTest` 通过（两文件各1 test）。
 - 各子智能体返回的 Maven 编译/打包/模块测试为 exit 0；本报告不把它们合并成一次未实际执行的 ci。
-- doc-lint：0 error；待门禁最终复跑。
+- doc-lint：**0 error / 0 warning**；三份文档已登记 INDEX。
 
 ## 3. 真实 API smoke
 
@@ -54,5 +54,5 @@
 ## 6. 待办
 
 - 需要在后续前瞻样本足够后，重新做 feedback factor 的正式验证再考虑晋级；当前建议保持观察/shadow。
-- 全量回归、healthcheck（部署造成的短时 gateway 日志错误窗口过后再跑）、chain verify与用户验收。
+- 最终 healthcheck（2026-12-29 23:59）**全部通过**；此前因 quant 并发重建产生的 gateway 短时 UnknownHostException 日志窗口已过。chain/verify 仍 valid=true、mismatch=0。用户验收尚未签收。
 - feedback 指标 5/60D、执行质量并入反馈、订单级TCA明细暂未做。

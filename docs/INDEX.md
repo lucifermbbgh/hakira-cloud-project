@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.78 · 2026-12-29
+> **版本：** v4.79 · 2026-12-29
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -427,3 +427,4 @@ docs/
 | v4.76 | 2026-12-29 | PHASE3-12 Brinson（allocation/selection/interaction；内部50/50等权）与 TCA（成单率/滑点/shortfall/换手）只读接口上线 |
 | v4.77 | 2026-12-29 | PHASE3-12 反馈闸门只读 Shadow 预览 API 上线；validation INSUFFICIENT，不激活规则 |
 | v4.78 | 2026-12-29 | 收口 PHASE3-12 详细设计与测试报告（反馈指标/评估v2/因子验证/Brinson/TCA/shadow，验证不足不启用生产规则） |
+| v4.79 | 2026-12-29 | PHASE3-12 最终门禁复跑：doc-lint 0/0、healthcheck 全部通过、chain valid=true；开发自测完成，待用户验收 |
