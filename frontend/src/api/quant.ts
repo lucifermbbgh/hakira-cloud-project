@@ -160,7 +160,7 @@ function toRunDetail(value: unknown): QuantRunDetail {
         rankNo: numberValue(result, 'rankNo'), code: readString(result, 'code'), name: readString(result, 'name'), score: optionalNumber(result, 'score'),
         triggered: readField(result, 'triggered') === true,
         detail: {
-          logic: readString(detail, 'logic') || undefined, passed: typeof detail.pass === 'boolean' ? detail.pass : undefined,
+          logic: readString(detail, 'logic') || undefined, passed: typeof readField(detail, 'passed', 'pass') === 'boolean' ? readField(detail, 'passed', 'pass') as boolean : undefined,
           items: expectRecordArray(readField(detail, 'items') ?? [], '结果指标项').map((item) => ({
             metricCode: readString(item, 'metricCode'), value: optionalNumber(item, 'value'), percentile: optionalNumber(item, 'percentile'),
             direction: readString(item, 'direction') || undefined, weight: optionalNumber(item, 'weight'), operator: readString(item, 'operator') || undefined,
@@ -197,6 +197,52 @@ export async function getQuantMetrics(): Promise<QuantMetric[]> {
 export async function getQuantMetricValues(tradeDate: string, code: string): Promise<QuantMetricValue[]> {
   const data = await request<unknown>({ url: '/quant/metrics/values', method: 'GET', params: { tradeDate, code } })
   return expectRecordArray(data, '指标值').map((record) => ({ metricCode: readString(record, 'metricCode'), value: optionalNumber(record, 'value') ?? null }))
+}
+
+export interface QuantMetricObservation {
+  code?: string
+  name?: string
+  tradeDate?: string
+  value?: number | null
+  percentile?: number | null
+  direction?: string
+  weight?: number | null
+  operator?: string | null
+  threshold1?: number | null
+  threshold2?: number | null
+  pass?: boolean | null
+  contributionPoints?: number | null
+  contributionShare?: number | null
+  sourceLabel?: string
+}
+
+export interface DecisionRuleEvaluation {
+  evaluationId?: string
+  candidateCode: string
+  evaluationType?: 'RULE' | 'CONSTRAINT' | 'DATA_QUALITY' | string
+  ruleId?: string
+  ruleName?: string
+  ruleVersion?: number
+  ruleType?: string
+  outcome: 'PASS' | 'VETO' | 'INSUFFICIENT' | string
+  reasonCode?: string
+  reason?: string
+  metrics?: {
+    metricCode: string
+    metricName?: string
+    value?: number | null
+    operator?: string | null
+    threshold1?: number | null
+    threshold2?: number | null
+    pass?: boolean | null
+    percentile?: number | null
+    weight?: number | null
+    contributionPoints?: number | null
+    message?: string
+  }[]
+  evidenceRef?: string
+  sourceRunId?: string
+  evaluatedAt?: string
 }
 
 export interface QuantMetricSeriesItem {
@@ -632,6 +678,7 @@ export interface Decision360 {
   }
   review?: QuantDecisionReview | null
   reviewAudits?: Record<string, unknown>[]
+  ruleEvaluations?: DecisionRuleEvaluation[]
   timeline: Decision360TimelineItem[]
   missing: Decision360Missing[]
   legacyCompat?: {

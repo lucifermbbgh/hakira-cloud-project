@@ -31,7 +31,7 @@ describe('量化研究目录与规则库', () => {
   it('规则库分类显示真实 EXIT 空态', async () => {
     const wrapper = mount(QuantRulesView, {
       props: { rules: [rule('R-SCORE', 'SCORE'), rule('R-TRIGGER', 'TRIGGER')], metrics: [], industries: [], selectedRuleId: 'R-SCORE', canManage: false },
-      global: { plugins: [ElementPlus], stubs: { QuantRunDashboard: true, QuantRuleEditor: true } },
+      global: { plugins: [ElementPlus], stubs: { QuantRunDashboard: true, QuantRuleEditor: true, RouterLink: { template: '<a><slot /></a>' } } },
     })
     expect(wrapper.text()).toContain('SCORE 1')
     expect(wrapper.text()).toContain('TRIGGER 1')

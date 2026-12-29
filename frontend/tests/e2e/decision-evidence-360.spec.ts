@@ -91,11 +91,25 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
   await expect(candidatePanel).toBeVisible()
   for (const candidate of blocked) {
     await expect(candidatePanel).toContainText(candidate.code)
-    await expect(candidatePanel).toContainText(candidate.reason)
   }
-  await expect(panel).toContainText('目标金额')
-  await expect(panel).toContainText('一手 100 股所需')
+  await expect(candidatePanel).toContainText(`一手 ${ruleSnapshot.constraints.lotSize} 股金额`)
+  await expect(candidatePanel).toContainText('目标金额 9,500.00 元，预算不足，不可下单')
   await page.screenshot({ path: 'test-results/decision-evidence-360.png', fullPage: true })
+
+  const firstBlocked = blocked[0]
+  const firstCalculation = ruleSnapshot.calculation.find((item: any) => item.code === firstBlocked.code)
+  const oneLotAmount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(firstCalculation.referencePrice * firstCalculation.inputs.lotSize)
+  await page.getByTestId(`candidate-evaluation-${firstBlocked.code}`).click()
+  const evaluation = page.getByTestId('candidate-rule-evaluation')
+  await expect(evaluation).toBeVisible()
+  await expect(evaluation).toContainText(ruleSnapshot.rule.ruleName)
+  await expect(evaluation).toContainText(`评分 ${firstBlocked.score.toFixed(2)}/100，排名第 ${firstBlocked.rankNo}`)
+  await expect(evaluation).toContainText(`一手 ${firstCalculation.inputs.lotSize} 股金额 ${oneLotAmount} 元 > 目标金额 9,500.00 元，预算不足，不可下单`)
+  await expect(evaluation).toContainText('多规则综合/否决数据尚未提供')
+  await expect(evaluation.locator('.candidate-evaluation-card')).toHaveCount(2)
+  await evaluation.screenshot({ path: 'test-results/decision-candidate-evaluation.png' })
+  await page.locator('.el-dialog__headerbtn').last().click()
+  await expect(evaluation).toBeHidden()
   await panel.getByRole('tab', { name: /数量计算与约束/ }).click()
   await expect(panel).toContainText(ruleSnapshot.calculation[0].formula)
   await expect(panel).toContainText(ruleSnapshot.calculation[0].rounding)

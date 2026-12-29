@@ -18,7 +18,7 @@ async function waitForApi(page: Page, path: string, action: () => Promise<unknow
   return response
 }
 
-test('标的与行业及运行结果使用真实接口，不依赖固定样张数量', async ({ page }) => {
+test('标的与行业及运行任务看板使用真实接口，不依赖固定样张数量', async ({ page }) => {
   const errors: string[] = []
   const writes: string[] = []
   const downstream: string[] = []
@@ -46,22 +46,26 @@ test('标的与行业及运行结果使用真实接口，不依赖固定样张�
   expect(values.resultCode ?? values.code).toBe(0)
   await expect(page.locator('.reconcile-panel .el-table__body tbody tr')).toHaveCount(values.data.length)
 
-  const runResponse = page.waitForResponse((response) => /^\/quant\/runs\/[^/]+$/.test(new URL(response.url()).pathname))
+  const runsResponse = page.waitForResponse((response) => /\/quant\/rules\/[^/]+\/runs$/.test(new URL(response.url()).pathname))
   await openQuantMenu(page)
   await page.getByRole('menuitem', { name: '运行结果看板', exact: true }).click()
-  const runBody = await (await runResponse).json()
-  expect(runBody.resultCode ?? runBody.code).toBe(0)
-  await expect(page.getByText('股票池', { exact: true })).toBeVisible()
-  await expect(page.locator('.metric-card').filter({ hasText: '股票池' })).toContainText(String(runBody.data.run.universeSize))
-  await expect(page.locator('.metric-card').filter({ hasText: '命中 / TopN' })).toContainText(String(runBody.data.run.hitCount))
-  await expect(page.locator('.metric-card').filter({ hasText: '平均分' })).toContainText(Number(runBody.data.run.avgScore).toFixed(2))
-  await expect(page.locator('.quant-run-grid > .el-card').last().locator('.el-table__body > tbody > tr')).toHaveCount(runBody.data.results.length)
-  await page.getByText('仅看命中 / TopN', { exact: true }).click()
-  await expect(page.locator('.quant-run-grid > .el-card').last().locator('.el-table__body > tbody > tr')).toHaveCount(runBody.data.results.filter((item: any) => item.triggered).length)
-  await page.locator('.quant-run-grid > .el-card').last().locator('.el-table__expand-icon').first().click()
-  await expect(page.locator('.quant-result-detail tbody tr')).toHaveCount(runBody.data.results[0].detail.items.length)
-  await expect(page.getByText(runBody.data.results[0].name, { exact: true }).first()).toBeVisible()
-  await page.screenshot({ path: 'test-results/quant-research.png', fullPage: true })
+  const runsBody = await (await runsResponse).json()
+  expect(runsBody.resultCode ?? runsBody.code).toBe(0)
+  expect(runsBody.data.length).toBeGreaterThan(0)
+  const taskPage = page.getByTestId('quant-run-tasks')
+  const latestRun = runsBody.data[0]
+  await expect(taskPage).toBeVisible()
+  await expect(taskPage).toContainText(latestRun.runId)
+  await expect(taskPage).toContainText(latestRun.tradeDate)
+  await expect(taskPage).toContainText(latestRun.ruleId)
+  await expect(taskPage).toContainText('任务 / 批次 runId')
+  await expect(taskPage).toContainText('耗时 / 质量')
+  await expect(taskPage).toContainText('未提供')
+  await expect(taskPage.locator('.metric-card').filter({ hasText: '运行记录' })).toContainText(String(runsBody.data.length))
+  await expect(taskPage).not.toContainText('仅看命中 / TopN')
+  const evidenceLink = page.getByRole('link', { name: '打开该批次的命中审查' })
+  await expect(evidenceLink).toHaveAttribute('href', new RegExp(`runId=${latestRun.runId}`))
+  await page.screenshot({ path: 'test-results/quant-run-tasks.png', fullPage: true })
 
   expect(writes).toEqual([])
   expect(downstream).toEqual([])

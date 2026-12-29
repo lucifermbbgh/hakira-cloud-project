@@ -1,7 +1,7 @@
 # FE-7 研究与实验工作台 — 指标、规则与行业只读切片测试报告
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT
-> **版本：** v1.0 · 2026-12-29
+> **版本：** v1.1 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
@@ -17,9 +17,10 @@
 | 页面 | 路由 | 已验收能力 |
 |---|---|---|
 | 标的与行业 | `/quant/research/catalog` | 多根递归行业树、未归属节点、真实成员、单股当日指标值、缺失与错误状态 |
-| 指标库 | `/quant/research/metrics` | 指标定义/公式/窗口/版本、单日值、真实时间序列、可选累计和、SCORE 横截面证据、实际计算时间与质量缺口 |
-| 规则库 | `/quant/research/rules` | SCORE/TRIGGER/EXIT 分类、定义/动作/版本、真实 run 历史与逐项命中证据；维护入口折叠保留 |
-| 运行结果 | `/quant/research/runs` | 真实运行汇总、限量历史、排名、命中过滤与逐项指标明细 |
+| 指标库 | `/quant/research/metrics` | 指标定义/公式/窗口/版本、可编辑参数草稿、实际观测区间、单日值、真实序列/累计和、横截面证据及点击弹窗 |
+| 规则库 | `/quant/research/rules` | 中文搜索、行业/类型 facet、定义/条件/动作/退出/版本；指标、权重与阈值均可点击复核 |
+| 规则命中审查 | `/quant/research/hits` | 多规则/行业/日期/命中/条件判定筛选、逐条 value/operator/threshold/pass 证据、数据日期与最近运行分离 |
+| 运行结果 | `/quant/research/runs` | 手工任务/批次/状态/输出摘要与耗时、失败、质量缺口；不重复命中清单 |
 
 不覆盖完整数据快照管理、因子有效性验证、回测、实验预登记、评估报告和研究写任务。FE-7 仍为进行中。
 
@@ -41,19 +42,21 @@ FE-5 的 `QD-20261228230511446896` 已验证真实 RULE 快照：`snapshot.rule/
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：21 个文件，**69/69 通过**；覆盖多根/多层/未归属树、指标序列参数与 0 值、规则类型、EXIT 空态和快照计算。
-- `npm run build`：通过，2399 个模块；仅有主包和 BaseChart 分包体积提示。
+- `npm run test:unit`：23 个文件，**73/73 通过**；新增参数草稿、指标阈值弹窗、多条规则评价、预算否决及 `detail.passed` 适配测试。
+- `npm run build`：通过，2412 个模块；仅有主包和 BaseChart 分包体积提示。
 - `docker compose up -d --build --no-deps frontend`：构建及部署成功，E2E 使用更新后的生产页面。
-- `npm run test:e2e`：**15/15 通过**，含独立指标库/规则库、行业与运行结果、Decision 360、B0 和原有全部业务回归。
+- `npm run test:e2e`：**16/16 通过**，含独立命中审查、参数与弹窗、运行任务、Decision 360、B0 和原有全部业务回归。
 - 真实 E2E 不使用 Mock；业务写请求、下游端口直连、console/page error 均为 0。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。09:26 仍为 Nacos 9848 旧日志与 quant ClientAbort；09:31 这些旧异常已滚出窗口，但剩余 `flink_taskmanager=5`：B2 `CanonicalEventWriter.write` 使用失效 MySQL 连接，触发 `wait_timeout`，导致 Kafka 记录反序列化失败。网关登录、量化接口及三个 Flink LIVE job 探针正常，但全栈健康门禁未通过，已交后端处理。
+- `python3 scripts/docker-healthcheck.py`：**未通过**。10:39 检出 Nacos 9848 Connection refused（`RestartCount=19`），B0/B1/B2 三个 Flink LIVE job 均未 RUNNING，collector 日志检查另报 `UnboundLocalError: primary`。网关登录、量化接口和 16/16 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
 - 健康检查另有非官方行业种子、研究快照日期差距及 A3 待人工确认等 warning，仍归对应后端阶段复核；本轮不修改业务数据。
 
 截图：
 
-- `frontend/test-results/quant-metrics.png`
-- `frontend/test-results/quant-rules.png`
-- `frontend/test-results/quant-research.png`
+- `frontend/test-results/quant-metric-parameters.png`（可编辑参数与观测区间）
+- `frontend/test-results/quant-rules.png`（规则定义、搜索与条件链接）
+- `frontend/test-results/quant-rule-hits.png`（独立命中审查）
+- `frontend/test-results/quant-metric-evidence-dialog.png`（实际值与阈值判定）
+- `frontend/test-results/quant-run-tasks.png`（手工任务/批次与质量缺口）
 
 ## 五、后端契约缺口与后续边界
 
@@ -66,8 +69,91 @@ FE-5 的 `QD-20261228230511446896` 已验证真实 RULE 快照：`snapshot.rule/
 
 完整 FE-7 还需按对应后端契约实现研究快照、因子验证、回测、实验与报告，不以本切片替代。
 
-## 六、变更记录
+## 六、交互重构验收与待补契约
+
+### 6.1 已验证的交互边界
+
+- 指标参数草稿可编辑 windowDays、输入字段、方向、归一化、频率和版本；保存/复用实例按钮禁用，不写浏览器伪实例。观测区间单独改变真实 series 的 from/to，表单默认提交已阻止，查询后参数不重置。
+- 指标名、实际值、权重和阈值均可打开中文证据弹窗，展示公式、当前观测和 pass/fail 依据；SCORE 非布尔评分不与 TRIGGER 阈值通过混淆。
+- 规则库只展示定义/条件/动作/退出/版本；命中审查独立筛选，运行看板只展示任务与质量。`QR-MED-TRIGGER-V1` 实测只有 2026-12-22 一条手工 run，页面不宣称每日自动运行。
+- `detail.passed` 已正确适配，逐项 value/operator/threshold/pass 可复核；无运行记录与无命中分别提示。
+- 候选评价当前仅由真实 SCORE 规则与预算约束组成，惠泰医疗直接展示“一手 100 股金额 29,131.00 元 > 目标金额 9,500.00 元，预算不足，不可下单”。多规则综合数据未提供时不伪造共识。
+
+### 6.2 指标定义与实例
+
+`GET /quant/metrics` 建议补充可空字段：`inputFields: string[] | null`、`normalization: string | null`、`frequency: string | null`、`definitionAsOf: string | null`、`source: string | null`、`definitionHash: string | null`。
+
+| 接口 | 请求 / 响应契约 |
+|---|---|
+| `POST /quant/metric-instances` | body：`baseMetricCode: string`、`instanceName: string`、`windowDays: number`、`inputFields: string[]`、`direction: HIGHER/LOWER/NEUTRAL`、`normalization: string?`、`frequency: string?`、`version: string` |
+| 实例响应 | `instanceId: string`、上述参数、`definitionHash: string`、`status: string`、`createdBy: string`、`createdAt: string`、`updatedAt: string` |
+| `GET /quant/metric-instances?metricCode=&status=&limit=&offset=` | `{items: 实例数组, total: number, limit: number, offset: number}`，真实分页 |
+| `POST /quant/metric-instances/{instanceId}/versions` | 与创建参数一致，返回新 `instanceId/version/definitionHash`；不可变版本，不覆盖历史 |
+
+保存与重算必须分开。重算沿用研究批次契约并关联 `instanceId/definitionHash/inputChecksum`，需 QUANT_MANAGE 和单独授权，编辑草稿不得在浏览器自动触发写任务。
+
+### 6.3 命中审查与任务查询
+
+`GET /quant/rule-hits?ruleIds=&industryCodes=&from=&to=&triggered=&evaluation=&code=&keyword=&limit=&offset=`：
+
+- `ruleIds/industryCodes`：逗号分隔字符串数组；`from/to`：YYYY-MM-DD；`triggered`：boolean；`evaluation`：`PASS | FAIL | UNKNOWN`；`code/keyword`：string。
+- 返回 `{items, total, limit, offset}`；每项包含 `runId/ruleId/ruleName/ruleVersion/tradeDate/createdAt/industryCode/code/name/score/triggered/passed/detail`。
+- `passed: boolean | null`，`null` 表示 SCORE 非布尔或信息不足；不能用 triggered 替代 passed。`detail.items[]` 保留 `metricCode/metricName/value/percentile/direction/weight/operator/threshold1/threshold2/pass`。
+
+`GET /quant/rule-runs?ruleIds=&from=&to=&status=&limit=&offset=` 除现有 run 字段外需要：
+
+```text
+startedAt: string | null
+finishedAt: string | null
+durationMs: number | null
+errorCode: string | null
+errorMessage: string | null
+qualityStatus: string | null
+coverageRatio: number | null
+missingCount: number | null
+datasetVersionId: string | null
+inputChecksum: string | null
+runMode: MANUAL | SCHEDULE | STREAM
+```
+
+### 6.4 多规则评价读取契约
+
+在现有 `GET /quant/decisions/{id}/360` 根节点新增可选 `ruleEvaluations` 数组，前端已兼容该结构；当前真实响应未提供时不显示伪造数据。
+
+```text
+evaluationId: string
+candidateCode: string
+evaluationType: RULE | CONSTRAINT | DATA_QUALITY
+ruleId: string | null
+ruleName: string | null
+ruleVersion: number | null
+ruleType: string | null
+outcome: PASS | VETO | INSUFFICIENT
+reasonCode: string | null
+reason: string | null
+evidenceRef: string | null
+sourceRunId: string | null
+evaluatedAt: string | null
+metrics[]: {
+  metricCode: string
+  metricName: string | null
+  value: number | null
+  operator: string | null
+  threshold1: number | null
+  threshold2: number | null
+  pass: boolean | null
+  percentile: number | null
+  weight: number | null
+  contributionPoints: number | null
+  message: string | null
+}
+```
+
+每条候选可有多条评价，预算、可下单性和数据质量约束使用 `evaluationType` 区分，不强塞进单个 ruleId。后端负责提供中文原因和原始证据；前端只格式化，不自行生成多规则共识。
+
+## 七、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-29 | 标的与行业、独立指标库、规则库只读切片；69 单测、15 E2E 通过；B2 Flink JDBC 健康门禁待后端恢复 |
+| v1.1 | 2026-12-29 | 参数草稿、指标证据弹窗、独立命中审查、运行任务与多规则评价读取层；73 单测、16 E2E 通过；补实例/命中/任务/多评价契约 |

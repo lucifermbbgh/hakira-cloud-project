@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test'
+
+test('规则命中审查区分手工运行、数据日期与逐项阈值证据', async ({ page }) => {
+  const errors: string[] = []
+  const writes: string[] = []
+  const downstream: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('request', (request) => {
+    if (/localhost:(9010|9020|9030|9040|9045|8085|8086)/.test(request.url())) downstream.push(request.url())
+    if (!['GET', 'OPTIONS'].includes(request.method()) && !request.url().endsWith('/login')) writes.push(`${request.method()} ${request.url()}`)
+  })
+  await page.goto('/login')
+  await page.locator('input[autocomplete="username"]').fill('admin')
+  await page.locator('input[autocomplete="current-password"]').fill('admin123')
+  await page.getByRole('button', { name: '登 录' }).click()
+  await expect(page).toHaveURL(/\/dashboard/)
+
+  const runsResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/rules/QR-MED-TRIGGER-V1/runs')
+  const detailResponse = page.waitForResponse((response) => /^\/quant\/runs\/[^/]+$/.test(new URL(response.url()).pathname))
+  await page.goto('/quant/research/hits?ruleId=QR-MED-TRIGGER-V1')
+  const runsBody = await (await runsResponse).json()
+  const detailBody = await (await detailResponse).json()
+  expect(runsBody.resultCode ?? runsBody.code).toBe(0)
+  expect(detailBody.resultCode ?? detailBody.code).toBe(0)
+  const hitPage = page.getByTestId('quant-rule-hits-page')
+  await expect(hitPage).toBeVisible()
+  await expect(hitPage).toContainText('不是 Flink 实时触发')
+  await expect(hitPage).toContainText(detailBody.data.run.tradeDate)
+  await expect(hitPage).toContainText('医药基础筛选（触发式 v0.1）')
+  await expect(hitPage.locator('.rule-hit-summary')).toContainText('数据日期（最新）')
+  await expect(hitPage.locator('.rule-hit-summary')).toContainText('最近运行时间')
+  await expect(hitPage.locator('.rule-hit-summary')).toContainText(String(runsBody.data.length))
+
+  const mainTable = hitPage.locator('.panel-card').last().locator('.el-table').first()
+  expect(errors).toEqual([])
+  await expect(mainTable.locator('.el-table__body > tbody > tr')).toHaveCount(detailBody.data.results.length)
+  await mainTable.locator('.el-table__expand-icon').first().click()
+  const evidence = mainTable.locator('.rule-hit-evidence')
+  const firstItem = detailBody.data.results[0].detail.items[0]
+  await expect(evidence.locator('.el-table tbody tr')).toHaveCount(detailBody.data.results[0].detail.items.length)
+  await evidence.getByRole('button', { name: /14日RSI/ }).first().click()
+  const dialog = page.locator('.el-dialog:visible')
+  await expect(dialog).toContainText(firstItem.metricCode)
+  await expect(dialog).toContainText('64.820214 < 70 → 通过（后端返回）')
+  await expect(dialog).toContainText(detailBody.data.results[0].name)
+  await dialog.screenshot({ path: 'test-results/quant-metric-evidence-dialog.png' })
+  await dialog.locator('.el-dialog__headerbtn').click()
+  await expect(dialog).toBeHidden()
+  await page.screenshot({ path: 'test-results/quant-rule-hits.png', fullPage: true })
+  await mainTable.locator('.el-table__expand-icon').first().click()
+
+  await hitPage.locator('.filter-card .el-radio-button').filter({ hasText: /^命中$/ }).click()
+  await expect(mainTable.locator('.el-table__body > tbody > tr')).toHaveCount(detailBody.data.results.filter((item: any) => item.triggered).length)
+  await hitPage.locator('.filter-card .el-radio-button').filter({ hasText: /^未命中$/ }).click()
+  await expect(mainTable.locator('.el-table__body > tbody > tr')).toHaveCount(detailBody.data.results.filter((item: any) => !item.triggered).length)
+  await hitPage.locator('.filter-card .el-radio-button').filter({ hasText: /^全部$/ }).click()
+  await hitPage.locator('.el-form-item').filter({ hasText: '条件判定（多选）' }).locator('.el-select').click()
+  await page.getByRole('option', { name: '未通过', exact: true }).click()
+  await page.locator('body').click({ position: { x: 20, y: 20 } })
+  await expect(mainTable.locator('.el-table__body > tbody > tr')).toHaveCount(detailBody.data.results.filter((item: any) => item.detail.passed === false).length)
+
+  expect(writes).toEqual([])
+  expect(downstream).toEqual([])
+  expect(errors).toEqual([])
+})

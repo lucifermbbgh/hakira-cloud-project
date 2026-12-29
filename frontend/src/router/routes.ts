@@ -195,6 +195,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '规则库', menuPath: '/quant/research/rules', quantTab: 'rules' },
       },
       {
+        path: 'quant/research/hits',
+        name: 'QuantRuleHits',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '规则命中审查', menuPath: '/quant/research/hits', quantTab: 'hits' },
+      },
+      {
         path: 'quant/research/runs',
         name: 'QuantRuns',
         component: () => import('@/views/quant/QuantResearchView.vue'),

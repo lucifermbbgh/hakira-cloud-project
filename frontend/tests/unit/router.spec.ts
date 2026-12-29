@@ -50,6 +50,8 @@ describe('认证路由', () => {
 
     await router.push('/quant/research/rules')
     expect(router.currentRoute.value.name).toBe('QuantRules')
+    await router.push('/quant/research/hits')
+    expect(router.currentRoute.value.name).toBe('QuantRuleHits')
     await router.push('/quant/research')
     expect(router.currentRoute.value.name).toBe('QuantCatalog')
 

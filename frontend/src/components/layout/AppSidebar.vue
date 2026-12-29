@@ -92,6 +92,7 @@ const activePath = computed(() => String(route.meta.menuPath || route.path))
         <el-menu-item index="/quant/research/catalog">标的与行业</el-menu-item>
         <el-menu-item index="/quant/research/metrics">指标库</el-menu-item>
         <el-menu-item index="/quant/research/rules">规则库</el-menu-item>
+        <el-menu-item index="/quant/research/hits">规则命中审查</el-menu-item>
         <el-menu-item index="/quant/research/runs">运行结果看板</el-menu-item>
         <el-menu-item index="/quant/research/decisions">决策与复盘</el-menu-item>
       </el-sub-menu>

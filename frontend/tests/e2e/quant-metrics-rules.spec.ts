@@ -18,7 +18,7 @@ async function waitForApi(page: Page, path: string, action: () => Promise<unknow
   return response
 }
 
-test('独立指标库和规则库展示真实序列、横截面证据与 EXIT 空态', async ({ page }) => {
+test('指标参数、证据弹窗与规则定义交互保持真实边界', async ({ page }) => {
   const errors: string[] = []
   const writes: string[] = []
   const downstream: string[] = []
@@ -43,12 +43,27 @@ test('独立指标库和规则库展示真实序列、横截面证据与 EXIT �
   const metrics = (await readApi(page, '/quant/metrics')).data
   await expect(metricPage).toBeVisible()
   await expect(metricPage).toContainText(metrics[0].metricCode)
-  await expect(metricPage).toContainText(metrics[0].formula)
+  await metricPage.locator('.quant-metrics__layout > .el-card').first().getByRole('button', { name: metrics[0].metricName, exact: true }).click()
+  let dialog = page.locator('.el-dialog:visible')
+  await expect(dialog).toContainText(metrics[0].formula)
+  await expect(dialog).toContainText(metrics[0].metricName)
+  await dialog.locator('.el-dialog__headerbtn').click()
+  await expect(dialog).toBeHidden()
+
+  const parameters = page.getByTestId('metric-parameter-editor')
+  const windowInput = parameters.locator('input[type="number"]').first()
+  await windowInput.fill('30')
+  await windowInput.press('Tab')
+  await expect(parameters.locator('textarea')).toHaveValue(/"windowDays": 30/)
+  await expect(page.getByTestId('metric-save-instance')).toBeDisabled()
+  const querySeriesResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/metrics/series')
+  const queryDaysInput = parameters.locator('input[type="number"]').last()
+  await queryDaysInput.fill('120')
+  await queryDaysInput.press('Tab')
+  expect((await querySeriesResponse).status()).toBe(200)
   await expect(metricPage.locator('.base-chart canvas')).toBeVisible()
   await expect(metricPage).toContainText('不是单指标独立排名')
   await expect(metricPage).toContainText('不能用规则运行状态代替指标计算任务')
-  await expect(metricPage).toContainText('计算批次 ID')
-  await expect(metricPage).toContainText('未提供')
 
   const cumulativeResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/metrics/series' && new URL(response.url()).searchParams.get('cumulative') === 'true')
   await page.getByText('累计和', { exact: true }).click()
@@ -56,28 +71,36 @@ test('独立指标库和规则库展示真实序列、横截面证据与 EXIT �
   expect(cumulative.resultCode ?? cumulative.code).toBe(0)
   expect(cumulative.data.every((item: any) => item.cumulativeValue !== undefined)).toBe(true)
   await expect(metricPage).toContainText('不是复合累计收益')
-  await page.screenshot({ path: 'test-results/quant-metrics.png', fullPage: true })
+  await expect(windowInput).toHaveValue('30')
+  await expect(queryDaysInput).toHaveValue('120')
+  await expect(parameters.locator('textarea')).toHaveValue(/"windowDays": 30/)
+  await page.screenshot({ path: 'test-results/quant-metric-parameters.png', fullPage: true })
 
   const rules = (await readApi(page, '/quant/rules')).data
-  const runResponse = page.waitForResponse((response) => /^\/quant\/runs\/[^/]+$/.test(new URL(response.url()).pathname))
   await openQuantMenu(page)
   await page.getByRole('menuitem', { name: '规则库', exact: true }).click()
-  const run = await (await runResponse).json()
-  expect(run.resultCode ?? run.code).toBe(0)
   const rulePage = page.getByTestId('quant-rules-page')
   await expect(rulePage).toBeVisible()
   await expect(rulePage).toContainText('条件与参数')
-  await expect(rulePage).toContainText('运行历史与命中证据')
-  await expect(rulePage).toContainText(run.data.run.runId)
+  await expect(rulePage).not.toContainText('运行历史与命中证据')
+  await rulePage.getByPlaceholder('中文名称、规则 ID 或描述').fill('医药基础筛选')
+  await expect(rulePage.locator('.quant-rule-library > .el-card').first().locator('tbody tr')).toHaveCount(1)
+  await expect(rulePage).toContainText('医药基础筛选（触发式 v0.1）')
+  await rulePage.getByRole('button', { name: '70', exact: true }).first().click()
+  dialog = page.locator('.el-dialog:visible')
+  await expect(dialog).toContainText('Wilder RSI(14)')
+  await expect(dialog).toContainText('未选择观测标的')
+  await expect(dialog).toContainText('< 70')
+  await dialog.locator('.el-dialog__headerbtn').click()
+  await rulePage.getByPlaceholder('中文名称、规则 ID 或描述').fill('')
   await page.getByTestId('rule-type-filter').locator('.el-radio-button').filter({ hasText: /^TRIGGER/ }).click()
   await expect(rulePage.locator('.quant-rule-library > .el-card').first().locator('tbody tr')).toHaveCount(rules.filter((item: any) => item.ruleType === 'TRIGGER').length)
   await page.getByTestId('rule-type-filter').locator('.el-radio-button').filter({ hasText: /^EXIT/ }).click()
   await expect(rulePage).toContainText('当前没有独立 EXIT 规则实体')
   await expect(rulePage).toContainText('退出策略不等同于 EXIT 规则')
-  const scoreRunResponse = page.waitForResponse((response) => /^\/quant\/runs\/[^/]+$/.test(new URL(response.url()).pathname))
   await page.getByTestId('rule-type-filter').locator('.el-radio-button').filter({ hasText: /^SCORE/ }).click()
-  expect((await scoreRunResponse).status()).toBe(200)
-  await expect(rulePage.locator('.quant-run-grid')).toBeVisible()
+  await expect(rulePage.locator('.quant-rule-library')).toBeVisible()
+  await expect(rulePage.locator('.quant-run-grid')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/quant-rules.png', fullPage: true })
 
   expect(writes).toEqual([])

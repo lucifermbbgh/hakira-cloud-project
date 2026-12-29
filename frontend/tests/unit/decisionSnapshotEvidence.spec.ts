@@ -45,8 +45,7 @@ describe('Decision 360 规则快照', () => {
 
     await wrapper.findAll('.el-tabs__item').find((item) => item.text().includes('候选与排除原因'))?.trigger('click')
     await nextTick()
-    expect(wrapper.text()).toContain('plannedQty=0，无法委托')
-    expect(wrapper.text()).toContain('目标金额 9,500.00 元小于一手 100 股所需 29,131.00 元')
+    expect(wrapper.text()).toContain('一手 100 股金额 29,131.00 元 > 目标金额 9,500.00 元，预算不足，不可下单')
 
     await wrapper.findAll('.el-tabs__item').find((item) => item.text().includes('数量计算与约束'))?.trigger('click')
     await nextTick()

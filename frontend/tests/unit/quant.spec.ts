@@ -26,9 +26,10 @@ describe('量化研究 API', () => {
     expect((await getQuantRules())[0]?.ruleType).toBe('EXIT')
   })
   it('运行历史与结果适配逐项 value/percentile 明细', async () => {
-    requestMock.mockResolvedValueOnce([{ runId: 'QRUN-1', ruleId: 'R2', universeSize: 79, hitCount: 10, avgScore: 52.99 }]).mockResolvedValueOnce({ run: { runId: 'QRUN-1', ruleId: 'R2', universeSize: 79, hitCount: 10 }, results: [{ rankNo: 1, code: '603939', name: '益丰药房', score: 81.9, triggered: true, detail: { items: [{ metricCode: 'ROC20', value: 0.115, percentile: 0.9177 }] } }] })
+    requestMock.mockResolvedValueOnce([{ runId: 'QRUN-1', ruleId: 'R2', universeSize: 79, hitCount: 10, avgScore: 52.99 }]).mockResolvedValueOnce({ run: { runId: 'QRUN-1', ruleId: 'R2', universeSize: 79, hitCount: 10 }, results: [{ rankNo: 1, code: '603939', name: '益丰药房', score: 81.9, triggered: true, detail: { passed: true, items: [{ metricCode: 'ROC20', value: 0.115, percentile: 0.9177 }] } }] })
     await getQuantRuleRuns('R2', 100)
     const detail = await getQuantRun('QRUN-1')
+    expect(detail.results[0]?.detail.passed).toBe(true)
     expect(detail.results[0]?.detail.items[0]).toMatchObject({ value: 0.115, percentile: 0.9177 })
   })
   it('指标时间序列透传区间与累计参数，保留 0 和 computedAt', async () => {

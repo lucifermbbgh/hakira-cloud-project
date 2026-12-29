@@ -1,39 +1,75 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { getQuantRuleRuns, getQuantRun } from '@/api/quant'
+import { getQuantRuleRuns } from '@/api/quant'
 import type { QuantRule, QuantRun } from '@/api/quant'
 import DataState from '@/components/common/DataState.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime } from '@/utils/formatDateTime'
-import { formatPercent } from '@/utils/formatPercent'
 
 const props = defineProps<{ rules: QuantRule[]; ruleId: string; runId: string; refreshKey: number }>()
 const emit = defineEmits<{ selectRule: [string] }>()
-const onlyTriggered = ref(false)
-const requestState = useRequest(async (ruleId: string, runId?: string) => {
-  const runs = await getQuantRuleRuns(ruleId, 100)
-  const selected = runs.find((run) => run.runId === runId) ?? runs[0]
-  const detail = selected ? await getQuantRun(selected.runId) : undefined
-  return { runs, detail }
-})
-const data = computed(() => requestState.data.value)
-const results = computed(() => data.value?.detail?.results.filter((item) => !onlyTriggered.value || item.triggered) ?? [])
-function selectRun(run: QuantRun): void { void requestState.execute(props.ruleId, run.runId) }
-function number(value: number | undefined): string { return value === undefined ? '--' : value.toLocaleString('zh-CN', { maximumFractionDigits: 6 }) }
-watch(() => [props.ruleId, props.refreshKey], () => { if (props.ruleId) void requestState.execute(props.ruleId, props.runId) }, { immediate: true })
+const activeRunId = ref(props.runId)
+const requestState = useRequest(getQuantRuleRuns)
+const runs = computed(() => requestState.data.value ?? [])
+const selectedRule = computed(() => props.rules.find((rule) => rule.ruleId === props.ruleId))
+const selectedRun = computed(() => runs.value.find((run) => run.runId === activeRunId.value) ?? runs.value[0])
+const failedRuns = computed(() => runs.value.filter((run) => run.status.includes('FAIL')).length)
+function selectRun(run: QuantRun): void { activeRunId.value = run.runId }
+watch(() => [props.ruleId, props.refreshKey], () => {
+  activeRunId.value = props.runId
+  if (props.ruleId) void requestState.execute(props.ruleId, 100)
+}, { immediate: true })
+watch(() => props.runId, (runId) => { activeRunId.value = runId })
 </script>
 
 <template>
-  <el-form inline class="filter-form"><el-form-item label="规则"><el-select :model-value="ruleId" style="width: 330px" @update:model-value="emit('selectRule', $event)"><el-option v-for="rule in rules" :key="rule.ruleId" :label="`${rule.ruleName}（${rule.ruleType}）`" :value="rule.ruleId" /></el-select></el-form-item></el-form>
-  <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!data?.runs.length && !requestState.loading.value" empty-text="该规则暂无运行历史" @retry="requestState.execute(ruleId, runId)">
-    <template v-if="data?.detail">
-      <div class="metric-grid"><div class="metric-card"><div class="metric-card__label">股票池</div><div class="metric-card__value">{{ data.detail.run.universeSize }}</div><div class="metric-card__hint">{{ data.detail.run.industryCode }}</div></div><div class="metric-card"><div class="metric-card__label">命中 / TopN</div><div class="metric-card__value">{{ data.detail.run.hitCount }}</div><div class="metric-card__hint">{{ data.detail.run.topN ? `Top ${data.detail.run.topN}` : 'TRIGGER 命中' }}</div></div><div class="metric-card"><div class="metric-card__label">平均分</div><div class="metric-card__value">{{ data.detail.run.avgScore?.toFixed(2) ?? '--' }}</div><div class="metric-card__hint">SCORE 规则汇总</div></div><div class="metric-card"><div class="metric-card__label">交易日 / 版本</div><div class="metric-card__value chain-time">{{ data.detail.run.tradeDate }}</div><div class="metric-card__hint">规则 v{{ data.detail.run.ruleVersion }} · {{ data.detail.run.status }}</div></div></div>
-      <div class="quant-run-grid">
-        <el-card class="panel-card" shadow="never"><template #header><div class="panel-title">运行历史 <small>最近 {{ data.runs.length }} 次</small></div></template><el-table :data="data.runs" border stripe max-height="560" highlight-current-row @row-click="selectRun"><el-table-column prop="tradeDate" label="交易日" width="110" /><el-table-column prop="hitCount" label="命中" width="75" align="right" /><el-table-column label="时间" min-width="160"><template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template></el-table-column><el-table-column label="状态" width="90"><template #default="{ row }"><StatusTag :status="row.status" /></template></el-table-column></el-table></el-card>
-        <el-card class="panel-card" shadow="never"><template #header><div class="panel-title">运行结果 <small>{{ results.length }} / {{ data.detail.results.length }} 行 · 展开查看逐项明细</small></div></template><div class="coverage-toolbar"><span class="entry-id">{{ data.detail.run.runId }}</span><el-switch v-model="onlyTriggered" active-text="仅看命中 / TopN" /></div><el-table :data="results" border stripe max-height="560" row-key="code"><el-table-column type="expand"><template #default="{ row }"><el-table :data="row.detail.items" border size="small" class="quant-result-detail"><el-table-column prop="metricCode" label="指标" min-width="150" /><el-table-column label="值" min-width="130" align="right"><template #default="scope">{{ number(scope.row.value) }}</template></el-table-column><el-table-column label="百分位" width="110" align="right"><template #default="scope">{{ scope.row.percentile === undefined ? '--' : formatPercent(scope.row.percentile) }}</template></el-table-column><el-table-column prop="weight" label="权重" width="90" align="right" /><el-table-column label="条件" min-width="180"><template #default="scope">{{ scope.row.operator ? `${scope.row.operator} ${scope.row.threshold1}${scope.row.threshold2 === undefined ? '' : ' ~ ' + scope.row.threshold2}` : scope.row.direction || '--' }}</template></el-table-column><el-table-column label="通过" width="80"><template #default="scope"><el-tag v-if="scope.row.pass !== undefined" :type="scope.row.pass ? 'success' : 'danger'">{{ scope.row.pass ? '是' : '否' }}</el-tag><span v-else>--</span></template></el-table-column></el-table></template></el-table-column><el-table-column prop="rankNo" label="排名" width="75" align="right" /><el-table-column prop="code" label="代码" width="100" /><el-table-column prop="name" label="名称" min-width="130" /><el-table-column label="分数" width="100" align="right"><template #default="{ row }">{{ row.score?.toFixed(2) ?? '--' }}</template></el-table-column><el-table-column label="命中" width="90" align="center"><template #default="{ row }"><el-tag :type="row.triggered ? 'success' : 'info'">{{ row.triggered ? '是' : '否' }}</el-tag></template></el-table-column><el-table-column label="明细项" width="90" align="right"><template #default="{ row }">{{ row.detail.items.length }}</template></el-table-column></el-table></el-card>
-      </div>
-    </template>
-  </DataState>
+  <section data-testid="quant-run-tasks">
+    <el-alert title="这里审查手工规则运行任务，不是实时 Flink 作业。运行看板与命中清单分开；当前契约没有任务耗时、失败详情或质量字段，不能用候选结果反推。" type="info" :closable="false" class="page-notice" />
+    <el-form inline class="filter-form"><el-form-item label="规则（可搜索）"><el-select :model-value="ruleId" filterable style="width: 380px" @update:model-value="emit('selectRule', $event)"><el-option v-for="rule in rules" :key="rule.ruleId" :label="`${rule.ruleName}（${rule.ruleType} / ${rule.ruleId}）`" :value="rule.ruleId" /></el-select></el-form-item></el-form>
+    <DataState :loading="requestState.loading.value && !requestState.data.value" :error="requestState.error.value" :empty="runs.length === 0 && !requestState.loading.value" empty-text="该规则无运行记录；无运行记录不等于无命中" @retry="requestState.execute(ruleId, 100)">
+      <template v-if="selectedRun">
+        <div class="metric-grid">
+          <div class="metric-card"><div class="metric-card__label">运行记录</div><div class="metric-card__value">{{ runs.length }}</div><div class="metric-card__hint">每个规则最多读取 100 条</div></div>
+          <div class="metric-card"><div class="metric-card__label">数据日期</div><div class="metric-card__value chain-time">{{ selectedRun.tradeDate }}</div><div class="metric-card__hint">与最近运行时间分开</div></div>
+          <div class="metric-card"><div class="metric-card__label">最近运行时间</div><div class="metric-card__value chain-time">{{ formatDateTime(selectedRun.createdAt) }}</div><div class="metric-card__hint">手工 POST 触发</div></div>
+          <div class="metric-card"><div class="metric-card__label">任务状态</div><div class="metric-card__value"><StatusTag :status="selectedRun.status" /></div><div class="metric-card__hint">失败状态 {{ failedRuns }} 条；错误详情未提供</div></div>
+          <div class="metric-card"><div class="metric-card__label">耗时 / 质量</div><div class="metric-card__value">未提供</div><div class="metric-card__hint">等待任务与质量契约</div></div>
+        </div>
+        <el-card class="panel-card" shadow="never">
+          <template #header><div class="panel-title">任务与输出摘要 <small>{{ selectedRule?.ruleName ?? selectedRun.ruleId }} · {{ selectedRun.ruleId }} · v{{ selectedRun.ruleVersion }}</small></div></template>
+          <el-descriptions :column="4" border size="small">
+            <el-descriptions-item label="任务 / 批次 runId" :span="2"><code>{{ selectedRun.runId }}</code></el-descriptions-item>
+            <el-descriptions-item label="行业">{{ selectedRun.industryCode }}</el-descriptions-item>
+            <el-descriptions-item label="状态"><StatusTag :status="selectedRun.status" /></el-descriptions-item>
+            <el-descriptions-item label="股票池">{{ selectedRun.universeSize }}</el-descriptions-item>
+            <el-descriptions-item label="命中 / TopN">{{ selectedRun.hitCount }} / {{ selectedRun.topN ?? '非 SCORE' }}</el-descriptions-item>
+            <el-descriptions-item label="平均分">{{ selectedRun.avgScore?.toFixed(2) ?? '不适用 / 未提供' }}</el-descriptions-item>
+            <el-descriptions-item label="失败原因">未提供</el-descriptions-item>
+            <el-descriptions-item label="开始 / 结束 / 耗时">未提供</el-descriptions-item>
+            <el-descriptions-item label="覆盖率 / 缺失 / 质量" :span="2">未提供</el-descriptions-item>
+            <el-descriptions-item label="数据版本 / 输入校验和" :span="2">未提供</el-descriptions-item>
+          </el-descriptions>
+          <div class="run-task-actions"><router-link :to="{ name: 'QuantRuleHits', query: { ruleId: selectedRun.ruleId, runId: selectedRun.runId } }"><el-button type="primary">打开该批次的命中审查</el-button></router-link></div>
+        </el-card>
+        <el-card class="panel-card reconcile-panel" shadow="never">
+          <template #header><div class="panel-title">任务 / 批次历史 <small>数据日期、最近运行与状态分列</small></div></template>
+          <el-table :data="runs" border stripe max-height="560" highlight-current-row @row-click="selectRun">
+            <el-table-column label="任务 / 批次" min-width="230"><template #default="{ row }"><div class="subject-cell"><strong>{{ selectedRule?.ruleName ?? row.ruleId }}</strong><span class="entry-id">{{ row.runId }}</span></div></template></el-table-column>
+            <el-table-column prop="tradeDate" label="数据日期" width="110" />
+            <el-table-column label="最近运行时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template></el-table-column>
+            <el-table-column label="状态" width="95"><template #default="{ row }"><StatusTag :status="row.status" /></template></el-table-column>
+            <el-table-column label="耗时" width="100"><template #default>未提供</template></el-table-column>
+            <el-table-column label="失败 / 质量" width="130"><template #default>未提供</template></el-table-column>
+            <el-table-column label="命中审查" width="110"><template #default="{ row }"><router-link :to="{ name: 'QuantRuleHits', query: { ruleId: row.ruleId, runId: row.runId } }" class="panel-link">查看证据</router-link></template></el-table-column>
+          </el-table>
+        </el-card>
+      </template>
+    </DataState>
+  </section>
 </template>
+
+<style scoped>
+.run-task-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+</style>

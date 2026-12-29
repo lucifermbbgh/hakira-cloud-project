@@ -1,7 +1,7 @@
 # FE-7 研究与实验工作台 — 详细设计
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-DETAILED-DESIGN
-> **版本：** v1.1 · 2026-12-29
+> **版本：** v1.2 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
@@ -17,6 +17,11 @@
 | 已落地文件/目录 | 当前职责 |
 |---|---|
 | `views/quant/QuantMetricsView.vue` | 指标定义、单日值、真实时间序列/累计和、规则横截面证据及质量缺口 |
+| `components/quant/QuantMetricParameterEditor.vue` | window/输入字段/方向/归一化/频率/版本的可编辑未保存草稿；观测区间独立 |
+| `components/quant/QuantMetricEvidenceDialog.vue` | 中文定义、实际观测、阈值、权重与 pass/fail 计算依据 |
+| `views/quant/QuantRuleHitsView.vue` | 多规则/行业/日期/命中/条件判定筛选与逐条证据 |
+| `components/quant/QuantRunDashboard.vue` | 手工任务/批次/状态/输出摘要；耗时、失败和质量缺口 |
+| `components/quant/DecisionCandidateEvaluation.vue` | 每候选多条规则/约束评价；当前仅真实 SCORE 与预算约束，未来读取 ruleEvaluations |
 | `views/quant/QuantRulesView.vue` | SCORE/TRIGGER/EXIT 分类、规则定义/版本、运行历史和逐项命中证据 |
 | `components/quant/QuantCatalog.vue` | 独立标的与行业页、真实成员与单股指标值 |
 | `utils/quantResearch.ts` | 多根递归行业树、未归属节点与数值格式 |
@@ -160,3 +165,4 @@ FE-5 负责 Decision 360、委托/成交和复盘细节；FE-6 负责数据异�
 |---|---|---|
 | v1.0 | 2026-12-26 | FE-7 详设：研究向导、快照/多根树、因子回测、样本进度、评估报告与测试边界 |
 | v1.1 | 2026-12-29 | 落地独立指标/规则/行业页面、多根树和只读测试；真实接口缺口及健康门禁见测试报告 |
+| v1.2 | 2026-12-29 | 补参数编辑、指标证据弹窗、命中审查、任务看板和候选多评价组件；无数据时保持禁用或空态 |

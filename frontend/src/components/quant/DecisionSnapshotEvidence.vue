@@ -2,8 +2,10 @@
 import Decimal from 'decimal.js'
 import { computed, ref, watch } from 'vue'
 
-import type { Decision360, Decision360Candidate } from '@/api/quant'
+import type { Decision360, Decision360Candidate, Decision360FactorItem, QuantMetric, QuantMetricObservation, QuantRuleItem } from '@/api/quant'
+import DecisionCandidateEvaluation from '@/components/quant/DecisionCandidateEvaluation.vue'
 import MoneyText from '@/components/common/MoneyText.vue'
+import QuantMetricEvidenceDialog from '@/components/quant/QuantMetricEvidenceDialog.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
 import { formatAmount, sumAmounts } from '@/utils/formatAmount'
 import { formatDateTime } from '@/utils/formatDateTime'
@@ -14,6 +16,11 @@ const props = defineProps<{ data: Decision360 }>()
 const activeSection = ref('rule')
 const selectedFactorCode = ref('')
 const candidateFilter = ref<'issues' | 'selected' | 'unselected' | 'all'>('issues')
+const candidateDialogVisible = ref(false)
+const selectedCandidate = ref<Decision360Candidate>()
+const metricDialogVisible = ref(false)
+const dialogMetric = ref<QuantMetric>()
+const dialogObservation = ref<QuantMetricObservation>()
 const snapshot = computed(() => props.data.decisionDoc.snapshot)
 const rule = computed(() => snapshot.value?.rule)
 const factors = computed(() => snapshot.value?.factorTrace ?? [])
@@ -21,6 +28,9 @@ const candidates = computed(() => snapshot.value?.candidates ?? [])
 const calculations = computed(() => snapshot.value?.calculation ?? [])
 const constraints = computed(() => snapshot.value?.constraints ?? {})
 const selectedFactor = computed(() => factors.value.find((item) => item.code === selectedFactorCode.value) ?? factors.value[0])
+const selectedCandidateEvaluations = computed(() => (props.data.ruleEvaluations ?? []).filter((item) => item.candidateCode === selectedCandidate.value?.code))
+const selectedCandidateFactor = computed(() => factors.value.find((item) => item.code === selectedCandidate.value?.code))
+const selectedCandidateCalculation = computed(() => selectedCandidate.value ? calculationFor(selectedCandidate.value.code) : undefined)
 const selectedCandidates = computed(() => candidates.value.filter((item) => item.selected))
 const blockedCandidates = computed(() => selectedCandidates.value.filter((item) => !item.orderable))
 const orderableCount = computed(() => selectedCandidates.value.filter((item) => item.orderable).length)
@@ -76,8 +86,31 @@ function metricRawValue(metricCode: string, value: number | null | undefined): s
   if (metric?.unit === 'CNY') return formatAmount(value)
   return metricNumber(value, metric?.unit)
 }
+function metricName(metricCode: string): string {
+  return snapshot.value?.metrics?.find((item) => item.metricCode === metricCode)?.metricName ?? '中文指标名未提供'
+}
 function calculationFor(code: string) {
   return calculations.value.find((item) => item.code === code)
+}
+function openCandidate(candidate: Decision360Candidate): void {
+  selectedCandidate.value = candidate
+  candidateDialogVisible.value = true
+}
+function openFactorMetric(item: Decision360FactorItem): void {
+  dialogMetric.value = snapshot.value?.metrics?.find((metric) => metric.metricCode === item.metricCode)
+  dialogObservation.value = {
+    code: selectedFactor.value?.code, name: selectedFactor.value?.name, tradeDate: snapshot.value?.dataCutoff?.slice(0, 10),
+    value: item.rawValue, percentile: item.percentile, direction: item.direction, weight: item.weight,
+    operator: item.operator, threshold1: item.threshold1, threshold2: item.threshold2, pass: item.pass,
+    contributionPoints: item.contributionPoints, contributionShare: item.contributionShare,
+    sourceLabel: 'decisionDoc.snapshot.factorTrace',
+  }
+  metricDialogVisible.value = true
+}
+function openRuleCondition(item: QuantRuleItem): void {
+  dialogMetric.value = snapshot.value?.metrics?.find((metric) => metric.metricCode === item.metricCode)
+  dialogObservation.value = { weight: item.weight, operator: item.operator, threshold1: item.threshold1, threshold2: item.threshold2, sourceLabel: `${rule.value?.ruleName ?? '决策规则'} · 快照定义；未选择观测标的` }
+  metricDialogVisible.value = true
 }
 function candidateReason(candidate: Decision360Candidate): string {
   if (candidate.orderable) return '可下单'
@@ -88,7 +121,7 @@ function candidateReason(candidate: Decision360Candidate): string {
     if (lotSize) {
       const oneLotAmount = new Decimal(calculation.referencePrice).times(lotSize)
       if (oneLotAmount.gt(calculation.targetAmount)) {
-        return `${base}；目标金额 ${formatAmount(calculation.targetAmount)} 元小于一手 ${lotSize} 股所需 ${formatAmount(oneLotAmount.toFixed(2))} 元`
+        return `一手 ${lotSize} 股金额 ${formatAmount(oneLotAmount.toFixed(2))} 元 > 目标金额 ${formatAmount(calculation.targetAmount)} 元，预算不足，不可下单`
       }
     }
   }
@@ -98,6 +131,9 @@ watch(() => props.data.decisionId, () => {
   activeSection.value = 'rule'
   selectedFactorCode.value = factors.value.find((item) => item.selected)?.code ?? factors.value[0]?.code ?? ''
   candidateFilter.value = 'issues'
+  selectedCandidate.value = undefined
+  candidateDialogVisible.value = false
+  metricDialogVisible.value = false
 }, { immediate: true })
 </script>
 
@@ -117,7 +153,7 @@ watch(() => props.data.decisionId, () => {
           <template #header><div class="decision-snapshot__heading"><strong>规则与数据快照</strong><span>{{ snapshot.schemaVersion ?? '--' }} · {{ snapshot.captureStage ?? '--' }}</span></div></template>
           <el-descriptions :column="3" border size="small">
             <el-descriptions-item label="决策来源">{{ data.decision?.source ?? '--' }} / {{ data.decision?.status ?? '--' }}</el-descriptions-item>
-            <el-descriptions-item label="规则">{{ rule?.ruleId ?? '--' }} · v{{ rule?.ruleVersion ?? '--' }}</el-descriptions-item>
+            <el-descriptions-item label="规则">{{ rule?.ruleName ?? '中文规则名未提供' }}（{{ rule?.ruleId ?? '--' }}） · v{{ rule?.ruleVersion ?? '--' }}</el-descriptions-item>
             <el-descriptions-item label="当前规则版本">{{ rule?.currentVersion ?? '--' }}</el-descriptions-item>
             <el-descriptions-item label="规则名称" :span="2">{{ rule?.ruleName ?? '--' }}</el-descriptions-item>
             <el-descriptions-item label="定义完整">{{ rule?.definitionComplete === undefined ? '未提供' : rule.definitionComplete ? '是' : '否' }}</el-descriptions-item>
@@ -131,8 +167,8 @@ watch(() => props.data.decisionId, () => {
           </el-descriptions>
           <el-table :data="rule?.items ?? []" border stripe class="reconcile-panel">
             <el-table-column prop="seq" label="#" width="60" align="right" />
-            <el-table-column prop="metricCode" label="指标" min-width="180" />
-            <el-table-column label="权重 / 条件" min-width="180"><template #default="{ row }">{{ row.weight ?? `${row.operator ?? '--'} ${row.threshold1 ?? ''}${row.threshold2 == null ? '' : ' ~ ' + row.threshold2}` }}</template></el-table-column>
+            <el-table-column label="指标（中文名 / 代码）" min-width="200"><template #default="{ row }"><el-button link type="primary" @click="openRuleCondition(row)">{{ metricName(row.metricCode) }}（{{ row.metricCode }}）</el-button></template></el-table-column>
+            <el-table-column label="权重 / 条件" min-width="180"><template #default="{ row }"><el-button link type="primary" @click="openRuleCondition(row)">{{ row.weight ?? `${row.operator ?? '--'} ${row.threshold1 ?? ''}${row.threshold2 == null ? '' : ' ~ ' + row.threshold2}` }}</el-button></template></el-table-column>
           </el-table>
           <el-alert :title="snapshot.captureStage === 'BACKFILL' ? '这是历史回补快照，不是正式前瞻样本；规则输入可复核，但不能消除事后记录偏差。' : '快照来自真实决策输入；仍需按 precheck 判断是否形成正式样本。'" :type="snapshot.captureStage === 'BACKFILL' ? 'warning' : 'info'" :closable="false" class="reconcile-panel" />
         </el-card>
@@ -161,11 +197,11 @@ watch(() => props.data.decisionId, () => {
           <template v-if="selectedFactor">
             <div class="coverage-toolbar"><div><strong>{{ selectedFactor.code }} {{ selectedFactor.name }}</strong><span class="text-muted"> · 综合分 {{ selectedFactor.score?.toFixed(2) ?? '--' }} · 第 {{ selectedFactor.rankNo ?? '--' }} 名</span></div><div><el-tag :type="selectedFactor.selected ? 'success' : 'info'">{{ selectedFactor.selected ? '已入选' : '未入选' }}</el-tag><StatusTag v-if="selectedFactor.traceStatus" :status="selectedFactor.traceStatus" /></div></div>
             <el-table :data="selectedFactor.items ?? []" border stripe>
-              <el-table-column prop="metricCode" label="指标" min-width="160" />
-              <el-table-column label="原始值" min-width="125" align="right"><template #default="{ row }">{{ metricRawValue(row.metricCode, row.rawValue) }}</template></el-table-column>
+              <el-table-column label="指标（点击复核）" min-width="190"><template #default="{ row }"><el-button link type="primary" @click="openFactorMetric(row)">{{ metricName(row.metricCode) }}（{{ row.metricCode }}）</el-button></template></el-table-column>
+              <el-table-column label="原始值（点击复核）" min-width="145" align="right"><template #default="{ row }"><el-button link type="primary" @click="openFactorMetric(row)">{{ metricRawValue(row.metricCode, row.rawValue) }}</el-button></template></el-table-column>
               <el-table-column label="横截面百分位" min-width="135" align="right"><template #default="{ row }">{{ formatPercent(row.percentile) }}</template></el-table-column>
               <el-table-column prop="direction" label="方向" width="100" />
-              <el-table-column label="权重" width="85" align="right"><template #default="{ row }">{{ row.weight ?? '--' }}</template></el-table-column>
+              <el-table-column label="权重（点击复核）" width="120" align="right"><template #default="{ row }"><el-button link type="primary" @click="openFactorMetric(row)">{{ row.weight ?? '--' }}</el-button></template></el-table-column>
               <el-table-column label="评分贡献分" width="115" align="right"><template #default="{ row }">{{ row.contributionPoints?.toFixed(4) ?? '--' }}</template></el-table-column>
               <el-table-column label="评分贡献占比" min-width="180"><template #default="{ row }"><el-progress v-if="row.contributionShare !== null && row.contributionShare !== undefined" :percentage="Math.min(100, Math.max(0, row.contributionShare * 100))" :format="(value: number) => `${value.toFixed(2)}%`" /><span v-else>--</span></template></el-table-column>
               <el-table-column label="条件通过" width="100"><template #default="{ row }">{{ row.pass === null || row.pass === undefined ? '不适用 / 未提供' : row.pass ? '是' : '否' }}</template></el-table-column>
@@ -188,6 +224,7 @@ watch(() => props.data.decisionId, () => {
             <el-table-column label="入选 / 可下单" width="125"><template #default="{ row }"><el-tag :type="row.selected ? 'success' : 'info'" size="small">{{ row.selected ? '入选' : '未入选' }}</el-tag> / {{ row.orderable ? '可下单' : '不可下单' }}</template></el-table-column>
             <el-table-column label="计划数量" width="100" align="right"><template #default="{ row }">{{ calculationFor(row.code)?.plannedQty ?? '--' }}</template></el-table-column>
             <el-table-column label="真实原因" min-width="310"><template #default="{ row }">{{ candidateReason(row) }}</template></el-table-column>
+            <el-table-column label="规则与约束评价" width="145"><template #default="{ row }"><el-button link type="primary" :data-testid="`candidate-evaluation-${row.code}`" @click="openCandidate(row)">查看评价明细</el-button></template></el-table-column>
           </el-table>
         </el-card>
       </el-tab-pane>
@@ -228,6 +265,10 @@ watch(() => props.data.decisionId, () => {
         </div>
       </el-tab-pane>
     </el-tabs>
+    <el-dialog v-model="candidateDialogVisible" width="92%" top="3vh" destroy-on-close :title="`${selectedCandidate?.code ?? ''} ${selectedCandidate?.name ?? ''} · 规则与约束评价`">
+      <DecisionCandidateEvaluation v-if="selectedCandidate" :candidate="selectedCandidate" :factor="selectedCandidateFactor" :calculation="selectedCandidateCalculation" :rule="rule" :constraints="constraints" :metrics="snapshot.metrics ?? []" :evaluations="selectedCandidateEvaluations" />
+    </el-dialog>
+    <QuantMetricEvidenceDialog v-model="metricDialogVisible" :metric="dialogMetric" :observation="dialogObservation" />
   </section>
   <el-alert v-else title="该决策没有冻结输入快照，无法还原当时的规则、因子贡献和候选排除原因。" type="info" :closable="false" class="reconcile-panel" />
 </template>

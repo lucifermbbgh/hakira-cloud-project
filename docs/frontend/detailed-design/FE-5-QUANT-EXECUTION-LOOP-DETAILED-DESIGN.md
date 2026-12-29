@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.6 · 2026-12-29
+> **版本：** v1.7 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -203,7 +203,7 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - `decisionDoc.provenance/memo/unknowns/sourceRefs`：区分规则元数据、快照事实、后端推导和缺失人工说明；未提供的历史版本、引用与复盘审核保留未知/空态。
 - `precheck/execution/review/reviewAudits/timeline/missing/legacyCompat`：主阻塞、显式关联、订单/成交/凭证计数、复盘审核、执行窗口与历史 strategy 线索分别展示。
 
-`DecisionEvidence360.vue` 负责状态、阻塞、执行窗口与缺失提示；`DecisionSnapshotEvidence.vue` 负责说明书、因子证据、候选原因、数量约束和血缘。指标贡献优先展示评分公式和可重算明细，不能用 weight × value 自行推导盈亏贡献。后续仍需授权的完整链为 memo→confirm→decisionId 显式建单→execute→review→review-audits；无真实闭环样本时不把只读证据标成完整执行验收。
+`DecisionEvidence360.vue` 负责状态、阻塞、执行窗口与缺失提示；`DecisionSnapshotEvidence.vue` 负责说明书、因子证据、候选原因、数量约束和血缘；`DecisionCandidateEvaluation.vue` 负责每个候选的多条规则/约束评价。当前只有真实 SCORE 与预算约束时不冒充多规则共识；可选 `ruleEvaluations[]` 使用 `evaluationType=RULE/CONSTRAINT/DATA_QUALITY`、`outcome=PASS/VETO/INSUFFICIENT`、中文规则名和逐项指标证据，预算否决以一手金额与目标金额直接比较。指标贡献优先展示评分公式和可重算明细，不能用 weight × value 自行推导盈亏贡献。后续仍需授权的完整链为 memo→confirm→decisionId 显式建单→execute→review→review-audits；无真实闭环样本时不把只读证据标成完整执行验收。
 
 ## 十一、变更记录
 
@@ -216,3 +216,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.4 | 2026-12-26 | 增加 Decision 360 解释字段、证据边界和复盘审核方法 |
 | v1.5 | 2026-12-28 | 补 Decision 360 主阻塞匹配、空集合与 legacy 兼容；增加只读切片测试报告 |
 | v1.6 | 2026-12-29 | 补真实 RULE snapshot.rule/factorTrace/candidates/calculation/constraints 模型与组件；完整执行写验收待授权 |
+| v1.7 | 2026-12-29 | 增加 DecisionCandidateEvaluation 与 ruleEvaluations/evaluationType 可选模型；真实单规则与预算约束分项呈现 |

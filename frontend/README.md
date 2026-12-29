@@ -48,8 +48,8 @@ docker compose up -d --build --no-deps frontend
 | FE-2 | 凭证、账簿、三大报表、CSV/XLSX、模板覆盖与导出记录、预算执行/差异、批处理对账 |
 | FE-3 | 审计看板、规则、命中处置、跑批、日志、凭证追溯 |
 | FE-4 | 用户角色、角色权限、科目/辅助核算/标的/账户字典 |
-| 量化研究 | 左侧子菜单：标的与行业 `/quant/research/catalog`、指标库 `/quant/research/metrics`、规则库 `/quant/research/rules`、运行结果 `/quant/research/runs`、决策与复盘 `/quant/research/decisions`；指标序列/横截面与 Decision 360 快照证据均来自真实接口 |
-| FE-7 | 指标定义、真实序列与可选累计和、规则分类/版本/运行证据、多根行业树；独立指标排名、批次质量、EXIT 实体和完整实验流程仍为后续边界 |
+| 量化研究 | 左侧子菜单：标的与行业 `/quant/research/catalog`、指标库 `/quant/research/metrics`、规则库 `/quant/research/rules`、规则命中审查 `/quant/research/hits`、运行任务 `/quant/research/runs`、决策与复盘 `/quant/research/decisions`；支持参数草稿、指标证据弹窗与候选多规则评价读取层 |
+| FE-7 | 指标参数草稿、真实序列与累计和、规则定义/命中/任务分离、多根行业树；实例持久化、独立指标排名、批次质量和完整实验流程仍为后续边界 |
 | FE-6 | 实时运营 → 数据底座 `/realtime/bigdata`：LIVE/checkpoint、DLQ、快照质量与日终 attempts，全部只读 |
 
 正式报表模板由后端 `quant-cas-v1` 管理，旧 `/accounting/report-templates` 仅保留重定向，不提供旧行编辑。
@@ -67,11 +67,11 @@ docker compose up -d --build --no-deps frontend
 
 - 类型生成：auth/entry/stock/trade/task 全部通过。
 - 类型检查：通过。
-- Vitest：21 个文件、69/69 用例通过。
-- 生产构建：通过，2399 个模块，仅有主包和 BaseChart 分包体积提示。
-- Playwright：15/15 真实网关 E2E 在 Docker Nginx 前端上通过（含独立指标库、规则库、Decision 360 完整快照、数据底座与左侧子菜单专项）。
+- Vitest：23 个文件、73/73 用例通过。
+- 生产构建：通过，2412 个模块，仅有主包和 BaseChart 分包体积提示。
+- Playwright：16/16 真实网关 E2E 在 Docker Nginx 前端上通过（含参数编辑、指标弹窗、规则命中审查、运行任务、候选评价及原有回归）。
 - FE-3 人工写验收：跑批 DONE，真实命中 ACK=1，处置留痕复核通过。
 - 文档校验：0 错误、0 警告。
-- Docker healthcheck：09:31 的 Nacos/quant 旧异常已滚出窗口，但 B2 Flink `CanonicalEventWriter.write` 出现 MySQL `wait_timeout`，全栈门禁仍未通过；前端类型、69/69 单测、构建和 15/15 E2E 均通过。
+- Docker healthcheck：10:39 的 Nacos 9848 连接异常、三个 Flink LIVE 未运行及 collector 日志检查异常使全栈门禁未通过；前端类型、73/73 单测、构建和 16/16 E2E 均通过。
 
-详细结果见 `../docs/frontend/test/` 下 FE-1 至 FE-4 测试报告。
+详细结果见 `../docs/frontend/test/` 下各 FE 阶段测试报告，本次新增交互与待补契约见 FE-5、FE-7 报告。
