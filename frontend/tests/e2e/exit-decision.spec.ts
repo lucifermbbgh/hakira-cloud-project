@@ -21,11 +21,26 @@ test('独立 SELL 决策档案展示退出判断、等待复核与真实执行',
   })
   const exitId = 'EXD-20261229151114038DCF8'
   const parentId = 'QD-20261228230511446896'
-  await page.goto('/quant/research/decisions?type=SELL&exitDecisionId=' + exitId)
+  await page.goto('/quant/research/decisions?type=SELL')
   await page.locator('input[autocomplete="username"]').fill('admin')
   await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await page.getByRole('button', { name: '登 录' }).click()
   await expect(page).toHaveURL(/type=SELL/)
+  const list = page.locator('.exit-list-card')
+  await expect(list.locator('.el-table__body tbody tr').first()).toBeVisible()
+  const listBody = (await readApi(page, '/quant/exit-decisions?page=1&size=20')).data
+  const listRows = Array.isArray(listBody) ? listBody : listBody.items
+  await expect(list.locator('.el-table__body tbody tr')).toHaveCount(listRows.length)
+  expect(listRows.length).toBeLessThanOrEqual(20)
+  await expect(page.getByTestId('exit-decision-detail')).toHaveCount(0)
+  if (Array.isArray(listBody)) await expect(list).toContainText('完整分页待契约')
+  else {
+    await expect(list).toContainText(`共 ${listBody.total} 条`)
+    await expect(list.locator('.el-pagination')).toBeVisible()
+  }
+  await page.screenshot({ path: 'test-results/exit-decision-list.png', fullPage: true })
+
+  await page.goto('/quant/research/decisions?type=SELL&exitDecisionId=' + exitId)
   const detail = page.getByTestId('exit-decision-detail')
   await expect(detail).toBeVisible()
   const body = (await readApi(page, `/quant/exit-decisions/${exitId}`)).data
@@ -35,6 +50,8 @@ test('独立 SELL 决策档案展示退出判断、等待复核与真实执行',
   await expect(detail).toContainText('费后止盈')
   await expect(detail).toContainText('0.71%')
   await expect(detail).toContainText('不是最终持有结论')
+  await expect(detail).toContainText('实际执行证据')
+  await expect(detail).toContainText(`委托 ${body.execution.orders.length} · 成交 ${body.execution.fills.length}`)
   await expect(detail).toContainText('盘中止损/止盈或时间退出复核')
   await expect(detail.locator('.el-table').first().locator('.el-table__body tbody tr')).toHaveCount(body.items.length)
   await page.screenshot({ path: 'test-results/exit-decision-archive.png', fullPage: true })
@@ -48,8 +65,11 @@ test('独立 SELL 决策档案展示退出判断、等待复核与真实执行',
   await page.getByRole('link', { name: `查看父买入决策 ${parentId}` }).click()
   await expect(page).toHaveURL(new RegExp(`type=BUY&decisionId=${parentId}`))
   await expect(page.locator('.decision-detail-card')).toContainText(parentId)
+  await page.keyboard.press('Escape')
   await page.getByRole('tab', { name: '卖出决策档案', exact: true }).click()
   await expect(detail).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(detail).toHaveCount(0)
   await page.getByRole('button', { name: '从父买入决策创建卖出决策' }).click()
   await expect(page.locator('.el-dialog:visible')).toContainText('不会自动确认或下单')
   await page.getByRole('button', { name: '取消', exact: true }).click()

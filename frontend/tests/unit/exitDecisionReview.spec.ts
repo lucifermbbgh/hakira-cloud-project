@@ -2,15 +2,15 @@ import ElementPlus from 'element-plus'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getExitDecision, getExitDecisions } from '@/api/quant'
+import { getExitDecision, getExitDecisionPage } from '@/api/quant'
 import type { ExitDecisionDetail } from '@/api/quant'
 import ExitDecisionReview from '@/components/quant/ExitDecisionReview.vue'
 
 vi.mock('@/api/quant', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/quant')>()
-  return { ...actual, getExitDecisions: vi.fn(), getExitDecision: vi.fn() }
+  return { ...actual, getExitDecisionPage: vi.fn(), getExitDecision: vi.fn() }
 })
-const listMock = vi.mocked(getExitDecisions)
+const listMock = vi.mocked(getExitDecisionPage)
 const detailMock = vi.mocked(getExitDecision)
 
 const detail: ExitDecisionDetail = {
@@ -24,13 +24,15 @@ const detail: ExitDecisionDetail = {
 }
 
 describe('独立 SELL 决策档案', () => {
-  beforeEach(() => { listMock.mockReset(); detailMock.mockReset(); listMock.mockResolvedValue([detail.decision]); detailMock.mockResolvedValue(detail) })
+  beforeEach(() => { listMock.mockReset(); detailMock.mockReset(); listMock.mockResolvedValue({ items: [detail.decision], total: null, page: 1, size: 1, limited: true }); detailMock.mockResolvedValue(detail) })
   it('区分止盈、等待复核和实际执行', async () => {
     const wrapper = mount(ExitDecisionReview, { props: { canManage: true, initialExitDecisionId: 'EXD-1' }, global: { plugins: [ElementPlus], stubs: { RouterLink: { template: '<a><slot /></a>' } } }, attachTo: document.body })
     await flushPromises()
     expect(wrapper.text()).toContain('费后止盈')
     expect(wrapper.text()).toContain('等待复核')
     expect(wrapper.text()).toContain('不是最终持有结论')
+    expect(wrapper.text()).toContain('不是委托成交状态')
+    expect(wrapper.text()).toContain('实际执行证据')
     expect(wrapper.text()).toContain('盘中止损/止盈或时间退出复核')
     await wrapper.findAll('.el-tabs__item').find((item) => item.text() === '委托与成交')?.trigger('click')
     expect(wrapper.text()).toContain('ORD-1')

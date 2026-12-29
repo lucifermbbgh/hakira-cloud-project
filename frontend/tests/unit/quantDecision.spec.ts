@@ -75,7 +75,7 @@ describe('量化决策与复盘 API', () => {
     expect(stats).toEqual({ decisions: 2, reviewed: 1, winRate: 1, cumulativeNetPnl: 74.3, cumulativeFees: 87.7, avgNetReturn: 0.001398, avgExcessReturn: 0.009955, profitFactor: undefined, maxDrawdownPct: 0 })
     expect(requestMock).toHaveBeenCalledWith({ url: '/quant/decisions/stats', method: 'GET', params: { accountId: 'SIM-001', from: '2026-12-01', to: '2026-12-23' } })
 
-    requestMock.mockResolvedValue({})
+    requestMock.mockResolvedValue({ decision: { decisionId: 'QD-NEW' }, items: [], review: null })
     const createPayload = { runId: 'QRUN-1', accountId: 'SIM-001', totalBudget: 100000, maxItems: 10, exitPolicy: { stopLossPct: 0.03 }, note: '单测' }
     const reviewPayload = { reviewDate: '2026-12-23', exitReason: 'TIME_EXIT', followUp: 'NO_ACTION', followUpNote: '单测' }
     await createQuantDecision(createPayload)

@@ -1,21 +1,35 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { getQuantRuleRuns } from '@/api/quant'
-import type { QuantRule, QuantRun } from '@/api/quant'
+import type { QuantDecision, QuantRule, QuantRun } from '@/api/quant'
 import DataState from '@/components/common/DataState.vue'
+import DecisionCreateFromRunDialog from '@/components/quant/DecisionCreateFromRunDialog.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime } from '@/utils/formatDateTime'
 
-const props = defineProps<{ rules: QuantRule[]; ruleId: string; runId: string; refreshKey: number }>()
+const props = defineProps<{ rules: QuantRule[]; ruleId: string; runId: string; refreshKey: number; canManage: boolean }>()
 const emit = defineEmits<{ selectRule: [string] }>()
+const router = useRouter()
+const createVisible = ref(false)
 const activeRunId = ref(props.runId)
 const requestState = useRequest(getQuantRuleRuns)
 const runs = computed(() => requestState.data.value ?? [])
 const selectedRule = computed(() => props.rules.find((rule) => rule.ruleId === props.ruleId))
 const selectedRun = computed(() => runs.value.find((run) => run.runId === activeRunId.value) ?? runs.value[0])
 const failedRuns = computed(() => runs.value.filter((run) => run.status.includes('FAIL')).length)
+const createDisabledReason = computed(() => {
+  if (!props.canManage) return '需要 QUANT_MANAGE 权限才能创建 BUY 草案'
+  if (!selectedRun.value) return '请先选择一个运行批次'
+  if (selectedRun.value.status !== 'DONE') return '只有 DONE 批次可以创建 BUY 草案'
+  if (selectedRun.value.hitCount <= 0) return '该批次没有入选或命中标的'
+  return ''
+})
+function handleCreated(decision: QuantDecision): void {
+  void router.push({ name: 'QuantDecisions', query: { type: 'BUY', decisionId: decision.decisionId } })
+}
 function selectRun(run: QuantRun): void { activeRunId.value = run.runId }
 watch(() => [props.ruleId, props.refreshKey], () => {
   activeRunId.value = props.runId
@@ -51,7 +65,9 @@ watch(() => props.runId, (runId) => { activeRunId.value = runId })
             <el-descriptions-item label="覆盖率 / 缺失 / 质量" :span="2">未提供</el-descriptions-item>
             <el-descriptions-item label="数据版本 / 输入校验和" :span="2">未提供</el-descriptions-item>
           </el-descriptions>
-          <div class="run-task-actions"><router-link :to="{ name: 'QuantRuleHits', query: { ruleId: selectedRun.ruleId, runId: selectedRun.runId } }"><el-button type="primary">打开该批次的命中审查</el-button></router-link></div>
+          <div class="run-create-context"><span>创建来源：{{ selectedRule?.ruleName ?? selectedRun.ruleId }} · {{ selectedRun.runId }} · 数据日 {{ selectedRun.tradeDate }} · 入选/命中 {{ selectedRun.hitCount }} 只</span><small>{{ createDisabledReason || '从当前已选批次生成 BUY DRAFT；历史批次必须填写回补原因，不自动确认或下单。' }}</small></div>
+          <div class="run-task-actions"><router-link :to="{ name: 'QuantRuleHits', query: { ruleId: selectedRun.ruleId, runId: selectedRun.runId } }"><el-button>打开该批次的命中审查</el-button></router-link><el-tooltip :content="createDisabledReason" :disabled="!createDisabledReason"><span><el-button type="primary" :disabled="!!createDisabledReason" @click="createVisible = true">用当前批次创建 BUY 草案</el-button></span></el-tooltip></div>
+          <DecisionCreateFromRunDialog v-model="createVisible" :run="selectedRun" :rule="selectedRule" :can-manage="props.canManage" @created="handleCreated" />
         </el-card>
         <el-card class="panel-card reconcile-panel" shadow="never">
           <template #header><div class="panel-title">任务 / 批次历史 <small>数据日期、最近运行与状态分列</small></div></template>
@@ -71,5 +87,7 @@ watch(() => props.runId, (runId) => { activeRunId.value = runId })
 </template>
 
 <style scoped>
-.run-task-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.run-create-context { display: flex; flex-direction: column; gap: 5px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--app-border); border-radius: 8px; background: #f7f9fd; color: #34425c; font-size: 12px; }
+.run-create-context small { color: var(--app-muted); }
+.run-task-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 </style>

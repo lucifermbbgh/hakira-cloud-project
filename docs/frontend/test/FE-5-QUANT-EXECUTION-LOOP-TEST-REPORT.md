@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环 — A1 与 Decision 360 只读切片测试报告
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT
-> **版本：** v1.4 · 2026-12-29
+> **版本：** v1.5 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环
@@ -73,14 +73,23 @@
 - 提供父 BUY 创建 DRAFT、CONFIRMED 确认按钮，均需人工二次确认；E2E 只读取和取消创建弹窗，未调用 POST。
 - 候选区默认展示全部入选 TopN，补目标金额/一手金额/计划数量/预估金额；SCORE triggered 改为入选 TopN 而非触发买入，orderable 与真实执行分列。
 
+### 3.6 复盘口径、运行创建与档案信息架构（2026-12-29 17:55 反馈）
+
+- 原 stats 区已明确为“复盘样本统计”：决策总数与已复盘分列，胜率/净盈亏/费用/收益率/回撤仅统计已有 review；可空比率不再把 null 显示为 0。后端样本增加时，E2E 动态读取 stats 金额，不写死 74.30。
+- `AccountRealizedPnlCard.vue` 独立使用 `/trade/pnl/daily`，以 Decimal 汇总 netPnl/fees/realizedGross，默认截至今天并支持区间。真实 SIM-QTEST-01：截至 12-29 净盈亏 187.32、费用 1651.91；12-01～17 净盈亏 284.11、费用 1457.12。查询区间和实际首末记录日同时展示，不与复盘样本相加。
+- 创建 BUY 入口移到运行看板已选批次，展示中文规则/run/日期/行业/状态/命中数。DONE、hitCount>0、QUANT_MANAGE 任一不满足均禁用；历史 run 必须 backfillReason，提交负载标 backfill=true，二次确认仅创建 DRAFT。E2E 只打开并取消弹窗，未执行创建。
+- BUY/SELL 均为列表优先、点击打开 88% 详情抽屉；同层页签保留各自最近档案，嵌套候选抽屉使用 append-to-body。SELL 决策确认状态与委托成交状态明确分开，详情顶部直接显示 linked/委托数/成交数，DRAFT 不推断撤单。
+- SELL 分页请求已支持 `{items,total,page,size}`；当前真实后端仍返回旧数组、每页 20 条，页面显示“完整分页待契约”，不伪造 total 或翻页。服务端契约已通过 `KIMI-20261229-013` 提交，待后端 ACK 和 API 文档落盘。
+- 专项真实 E2E 已通过：账户截至今日与区间盈亏、BUY 抽屉切换与运行创建、SELL 列表/父子往返/执行证据、运行任务回归。截图：`account-realized-pnl-dashboard.png`、`decision-pnl-separated.png`、`quant-decisions.png`、`exit-decision-list.png`、`exit-decision-archive.png`。
+
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：26 个文件，**78/78 通过**；含 Decision 360 主阻塞、真实 RULE 因子贡献、多条规则评价、SELL 决策与现金概览测试。
-- `npm run build`：通过，2427 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**17/18 通过**，包含 SELL 独立档案、现金概览、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0、NEXT_OPEN 和原有业务回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。`GET /chain/verify` 返回 `valid=false`，具体为 `202612@OPEN` 期间快照与存证哈希不一致（`PERIOD_MISMATCH`，matchedPeriods=5、mismatchedPeriods=1）；近 10 分钟 gateway/auth/entry/stock/trade/workflow/task/collector/flink_taskmanager 有 ERROR/Exception，B0/B1/B2 三个 LIVE 均未 RUNNING。网关登录、量化接口和 17/18 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
-- `bash scripts/doc-lint.sh`：0 错误、1 警告（后端 `file/phase48_quant_exit_decision.sql` 未登记目录约定，由后端处理）。
+- `npm run test:unit`：28 个文件，**83/83 通过**；含 Decision 360 主阻塞/已复盘分支、真实 RULE 因子贡献、多条规则评价、SELL 决策与分页、账户现金/实现盈亏和运行创建测试。
+- `npm run build`：通过，2434 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run test:e2e`：**18/19 通过**，包含账户实现盈亏、运行创建、SELL 列表/抽屉、Decision 360、动态饼图、现金概览、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0、NEXT_OPEN 和原有业务回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
+- `python3 scripts/docker-healthcheck.py`：**未通过**。`GET /chain/verify` 返回 `valid=false`，具体为 `202612@OPEN` 期间快照与存证哈希不一致（`PERIOD_MISMATCH`，matchedPeriods=5、mismatchedPeriods=1）；近 10 分钟应用/采集/Flink 错误日志为 0，但 B0/B1/B2 三个 LIVE 均未 RUNNING。网关登录、量化接口和 18/19 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
+- `bash scripts/doc-lint.sh`：0 错误、2 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql` 未登记目录约定，由后端处理）。
 - `git diff --check`：通过。
 
 截图：`frontend/test-results/decision-evidence-360.png`（候选与零数量原因）、`decision-evidence-360-factors.png`（评分贡献）、`decision-candidate-evaluation.png`（单评分规则与预算约束分项评价）、`exit-decision-archive.png`（独立 SELL 档案）、`account-cash-overview.png`（现金概览）、`decision-evidence-360-legacy.png`（历史兼容）。
@@ -103,3 +112,4 @@
 | v1.2 | 2026-12-29 | 候选多规则评价读取层与一手预算否决说明；73 单测、16 E2E 通过，当前真实多规则数据仍待后端 |
 | v1.3 | 2026-12-29 | 候选评价改为大抽屉，指标/规则目录与独立详情分离，命中审查提供显式判定入口 |
 | v1.4 | 2026-12-29 | 独立 SELL/EXIT 同层档案、父 BUY 导航与执行证据；78 单测、17/18 E2E，链上期间哈希校验待后端 |
+| v1.5 | 2026-12-29 | 复盘样本与账户实现盈亏分区、运行创建来源/回补校验、买卖详情抽屉和 SELL 分页兼容；83 单测、18/19 E2E，完整分页与链上/基础设施健康待后端 |

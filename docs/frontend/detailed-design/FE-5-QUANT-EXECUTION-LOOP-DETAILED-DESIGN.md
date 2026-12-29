@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v1.9 · 2026-12-29
+> **版本：** v2.0 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -210,11 +210,30 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - `ExitDecision`：exitDecisionId/parentDecisionId/decisionType/source/decisionDate/dataCutoff/accountId/status/policyJson/parentRuleId/parentRuleVersion/note/createdAt/confirmedAt。
 - `ExitDecisionItem`：code/name/heldQty/availableQty/buyAmount/buyFees/avgCost/observedPrice/sellAmount/sellFees/netReturn/action/exitReason/detail；detail 的 thresholds/costBasis/explain/nextCheck 原样展示，不由前端重算。
 - `ExitDecisionDetail`：decision/items/parentDecision/execution；execution.linked/orders/fills 为空时保护空集合。
-- 列表、详情、父 BUY 和 execution 通过独立 `ExitDecisionReview.vue` 呈现；`DecisionArchiveView.vue` 只负责同层页签和 `type/decisionId/exitDecisionId` 查询参数。
+- 列表、详情、父 BUY 和 execution 通过独立 `ExitDecisionReview.vue` 呈现；`DecisionArchiveView.vue` 负责同层页签、最近档案上下文和 `type/decisionId/exitDecisionId` 查询参数。
+- BUY/SELL 默认只显示列表，点击后打开 88% 详情抽屉；`DecisionSnapshotEvidence.vue` 的候选二级抽屉使用 `append-to-body`，避免嵌套遮挡。
+- `getExitDecisionPage` 请求 page/size；分页对象读取 items/total/page/size，旧数组响应返回 `limited=true,total=null`，页面只显示真实条数与缺口提示，不能伪造分页。
+- SELL 决策确认状态与执行状态分开：DRAFT/CONFIRMED 不代表委托未成交或撤单，执行摘要直接展示 linked、orders.length、fills.length。
 - 实际卖出与等待复核不混用：`SELL` 为动作，`HOLD` 为 09:30 未触发后的等待状态；FILLED 订单/成交只在 execution 页签作为事实证明。
 - 创建和确认按钮按 QUANT_MANAGE 可用，均需人工确认，自动化测试只验证契约和只读路径。
 
-## 十二、变更记录
+## 十二、统计口径与运行创建组件
+
+### 12.1 复盘样本与账户实现盈亏
+
+- `QuantDecisionReview.vue` 的请求并行读取 decisions、stats、dailyPnl。原 stats 八项置于“复盘样本统计”下，decisions/reviewed 标为决策总数/其中已复盘，盈亏相关指标注明仅已有 review；可空比率通过 `optionalNumber` 保留 null。
+- `AccountRealizedPnlCard.vue` 是共享纯展示组件，输入 accountId、DailyPnl[]、查询区间和加载状态；使用 `sumAmounts` 的 Decimal 汇总 netPnl/fees/realizedGross，分别显示累计已实现净盈亏、费用、毛盈亏和记录天数。
+- 查询区间与实际首末记录日分开。无记录时使用空态，不能伪造 0；卡片注明不含浮动盈亏、不与复盘样本相加。
+- `TradeDashboardView.vue` 复用同一组件，默认 `toDate=今天`，支持自定义区间和一键截至今日；每日盈亏图使用同一区间数据。
+
+### 12.2 运行创建 BUY
+
+- `QuantRunDashboard.vue` 只在已选 run 上下文提供“用当前批次创建 BUY 草案”；canManage、DONE、hitCount>0 任一不满足时显示原因并禁用。
+- `DecisionCreateFromRunDialog.vue` 初始化账户选项，展示规则/run/日期/行业/状态/命中数；modelValue 初始即为 true 时也必须初始化。空命中批次数量上限使用 `max(1,hitCount)` 防止 Element Plus `min>max`，但提交仍禁用。
+- `CreateQuantDecisionPayload` 包含 runId/accountId/totalBudget/maxItems/exitPolicy/note/backfill/backfillReason；创建响应按真实 QuantDecisionDetail 适配并深链新建决策。
+- 非今日 run 强制 backfill=true 并填写原因，明确非正式前瞻样本；提交前二次确认，仅创建 DRAFT，不自动确认、建单或撮合。自动化只读，单测 Mock 写请求验证负载。
+
+## 十三、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -228,3 +247,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v1.7 | 2026-12-29 | 增加 DecisionCandidateEvaluation 与 ruleEvaluations/evaluationType 可选模型；真实单规则与预算约束分项呈现 |
 | v1.8 | 2026-12-29 | 候选评价使用大抽屉；指标小弹窗可跳独立详情，规则定义与命中/任务按路由分流 |
 | v1.9 | 2026-12-29 | 增加 ExitDecision/Item/Detail 读取模型与独立 SELL 组件、同层档案页签及父决策导航 |
+| v2.0 | 2026-12-29 | 增加 AccountRealizedPnlCard、运行创建组件、历史回补负载、买卖详情抽屉与 SELL 分页/旧响应兼容模型 |

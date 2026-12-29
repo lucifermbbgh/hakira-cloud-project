@@ -11,10 +11,14 @@ const router = useRouter()
 const activeType = ref(route.query.type === 'SELL' ? 'SELL' : 'BUY')
 const buyDecisionId = computed(() => typeof route.query.decisionId === 'string' ? route.query.decisionId : undefined)
 const exitDecisionId = computed(() => typeof route.query.exitDecisionId === 'string' ? route.query.exitDecisionId : undefined)
+const lastBuyDecisionId = ref(buyDecisionId.value ?? '')
+const lastExitDecisionId = ref(exitDecisionId.value ?? '')
+watch(() => route.query.decisionId, (id) => { if (typeof id === 'string') lastBuyDecisionId.value = id })
+watch(() => route.query.exitDecisionId, (id) => { if (typeof id === 'string') lastExitDecisionId.value = id })
 watch(activeType, (type) => {
   const query: Record<string, string> = { type }
-  if (type === 'BUY' && buyDecisionId.value) query.decisionId = buyDecisionId.value
-  if (type === 'SELL' && exitDecisionId.value) query.exitDecisionId = exitDecisionId.value
+  if (type === 'BUY' && lastBuyDecisionId.value) query.decisionId = lastBuyDecisionId.value
+  if (type === 'SELL' && lastExitDecisionId.value) query.exitDecisionId = lastExitDecisionId.value
   void router.replace({ query })
 })
 watch(() => route.query.type, (type) => { activeType.value = type === 'SELL' ? 'SELL' : 'BUY' })

@@ -402,13 +402,13 @@ export interface QuantDecisionPreview {
 export interface QuantDecisionStats {
   decisions: number
   reviewed: number
-  winRate: number
+  winRate: number | null
   cumulativeNetPnl: number
   cumulativeFees: number
-  avgNetReturn: number
-  avgExcessReturn: number
+  avgNetReturn: number | null
+  avgExcessReturn: number | null
   profitFactor?: number
-  maxDrawdownPct: number
+  maxDrawdownPct: number | null
 }
 
 function toDecision(value: unknown): QuantDecision {
@@ -463,8 +463,20 @@ export async function getQuantDecision(decisionId: string): Promise<QuantDecisio
   return toDecisionDetail(data)
 }
 
-export function createQuantDecision(payload: { runId: string; accountId: string; totalBudget: number; maxItems?: number; exitPolicy?: Record<string, unknown>; note?: string }): Promise<unknown> {
-  return request({ url: '/quant/decisions', method: 'POST', data: payload })
+export interface CreateQuantDecisionPayload {
+  runId: string
+  accountId: string
+  totalBudget: number
+  maxItems?: number
+  exitPolicy?: Record<string, unknown>
+  note?: string
+  backfill?: boolean
+  backfillReason?: string
+}
+
+export async function createQuantDecision(payload: CreateQuantDecisionPayload): Promise<QuantDecisionDetail> {
+  const data = await request<unknown>({ url: '/quant/decisions', method: 'POST', data: payload })
+  return toDecisionDetail(data)
 }
 
 export function confirmQuantDecision(decisionId: string): Promise<unknown> {
@@ -497,9 +509,9 @@ export function reviewQuantDecision(decisionId: string, payload: { reviewDate?: 
 export async function getQuantDecisionStats(params: { accountId?: string; from?: string; to?: string } = {}): Promise<QuantDecisionStats> {
   const record = expectRecord(await request<unknown>({ url: '/quant/decisions/stats', method: 'GET', params }), '决策统计')
   return {
-    decisions: numberValue(record, 'decisions'), reviewed: numberValue(record, 'reviewed'), winRate: numberValue(record, 'winRate'), cumulativeNetPnl: numberValue(record, 'cumulativeNetPnl'),
-    cumulativeFees: numberValue(record, 'cumulativeFees'), avgNetReturn: numberValue(record, 'avgNetReturn'), avgExcessReturn: numberValue(record, 'avgExcessReturn'),
-    profitFactor: optionalNumber(record, 'profitFactor'), maxDrawdownPct: numberValue(record, 'maxDrawdownPct'),
+    decisions: numberValue(record, 'decisions'), reviewed: numberValue(record, 'reviewed'), winRate: optionalNumber(record, 'winRate') ?? null, cumulativeNetPnl: numberValue(record, 'cumulativeNetPnl'),
+    cumulativeFees: numberValue(record, 'cumulativeFees'), avgNetReturn: optionalNumber(record, 'avgNetReturn') ?? null, avgExcessReturn: optionalNumber(record, 'avgExcessReturn') ?? null,
+    profitFactor: optionalNumber(record, 'profitFactor'), maxDrawdownPct: optionalNumber(record, 'maxDrawdownPct') ?? null,
   }
 }
 
@@ -752,6 +764,26 @@ function toExitDecision(value: unknown): ExitDecision {
     note: readString(record, 'note'), createdAt: readString(record, 'createdAt'), createdBy: readString(record, 'createdBy'), updatedAt: readString(record, 'updatedAt'),
     confirmedAt: readString(record, 'confirmedAt') || undefined, confirmedBy: readString(record, 'confirmedBy') || undefined,
   }
+}
+
+export interface ExitDecisionPage {
+  items: ExitDecision[]
+  total: number | null
+  page: number
+  size: number
+  limited: boolean
+}
+
+export async function getExitDecisionPage(params: { accountId?: string; date?: string; status?: string; page: number; size: number }): Promise<ExitDecisionPage> {
+  const data = await request<unknown>({ url: '/quant/exit-decisions', method: 'GET', params })
+  if (Array.isArray(data)) {
+    return { items: expectRecordArray(data, '卖出决策列表').map(toExitDecision), total: null, page: 1, size: data.length, limited: true }
+  }
+  const record = expectRecord(data, '卖出决策分页')
+  const items = expectRecordArray(readField(record, 'items') ?? [], '卖出决策列表').map(toExitDecision)
+  const totalValue = readField(record, 'total')
+  const total = totalValue === undefined || totalValue === null ? null : Number(totalValue)
+  return { items, total, page: numberValue(record, 'page') || params.page, size: numberValue(record, 'size') || params.size, limited: total === null }
 }
 
 export async function getExitDecisions(params: { accountId?: string; date?: string; status?: string; limit?: number } = {}): Promise<ExitDecision[]> {

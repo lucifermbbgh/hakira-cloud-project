@@ -1,7 +1,7 @@
 # FE-7 研究与实验工作台 — 指标、规则与行业只读切片测试报告
 
 > **文档 ID：** DOC-FE-7-RESEARCH-EXPERIMENT-WORKBENCH-TEST-REPORT
-> **版本：** v1.3 · 2026-12-29
+> **版本：** v1.4 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-7 · 研究与实验工作台
@@ -42,12 +42,12 @@ FE-5 的 `QD-20261228230511446896` 已验证真实 RULE 快照：`snapshot.rule/
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：26 个文件，**78/78 通过**；新增参数草稿、指标阈值弹窗、多条规则评价、预算否决、SELL 与现金概览测试。
-- `npm run build`：通过，2427 个模块；仅有主包和 BaseChart 分包体积提示。
+- `npm run test:unit`：28 个文件，**83/83 通过**；新增参数草稿、指标阈值弹窗、多条规则评价、预算否决、SELL 与现金/实现盈亏、运行创建测试。
+- `npm run build`：通过，2434 个模块；仅有主包和 BaseChart 分包体积提示。
 - `docker compose up -d --build --no-deps frontend`：构建及部署成功，E2E 使用更新后的生产页面。
-- `npm run test:e2e`：**17/18 通过**，含独立命中审查、参数与弹窗、SELL 独立档案、现金概览、运行任务、Decision 360、B0 和原有全部业务回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
+- `npm run test:e2e`：**18/19 通过**，含独立命中审查、参数与弹窗、SELL 列表/抽屉、现金/实现盈亏、运行创建、运行任务、Decision 360、动态饼图、B0 和原有全部业务回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
 - 真实 E2E 不使用 Mock；业务写请求、下游端口直连、console/page error 均为 0。
-- `python3 scripts/docker-healthcheck.py`：**未通过**。`GET /chain/verify` 因 `202612@OPEN` 期间快照与存证哈希不一致返回 `valid=false`；近 10 分钟 gateway/auth/entry/stock/trade/workflow/task/collector/flink_taskmanager 有 ERROR/Exception，B0/B1/B2 三个 LIVE 均未 RUNNING。网关登录、量化接口和 17/18 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
+- `python3 scripts/docker-healthcheck.py`：**未通过**。`GET /chain/verify` 因 `202612@OPEN` 期间快照与存证哈希不一致返回 `valid=false`；近 10 分钟错误日志为 0，但 B0/B1/B2 三个 LIVE 均未 RUNNING。网关登录、量化接口和 18/19 前端 E2E 正常，但不能据此宣称全栈健康门禁通过，已交后端处理。
 - 健康检查另有非官方行业种子、研究快照日期差距及 A3 待人工确认等 warning，仍归对应后端阶段复核；本轮不修改业务数据。
 
 截图：
@@ -167,3 +167,4 @@ metrics[]: {
 | v1.1 | 2026-12-29 | 参数草稿、指标证据弹窗、独立命中审查、运行任务与多规则评价读取层；73 单测、16 E2E 通过；补实例/命中/任务/多评价契约 |
 | v1.2 | 2026-12-29 | 目录与独立指标/规则详情分离，跨页小弹窗与候选大抽屉按场景区分；真实往返和截图验收通过 |
 | v1.3 | 2026-12-29 | 候选默认全部入选 TopN，补一手/目标/预估金额与可下单性语义；78 单测、17/18 E2E，链上校验待后端 |
+| v1.4 | 2026-12-29 | 回归更新为 83 单测、18/19 E2E；近期错误日志恢复为 0，链上与三个 LIVE 健康门禁待后端 |

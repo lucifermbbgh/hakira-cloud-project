@@ -4,10 +4,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { getNextTradingDay } from '@/api/market'
-import { cancelQuantDecision, confirmQuantDecision, createQuantDecision, getQuantDecision, getQuantDecisions, getQuantDecisionStats, previewQuantDecision, reviewQuantDecision } from '@/api/quant'
+import { getDailyPnl } from '@/api/trade'
+import { cancelQuantDecision, confirmQuantDecision, getQuantDecision, getQuantDecisions, getQuantDecisionStats, previewQuantDecision, reviewQuantDecision } from '@/api/quant'
 import type { QuantDecision } from '@/api/quant'
 import { getErrorMessage } from '@/api/result'
 import DataState from '@/components/common/DataState.vue'
+import AccountRealizedPnlCard from '@/components/trade/AccountRealizedPnlCard.vue'
 import DecisionEvidence360 from '@/components/quant/DecisionEvidence360.vue'
 import MoneyText from '@/components/common/MoneyText.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
@@ -21,29 +23,29 @@ const status = ref('')
 const date = ref('')
 const statsRange = ref<[string, string] | null>(null)
 const selectedId = ref('')
+const detailVisible = ref(false)
 const activeReport = ref('detail')
 const previewDate = ref('')
 const previewCalendarLoading = ref(false)
 const previewCalendarError = ref('')
 let previewCalendarSequence = 0
 const saving = ref(false)
-const createVisible = ref(false)
 const reviewVisible = ref(false)
-const createForm = reactive({ runId: '', accountId: 'SIM-001', totalBudget: 100000, maxItems: 10, note: '', exitPolicy: '{"takeProfitNetPct":0.005,"stopLossPct":0.03,"stopRule":"T+1_OPEN_GAP_OR_INTRADAY","timeExit":"T+1_CLOSE"}' })
 const reviewForm = reactive({ reviewDate: dayjs().format('YYYY-MM-DD'), exitReason: 'TIME_EXIT', followUp: 'NO_ACTION', followUpNote: '' })
 const requestState = useRequest(async () => {
-  const [decisions, stats] = await Promise.all([
+  const [decisions, stats, dailyPnl] = await Promise.all([
     getQuantDecisions({ accountId: accountId.value || undefined, date: date.value || undefined, status: status.value || undefined, limit: 100 }),
     getQuantDecisionStats({ accountId: accountId.value || undefined, from: statsRange.value?.[0], to: statsRange.value?.[1] }),
+    getDailyPnl(statsRange.value?.[0], statsRange.value?.[1] ?? dayjs().format('YYYY-MM-DD'), accountId.value || undefined),
   ])
-  return { decisions, stats }
+  return { decisions, stats, dailyPnl }
 })
 const detailState = useRequest(getQuantDecision)
 const previewState = useRequest(previewQuantDecision)
 const data = computed(() => requestState.data.value)
 const detail = computed(() => detailState.data.value)
 const preview = computed(() => previewState.data.value)
-function pct(value: number | undefined): string { return value === undefined ? '--' : formatPercent(value) }
+function pct(value: number | null | undefined): string { return value === undefined || value === null ? '--' : formatPercent(value) }
 async function loadPreviewTradingDay(row: QuantDecision): Promise<void> {
   const current = ++previewCalendarSequence
   previewCalendarLoading.value = true
@@ -60,12 +62,14 @@ async function loadPreviewTradingDay(row: QuantDecision): Promise<void> {
 }
 async function selectDecision(row: QuantDecision): Promise<void> {
   selectedId.value = row.decisionId
+  detailVisible.value = true
   activeReport.value = 'detail'
   previewState.reset()
   await Promise.all([detailState.execute(row.decisionId), loadPreviewTradingDay(row)])
 }
 async function selectDecisionById(decisionId: string): Promise<void> {
   selectedId.value = decisionId
+  detailVisible.value = true
   activeReport.value = 'detail'
   previewState.reset()
   const result = await detailState.execute(decisionId)
@@ -76,13 +80,13 @@ async function load(): Promise<void> {
   const result = await requestState.execute()
   if (!result?.decisions.length) {
     if (props.initialDecisionId) await selectDecisionById(props.initialDecisionId)
-    else { selectedId.value = ''; detailState.reset() }
+    else { selectedId.value = ''; detailVisible.value = false; detailState.reset() }
     return
   }
   const selected = result.decisions.find((item) => item.decisionId === selectedId.value)
-  if (selected) await selectDecision(selected)
-  else if (props.initialDecisionId) await selectDecisionById(props.initialDecisionId)
-  else if (result.decisions[0]) await selectDecision(result.decisions[0])
+  if (selected && detailVisible.value) await selectDecision(selected)
+  else if (!selected && props.initialDecisionId) await selectDecisionById(props.initialDecisionId)
+  else if (!selected) { selectedId.value = ''; detailVisible.value = false; detailState.reset() }
 }
 async function action(type: 'confirm' | 'cancel'): Promise<void> {
   if (!selectedId.value) return
@@ -92,18 +96,6 @@ async function action(type: 'confirm' | 'cancel'): Promise<void> {
     if (type === 'confirm') await confirmQuantDecision(selectedId.value)
     else await cancelQuantDecision(selectedId.value)
     ElMessage.success(type === 'confirm' ? '决策已确认' : '决策已取消')
-    await load()
-  } catch (error) { ElMessage.error(getErrorMessage(error)) } finally { saving.value = false }
-}
-async function create(): Promise<void> {
-  if (!createForm.runId || !createForm.accountId || createForm.totalBudget <= 0) { ElMessage.warning('请填写 runId、账户和有效预算'); return }
-  let exitPolicy: Record<string, unknown>
-  try { exitPolicy = JSON.parse(createForm.exitPolicy) } catch { ElMessage.warning('退出策略必须是有效 JSON'); return }
-  saving.value = true
-  try {
-    await createQuantDecision({ runId: createForm.runId, accountId: createForm.accountId, totalBudget: createForm.totalBudget, maxItems: createForm.maxItems, note: createForm.note || undefined, exitPolicy })
-    ElMessage.success('决策创建成功')
-    createVisible.value = false
     await load()
   } catch (error) { ElMessage.error(getErrorMessage(error)) } finally { saving.value = false }
 }
@@ -126,23 +118,43 @@ onMounted(load)
 
 <template>
   <el-alert title="决策证据 360 使用显式 decision→order 关联；旧 trade_order.strategy 仅作历史兼容，不再作为复盘依据。未确认 / 未关联委托 / 缺少快照时，证据区会显示阻塞与下一步。本页不自动下单。" type="info" :closable="false" class="page-notice" />
-  <div class="coverage-toolbar"><span /><el-button type="primary" :disabled="!props.canManage" @click="createVisible = true">从运行创建决策</el-button></div>
+  <div class="coverage-toolbar"><span>创建 BUY 草案需要明确的规则运行来源；请先在运行结果看板选择一个已完成批次。</span><router-link :to="{ name: 'QuantRuns' }"><el-button>去选择规则运行</el-button></router-link></div>
   <DataState :loading="requestState.loading.value && !data" :error="requestState.error.value" :empty="!data && !requestState.loading.value" @retry="load">
     <template v-if="data">
-      <div class="metric-grid decision-stats-grid">
-        <div class="metric-card"><div class="metric-card__label">决策 / 已复盘</div><div class="metric-card__value">{{ data.stats.decisions }} / {{ data.stats.reviewed }}</div></div>
-        <div class="metric-card"><div class="metric-card__label">胜率</div><div class="metric-card__value">{{ pct(data.stats.winRate) }}</div></div>
-        <div class="metric-card"><div class="metric-card__label">累计净盈亏</div><div class="metric-card__value"><MoneyText :value="data.stats.cumulativeNetPnl" signed /></div></div>
-        <div class="metric-card"><div class="metric-card__label">累计费用</div><div class="metric-card__value"><MoneyText :value="data.stats.cumulativeFees" /></div></div>
-        <div class="metric-card"><div class="metric-card__label">平均净收益</div><div class="metric-card__value">{{ pct(data.stats.avgNetReturn) }}</div></div>
-        <div class="metric-card"><div class="metric-card__label">平均超额收益</div><div class="metric-card__value">{{ pct(data.stats.avgExcessReturn) }}</div></div>
-        <div class="metric-card"><div class="metric-card__label">Profit Factor</div><div class="metric-card__value">{{ data.stats.profitFactor?.toFixed(2) ?? '--' }}</div></div>
-        <div class="metric-card"><div class="metric-card__label">最大回撤</div><div class="metric-card__value">{{ pct(data.stats.maxDrawdownPct) }}</div></div>
-      </div>
-      <el-card class="panel-card filter-card" shadow="never"><el-form inline @submit.prevent="load"><el-form-item label="账户"><el-input v-model="accountId" clearable style="width: 160px" /></el-form-item><el-form-item label="状态"><el-select v-model="status" clearable style="width: 140px"><el-option v-for="item in ['DRAFT','CONFIRMED','CLOSED','CANCELLED']" :key="item" :label="item" :value="item" /></el-select></el-form-item><el-form-item label="决策日期"><el-date-picker v-model="date" value-format="YYYY-MM-DD" style="width: 155px" /></el-form-item><el-form-item label="统计区间"><el-date-picker v-model="statsRange" type="daterange" value-format="YYYY-MM-DD" style="width: 250px" /></el-form-item><el-form-item><el-button native-type="submit" type="primary">查询</el-button></el-form-item></el-form></el-card>
-      <el-card class="panel-card decision-list-card" shadow="never" v-loading="saving"><template #header><div class="panel-title">决策列表 <small>最近 {{ data.decisions.length }} 条，限量查询不分页</small></div></template><el-table :data="data.decisions" border stripe highlight-current-row row-key="decisionId" @row-click="selectDecision"><el-table-column prop="decisionId" label="决策 ID" min-width="230"><template #default="{ row }"><span class="entry-id">{{ row.decisionId }}</span></template></el-table-column><el-table-column prop="decisionDate" label="决策日" width="110" /><el-table-column label="规则 / 版本" min-width="180"><template #default="{ row }">{{ row.ruleId }} / v{{ row.ruleVersion }}</template></el-table-column><el-table-column prop="accountId" label="账户" min-width="130" /><el-table-column label="预算" min-width="130" align="right"><template #default="{ row }"><MoneyText :value="row.totalBudget" /></template></el-table-column><el-table-column label="状态" width="115"><template #default="{ row }"><StatusTag :status="row.status" /></template></el-table-column><el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template></el-table-column></el-table></el-card>
+      <el-card class="panel-card filter-card" shadow="never"><el-form inline @submit.prevent="load"><el-form-item label="账户"><el-input v-model="accountId" clearable style="width: 160px" /></el-form-item><el-form-item label="状态"><el-select v-model="status" clearable style="width: 140px"><el-option v-for="item in ['DRAFT','CONFIRMED','CLOSED','CANCELLED']" :key="item" :label="item" :value="item" /></el-select></el-form-item><el-form-item label="决策日期"><el-date-picker v-model="date" value-format="YYYY-MM-DD" style="width: 155px" /></el-form-item><el-form-item label="统计区间"><el-date-picker v-model="statsRange" type="daterange" value-format="YYYY-MM-DD" style="width: 250px" /></el-form-item><el-form-item><el-button native-type="submit" type="primary">查询</el-button><el-button @click="statsRange = null; load()">截至今日</el-button></el-form-item></el-form></el-card>
+      <AccountRealizedPnlCard :account-id="accountId" :rows="data.dailyPnl" :from-date="statsRange?.[0]" :to-date="statsRange?.[1] ?? dayjs().format('YYYY-MM-DD')" :loading="requestState.loading.value" :error="requestState.error.value" @retry="load" />
+      <section class="decision-review-stats" data-testid="review-sample-stats">
+        <div class="decision-section-heading"><strong>复盘样本统计</strong><span>胜率、净盈亏、费用、收益率和回撤仅统计已有 review 的样本；决策总数包含未复盘。</span></div>
+        <div class="metric-grid decision-stats-grid">
+          <div class="metric-card"><div class="metric-card__label">决策总数 / 其中已复盘</div><div class="metric-card__value">{{ data.stats.decisions }} / {{ data.stats.reviewed }}</div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘样本胜率</div><div class="metric-card__value">{{ pct(data.stats.winRate) }}</div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘样本累计净盈亏</div><div class="metric-card__value"><MoneyText :value="data.stats.cumulativeNetPnl" signed /></div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘样本累计费用</div><div class="metric-card__value"><MoneyText :value="data.stats.cumulativeFees" /></div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘样本平均净收益</div><div class="metric-card__value">{{ pct(data.stats.avgNetReturn) }}</div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘样本平均超额收益</div><div class="metric-card__value">{{ pct(data.stats.avgExcessReturn) }}</div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘 Profit Factor</div><div class="metric-card__value">{{ data.stats.profitFactor?.toFixed(2) ?? '--' }}</div></div>
+          <div class="metric-card"><div class="metric-card__label">复盘样本最大回撤</div><div class="metric-card__value">{{ pct(data.stats.maxDrawdownPct) }}</div></div>
+        </div>
+      </section>
+      <el-card class="panel-card decision-list-card" shadow="never" v-loading="saving">
+        <template #header><div class="panel-title"><span>买入决策列表</span><small>最近 {{ data.decisions.length }} 条 · 限量查询不分页</small></div></template>
+        <el-table :data="data.decisions" border stripe highlight-current-row row-key="decisionId" max-height="620" @row-click="selectDecision">
+          <el-table-column prop="decisionId" label="决策 ID" min-width="225"><template #default="{ row }"><span class="entry-id">{{ row.decisionId }}</span></template></el-table-column>
+          <el-table-column prop="decisionDate" label="决策日" width="110" />
+          <el-table-column label="规则 / 版本" min-width="180"><template #default="{ row }">{{ row.ruleId }} / v{{ row.ruleVersion }}</template></el-table-column>
+          <el-table-column prop="accountId" label="账户" min-width="130" />
+          <el-table-column label="预算" min-width="125" align="right"><template #default="{ row }"><MoneyText :value="row.totalBudget" /></template></el-table-column>
+          <el-table-column label="决策确认状态" width="125"><template #default="{ row }"><StatusTag :status="row.status" /></template></el-table-column>
+          <el-table-column label="创建时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template></el-table-column>
+          <el-table-column label="操作" width="115" fixed="right"><template #default="{ row }"><el-button link type="primary" @click.stop="selectDecision(row)">查看档案</el-button></template></el-table-column>
+        </el-table>
+        <el-alert v-if="data.decisions.length === 100" title="买入决策当前契约最多返回 100 条，未提供 total；不能据此判断全部记录数。" type="info" :closable="false" class="list-limit-notice" />
+      </el-card>
+    </template>
+  </DataState>
 
-      <DataState :loading="detailState.loading.value && !detail" :error="detailState.error.value" :empty="!detail && !detailState.loading.value" empty-text="请选择一条决策查看报告" @retry="load">
+  <el-drawer v-model="detailVisible" size="88%" direction="rtl" destroy-on-close :title="detail ? `买入决策 ${detail.decision.decisionId}` : '买入决策档案'" data-testid="buy-decision-drawer">
+    <DataState :loading="detailState.loading.value && !detail" :error="detailState.error.value" :empty="!detail && !detailState.loading.value" empty-text="请选择一条决策查看报告" @retry="load">
       <el-card v-if="detail" class="panel-card reconcile-panel decision-detail-card" shadow="never"><template #header><div class="panel-title"><span class="entry-id">{{ detail.decision.decisionId }}</span><div><el-button v-if="detail.decision.status === 'DRAFT'" :disabled="!props.canManage" @click="action('confirm')">确认</el-button><el-button v-if="detail.decision.status === 'DRAFT'" type="danger" :disabled="!props.canManage" @click="action('cancel')">取消决策</el-button><StatusTag :status="detail.decision.status" /></div></div></template>
         <el-descriptions :column="3" border><el-descriptions-item label="规则">{{ detail.decision.ruleId }} / v{{ detail.decision.ruleVersion }}</el-descriptions-item><el-descriptions-item label="账户">{{ detail.decision.accountId }}</el-descriptions-item><el-descriptions-item label="预算"><MoneyText :value="detail.decision.totalBudget" /></el-descriptions-item><el-descriptions-item label="数据截止">{{ formatDateTime(detail.decision.dataCutoff) }}</el-descriptions-item><el-descriptions-item label="退出策略" :span="2"><span class="entry-id">{{ JSON.stringify(detail.decision.exitPolicy) }}</span></el-descriptions-item><el-descriptions-item label="备注" :span="3">{{ detail.decision.note || '--' }}</el-descriptions-item></el-descriptions>
         <DecisionEvidence360 v-if="detail" :decision-id="detail.decision.decisionId" />
@@ -152,10 +164,16 @@ onMounted(load)
           <el-tab-pane label="复盘报告" name="review"><el-empty v-if="!detail.review" description="尚未生成复盘"><el-button :disabled="!props.canManage || detail.decision.status !== 'CONFIRMED'" type="primary" @click="reviewVisible = true">生成复盘</el-button></el-empty><template v-else><el-descriptions :column="4" border><el-descriptions-item label="买入金额"><MoneyText :value="detail.review.buyAmount" /></el-descriptions-item><el-descriptions-item label="卖出金额"><MoneyText :value="detail.review.sellAmount" /></el-descriptions-item><el-descriptions-item label="费用"><MoneyText :value="detail.review.fees" /></el-descriptions-item><el-descriptions-item label="毛盈亏"><MoneyText :value="detail.review.grossPnl" signed /></el-descriptions-item><el-descriptions-item label="净盈亏"><MoneyText :value="detail.review.netPnl" signed /></el-descriptions-item><el-descriptions-item label="净收益">{{ pct(detail.review.netReturn) }}</el-descriptions-item><el-descriptions-item label="基准收益">{{ pct(detail.review.benchmarkReturn) }}</el-descriptions-item><el-descriptions-item label="超额收益">{{ pct(detail.review.excessReturn) }}</el-descriptions-item><el-descriptions-item label="MAE">{{ pct(detail.review.mae) }}</el-descriptions-item><el-descriptions-item label="MFE">{{ pct(detail.review.mfe) }}</el-descriptions-item><el-descriptions-item label="开盘缺口">{{ pct(detail.review.openGapPct) }}</el-descriptions-item><el-descriptions-item label="是否盈利"><el-tag :type="detail.review.win ? 'success' : 'danger'">{{ detail.review.win ? '是' : '否' }}</el-tag></el-descriptions-item><el-descriptions-item label="退出原因">{{ detail.review.exitReason }}</el-descriptions-item><el-descriptions-item label="后续观点">{{ detail.review.followUp }}</el-descriptions-item><el-descriptions-item label="复盘日">{{ detail.review.reviewDate }}</el-descriptions-item><el-descriptions-item label="说明" :span="4">{{ detail.review.followUpNote || '--' }}</el-descriptions-item></el-descriptions><div class="coverage-toolbar"><strong>逐股明细</strong><span class="text-muted">委托 {{ detail.review.orderCount }} · 成交 {{ detail.review.fillCount }}</span></div><el-table :data="detail.review.items" border stripe row-key="code"><el-table-column prop="code" label="代码" width="100" /><el-table-column prop="name" label="名称" min-width="120" /><el-table-column label="买/卖数量" width="110" align="right"><template #default="{ row }">{{ row.buyQty }} / {{ row.sellQty }}</template></el-table-column><el-table-column label="买/卖均价" width="130" align="right"><template #default="{ row }">{{ row.buyAvgPrice }} / {{ row.sellAvgPrice }}</template></el-table-column><el-table-column label="净盈亏" min-width="110" align="right"><template #default="{ row }"><MoneyText :value="row.netPnl" signed /></template></el-table-column><el-table-column label="净收益" width="100" align="right"><template #default="{ row }">{{ pct(row.netReturn) }}</template></el-table-column><el-table-column label="MAE / MFE" min-width="150" align="right"><template #default="{ row }">{{ pct(row.mae) }} / {{ pct(row.mfe) }}</template></el-table-column><el-table-column label="开盘缺口" width="110" align="right"><template #default="{ row }">{{ pct(row.openGapPct) }}</template></el-table-column></el-table></template></el-tab-pane>
         </el-tabs>
       </el-card>
-      </DataState>
-    </template>
-  </DataState>
+    </DataState>
+  </el-drawer>
 
-  <el-dialog v-model="createVisible" title="从运行创建决策" width="560px"><el-form label-position="top"><el-form-item label="Run ID" required><el-input v-model="createForm.runId" /></el-form-item><div class="form-grid-2"><el-form-item label="账户" required><el-input v-model="createForm.accountId" /></el-form-item><el-form-item label="总预算" required><el-input-number v-model="createForm.totalBudget" :min="1" style="width:100%" /></el-form-item><el-form-item label="最大标的数"><el-input-number v-model="createForm.maxItems" :min="1" /></el-form-item></div><el-form-item label="退出策略 JSON"><el-input v-model="createForm.exitPolicy" type="textarea" :rows="4" /></el-form-item><el-form-item label="备注"><el-input v-model="createForm.note" type="textarea" /></el-form-item></el-form><template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="saving" @click="create">创建 DRAFT</el-button></template></el-dialog>
   <el-dialog v-model="reviewVisible" title="生成复盘" width="500px"><el-alert title="复盘只汇总显式关联到该决策的委托/成交；BUY/SELL 总股数必须相等，提交后决策关闭。" type="warning" :closable="false" class="page-notice" /><el-form label-position="top"><el-form-item label="复盘日期"><el-date-picker v-model="reviewForm.reviewDate" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item><el-form-item label="退出原因"><el-select v-model="reviewForm.exitReason" style="width:100%"><el-option v-for="item in ['TAKE_PROFIT_NET','STOP_LOSS','TIME_EXIT','MANUAL']" :key="item" :label="item" :value="item" /></el-select></el-form-item><el-form-item label="后续观点"><el-select v-model="reviewForm.followUp" style="width:100%"><el-option v-for="item in ['BULLISH','HOLD','BEARISH','NO_ACTION']" :key="item" :label="item" :value="item" /></el-select></el-form-item><el-form-item label="备注"><el-input v-model="reviewForm.followUpNote" type="textarea" /></el-form-item></el-form><template #footer><el-button @click="reviewVisible = false">取消</el-button><el-button type="primary" :loading="saving" @click="review">提交复盘</el-button></template></el-dialog>
 </template>
+
+<style scoped>
+.decision-review-stats { margin-bottom: 18px; }
+.decision-section-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
+.decision-section-heading strong { color: #16233c; font-size: 16px; }
+.decision-section-heading span { color: var(--app-muted); font-size: 12px; }
+.list-limit-notice { margin-top: 14px; }
+</style>

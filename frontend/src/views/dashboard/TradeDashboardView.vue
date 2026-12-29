@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Decimal from 'decimal.js'
+import dayjs from 'dayjs'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import type { EChartsOption } from 'echarts'
@@ -13,6 +14,7 @@ import BaseChart from '@/components/common/BaseChart.vue'
 import DataState from '@/components/common/DataState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import AccountSummaryCards from '@/components/trade/AccountSummaryCards.vue'
+import AccountRealizedPnlCard from '@/components/trade/AccountRealizedPnlCard.vue'
 import PositionTable from '@/components/trade/PositionTable.vue'
 import ReconcileSummary from '@/components/trade/ReconcileSummary.vue'
 import { usePolling } from '@/composables/usePolling'
@@ -22,9 +24,11 @@ import { formatAmount, sumAmounts } from '@/utils/formatAmount'
 
 const accountStore = useTradeAccountStore()
 const accountId = computed({ get: () => accountStore.selectedAccountId, set: (value: string) => accountStore.select(value) })
+const pnlRange = ref<[string, string] | null>(null)
+const today = dayjs().format('YYYY-MM-DD')
 const { data, loading, error, execute } = useRequest(async (id: string) => {
   const [positions, reconcile, overview, dailyPnl, datasets] = await Promise.all([
-    getTradePositions(id), getTradeReconcile(id), getTradeAccount(id), getDailyPnl(undefined, undefined, id), getMarketDatasets('DAILY'),
+    getTradePositions(id), getTradeReconcile(id), getTradeAccount(id), getDailyPnl(pnlRange.value?.[0], pnlRange.value?.[1] ?? today, id), getMarketDatasets('DAILY'),
   ])
   const marketDate = datasets.reduce((latest, dataset) => dataset.dateTo && dataset.dateTo > latest ? dataset.dateTo : latest, '')
   return { positions, reconcile, overview, dailyPnl, marketDate }
@@ -83,9 +87,10 @@ usePolling(loadData).start()
     <PageHeader title="交易驾驶舱" description="按账户汇总权益、每日盈亏、持仓估值及交易账簿对账状态">
       <template #extra><el-button :disabled="!permissions.includes('TRADE_ACCOUNT')" @click="accountDialog = true">开设账户</el-button><el-button :loading="loading" @click="loadData">刷新</el-button></template>
     </PageHeader>
-    <el-card class="panel-card filter-card" shadow="never"><el-form inline><el-form-item label="交易账户"><el-select v-model="accountId" :loading="accountStore.loading" style="width: 280px"><el-option v-for="account in accountStore.accounts" :key="account.accountId" :label="`${account.name}（${account.accountId}）`" :value="account.accountId" /></el-select></el-form-item></el-form></el-card>
+    <el-card class="panel-card filter-card" shadow="never"><el-form inline><el-form-item label="交易账户"><el-select v-model="accountId" :loading="accountStore.loading" style="width: 280px"><el-option v-for="account in accountStore.accounts" :key="account.accountId" :label="`${account.name}（${account.accountId}）`" :value="account.accountId" /></el-select></el-form-item><el-form-item label="盈亏区间"><el-date-picker v-model="pnlRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="最早记录" end-placeholder="截至今日" style="width: 260px" @change="loadData" /></el-form-item><el-form-item><el-button :disabled="!pnlRange" @click="pnlRange = null; loadData()">截至今日</el-button></el-form-item></el-form></el-card>
     <DataState :loading="loading && !data" :error="error" :empty="false" @retry="loadData"><template v-if="data">
       <AccountSummaryCards :account="accountStore.selectedAccount" :overview="data.overview" :positions="data.positions" />
+      <AccountRealizedPnlCard :account-id="accountId" :rows="data.dailyPnl" :from-date="pnlRange?.[0]" :to-date="pnlRange?.[1] ?? today" :loading="loading" :error="error" @retry="loadData" />
       <div class="dashboard-grid"><el-card class="panel-card" shadow="never"><template #header><div class="panel-title">当前持仓 <small>{{ data.positions.length }} 个标的</small></div></template><PositionTable :positions="data.positions" /></el-card><el-card class="panel-card position-distribution-card" shadow="never">
           <template #header><div class="panel-title">持仓市值分布 <small>{{ accountId }}<span v-if="data.marketDate"> · 数据截至 {{ data.marketDate }}</span></small></div></template>
           <template v-if="chartPositions.length">

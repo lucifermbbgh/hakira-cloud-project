@@ -74,7 +74,7 @@ onMounted(async () => {
         <QuantRulesView v-else-if="activeTab === 'rules'" :rules="data.rules" :industries="data.industries" :selected-rule-id="selectedRuleId" @select="selectedRuleId = $event" />
         <QuantRuleDetailView v-else-if="activeTab === 'ruleDetail'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" :can-manage="canManage" @select="selectedRuleId = $event" @saved="handleSaved" @run="handleRun" />
         <QuantRuleHitsView v-else-if="activeTab === 'hits'" :rules="data.rules" :metrics="data.metrics" :industries="data.industries" />
-        <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
+        <QuantRunDashboard v-else-if="activeTab === 'runs' && selectedRuleId" :rules="data.rules" :rule-id="selectedRuleId" :run-id="selectedRunId" :refresh-key="runKey" :can-manage="canManage" @select-rule="selectedRuleId = $event; selectedRunId = ''" />
         <DecisionArchiveView v-else-if="activeTab === 'decisions'" :can-manage="canManage" />
       </template>
     </DataState>

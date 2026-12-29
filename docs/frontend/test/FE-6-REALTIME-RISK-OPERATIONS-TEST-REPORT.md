@@ -1,7 +1,7 @@
 # FE-6 实时风险与运营中心 — B0 数据底座只读切片测试报告
 
 > **文档 ID：** DOC-FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT
-> **版本：** v1.4 · 2026-12-29
+> **版本：** v1.5 · 2026-12-29
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-6 · 实时风险与运营中心
@@ -52,11 +52,11 @@
 ## 四、自动化与健康门禁
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：26 个文件，**78/78 通过**。
-- `npm run build`：通过，2427 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**17/18 通过**，包含 B0、指标参数/弹窗、SELL 独立档案、现金概览、命中审查、运行任务、Decision 360 及原有全部真实网关回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
-- `python3 scripts/docker-healthcheck.py`：未通过。`GET /chain/verify` 因 `202612@OPEN` 期间快照与存证哈希不一致返回 `valid=false`；近 10 分钟 gateway/auth/entry/stock/trade/workflow/task/collector/flink_taskmanager 有 ERROR/Exception，B0/B1/B2 三个 LIVE 均未 RUNNING。B0 只读页面与前端 17/18 E2E 正常，但全栈健康门禁未通过；此前资源快照另观察到 Nacos 约 868.85% CPU，根因待后端核查。
-- `bash scripts/doc-lint.sh`：0 错误、1 警告（后端 `file/phase48_quant_exit_decision.sql` 未登记目录约定，由后端处理）。
+- `npm run test:unit`：28 个文件，**83/83 通过**。
+- `npm run build`：通过，2434 个模块，仅有主包和 BaseChart 分包体积提示。
+- `npm run test:e2e`：**18/19 通过**，包含 B0、指标参数/弹窗、SELL 列表/抽屉、账户实现盈亏、运行创建、命中审查、运行任务、Decision 360、动态饼图及原有全部真实网关回归；唯一失败为后端 `202612@OPEN` 期间存证哈希不一致。
+- `python3 scripts/docker-healthcheck.py`：未通过。`GET /chain/verify` 因 `202612@OPEN` 期间快照与存证哈希不一致返回 `valid=false`；近 10 分钟错误日志为 0，但 B0/B1/B2 三个 LIVE 均未 RUNNING。B0 只读页面与前端 18/19 E2E 正常，但全栈健康门禁未通过。
+- `bash scripts/doc-lint.sh`：0 错误、2 警告（后端 `file/phase48_quant_exit_decision.sql`、`file/phase49_quant_bank_industry.sql` 未登记目录约定，由后端处理）。
 - `git diff --check`：通过。
 
 ## 五、未验收与后续边界
@@ -74,3 +74,4 @@
 | v1.2 | 2026-12-29 | 回归更新为 73 单测、16 E2E；Nacos 反复重启及三个 LIVE 未运行使全栈健康门禁仍未通过 |
 | v1.3 | 2026-12-29 | 目录/独立详情与候选抽屉结构改造通过 73 单测、16 E2E；后端健康阻塞单独记录 |
 | v1.4 | 2026-12-29 | 现金概览与 SELL 独立档案通过真实验收；78 单测、17/18 E2E，链上期间哈希校验待后端 |
+| v1.5 | 2026-12-29 | 回归更新为 83 单测、18/19 E2E；近期错误日志恢复为 0，链上与三个 LIVE 健康门禁仍未通过 |
