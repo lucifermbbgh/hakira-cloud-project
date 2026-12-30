@@ -219,10 +219,27 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '运行结果看板', menuPath: '/quant/research/runs', quantTab: 'runs' },
       },
       {
+        path: 'quant/research/in-flight',
+        name: 'QuantInFlight',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '持仓处置', menuPath: '/quant/research/in-flight', quantTab: 'inFlight' },
+      },
+      {
+        path: 'quant/research/post-trade',
+        name: 'QuantPostTrade',
+        component: () => import('@/views/quant/QuantResearchView.vue'),
+        meta: { title: '阶段交易评价', menuPath: '/quant/research/post-trade', quantTab: 'postTrade' },
+      },
+      {
         path: 'quant/research/feedback',
         name: 'QuantFeedback',
+        redirect: { name: 'QuantPostTrade' },
+      },
+      {
+        path: 'quant/research/feedback/technical',
+        name: 'QuantFeedbackTechnical',
         component: () => import('@/views/quant/QuantResearchView.vue'),
-        meta: { title: '交易反馈与评价', menuPath: '/quant/research/feedback', quantTab: 'feedback' },
+        meta: { title: '交易研究证据', menuPath: '/quant/research/post-trade', quantTab: 'technical' },
       },
       {
         path: 'quant/research/decisions',

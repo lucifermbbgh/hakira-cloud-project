@@ -29,7 +29,7 @@ async function waitForApi(page: Page, path: string, action: () => Promise<unknow
   return body
 }
 
-test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ page }) => {
+test('量化决策、事前简报、下一交易日情景与复盘只读验收', async ({ page }) => {
   const errors: string[] = []
   const writes: string[] = []
   const downstream: string[] = []
@@ -60,19 +60,18 @@ test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ p
   await expect(page.locator('.decision-stats-grid .metric-card').filter({ hasText: '决策总数 / 其中已复盘' })).toContainText(`${statsBody.data.decisions} / ${statsBody.data.reviewed}`)
   await expect(page.locator('.decision-stats-grid .metric-card').filter({ hasText: '复盘样本累计净盈亏' })).toContainText(money(statsBody.data.cumulativeNetPnl))
   await expect(page.locator('.decision-stats-grid .metric-card').filter({ hasText: '复盘样本累计费用' })).toContainText(money(statsBody.data.cumulativeFees))
-  await expect(page.getByTestId('review-sample-stats')).toContainText('仅统计已有 review 的样本')
+  await expect(page.getByTestId('review-sample-stats')).toContainText('仅统计已生成复盘的样本')
   await expect(page.getByTestId('account-realized-pnl')).toContainText('账户已实现盈亏')
   const largePage = page.waitForResponse((response) => new URL(response.url()).pathname === '/quant/decisions/page' && new URL(response.url()).searchParams.get('size') === '100')
   await list.locator('.el-pagination .el-select').click()
   await page.getByRole('option', { name: '100条/页' }).click()
   expect((await largePage).status()).toBe(200)
-  await waitForApi(page, '/quant/decisions/QD-20261223225038781576', () => list.locator('.el-table__body tbody tr').filter({ hasText: 'QD-20261223225038781576' }).click())
-  await expect(detail).toContainText('QD-20261223225038781576')
-  await expect(detail).toContainText('SIM-QTEST-01')
-  await expect(detail.getByRole('tabpanel', { name: '买前决策报告' }).locator('.el-table__body tbody tr')).toHaveCount(10)
+  await waitForApi(page, '/quant/decisions/QD-20261223225038781576', () => list.locator('[data-decision-id="QD-20261223225038781576"]').click())
+  await expect(page.getByTestId('decision-human-brief')).toBeVisible()
+  await expect(detail.getByRole('tabpanel', { name: '候选与买入计划' }).locator('.el-table__body tbody tr')).toHaveCount(10)
 
-  await detail.getByRole('tab', { name: '复盘报告', exact: true }).click()
-  const reviewPanel = detail.getByRole('tabpanel', { name: '复盘报告' })
+  await detail.getByRole('tab', { name: '结果复盘', exact: true }).click()
+  const reviewPanel = detail.getByRole('tabpanel', { name: '结果复盘' })
   await expect(reviewPanel).toContainText('53,123.00')
   await expect(reviewPanel).toContainText('53,285.00')
   await expect(reviewPanel).toContainText('74.30')
@@ -82,11 +81,10 @@ test('量化决策、买前报告、T+1 预览与复盘只读验收', async ({ p
   await page.screenshot({ path: 'test-results/quant-decisions.png' })
 
   await page.keyboard.press('Escape')
-  await waitForApi(page, '/quant/decisions/QD-20261223224905901357', () => list.locator('.el-table__body tbody tr').filter({ hasText: 'QD-20261223224905901357' }).click())
-  await expect(detail).toContainText('SIM-001')
+  await waitForApi(page, '/quant/decisions/QD-20261223224905901357', () => list.locator('[data-decision-id="QD-20261223224905901357"]').click())
   await expect(detail).toContainText('已确认')
-  await detail.getByRole('tab', { name: 'T+1 预览', exact: true }).click()
-  const previewPanel = detail.getByRole('tabpanel', { name: 'T+1 预览' })
+  await detail.getByRole('tab', { name: '下一交易日情景', exact: true }).click()
+  const previewPanel = detail.getByRole('tabpanel', { name: '下一交易日情景' })
   await expect(previewPanel.getByLabel('预览交易日')).toHaveValue('2026-12-23')
   await waitForApi(page, '/quant/decisions/QD-20261223224905901357/preview', () => previewPanel.getByRole('button', { name: '生成只读预览' }).click())
   await expect(previewPanel.locator('.el-descriptions__label').filter({ hasText: '开盘止损' }).locator('+ td')).toHaveText('0')

@@ -1,7 +1,7 @@
 # FE-5 决策与执行闭环前端 — 详细设计
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN
-> **版本：** v2.2 · 2026-12-30
+> **版本：** v2.3 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环前端
@@ -249,7 +249,33 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - `FeedbackGatePanel` 默认用 getQuantRuleRuns 的最近 tradeDate，也可显式选择；候选证据抽屉显示 feedback、blockReasons 和 subsequentOutcome.retrospectiveOnly，比较区明确非组合收益。
 - 所有请求均为 GET 且经 `src/api/http.ts`；不提供 rebuild、创建决策、确认、下单或其他写按钮。E2E 拦截业务写和下游端口直连。
 
-## 十三、变更记录
+## 十三、PHASE3-13～16 Human View 运行时与组件
+
+### 13.1 API 与模型
+
+- `api/human.ts` 统一封装 `/quant/human/glossary`、买入简报、事中列表/详情和事后评价；经 `src/api/http.ts` 只发 GET，使用 `expectRecord/readField/readString` 在运行时边界适配动态响应。
+- `HumanDecisionBrief` 分离中文 `reasons/risks/actionText/confidence/feedbackUse/reviewSummary/evidence` 与 `technicalDetails`；`reviewSummary` 明示是决策后回看，不作为当时依据。
+- `HumanInFlightPage` 读取真实 `page/size/total/totalPages/items`，父决策关联仅从 `technicalDetails.parentDecisionId` 或 detailRef 提取用于请求，不在列表显示。详情保留每只股票的持有/可卖、动作、原因、结果、复盘与原始证据。
+- `HumanPostTrade` 直接消费后端已格式化的中文指标值、四问题区、行业与执行明细、中文 warnings 和 evidenceRefs，不在浏览器重算收益、风险、归因、滑点或因子结论。无独立基准的“无法判断”原样保留。
+- `QuantDecisionDetail` 与 `Decision360` 增加可选 `feedbackUse` 读取。`humanGlossary.ts` 只使用后端字典 label；未知代码显示“未提供中文说明”，不直接暴露给人类视图。
+- 量化 OpenAPI 类型生成命令 `npm run typegen:quant` 当前因网关 `/docs/quant/v3/api-docs` 返回 404 无法执行。本轮不改生成物、不直连 9045，以权威 API 文档和真实网关响应做运行时适配，该网关文档缺口回执后端。
+
+### 13.2 组件与交互
+
+- `DecisionBriefPanel.vue`：买入抽屉默认区域，支持按股票名称切换 focus，展示结论、最多三条理由、风险、行动、可信度、反馈使用和事后回看。技术 JSON 只在主动展开后出现。
+- `HumanEvaluationJourney.vue`：统一事前/事中/事后导航；它是路由互链，不把三个工作区合并为长页。
+- `HumanInFlightView.vue`：账户/交易日筛选和真实分页处置组；`InFlightDetailDrawer.vue` 按需读取逐股表格，行内展开中文解释，组内搜索只过滤当前详情，不冒充服务端搜索。
+- `HumanPostTradeView.vue`：表现/归因/执行三张指标卡与一张经验卡；`PostTradeDetailDrawer.vue` 按当前问题显示完整指标、行业表、执行方式、经验样本、中文 warnings 和证据，其他三类不重复堆叠。
+- `QuantDecisionReview.vue`：买入列表使用中文规则、账户和状态，移除默认内部编号列；技术证据页签按需加载 Decision 360。候选、下一交易日情景和结果复盘保留原能力，MAE/MFE 使用中文标签。
+- `TradingFeedbackView.vue` 保留原 PHASE3-12 技术页签并支持查询参数指定页签/区间；新路由为 `/quant/research/feedback/technical`，旧 `/quant/research/feedback` 重定向到人类阶段评价。
+
+### 13.3 可见性与测试边界
+
+- 默认可见文本不显示 metric/rule/run/decision/order 编号、内部枚举或版本。折叠面板即使预挂载，也必须保持原始内容不可见；单测同时覆盖默认不可见与展开后可追溯。
+- 所有日期、金额、比率和状态文本使用 Human API 已确认的中文结果；需要数值计算的旧组件继续使用 Decimal，不在 Human View 另造计算路径。
+- E2E 用真实买入简报、事中 12-18/12-29 历史日和 12-01～12-29 事后区间对平字段，拦截非登录写请求、下游端口直连与浏览器错误。抽屉截图关闭动画，避免把打开中帧当验收图。
+
+## 十四、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -266,3 +292,4 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 | v2.0 | 2026-12-29 | 增加 AccountRealizedPnlCard、运行创建组件、历史回补负载、买卖详情抽屉与 SELL 分页/旧响应兼容模型 |
 | v2.1 | 2026-12-29 | 增加统一 QuantPage、买卖 /page 列表和中文 exitPolicy 表单/Decimal 映射，移除档案旧数组回退 |
 | v2.2 | 2026-12-30 | 增加反馈/评价 API、五个局部页签、来源与候选证据抽屉、因子验证证据及 blockReasons 对象映射 |
+| v2.3 | 2026-12-30 | 增加 Human API/术语适配、事前简报、事中分页/详情、事后四问抽屉和 feedbackUse；量化 OpenAPI 网关 404 留作后端缺口 |

@@ -380,11 +380,19 @@ export interface QuantDecisionReview {
   fillCount: number
 }
 
+export interface DecisionFeedbackUse {
+  state: string
+  stateText: string
+  reason: string
+  evidenceRef?: string
+}
+
 export interface QuantDecisionDetail {
   decision: QuantDecision
   items: QuantDecisionItem[]
   review: QuantDecisionReview | null
   reviewPrecheck?: Decision360Precheck
+  feedbackUse?: DecisionFeedbackUse | null
 }
 
 export interface QuantPreviewItem {
@@ -462,6 +470,15 @@ function toDecisionReviewPrecheck(value: unknown): Decision360Precheck | undefin
   }
 }
 
+function toDecisionFeedbackUse(value: unknown): DecisionFeedbackUse | null {
+  if (!value) return null
+  const record = expectRecord(value, '反馈使用情况')
+  return {
+    state: readString(record, 'state'), stateText: readString(record, 'stateText'),
+    reason: readString(record, 'reason'), evidenceRef: readString(record, 'evidenceRef') || undefined,
+  }
+}
+
 function toDecisionDetail(value: unknown): QuantDecisionDetail {
   const record = expectRecord(value, '决策详情')
   const reviewValue = readField(record, 'review')
@@ -486,6 +503,7 @@ function toDecisionDetail(value: unknown): QuantDecisionDetail {
   return {
     decision: toDecision(readField(record, 'decision')), review,
     reviewPrecheck: toDecisionReviewPrecheck(readField(record, 'reviewPrecheck')),
+    feedbackUse: toDecisionFeedbackUse(readField(record, 'feedbackUse')),
     items: expectRecordArray(readField(record, 'items') ?? [], '买前决策项').map((item) => ({
       rankNo: numberValue(item, 'rankNo'), code: readString(item, 'code'), name: readString(item, 'name'), score: optionalNumber(item, 'score'),
       triggered: readField(item, 'triggered') === true, targetWeight: numberValue(item, 'targetWeight'), plannedQty: numberValue(item, 'plannedQty'),
@@ -716,6 +734,7 @@ export interface Decision360 {
     exitPolicy?: Record<string, unknown>
   }
   items?: QuantDecisionItem[]
+  feedbackUse?: DecisionFeedbackUse | null
   precheck: Decision360Precheck
   decisionDoc: {
     completeness?: { frozen?: boolean; memoFrozen?: boolean }

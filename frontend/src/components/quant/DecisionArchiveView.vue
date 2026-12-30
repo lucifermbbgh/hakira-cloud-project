@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 
 import ExitDecisionReview from '@/components/quant/ExitDecisionReview.vue'
 import QuantDecisionReview from '@/components/quant/QuantDecisionReview.vue'
+import type { QuantRule } from '@/api/quant'
 
-const props = defineProps<{ canManage: boolean }>()
+const props = withDefaults(defineProps<{ canManage: boolean; rules?: QuantRule[] }>(), { rules: () => [] })
 const route = useRoute()
 const router = useRouter()
 const activeType = ref(route.query.type === 'SELL' ? 'SELL' : 'BUY')
@@ -27,7 +28,7 @@ watch(() => route.query.type, (type) => { activeType.value = type === 'SELL' ? '
 <template>
   <section data-testid="decision-archive">
     <el-tabs v-model="activeType" data-testid="decision-archive-tabs" class="decision-archive-tabs">
-      <el-tab-pane label="买入决策档案" name="BUY"><QuantDecisionReview v-if="activeType === 'BUY'" :can-manage="props.canManage" :initial-decision-id="buyDecisionId" /></el-tab-pane>
+      <el-tab-pane label="买入决策档案" name="BUY"><QuantDecisionReview v-if="activeType === 'BUY'" :can-manage="props.canManage" :rules="props.rules" :initial-decision-id="buyDecisionId" /></el-tab-pane>
       <el-tab-pane label="卖出决策档案" name="SELL"><ExitDecisionReview v-if="activeType === 'SELL'" :can-manage="props.canManage" :initial-exit-decision-id="exitDecisionId" /></el-tab-pane>
     </el-tabs>
   </section>

@@ -29,6 +29,13 @@ async function waitForApi(page: Page, path: string, action: () => Promise<unknow
   return response
 }
 
+async function openDecisionEvidence(page: Page, decisionId: string): Promise<void> {
+  await waitForApi(page, `/quant/decisions/${decisionId}/360`, async () => {
+    await page.locator(`[data-decision-id="${decisionId}"]`).click()
+    await page.locator('.decision-detail-card').getByRole('tab', { name: '技术证据', exact: true }).click()
+  })
+}
+
 test('Decision 360 区分未确认、无关联委托和历史只读证据', async ({ page }) => {
   const errors: string[] = []
   const writes: string[] = []
@@ -58,7 +65,7 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
   const draft = draftList.data.items.find((item: any) => item.status === 'DRAFT')
   expect(draft).toBeTruthy()
   const draftId = draft.decisionId
-  await waitForApi(page, `/quant/decisions/${draftId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: draftId }).click())
+  await openDecisionEvidence(page, draftId)
   await expect(panel).toBeVisible()
   const draftBody = await readApi(page, `/quant/decisions/${draftId}/360`)
   expect(draftBody.data.precheck.primaryBlocker).toBe('NOT_CONFIRMED')
@@ -69,7 +76,7 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
 
   const confirmedId = 'QD-20261223224905901357'
   await page.keyboard.press('Escape')
-  await waitForApi(page, `/quant/decisions/${confirmedId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: confirmedId }).click())
+  await openDecisionEvidence(page, confirmedId)
   const confirmedBody = await readApi(page, `/quant/decisions/${confirmedId}/360`)
   expect(confirmedBody.data.precheck.primaryBlocker).toBe('NO_LINKED_ORDERS')
   await expect(panel).toContainText('尚未关联任何委托')
@@ -78,7 +85,7 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
 
   const ruleDecisionId = 'QD-20261228230511446896'
   await page.keyboard.press('Escape')
-  await waitForApi(page, `/quant/decisions/${ruleDecisionId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: ruleDecisionId }).click())
+  await openDecisionEvidence(page, ruleDecisionId)
   const ruleBody = await readApi(page, `/quant/decisions/${ruleDecisionId}/360`)
   const ruleSnapshot = ruleBody.data.decisionDoc.snapshot
   expect(ruleBody.data.decision.source).toBe('RULE')
@@ -135,7 +142,7 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
 
   const closedId = 'QD-20261223225038781576'
   await page.keyboard.press('Escape')
-  await waitForApi(page, `/quant/decisions/${closedId}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: closedId }).click())
+  await openDecisionEvidence(page, closedId)
   const closedBody = await readApi(page, `/quant/decisions/${closedId}/360`)
   expect(closedBody.data.precheck.state).toBe('LEGACY_READ_ONLY')
   expect(closedBody.data.legacyCompat.strategyMatchedOrderCount).toBeGreaterThan(0)
@@ -158,10 +165,10 @@ test('Decision 360 区分未确认、无关联委托和历史只读证据', asyn
   expect(notClosed).toBeTruthy()
   if (!notClosed) throw new Error('未找到真实 NOT_CLOSED 决策')
   await page.keyboard.press('Escape')
-  await waitForApi(page, `/quant/decisions/${notClosed.id}/360`, () => page.locator('.decision-list-card tbody tr').filter({ hasText: notClosed.id }).click())
+  await openDecisionEvidence(page, notClosed.id)
   await expect(panel).toContainText(notClosed.message)
   const decisionDetail = page.locator('.decision-detail-card')
-  await decisionDetail.getByRole('tab', { name: '复盘报告', exact: true }).click()
+  await decisionDetail.getByRole('tab', { name: '结果复盘', exact: true }).click()
   await expect(decisionDetail.getByTestId('review-action-hint')).toHaveText(notClosed.message)
   await expect(decisionDetail.getByRole('button', { name: '生成复盘', exact: true })).toBeDisabled()
   await page.screenshot({ path: 'test-results/decision-not-closed.png', fullPage: true })

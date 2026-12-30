@@ -1,11 +1,11 @@
-# FE-5 决策与执行闭环 — A1 与 Decision 360 只读切片测试报告
+# FE-5 决策执行、反馈与人类评价 — 测试报告
 
 > **文档 ID：** DOC-FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT
-> **版本：** v1.7 · 2026-12-30
+> **版本：** v1.8 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **阶段：** FE-5 · 决策与执行闭环
-> **阶段状态：** 🚧 进行中（A1、Decision 360 与独立 SELL 只读证据通过；完整决策闭环写验收待授权）
+> **阶段状态：** 🚧 进行中（A1、Decision 360、独立 SELL、反馈评价与事前/事中/事后人类视图只读验收通过；完整决策闭环写验收待授权）
 > **关联：** [总体设计](../design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) · [详细设计](../detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) · [PHASE3-01 后端报告](../../test/phase3/PHASE3-01-SIM-EXECUTION-CONVENTION-TEST-REPORT.md) · [PHASE3-02 B0 报告](../../test/phase3/PHASE3-02-DATA-STREAM-BATCH-PLATFORM-TEST-REPORT.md)
 
 ---
@@ -99,13 +99,24 @@
 - 新增 4 个单测文件 12 用例覆盖 API、空态、内部基准、TCA、Shadow 和验证证据；真实 `trading-feedback.spec.ts` 已覆盖正常反馈、合法空数据、反向日期禁用、来源追溯、组合评价、Brinson、TCA、Shadow 与候选证据，写请求/下游直连/浏览器错误均为 0。反向区间不会发送到后端，组合评价/Brinson/TCA 仅在对应页签激活时加载。
 - 截图：`feedback-summary.png`、`feedback-source-reviews.png`、`feedback-evaluation-v2.png`、`feedback-brinson.png`、`feedback-tca.png`、`feedback-gate-shadow.png`、`feedback-gate-evidence.png`。
 
+### 3.9 PHASE3-13～16 人类评价视图
+
+- 事前：`/quant/research/decisions?type=BUY` 默认列表使用中文规则/账户/状态，打开档案先读 `DecisionBriefPanel`。真实 `QD-20261229220213906131` 聚焦羚锐制药，结论、三条理由、风险、行动、可信度与反馈仅观察和 Human API 对平；默认可见文本没有决策/规则编号或 OBSERVED_ONLY。技术证据页签按需读取 360，feedbackUse 与简报一致。
+- 事中：`/quant/research/in-flight` 使用真实分页。2026-12-29 共 3 组/23 项，首组逐股持有、可卖、原因、结果与复盘对平；2026-12-18 共 14 组，翻到第 2 页核对真实响应，未全量堆叠。开盘快照、历史回放与尚未复盘的语义清楚，默认无 UNFILLED/SIMULATED 等原始码。
+- 事后：`/quant/research/post-trade` 首屏只有表现、归因、执行、经验四张问题卡。2026-12-01～12-29 真实短样本、内部基准、现金拖累、执行质量与经验不足均用中文展示；每类完整指标/表格/warnings/来源在独立抽屉。历史盘中回补滑点保持“无法判断”，经验明确“不用于下一笔买入”，标题不再有“组合评价 v2”。
+- 旧 `/quant/research/feedback` 已重定向到阶段评价；`/quant/research/feedback/technical` 保留原 PHASE3-12 五类技术证据，原有技术 E2E 继续通过。
+- 新增 `humanApi.spec.ts` 4 用例与 `humanComponents.spec.ts` 3 用例，覆盖运行时适配、字典未知码、真实分页、T+1 可卖、无独立基准、默认隐藏技术详情与展开追溯。新增 `human-evaluation.spec.ts` 真实验收上述三页和 feedbackUse，非登录写请求/下游直连/浏览器错误均为 0。
+- 截图：`human-pre-trade-brief.png`、`human-inflight-list.png`、`human-inflight-detail.png`、`human-posttrade-four-questions.png`、`human-posttrade-performance.png`、`human-posttrade-execution.png`、`human-posttrade-experience.png`，均在 `frontend/test-results/` 并已人工复核。
+- 契约缺口：网关 `/docs/quant/v3/api-docs` 返回 404，`typegen:quant` 本轮无法执行；未直连 9045，使用运行时适配。单组逐股 items 尚无独立分页，当前不伪造；如单组增长需后端补 page/size。复盘后续观点的字典项尚未覆盖全部取值，默认人类区不展示未翻译原值。
+- 后端文案待修：上述真实简报主结论为 6 只形成买入计划，但 `evidence` 的规则运行摘要写“0 只入选”，两者不一致。前端未篡改证据原文，默认结论与候选计划使用真实结构化 `plannedQty` 等字段；已列入后端回执，不把该摘要作为买入结论。
+
 ## 四、自动化结果
 
 - `npm run typecheck`：通过。
-- `npm run test:unit`：33 个文件，**98/98 通过**；含 Decision 360、真实 RULE 因子贡献、买卖分页、账户现金/实现盈亏、正持仓、运行创建、复盘前置与 PHASE3-12 反馈评价测试。
-- `npm run build`：通过，2464 个模块，仅有主包和 BaseChart 分包体积提示。
-- `npm run test:e2e`：**21/21 通过**，包含 PHASE3-12 反馈评价、买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、SELL 列表/抽屉、Decision 360、动态饼图、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0 和原有业务回归。
-- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（34 区块、1061 记录、776 匹配凭证）；近 10 分钟应用/采集/Flink 错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=391。网关登录、量化接口和 20/20 前端 E2E 均正常。
+- `npm run test:unit`：35 个文件，**105/105 通过**；含 Decision 360、真实 RULE 因子贡献、买卖分页、账户现金/实现盈亏、正持仓、运行创建、复盘前置、PHASE3-12 反馈评价与 PHASE3-13～16 人类视图测试。
+- `npm run build`：通过，2484 个模块，仅有主包和 BaseChart 分包体积提示；Docker 内同一构建也通过，5173 容器 healthy。
+- `npm run test:e2e`：**22/22 通过**，包含 PHASE3-13～16 人类评价专项及既有反馈评价、买卖真实分页、中文退出模板、NOT_CLOSED 禁用、账户实现盈亏、正持仓 asOf、NEXT_OPEN、SELL 列表/抽屉、Decision 360、动态饼图、完整 RULE 快照、候选评价、指标参数/弹窗、独立命中审查、运行任务、B0 和原有业务回归。
+- `python3 scripts/docker-healthcheck.py`：**全部通过**。`GET /chain/verify` 为 valid=true（34 区块、1061 记录、776 匹配凭证）；近 10 分钟应用/采集/Flink 错误日志为 0，B0/B1/B2 LIVE 均 RUNNING，checkpoint=1111；两个行情/公告来源均 degraded=0。网关登录、量化接口和 22/22 前端 E2E 均正常。此前一次客户端断连日志已滚出统计窗口，公告源自动恢复，未执行后端写操作或重存证。
 - `bash scripts/doc-lint.sh`：0 错误、0 警告。
 - `git diff --check`：通过。
 
@@ -132,3 +143,4 @@
 | v1.5 | 2026-12-29 | 复盘样本与账户实现盈亏分区、运行创建来源/回补校验、买卖详情抽屉和 SELL 分页兼容；83 单测、18/19 E2E，完整分页与链上/基础设施健康待后端 |
 | v1.6 | 2026-12-29 | 买卖真实 /page 与第 2 页验收、中文退出模板、正持仓 asOf、NOT_CLOSED 按钮约束与 REVIEWED 分支通过专项 E2E；86 单测、20/20 E2E，健康检查全部通过 |
 | v1.7 | 2026-12-30 | 新增 PHASE3-12 交易反馈与评价工作区；33 文件 98 单测、21/21 E2E，样本不足、内部基准、TCA 空滑点和 Shadow 事后语义均通过，健康检查全部通过 |
+| v1.8 | 2026-12-30 | PHASE3-13～16 事前/事中/事后人类视图与 feedbackUse 验收；35 文件 105 单测、22/22 E2E，补量化 OpenAPI 网关与逐股分页契约缺口 |

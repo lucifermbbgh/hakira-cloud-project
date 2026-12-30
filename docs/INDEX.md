@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.88 · 2026-12-30
+> **版本：** v4.89 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -280,9 +280,9 @@ docs/
 | [FE-4 系统管理总体设计](frontend/design/FE-4-SYSTEM-GOVERNANCE-DESIGN.md) | 用户、角色权限和字典工作台 |
 | [FE-4 系统管理详细设计](frontend/detailed-design/FE-4-SYSTEM-GOVERNANCE-DETAILED-DESIGN.md) | RBAC、用户白名单和只读字典设计 |
 | [FE-4 系统管理测试报告](frontend/test/FE-4-SYSTEM-GOVERNANCE-TEST-REPORT.md) | 系统管理真实验收与安全边界 |
-| [FE-5 决策与执行闭环总体设计](frontend/design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) | PHASE3-01/06：NEXT_OPEN 委托、真日历、组合风控、手工决策与显式绑定 |
-| [FE-5 决策与执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托模型、组合选择、执行结果、预览日期、复盘 precheck 与测试设计 |
-| [FE-5 A1 与 Decision 360 只读切片测试报告](frontend/test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) | A1 与 Decision 360 真实样例、RULE 快照/因子/候选/约束、legacy 兼容、全量回归及后续写闭环需求 |
+| [FE-5 决策与执行闭环总体设计](frontend/design/FE-5-QUANT-EXECUTION-LOOP-DESIGN.md) | 决策执行、反馈评价与 PHASE3-13～16 事前/事中/事后人类阅读路径 |
+| [FE-5 决策与执行闭环详细设计](frontend/detailed-design/FE-5-QUANT-EXECUTION-LOOP-DETAILED-DESIGN.md) | 委托、Decision 360、Human API、分页处置、四问抽屉与反馈快照适配 |
+| [FE-5 决策执行与人类评价测试报告](frontend/test/FE-5-QUANT-EXECUTION-LOOP-TEST-REPORT.md) | A1、Decision 360、反馈评价、事前/事中/事后真实验收及后续写闭环需求 |
 | [FE-6 实时风险与运营中心总体设计](frontend/design/FE-6-REALTIME-RISK-OPERATIONS-DESIGN.md) | 今日决策台、账簿/交易复核、行情/公告事件、风险处置与运营追溯 |
 | [FE-6 实时风险与运营中心详细设计](frontend/detailed-design/FE-6-REALTIME-RISK-OPERATIONS-DETAILED-DESIGN.md) | 今日卡片、轮询/时效、处置状态、公告复核与测试设计 |
 | [FE-6 B0 数据底座只读切片测试报告](frontend/test/FE-6-REALTIME-RISK-OPERATIONS-TEST-REPORT.md) | LIVE/DLQ/快照/质量/pipeline attempts 的真实验收、全量回归与健康证据 |
@@ -446,3 +446,4 @@ docs/
 | v4.86 | 2026-12-30 | PHASE3-14 实现：/quant/human/in-flight 列表+详情（T+1、1分钟/收盘结果、成交、复盘中文化）；phase3-14 设计/详细设计状态更新与测试报告登记 |
 | v4.87 | 2026-12-30 | PHASE3-15 人类事后评价只读 API 实现并部署（四问题摘要/中文warnings/证据），API-DOCUMENT v3.48；测试3+1通过 |
 | v4.88 | 2026-12-30 | PHASE3-16 实现：phase54 feedbackUse 快照/幂等回填、detail/360 集成、Human Brief snapshot 读取；验证门禁未满足，不启用评分/闸门 |
+| v4.89 | 2026-12-30 | PHASE3-13～16 前端人类评价：事前中文简报、事中真实分页处置、事后四问及 feedbackUse；原始技术证据独立；35 文件 105 单测、22/22 E2E |

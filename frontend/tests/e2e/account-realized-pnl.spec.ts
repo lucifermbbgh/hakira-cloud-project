@@ -54,7 +54,12 @@ test('账户截至今日与指定区间实现盈亏独立于复盘样本统计',
 
   await page.goto('/quant/research/decisions?type=BUY')
   const filter = page.locator('.filter-card')
-  await filter.locator('.el-form-item').filter({ hasText: '账户' }).locator('input').fill('SIM-QTEST-01')
+  const accounts = (await readApi(page, '/trade/accounts')).data
+  const account = accounts.find((item: any) => (item.accountId ?? item.account_id) === 'SIM-QTEST-01')
+  const accountName = account?.name ?? account?.accountName ?? account?.account_name
+  expect(accountName).toBeTruthy()
+  await filter.locator('.el-form-item').filter({ hasText: '账户' }).locator('.el-select').click()
+  await page.getByRole('option', { name: accountName, exact: true }).click()
   const range = filter.locator('.el-form-item').filter({ hasText: '统计区间' })
   await range.locator('input').first().fill('2026-12-01')
   await range.locator('input').last().fill('2026-12-17')
@@ -69,7 +74,7 @@ test('账户截至今日与指定区间实现盈亏独立于复盘样本统计',
   await expect(overview).toContainText('查询区间：2026-12-01 至 2026-12-17')
   await expect(overview).toContainText(money(sum(rangeRows, 'netPnl')))
   await expect(overview).toContainText(money(sum(rangeRows, 'fees')))
-  await expect(page.getByTestId('review-sample-stats')).toContainText('仅统计已有 review 的样本')
+  await expect(page.getByTestId('review-sample-stats')).toContainText('仅统计已生成复盘的样本')
   await expect(overview).toContainText('与“复盘样本统计”是不同口径，不相加')
   await page.screenshot({ path: 'test-results/decision-pnl-separated.png', fullPage: true })
 

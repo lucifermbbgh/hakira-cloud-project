@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { getBrinsonAttribution, getPortfolioEvaluation, getTcaSummary } from '@/api/evaluation'
 import { getFeedbackFactorEvidence, getFeedbackReviews, getFeedbackSummary } from '@/api/feedback'
@@ -18,12 +19,14 @@ import { useRequest } from '@/composables/useRequest'
 import { useTradeAccountStore } from '@/stores/tradeAccount'
 
 const props = defineProps<{ rules: QuantRule[] }>()
+const route = useRoute()
 const accountStore = useTradeAccountStore()
-const accountId = ref('SIM-QTEST-01')
+const accountId = ref(typeof route.query.accountId === 'string' ? route.query.accountId : 'SIM-QTEST-01')
 const stockCode = ref('600285')
-const fromDate = ref(dayjs().startOf('month').format('YYYY-MM-DD'))
-const asOfDate = ref(dayjs().format('YYYY-MM-DD'))
-const activeTab = ref('feedback')
+const fromDate = ref(typeof route.query.fromDate === 'string' ? route.query.fromDate : dayjs().startOf('month').format('YYYY-MM-DD'))
+const asOfDate = ref(typeof route.query.asOfDate === 'string' ? route.query.asOfDate : dayjs().format('YYYY-MM-DD'))
+const allowedTabs = ['feedback', 'evaluation', 'brinson', 'tca', 'gate']
+const activeTab = ref(typeof route.query.tab === 'string' && allowedTabs.includes(route.query.tab) ? route.query.tab : 'feedback')
 const stockState = useRequest(getFeedbackSummary)
 const medState = useRequest(getFeedbackSummary)
 const bankState = useRequest(getFeedbackSummary)

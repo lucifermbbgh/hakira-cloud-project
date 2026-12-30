@@ -56,6 +56,8 @@ function boolLabel(value: boolean | undefined): string { return value ? '是' : 
         </div>
       </div>
 
+      <el-alert v-if="data.feedbackUse" :title="data.feedbackUse.stateText" :description="data.feedbackUse.reason" type="warning" :closable="false" show-icon class="evidence360__feedback" data-testid="decision-360-feedback-use" />
+
       <el-alert v-if="primaryBlocker" :title="primaryBlocker.message" :type="stateTag(data.precheck.state) === 'success' ? 'success' : 'warning'" :closable="false" show-icon>
         <div class="evidence360__next">
           阻塞码 <code>{{ primaryBlocker.code }}</code>
@@ -130,6 +132,7 @@ function boolLabel(value: boolean | undefined): string { return value ? '是' : 
 .evidence360__sub { color: #8792a2; font-size: 12px; }
 .evidence360__tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .evidence360__next { margin-top: 4px; }
+.evidence360__feedback { margin-bottom: 12px; }
 .evidence360__metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .evidence360__metric { background: #fff; border: 1px solid #e5edf7; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .evidence360__metric span { font-size: 12px; color: #7a8798; }

@@ -24,7 +24,8 @@ async function openSecondPage(page: Page, path: string, listSelector: string, id
   expect((await pending).status()).toBe(200)
   const secondBody = (await readApi(page, `${path}?page=2&size=20`)).data
   await expect(list.locator('.el-table__body tbody tr')).toHaveCount(secondBody.items.length)
-  await expect(list.locator('.el-table__body tbody tr').first()).toContainText(secondBody.items[0][idKey])
+  if (idKey === 'decisionId') await expect(list.locator(`[data-decision-id="${secondBody.items[0][idKey]}"]`)).toBeVisible()
+  else await expect(list.locator('.el-table__body tbody tr').first()).toContainText(secondBody.items[0][idKey])
   expect(secondBody.items[0][idKey]).not.toBe(firstBody.items[0][idKey])
   await expect(list).toContainText(`共 ${secondBody.total} 条`)
   await expect(list).toContainText(`第 ${secondBody.page} / ${secondBody.totalPages} 页`)

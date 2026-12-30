@@ -22,7 +22,7 @@ test('PHASE3-12 交易反馈与评价工作区保持真实只读证据边界', a
     if (!['GET', 'OPTIONS'].includes(request.method()) && !request.url().endsWith('/login')) writes.push(`${request.method()} ${request.url()}`)
   })
 
-  await page.goto('/quant/research/feedback')
+  await page.goto('/quant/research/feedback/technical')
   await page.locator('input[autocomplete="username"]').fill('admin')
   await page.locator('input[autocomplete="current-password"]').fill('admin123')
   await page.getByRole('button', { name: '登 录' }).click()
