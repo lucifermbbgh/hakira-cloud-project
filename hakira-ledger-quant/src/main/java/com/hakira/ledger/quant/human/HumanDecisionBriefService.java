@@ -387,7 +387,7 @@ public class HumanDecisionBriefService {
         try { return new BigDecimal(v.toString()); } catch (Exception e) { return null; }
     }
     private BigDecimal decimalOrZero(Object v) { BigDecimal b = decimal(v); return b == null ? BigDecimal.ZERO : b; }
-    private long longValue(Object v) { return v instanceof Number n ? n.longValue() : 0L; }
+    private long longValue(Object v) { if (v instanceof Boolean b) return b ? 1L : 0L; return v instanceof Number n ? n.longValue() : 0L; }
     private Integer integer(Object v) { return v == null ? null : (v instanceof Number n ? n.intValue() : Integer.valueOf(v.toString())); }
     private String text(Map<String, Object> m, String key) { return m == null || m.get(key) == null ? null : String.valueOf(m.get(key)); }
     private String dateText(Object v) { return v == null ? null : v.toString().length() >= 10 ? v.toString().substring(0, 10) : v.toString(); }
