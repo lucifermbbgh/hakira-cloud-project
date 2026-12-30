@@ -1,8 +1,8 @@
 # PHASE3-12 交易反馈指标与决策经验闭环 — 详细设计
 
 > **文档 ID：** DOC-PHASE3-12-DETAILED
-> **版本：** v0.1 · 2026-12-29
-> **阶段：** PHASE3-12（实施中）
+> **版本：** v1.0 · 2026-12-30
+> **阶段：** PHASE3-12（用户 2026-12-30 确认阶段完成）
 > **状态：** 实现记录 — 反馈指标层、评估 v2、因子验证接入、Brinson、TCA、Shadow 预览已上线；生产闸门未启用
 > **维护人：** hakira
 > **上游：** [PHASE3-12 设计](../../design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [INDEX](../../INDEX.md)

@@ -1,9 +1,9 @@
 # PHASE3-12 交易反馈指标与决策经验闭环 — 设计
 
 > **文档 ID：** DOC-PHASE3-12-FEEDBACK-DESIGN
-> **版本：** v0.2 · 2026-12-29
-> **阶段：** PHASE3-12（建议新增，待用户确认；尚未进入 ROADMAP）
-> **状态：** 🚧 实施中 — 反馈指标层与评估 v2 已上线；因子接入/规则闸门推进中
+> **版本：** v1.0 · 2026-12-30
+> **阶段：** PHASE3-12（用户 2026-12-30 确认阶段完成）
+> **状态：** ✅ 阶段完成（用户确认，2026-12-30；已验收范围=分析底座与只读评价；未完成项转 PHASE3-13）
 > **维护人：** hakira
 > **上游：** [第三期量化研究分析与大数据平台 — 总体设计](QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md) · [三期 B 大数据与实时智能 — 设计](BIG-DATA-REALTIME-INTELLIGENCE-DESIGN.md) · [ROADMAP](../../requirements/ROADMAP.md) · [INDEX](../../INDEX.md)
 > **关联：** [PHASE3-06 决策闭环 2.0](PHASE3-06-DECISION-CLOSURE-2.0-DESIGN.md) · [PHASE3-09 评估标准](PHASE3-09-EVALUATION-STANDARD-REPORT-DESIGN.md) · [API 文档](../API-DOCUMENT.md)
@@ -304,3 +304,7 @@ Qlib 和 Alphalens 的公开做法适合把“交易结果反馈”当 alpha 因
 - 是否允许行业级反馈影响预算/单票上限？需要用户定；
 - 回补 review 只可做“研究回放”，不可冒充当时可见；正式前瞻需要新交易样本；
 - 新增 `PHASE3-12` 是否进入 ROADMAP？在用户确认前本文只是设计草案，不改变既定三期范围。
+
+## 12. 2026-12-30 用户验收与移交
+
+用户 2026-12-30 确认 PHASE3-12 已交付的分析底座算完成。以下未完成项转入 [PHASE3-13 人类决策评价体系与人机双视图](PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md)：术语中文化、三阶段人类评价、人类 Brief / View Model、按决策任务的信息架构、决策报告消费反馈经验、可信度标签与验收场景。

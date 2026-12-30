@@ -1,9 +1,9 @@
 # PHASE3-12 交易反馈指标与决策经验闭环 — 测试报告
 
 > **文档 ID：** DOC-PHASE3-12-REPORT
-> **版本：** v0.2 · 2026-12-29
+> **版本：** v1.0 · 2026-12-30
 > **阶段：** PHASE3-12（实施中）
-> **状态：** 开发自测通过（待用户验收）；因子验证不充分，未启用生产规则
+> **状态：** ✅ 阶段完成（用户确认，2026-12-30）；因子验证不充分，未启用生产规则；未完成项转 PHASE3-13
 > **维护人：** hakira
 > **上游：** [设计](../../design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [详细设计](../../detailed-design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DETAILED-DESIGN.md) · [INDEX](../../INDEX.md)
 
@@ -54,5 +54,5 @@
 ## 6. 待办
 
 - 需要在后续前瞻样本足够后，重新做 feedback factor 的正式验证再考虑晋级；当前建议保持观察/shadow。
-- 最终 healthcheck（2026-12-29 23:59）**全部通过**；此前因 quant 并发重建产生的 gateway 短时 UnknownHostException 日志窗口已过。chain/verify 仍 valid=true、mismatch=0。用户验收尚未签收。
+- 最终 healthcheck（2026-12-29 23:59）**全部通过**；此前因 quant 并发重建产生的 gateway 短时 UnknownHostException 日志窗口已过。chain/verify 仍 valid=true、mismatch=0。用户 2026-12-30 已确认 PHASE3-12 阶段完成；未完成项转入 PHASE3-13。
 - feedback 指标 5/60D、执行质量并入反馈、订单级TCA明细暂未做。
