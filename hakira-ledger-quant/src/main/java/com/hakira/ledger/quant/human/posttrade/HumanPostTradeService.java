@@ -42,9 +42,13 @@ public class HumanPostTradeService {
         Map<String, Object> eval = evaluationV2Service.evaluate(acc, fromDate, toDate, "IDX-000300", BigDecimal.ZERO);
         String effectiveFrom = text(eval.get("fromDate"));
         String effectiveTo = text(eval.get("toDate"));
-        // Human post-trade defaults to the current med+semi policy benchmark; raw Brinson keeps its old default.
+        // Human post-trade defaults: SIM-QTEST-03 uses the 100% IT服务 policy benchmark (PHASE3-18);
+        // other accounts keep the med+semi default; raw Brinson still defaults to the old med/bank benchmark.
         String effectiveBenchmark = benchmark == null || benchmark.isBlank()
-                ? BrinsonAttributionService.BENCHMARK_INTERNAL_EW_MED_SEMI_50_50 : benchmark.trim();
+                ? ("SIM-QTEST-03".equals(acc)
+                    ? BrinsonAttributionService.BENCHMARK_INTERNAL_EW_IT_SERV_100
+                    : BrinsonAttributionService.BENCHMARK_INTERNAL_EW_MED_SEMI_50_50)
+                : benchmark.trim();
         Map<String, Object> brinson = brinsonAttributionService.evaluate(acc, effectiveFrom, effectiveTo, effectiveBenchmark);
         Map<String, Object> tca = tcaService.summary(acc, effectiveFrom, effectiveTo, effectiveTo);
         ExperienceData experience = loadExperience();
@@ -337,7 +341,9 @@ public class HumanPostTradeService {
             case "PRE_CLOSE_FALLBACK_PRIOR_CLOSE" -> new String[]{"当日有收盘但 pre_close 为空时，用截至前一日最近可得收盘作为前收计算收益。", "不使用未来数据；原始 pre_close 空值保留在行情源。"};
             case "BENCHMARK_INTERNAL_NOT_OFFICIAL" -> new String[]{"归因基准是内部政策参考，不是官方指数或可交易产品。", "只用于诊断，不能当官方业绩基准。"};
             case "BENCHMARK_WEIGHTS_FIXED_50_50" -> new String[]{"归因基准按两个行业各 50% 等权，不代表市场真实权重。", "看归因时把行业权重差异当作配置假设。"};
+            case "BENCHMARK_WEIGHTS_FIXED_IT_SERV_100" -> new String[]{"归因基准按 IT服务资格成员100%等权，不代表自由流通市值权重。", "看归因时把行业权重差异当作配置假设。"};
             case "INDUSTRY_MEMBERSHIP_STATIC" -> new String[]{"行业成员使用静态研究名单，早期日期可能存在分类偏差。", "不要把它当逐日时点行业名单。"};
+            case "INDUSTRY_MEMBERSHIP_STATIC_IT_SERVICES" -> new String[]{"IT服务基准成员使用已发布的静态研究快照（108只），不是逐日时点行业名单。", "早期日期可能存在前视或分类偏差。"};
             case "BRINSON_RETURNS_GROSS_OF_FEES" -> new String[]{"归因收益没有扣除手续费；费用请看执行质量部分。", "不要把归因收益当账户净收益。"};
             case "RETURN_USES_PRE_CLOSE" -> new String[]{"行业收益按前收盘价计算，未考虑分红复权。", "如需精确比较，等待复权口径完善。"};
             case "ARITHMETIC_DAILY_LINKING" -> new String[]{"三项效应按日相加，与复利累计超额存在少量差异。", "不要将日度效应简单相加当复利超额。"};

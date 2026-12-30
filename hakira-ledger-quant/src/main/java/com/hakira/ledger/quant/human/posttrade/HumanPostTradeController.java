@@ -21,7 +21,7 @@ import java.util.Map;
 public class HumanPostTradeController {
     private final HumanPostTradeService service;
 
-    @Operation(summary = "事后评价人类视图", description = "只读；需QUANT_VIEW。参数accountId必填；fromDate/toDate可选，toDate即数据截至日；benchmark可选，省略时默认INTERNAL_EW_MED_SEMI_50_50（显式传INTERNAL_EW_50_50仍可）；数值来自现有评价/归因/TCA/因子验证，不重算")
+    @Operation(summary = "事后评价人类视图", description = "只读；需QUANT_VIEW。参数accountId必填；fromDate/toDate可选，toDate即数据截至日；benchmark可选；省略时 SIM-QTEST-03 默认INTERNAL_EW_IT_SERV_100（IT服务100%等权，108只静态快照），其他账户默认INTERNAL_EW_MED_SEMI_50_50；显式旧基准仍可；数值来自现有评价/归因/TCA/因子验证，不重算")
     @GetMapping
     public Result<Map<String, Object>> view(
             @RequestParam("accountId") String accountId,

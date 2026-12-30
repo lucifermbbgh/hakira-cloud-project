@@ -629,6 +629,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 ### 3.21 Brinson 行业归因（PHASE3-12，只读）
 
 > 基准 `INTERNAL_EW_50_50`（医药/银行每日各50%的内部等权政策基准），**不是官方/可交易指数**；静态行业成员 2026-12-23，20个交易日的诊断口径。
+> v3.59 可选基准：`INTERNAL_EW_IT_SERV_100`（SW21-IT-SERV 资格成员100%等权；仅用快照 IND-SW2021-20261229-da8ab1b1 的108只，不混入已排除15只）；旧 INTERNAL_EW_50_50 与 INTERNAL_EW_MED_SEMI_50_50 行为不变。human post-trade 对 SIM-QTEST-03 省略 benchmark 默认 IT 基准，其他账户仍默认 med/semi；显式旧基准仍可。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -676,7 +677,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数；v3.57起省略benchmark默认INTERNAL_EW_MED_SEMI_50_50（医药/半导体），显式INTERNAL_EW_50_50仍可；raw Brinson默认仍是旧INTERNAL_EW_50_50不变。benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。 v3.56：fromDate早于首笔成交日自动对齐首笔成交日开始评价（响应fromDate为生效日，含中文clamp警告）；业务错误均用中文errorInfo，不显示EVAL_V2/BRINSON代码串或88888。
+| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数；v3.57起省略benchmark默认INTERNAL_EW_MED_SEMI_50_50（医药/半导体），v3.59起 SIM-QTEST-03 默认 INTERNAL_EW_IT_SERV_100（IT服务100%等权，108只静态快照），显式INTERNAL_EW_50_50仍可；raw Brinson默认仍是旧INTERNAL_EW_50_50不变。benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。 v3.56：fromDate早于首笔成交日自动对齐首笔成交日开始评价（响应fromDate为生效日，含中文clamp警告）；业务错误均用中文errorInfo，不显示EVAL_V2/BRINSON代码串或88888。
 
 
 ### 3.27 PHASE3-16 feedbackUse 快照与验证门禁（2026-12-30）
@@ -845,3 +846,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.55 | 2026-12-30 | PHASE3-17 Brinson新基准仅新代码启用停牌前收延续/pre_close前收回退（218/219日，仅首日skip）；旧基准仍203日不变；报告补正 |
 | v3.56 | 2026-12-30 | 阶段交易评价日期范围宽容：eval v2/Brinson fromDate早于首笔成交日自动对齐并给warning，有效区间数字不变；日期/参数校验改为中文业务提示，不暴露EVAL_V2/BRINSON代码串或88888；前端默认日期/错误展示待Kimi |
 | v3.57 | 2026-12-30 | human post-trade 省略 benchmark 默认改为 INTERNAL_EW_MED_SEMI_50_50（218日年度归因）；显式传旧 INTERNAL_EW_50_50 仍可；raw Brinson 默认旧基准不变；日期clamp等 v3.56 行为不变 || v3.58 | 2026-12-30 | PHASE3-18 daily-exit 账号 guard：允许 SIM-QTEST-03（第二轮 IT服务）加入 SIM-QTEST-01/01-IT 夹具；04/05仍拒；1-06 幂等补完与首周执行 |
+| v3.59 | 2026-12-30 | PHASE3-18 IT服务基准适配：Brinson新增 INTERNAL_EW_IT_SERV_100（快照108只，100%等权，IT无分类改有行业），human post-trade 对 SIM-QTEST-03 默认新基准；旧med+bank/med+semi与旧默认不变；新增中文warning；不改交易/数据 |

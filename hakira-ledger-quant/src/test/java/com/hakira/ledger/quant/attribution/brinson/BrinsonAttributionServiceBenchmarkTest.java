@@ -34,6 +34,9 @@ class BrinsonAttributionServiceBenchmarkTest {
             if(code.equals("BANK1")) pre="20"; if(code.equals("MED1") && dt.equals("2026-01-07")) pre="10.5";
             out.add(m("code",code,"trade_date",d(dt),"close",new BigDecimal(close),"pre_close",new BigDecimal(pre),"trade_status","NORMAL"));
         }
+        for(String code:List.of("IT1","IT2")) for(String dt:List.of("2026-01-05","2026-01-06","2026-01-07")){
+            out.add(m("code",code,"trade_date",d(dt),"close",new BigDecimal("20"),"pre_close",new BigDecimal("20"),"trade_status","NORMAL"));
+        }
         return out;
     }
     private static BrinsonAttributionRepository repo(String mode){
@@ -44,6 +47,7 @@ class BrinsonAttributionServiceBenchmarkTest {
         when(repo.tradingDates(any(),any())).thenReturn(List.of(LocalDate.parse("2026-01-05"),LocalDate.parse("2026-01-06"),LocalDate.parse("2026-01-07")));
         when(repo.industryMembers()).thenReturn(members("MED1","SW21-MED","BANK1","SW21-BANK"));
         when(repo.industryMembersMedSemi()).thenReturn(members("MED1","SW21-MED","SEMI1","SW21-SEMI"));
+        when(repo.industryMembersItService()).thenReturn(members("IT1","SW21-IT-SERV","IT2","SW21-IT-SERV"));
         when(repo.membershipAsOf()).thenReturn(LocalDate.parse("2026-12-30"));
         when(repo.listFills(eq("A"),any())).thenReturn(List.of(m("trade_date",d("2026-01-05"),"code","MED1","side","BUY","qty","100","amount","1000","commission","0","stamp_duty","0","transfer_fee","0")));
         when(repo.dailyBars(anyCollection(),any(),any())).thenReturn(bars());
@@ -61,6 +65,26 @@ class BrinsonAttributionServiceBenchmarkTest {
         assertEquals(Map.of("SW21-MED",new BigDecimal("0.5"),"SW21-SEMI",new BigDecimal("0.5")),bench.get("benchmarkWeights"));
         assertEquals(2,((Number)bench.get("benchmarkMemberCount")).intValue());
         assertTrue(((List<String>)out.get("warnings")).contains("BENCHMARK_INTERNAL_NOT_OFFICIAL: INTERNAL_EW_MED_SEMI_50_50 是内部政策基准，不是官方或可交易指数"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void itServicesBenchmarkUsesOnlySnapshotMembersAnd100PercentWeight() {
+        BrinsonAttributionService svc = new BrinsonAttributionService(repo("new"));
+        Map<String,Object> out = svc.evaluate("A","2026-01-05","2026-01-07",BrinsonAttributionService.BENCHMARK_INTERNAL_EW_IT_SERV_100);
+        assertEquals("OK", out.get("status"));
+        Map<String,Object> bench = (Map<String,Object>) out.get("benchmark");
+        assertEquals("INTERNAL_EW_IT_SERV_100", bench.get("benchmarkCode"));
+        assertTrue(String.valueOf(bench.get("benchmarkName")).contains("IT服务"));
+        Map<String,Object> weights = (Map<String,Object>) bench.get("benchmarkWeights");
+        assertEquals(1, weights.size());
+        assertEquals(0, new BigDecimal("1").compareTo((BigDecimal) weights.get("SW21-IT-SERV")));
+        assertEquals(2, ((Number) bench.get("benchmarkMemberCount")).intValue());
+        assertEquals("IND-SW2021-20261229-da8ab1b1", bench.get("membershipSnapshotId"));
+        List<String> warnings = (List<String>) out.get("warnings");
+        assertTrue(warnings.stream().anyMatch(w -> w.startsWith("BENCHMARK_WEIGHTS_FIXED_IT_SERV_100")));
+        assertTrue(warnings.stream().anyMatch(w -> w.startsWith("INDUSTRY_MEMBERSHIP_STATIC_IT_SERVICES")));
+        assertFalse(warnings.stream().anyMatch(w -> w.contains("50_50")));
     }
 
     @Test

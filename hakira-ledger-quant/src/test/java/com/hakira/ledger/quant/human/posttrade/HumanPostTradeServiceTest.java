@@ -190,4 +190,23 @@ class HumanPostTradeServiceTest {
         assertEquals(List.of(BrinsonAttributionService.BENCHMARK_INTERNAL_EW_MED_SEMI_50_50,
                 BrinsonAttributionService.BENCHMARK_INTERNAL_EW_50_50), benchmark.getAllValues());
     }
+
+    @Test
+    void simQtest03NoBenchmarkDefaultsToItServicesWhileExplicitOldStillPassesThrough() {
+        EvaluationV2Service ev = mock(EvaluationV2Service.class);
+        BrinsonAttributionService br = mock(BrinsonAttributionService.class);
+        TcaService tc = mock(TcaService.class);
+        when(ev.evaluate(anyString(), any(), any(), anyString(), any())).thenReturn(evaluation());
+        when(br.evaluate(anyString(), any(), any(), any())).thenReturn(brinson());
+        when(tc.summary(anyString(), any(), any(), any())).thenReturn(tca());
+        HumanPostTradeService service = new HumanPostTradeService(ev, br, tc, jdbc());
+
+        service.view("SIM-QTEST-03", "2026-12-01", "2026-12-29");
+        service.view("SIM-QTEST-03", "2026-12-01", "2026-12-29", BrinsonAttributionService.BENCHMARK_INTERNAL_EW_50_50);
+
+        ArgumentCaptor<String> benchmark = ArgumentCaptor.forClass(String.class);
+        verify(br, times(2)).evaluate(anyString(), any(), any(), benchmark.capture());
+        assertEquals(List.of(BrinsonAttributionService.BENCHMARK_INTERNAL_EW_IT_SERV_100,
+                BrinsonAttributionService.BENCHMARK_INTERNAL_EW_50_50), benchmark.getAllValues());
+    }
 }

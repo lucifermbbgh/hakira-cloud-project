@@ -31,8 +31,10 @@ public class BrinsonAttributionService {
     public static final String MED = "SW21-MED";
     public static final String BANK = "SW21-BANK";
     public static final String SEMI = "SW21-SEMI";
+    public static final String IT_SERV = "SW21-IT-SERV";
     public static final String BENCHMARK_INTERNAL_EW_50_50 = "INTERNAL_EW_50_50";
     public static final String BENCHMARK_INTERNAL_EW_MED_SEMI_50_50 = "INTERNAL_EW_MED_SEMI_50_50";
+    public static final String BENCHMARK_INTERNAL_EW_IT_SERV_100 = "INTERNAL_EW_IT_SERV_100";
     public static final String CASH = "CASH";
     public static final String UNCLASSIFIED = "UNCLASSIFIED";
     private static final MathContext MC = MathContext.DECIMAL128;
@@ -41,6 +43,7 @@ public class BrinsonAttributionService {
     private static final BigDecimal HALF = new BigDecimal("0.5");
     private static final List<String> BENCHMARK_INDUSTRIES_MED_BANK = List.of(MED, BANK);
     private static final List<String> BENCHMARK_INDUSTRIES_MED_SEMI = List.of(MED, SEMI);
+    private static final List<String> BENCHMARK_INDUSTRIES_IT_SERV = List.of(IT_SERV);
     private final BrinsonAttributionRepository repo;
 
     private record Bar(BigDecimal close, BigDecimal preClose, String tradeStatus) {}
@@ -60,7 +63,7 @@ public class BrinsonAttributionService {
     private static BigDecimal div(BigDecimal a, BigDecimal b) { return a.divide(b, MC); }
 
     private static String industryName(String code) {
-        return switch (code) { case MED -> "医药"; case BANK -> "银行"; case CASH -> "现金"; case UNCLASSIFIED -> "未分类"; default -> code; };
+        return switch (code) { case MED -> "医药"; case BANK -> "银行"; case IT_SERV -> "IT服务"; case CASH -> "现金"; case UNCLASSIFIED -> "未分类"; default -> code; };
     }
 
     private static BizException bad(String code, String detail) {
@@ -106,9 +109,13 @@ public class BrinsonAttributionService {
         }
         String bench = benchmarkCode == null || benchmarkCode.isBlank() ? BENCHMARK_INTERNAL_EW_50_50 : benchmarkCode.trim();
         boolean medSemi = BENCHMARK_INTERNAL_EW_MED_SEMI_50_50.equals(bench);
-        if (!medSemi && !BENCHMARK_INTERNAL_EW_50_50.equals(bench)) throw bad("BRINSON_UNKNOWN_BENCHMARK", bench);
-        List<String> benchmarkIndustries = medSemi ? BENCHMARK_INDUSTRIES_MED_SEMI : BENCHMARK_INDUSTRIES_MED_BANK;
-        List<Map<String, Object>> memberRows = medSemi ? repo.industryMembersMedSemi() : repo.industryMembers();
+        boolean itServ = BENCHMARK_INTERNAL_EW_IT_SERV_100.equals(bench);
+        if (!medSemi && !itServ && !BENCHMARK_INTERNAL_EW_50_50.equals(bench)) throw bad("BRINSON_UNKNOWN_BENCHMARK", bench);
+        List<String> benchmarkIndustries = itServ ? BENCHMARK_INDUSTRIES_IT_SERV : medSemi ? BENCHMARK_INDUSTRIES_MED_SEMI : BENCHMARK_INDUSTRIES_MED_BANK;
+        List<Map<String, Object>> memberRows = itServ ? repo.industryMembersItService() : medSemi ? repo.industryMembersMedSemi() : repo.industryMembers();
+        Map<String, BigDecimal> benchmarkWeights = new LinkedHashMap<>();
+        for (String ind : benchmarkIndustries) benchmarkWeights.put(ind, itServ ? ONE : HALF);
+        boolean extendedPriceFallback = medSemi || itServ;
         Map<String, String> industryByCode = new LinkedHashMap<>();
         Map<String, List<String>> membersByIndustry = new LinkedHashMap<>();
         for (String ind : benchmarkIndustries) membersByIndustry.put(ind, new ArrayList<>());
@@ -161,7 +168,7 @@ public class BrinsonAttributionService {
                     BigDecimal close = null, preClose = null;
                     boolean noUsableBar = b == null || b.close() == null || b.close().signum() <= 0 || "SUSPENDED".equals(b.tradeStatus());
                     if (noUsableBar) {
-                        if (medSemi) {
+                        if (extendedPriceFallback) {
                             close = previousClose.get(code);
                             if (close != null && close.signum() > 0) { preClose = close; carriedForward.add(date + ":" + code); }
                         }
@@ -169,7 +176,7 @@ public class BrinsonAttributionService {
                     } else {
                         close = b.close(); preClose = b.preClose();
                         if (preClose == null || preClose.signum() <= 0) {
-                            if (medSemi) {
+                            if (extendedPriceFallback) {
                                 preClose = previousClose.get(code);
                                 if (preClose != null && preClose.signum() > 0) preCloseFallback.add(date + ":" + code);
                             }
@@ -192,14 +199,14 @@ public class BrinsonAttributionService {
                     for (String ind : benchmarkIndustries) {
                         BigDecimal pre = preValue.getOrDefault(ind, ZERO), end = endValue.getOrDefault(ind, ZERO);
                         wp.put(ind, div(pre, openingEquity)); rp.put(ind, pre.signum() == 0 ? ZERO : div(end, pre).subtract(ONE, MC));
-                        wb.put(ind, HALF);
+                        wb.put(ind, benchmarkWeights.get(ind));
                         BigDecimal sumRet = ZERO; int n = 0;
                         for (String c : membersByIndustry.getOrDefault(ind, List.of())) {
                             Bar b = bars.getOrDefault(c, Map.of()).get(date);
                             if (b == null || b.close() == null || b.close().signum() <= 0 || "SUSPENDED".equals(b.tradeStatus())) continue;
                             BigDecimal memberPre = b.preClose();
                             if (memberPre == null || memberPre.signum() <= 0) {
-                                if (medSemi) {
+                                if (extendedPriceFallback) {
                                     memberPre = previousClose.get(c);
                                     if (memberPre != null && memberPre.signum() > 0) preCloseFallback.add(date + ":" + c);
                                 }
@@ -240,7 +247,7 @@ public class BrinsonAttributionService {
                 if ("BUY".equals(f.side())) { qty.merge(f.code(), q, Long::sum); cash = cash.subtract(f.amount(), MC).subtract(f.fee(), MC); }
                 else if ("SELL".equals(f.side())) { qty.merge(f.code(), -q, Long::sum); cash = cash.add(f.amount(), MC).subtract(f.fee(), MC); }
             }
-            if (medSemi) {
+            if (extendedPriceFallback) {
                 for (Map.Entry<String, Map<LocalDate, Bar>> be : bars.entrySet()) {
                     Bar bb = be.getValue().get(date);
                     if (bb != null && bb.close() != null && bb.close().signum() > 0) previousClose.put(be.getKey(), bb.close());
@@ -285,16 +292,15 @@ public class BrinsonAttributionService {
         summary.put("totalEffect", rd(totalEffect));
         summary.put("linkingGap", rd(sub(excessComp, sumExcess)));
         Map<String, Object> meta = new LinkedHashMap<>();
-        Map<String, BigDecimal> benchmarkWeights = new LinkedHashMap<>();
-        for (String ind : benchmarkIndustries) benchmarkWeights.put(ind, HALF);
         Map<String, Integer> benchmarkMemberCounts = new LinkedHashMap<>();
         for (String ind : benchmarkIndustries) benchmarkMemberCounts.put(ind, membersByIndustry.get(ind).size());
         meta.put("benchmarkCode", bench);
-        meta.put("benchmarkName", medSemi ? "内部医药/半导体 50/50 行业等权政策基准" : "内部医药/银行 50/50 行业等权政策基准");
-        meta.put("benchmarkType", medSemi ? "INTERNAL_INDUSTRY_EW_MED_SEMI_50_50" : "INTERNAL_INDUSTRY_EW_50_50"); meta.put("official", false); meta.put("investable", false);
-        meta.put("methodVersion", medSemi ? "INTERNAL_EW_MED_SEMI_50_50_V1" : "INTERNAL_EW_50_50_V1"); meta.put("benchmarkWeights", benchmarkWeights);
+        meta.put("benchmarkName", itServ ? "内部IT服务 100% 行业等权研究基准（SW21-IT-SERV，108只，2026-12-29静态快照）" : medSemi ? "内部医药/半导体 50/50 行业等权政策基准" : "内部医药/银行 50/50 行业等权政策基准");
+        meta.put("benchmarkType", itServ ? "INTERNAL_INDUSTRY_EW_IT_SERV_100" : medSemi ? "INTERNAL_INDUSTRY_EW_MED_SEMI_50_50" : "INTERNAL_INDUSTRY_EW_50_50"); meta.put("official", false); meta.put("investable", false);
+        meta.put("methodVersion", itServ ? "INTERNAL_EW_IT_SERV_100_V1" : medSemi ? "INTERNAL_EW_MED_SEMI_50_50_V1" : "INTERNAL_EW_50_50_V1"); meta.put("benchmarkWeights", benchmarkWeights);
         meta.put("benchmarkReturnMethod", "equal-weight daily price return of members using close/pre_close-1; no costs; no dividends");
-        meta.put("membershipSource", "quant_industry_member"); meta.put("membershipAsOf", str(repo.membershipAsOf()));
+        meta.put("membershipSource", itServ ? "quant_industry_snapshot_member:IND-SW2021-20261229-da8ab1b1" : "quant_industry_member"); meta.put("membershipAsOf", str(repo.membershipAsOf()));
+        if (itServ) { meta.put("membershipSnapshotId", "IND-SW2021-20261229-da8ab1b1"); }
         meta.put("benchmarkMemberCount", industryByCode.size());
         meta.put("benchmarkMemberCounts", benchmarkMemberCounts);
         List<Map<String, Object>> sectors = new ArrayList<>();
@@ -308,8 +314,13 @@ public class BrinsonAttributionService {
         List<String> warnings = new ArrayList<>();
         if (fromClamped) warnings.add("FROM_DATE_CLAMPED_TO_FIRST_FILL");
         warnings.add("BENCHMARK_INTERNAL_NOT_OFFICIAL: " + bench + " 是内部政策基准，不是官方或可交易指数");
-        warnings.add("BENCHMARK_WEIGHTS_FIXED_50_50: 按每日两行业各5万预算近似，固定50/50；并非自由流通市值权重");
-        warnings.add("INDUSTRY_MEMBERSHIP_STATIC: 使用 quant_industry_member 静态研究池(asOf=" + repo.membershipAsOf() + ")用于全期，非逐日时点成员，早期日期可能含前视分类偏差");
+        if (itServ) {
+            warnings.add("BENCHMARK_WEIGHTS_FIXED_IT_SERV_100: 基准为 SW21-IT-SERV 行业100%等权，按108只资格成员等权，并非自由流通市值权重");
+            warnings.add("INDUSTRY_MEMBERSHIP_STATIC_IT_SERVICES: 使用已发布静态研究快照 IND-SW2021-20261229-da8ab1b1（108只，2026-12-29）用于全期，非逐日时点成员，早期日期可能含前视分类偏差");
+        } else {
+            warnings.add("BENCHMARK_WEIGHTS_FIXED_50_50: 按每日两行业各5万预算近似，固定50/50；并非自由流通市值权重");
+            warnings.add("INDUSTRY_MEMBERSHIP_STATIC: 使用 quant_industry_member 静态研究池(asOf=" + repo.membershipAsOf() + ")用于全期，非逐日时点成员，早期日期可能含前视分类偏差");
+        }
         warnings.add("BRINSON_RETURNS_GROSS_OF_FEES: 归因用价格/持仓毛收益，不含佣金/印花税/滑点；账户TWR另由EVAL_STD_V2提供");
         warnings.add("RETURN_USES_PRE_CLOSE: 行业基准用 close/pre_close-1 等权，未做分红复权");
         warnings.add("ARITHMETIC_DAILY_LINKING: 各效应为日度算术和，复利总超额与算术和间有 linkingGap");
@@ -324,7 +335,7 @@ public class BrinsonAttributionService {
         dataQuality.put("weightsMinSum", rd(minWeightSum)); dataQuality.put("weightsMaxSum", rd(maxWeightSum));
         dataQuality.put("benchmarkCode", bench);
         dataQuality.put("benchmarkMemberCoverage", benchmarkIndustries.stream().map(i -> String.valueOf(membersByIndustry.get(i).size())).collect(java.util.stream.Collectors.joining("+")));
-        if (medSemi) {
+        if (extendedPriceFallback) {
             dataQuality.put("carriedForwardCloseCount", carriedForward.size());
             dataQuality.put("carriedForwardCloseExamples", new ArrayList<>(carriedForward).subList(0, Math.min(20, carriedForward.size())));
             dataQuality.put("preCloseFallbackCount", preCloseFallback.size());
@@ -337,7 +348,7 @@ public class BrinsonAttributionService {
         method.put("model", "BRINSON_FACHLER"); method.put("weightBasis", "opening holdings at previous close + cash");
         method.put("allocation", "(wp_i - wb_i) * (Rb_i - Rb)"); method.put("selection", "wb_i * (Rp_i - Rb_i)"); method.put("interaction", "(wp_i - wb_i) * (Rp_i - Rb_i)");
         method.put("cashSector", "wp=cash weight, wb=0, Rp=0, Rb=0"); method.put("linking", "daily arithmetic sum; compounded totals reported separately");
-        if (medSemi) { method.put("suspensionPricePolicy", "CARRY_LAST_AVAILABLE_CLOSE_WITH_ZERO_RETURN_NO_FUTURE"); method.put("preCloseFallbackPolicy", "PRIOR_LAST_AVAILABLE_CLOSE_NO_FUTURE"); }
+        if (extendedPriceFallback) { method.put("suspensionPricePolicy", "CARRY_LAST_AVAILABLE_CLOSE_WITH_ZERO_RETURN_NO_FUTURE"); method.put("preCloseFallbackPolicy", "PRIOR_LAST_AVAILABLE_CLOSE_NO_FUTURE"); }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("standard", STANDARD); out.put("schemaVersion", SCHEMA); out.put("status", "OK");
         out.put("accountId", acc); out.put("requestedFromDate", requestedFrom.toString()); out.put("requestedToDate", to.toString()); out.put("asOfDate", to.toString());

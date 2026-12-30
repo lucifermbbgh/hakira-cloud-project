@@ -65,6 +65,13 @@ public class BrinsonAttributionRepository {
                 "FROM quant_industry_member WHERE industry_code LIKE 'SW21-MED%' OR industry_code = 'SW21-SEMI'");
     }
 
+    /** PHASE3-18 IT服务资格成员快照：只取已发布的108只，不能回退到 quant_industry_member 的当前全行业。 */
+    public List<Map<String, Object>> industryMembersItService() {
+        return jdbc.queryForList("SELECT DISTINCT code, 'SW21-IT-SERV' AS industryCode " +
+                "FROM quant_industry_snapshot_member WHERE snapshot_id = 'IND-SW2021-20261229-da8ab1b1' " +
+                "AND industry_code = 'SW21-IT-SERV'");
+    }
+
     public LocalDate membershipAsOf() {
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT MAX(as_of_date) AS d FROM quant_industry_member");
         Object v = rows.isEmpty() ? null : rows.get(0).get("d");

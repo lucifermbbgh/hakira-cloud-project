@@ -21,7 +21,7 @@ public class BrinsonAttributionController {
     private final BrinsonAttributionService service;
 
     @Operation(summary = "组合 Brinson 归因（只读；全期 + 分日 + 行业贡献）",
-            description = "accountId 必填；fromDate 默认首个成交日，toDate 默认最后成交日（同时是 asOf）；受 QUANT_VIEW 权限保护。")
+            description = "accountId 必填；fromDate 默认首个成交日，toDate 默认最后成交日（同时是 asOf）；受 QUANT_VIEW 权限保护。benchmark 可选 INTERNAL_EW_IT_SERV_100（IT服务100%等权，108只静态快照），不传默认旧 INTERNAL_EW_50_50；原 med/bank、med/semi 行为不变。")
     @GetMapping
     public Result<Map<String, Object>> portfolio(
             @RequestParam("accountId") String accountId,
