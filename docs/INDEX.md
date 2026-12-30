@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v5.04 · 2026-12-30
+> **版本：** v5.05 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -261,6 +261,7 @@ docs/
 | PHASE3-17 | 审计与数据缺口只读复核（截至2026-12-30）：自动规则审计/大数据平台/公司行动 | [只读复核报告](test/phase3/PHASE3-17-AUDIT-AND-DATA-GAP-REVIEW-TEST-REPORT.md)（无完整年度审计；7条现行OPEN；数据集到12-29；年度持仓期10个EX_RIGHTS未入账） |
 | PHASE3-17 | 审计修复与残留清理（2026-12-30）：冲销1.2M测试凭证、CASH_MISMATCH按账户修复、清理6,020条旧流/429条ops log、审计OPEN=0、12-30数据集补建 | [审计修复测试报告](test/phase3/PHASE3-17-AUDIT-REPAIR-TEST-REPORT.md)（OPEN=0；chain valid；DSV-20261230-0001 PASS；公司行动/年度完整审计仍缺） |
 | PHASE3-18 | 第二轮 IT服务数据准备：全年1min/5min可得性与无前视执行口径 | [测试报告](test/phase3/PHASE3-18-IT-SERVICE-MINUTE-FEASIBILITY-TEST-REPORT.md)（🧪 现有DB全年仅日线；baostock可补5min但不能1min；未交易/未改账） |
+| PHASE3-18 | 第二轮IT服务行业名录/候选股票池（801103；eligible108 / excluded15） | [数据准备报告](test/phase3/PHASE3-18-IT-SERVICES-UNIVERSE-DATA-PREP-TEST-REPORT.md)（🧪 PUBLIC_POC快照 IND-SW2021-20261229-da8ab1b1；节点/成员master已写；未挂规则） |
 
 ---
 
@@ -475,3 +476,4 @@ docs/
 | v5.02 | 2026-12-30 | PHASE3-17 审计与数据缺口只读复核：有自动规则巡检但无完整年度审计；7条现行OPEN；数据集只到12-29；年度持仓期10个EX_RIGHTS未入账；stream仍有已删账户事件 |
 | v5.03 | 2026-12-30 | PHASE3-17 审计修复：冲销 TEST-FILL-FLINK-1 1.2M测试凭证、修复并按账户重跑 CASH_MISMATCH、清旧03/04/05残留；audit OPEN=0、chain valid(60块)、DSV-20261230-0001发布 |
 | v5.04 | 2026-12-30 | PHASE3-18 IT服务数据准备：现有分钟仅1min 9日/5min 52日（IT候选0/1只），baostock 5min全全年样本通过但1min不支持；给出日线无前视/DAILY_BF与5min边界设计 |
+| v5.05 | 2026-12-30 | PHASE3-18 IT服务行业名录：801103当前123→eligible108/excluded15；SW21-COMPUTER/SW21-IT-SERV节点和PUBLIC_POC快照落库；历史时点成员/全量历史ST仍缺 |
