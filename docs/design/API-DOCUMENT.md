@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.54 · 2026-12-30
+> **版本：** v3.55 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -632,7 +632,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | /quant/research/attributions/brinson?accountId=&fromDate=&toDate= | QUANT_VIEW。返回 standard=BRINSON_ATTRIBUTION_V1、status、summary（portfolioReturnCompounded/benchmarkReturnCompounded/excessReturnCompounded/allocationEffect/selectionEffect/interactionEffect/totalEffect/linkingGap）、sectors（行业+现金）、daily、benchmark、methodology、warnings、dataQuality。组合权重由 trade_fill 重建、日收益用 pre_close→close；现金作为 sector。含 `BENCHMARK_INTERNAL_NOT_OFFICIAL`、`INDUSTRY_MEMBERSHIP_STATIC`、`BRINSON_RETURNS_GROSS_OF_FEES` 等 warnings，不补造缺失基准 | v3.54新增可选 benchmark=INTERNAL_EW_50_50(默认，医药/银行) | INTERNAL_EW_MED_SEMI_50_50（医药/半导体各50%，静态成员79+180）；旧默认summary/权重/警告不变。
+| GET | /quant/research/attributions/brinson?accountId=&fromDate=&toDate= | QUANT_VIEW。返回 standard=BRINSON_ATTRIBUTION_V1、status、summary（portfolioReturnCompounded/benchmarkReturnCompounded/excessReturnCompounded/allocationEffect/selectionEffect/interactionEffect/totalEffect/linkingGap）、sectors（行业+现金）、daily、benchmark、methodology、warnings、dataQuality。组合权重由 trade_fill 重建、日收益用 pre_close→close；现金作为 sector。含 `BENCHMARK_INTERNAL_NOT_OFFICIAL`、`INDUSTRY_MEMBERSHIP_STATIC`、`BRINSON_RETURNS_GROSS_OF_FEES` 等 warnings，不补造缺失基准 | v3.54新增可选 benchmark=INTERNAL_EW_50_50(默认，医药/银行) | INTERNAL_EW_MED_SEMI_50_50（医药/半导体各50%，静态成员79+180）；旧默认summary/权重/警告不变。 v3.55仅INTERNAL_EW_MED_SEMI_50_50启用：持仓无bar沿用最后可得close(收益0；SUSPENDED_CLOSE_CARRIED_FORWARD；dataQuality.carriedForwardCloseCount/Examples)；当日有close但pre_close空用截至前一日最近close(不用未来；PRE_CLOSE_FALLBACK_PRIOR_CLOSE；dataQuality.preCloseFallbackCount/Examples)；benchmark成员无bar仍排除；首日无持仓仍跳过。旧INTERNAL_EW_50_50此回退不启用，输出/usedDays203不变。新基准usedDays=218。
 
 ### 3.22 交易执行质量 TCA（PHASE3-12，只读）
 
@@ -676,7 +676,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数通常INTERNAL_EW_50_50；PHASE3-17年度传INTERNAL_EW_MED_SEMI_50_50，benchmark文案随响应动态显示；停牌沿用前收加入中文警告。
+| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数通常INTERNAL_EW_50_50；PHASE3-17年度传INTERNAL_EW_MED_SEMI_50_50，benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。
 
 
 ### 3.27 PHASE3-16 feedbackUse 快照与验证门禁（2026-12-30）
@@ -842,3 +842,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.52 | 2026-12-30 | PHASE3-17 纠偏：HFQ只用于信号/指标；daily-exit/成交/账务/估值改raw；guard改SIM-QTEST-04（03废例）；补exit decision SELL→NEXT_OPEN SELL委托；04 重跑1-05～1-09 |
 | v3.53 | 2026-12-30 | PHASE3-17 缺失bar HFQ修正：compute-hfq无当日bar不产出/删除旧值；重算75日/150规则run；04 2-02恢复并跑至2-06；旧1-05～1-30 top10成员未变 |
 | v3.54 | 2026-12-30 | PHASE3-17评价修复：EVAL_STD_V2停牌沿用前收+资本金初判；Brinson/ human post-trade可选新医药半导体基准；TCA换手有平均权益；未改旧数据、未开闸门 |
+| v3.55 | 2026-12-30 | PHASE3-17 Brinson新基准仅新代码启用停牌前收延续/pre_close前收回退（218/219日，仅首日skip）；旧基准仍203日不变；报告补正 |

@@ -1,8 +1,8 @@
 # PHASE3-17 EVAL_STD_V2 与 Brinson 基准修复 — 追补测试报告
 
 > **阶段：** PHASE3-17（SIM-QTEST-01，2026-01-05～2026-11-30）
-> **状态：** ✅ 修复后 EVAL_STD_V2 OK（219日）、Brinson 可选新基准可用、TCA 换手可算；未开反馈闸门
-> **版本：** v0.1 · 2026-12-30
+> **状态：** ✅ 修复后 EVAL_STD_V2 OK（219日）、Brinson 新基准 218日可用、TCA 换手可算；未开反馈闸门
+> **版本：** v0.2 · 2026-12-30（补价格可得性修复）
 > **上游：** [PHASE3-17 反馈与评价验证报告](PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)
 > **原始响应快照：** .runtime/phase317/eval_fixed/
 
@@ -29,12 +29,17 @@
 - 新增代码：INTERNAL_EW_MED_SEMI_50_50。
 - 权重：SW21-MED 50% + SW21-SEMI 50%；成员为静态研究池 79 + 180 = 259 只。
 - 构建方法与旧基准一致：行业成员等权日收益 close/pre_close-1；非官方、静态成员、毛收益、未复权等警告保留。
+- **v0.2 价格可得性补正（仅新基准启用，旧基准不变）：**
+  - 持仓股当日无 bar 或 SUSPENDED：沿用此前最近可得 close 作 pre 和 close，日收益0；SUSPENDED_CLOSE_CARRIED_FORWARD；carriedForwardCloseCount=10（688432，8-31～9-11）。
+  - 当日有 close 但 pre_close 为 NULL：用截至前一日最近可得 close 作 preClose；当日计算结束后才把当日 close 放入 previousClose，绝不用未来；PRE_CLOSE_FALLBACK_PRIOR_CLOSE；preCloseFallbackCount=1278（持仓+基准成员的 stock-day 观测，首次出现在2026-11-10，覆盖11-16/23/24/25/30）。
+  - benchmark 成员无当日 bar 仍不纳入当日等权（不改）。首日无持仓仍按原设计跳过（保留）。
+  - 旧 INTERNAL_EW_50_50 未启用该回退：summary/warnings/weights/dataQuality 与 v0.1 实测完全相同，usedDays仍203；未改旧基准。
 - 可选参数：
   - GET /quant/research/attributions/brinson?...&benchmark=INTERNAL_EW_MED_SEMI_50_50
   - GET /quant/human/post-trade?...&benchmark=INTERNAL_EW_MED_SEMI_50_50
   - 不传 benchmark 默认仍是 INTERNAL_EW_50_50（医药/银行），旧 3-12 结果语义不变。
 - 旧基准回归：summary/usedFrom/usedTo/warnings 与修复前一致，权重仍 MED+BANK 各0.5，成员117；新输出只多 dataQuality.benchmarkCode。
-- Brinson 仍按原设计跳过缺 pre_close/close 的价格日：usedDays=203/219（首日无持仓；688432 的10个停牌日；11-16、11-23、11-24、11-25、11-30 有部分持仓 pre_close 为 null）。因此新归因是可用203日诊断，不是完整219日归因；skippedDates 已列出，不把缺价补0。评估 v2 的停牌延续不会自动修改 Brinson 的日收益算法。
+- 新基准 usedDays=**218 / 219**，usedFrom=2026-01-06，usedTo=2026-11-30；**唯一剩余skip**为 2026-01-05（NO_OPENING_HOLDINGS_FIRST_DAY_EXCLUDED：首日无开盘持仓，不能构造期初权重）。不计入当日等权、不回填首日。
 
 ## 3. 资本流修正
 
@@ -54,11 +59,11 @@
 
 ### 4.2 Brinson（新基准）
 
-- status=OK，usedDays=203，usedFrom=2026-01-06，usedTo=2026-11-27。
+- status=OK，usedDays=218，usedFrom=2026-01-06，usedTo=2026-11-30；唯一skip=2026-01-05 NO_OPENING_HOLDINGS_FIRST_DAY_EXCLUDED。
 - benchmark：INTERNAL_EW_MED_SEMI_50_50，名称“内部医药/半导体 50/50 行业等权政策基准”，weights MED .5/SEMI .5，成员259（79+180），methodVersion INTERNAL_EW_MED_SEMI_50_50_V1，official=false，investable=false。
-- 组合累计收益 −0.8178%；基准累计收益 +12.3220%；累计超额 −13.1398个百分点。
-- 行业配置贡献 −15.9056%；选股贡献 −70.5486%；交互贡献 +69.7390%；算术合计 −16.7152%；linkingGap 3.5754个百分点。
-- 平均现金约98.6%；警告仍含非官方、静态成员、毛收益等；不能称为完整样本或官方基准。
+- 新补正后组合累计收益 −0.9720%；基准累计收益 +5.3517%；累计超额 −6.3236个百分点。
+- 行业配置贡献 −9.8732%；选股贡献 −74.8169%；交互贡献 +73.9265%；算术合计 −10.7635%；linkingGap 4.4399个百分点。
+- 平均现金约98.6%；警告还包括 SUSPENDED_CLOSE_CARRIED_FORWARD、PRE_CLOSE_FALLBACK_PRIOR_CLOSE。仍含非官方、静态成员、毛收益、静态成员分类等原有警告；不能称为官方基准。
 
 ### 4.3 TCA
 
@@ -70,7 +75,7 @@
 ### 4.4 Human post-trade（新benchmark）
 
 - headline：2026-01-05 至 2026-11-30：时间加权收益 −2.25%，最大回撤2.45%；同期沪深300 −11.14%，跑赢8.89个百分点。
-- attribution headline：“按内部医药/半导体 50/50 行业等权政策基准，行业配置贡献 −15.91%，选股贡献 −70.55%，交互贡献69.74%；平均现金仓位98.6%，现金拖累 −15.59%。”
+- attribution headline：“按内部医药/半导体 50/50 行业等权政策基准，行业配置贡献 −9.87%，选股贡献 −74.82%，交互贡献73.93%；平均现金仓位98.6%，现金拖累 −9.58%。”
 - benchmarkText 正确显示新基准名；停牌沿用前收与无风险利率0假设均有中文警告。
 - execution 显示换手5.98倍，不再缺平均权益。
 
@@ -78,9 +83,10 @@
 
 - 新增 EvaluationV2ServiceSuspensionTest：3/3（停牌沿用前收且不使用未来 close；无前收仍不足；已含初始资本的贡献不阻断）。
 - 新增 BrinsonAttributionServiceBenchmarkTest：2/2（新MED/SEMI权重、成员、警告；旧默认仍MED/BANK）。
+- 新增 BrinsonAttributionServicePriceFallbackTest：2/2（持仓无bar沿用前收；pre_close NULL用前一日close且断言不使用未来价）。
 - HumanPostTradeServiceTest、HumanPostTradeContractTest通过（可选 benchmark 未破坏原签名测试）。
 - QuantDailyExitServiceTest：修正陈旧 fixture 为真实未授权账户 SIM-QTEST-02 后通过（guard仍只允许 SIM-QTEST-01）。
-- quant 全量：387 tests，0 failures，0 errors，5 skipped。
+- quant 全量：389 tests，0 failures，0 errors，5 skipped。
 - 部署：quant no-cache build，容器重建，实测 API；healthcheck 全部通过。
 - 未改任何交易/凭证/旧review/旧validations/旧12月数据；未开反馈闸门；validation结论仍是 ADEQUATE 但方向不支持，不启用。
 
@@ -91,3 +97,4 @@
 - .runtime/phase317/eval_fixed/brinson_old.json
 - .runtime/phase317/eval_fixed/tca.json
 - .runtime/phase317/eval_fixed/human.json
+- v0.2 补正快照：.runtime/phase317/eval_fixed/brinson_new2.json、brinson_old2.json、human2.json

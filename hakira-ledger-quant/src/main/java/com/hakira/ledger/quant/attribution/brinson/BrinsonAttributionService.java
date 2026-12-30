@@ -127,6 +127,9 @@ public class BrinsonAttributionService {
         BigDecimal minWeightSum = null, maxWeightSum = null;
         LocalDate effectiveFrom = null, effectiveTo = null;
         int usedDays = 0;
+        Map<String, BigDecimal> previousClose = new LinkedHashMap<>();
+        Set<String> carriedForward = new LinkedHashSet<>();
+        Set<String> preCloseFallback = new LinkedHashSet<>();
         for (LocalDate date : dates) {
             boolean compute = !date.isBefore(from);
             boolean skip = false; String skipReason = null;
@@ -140,10 +143,27 @@ public class BrinsonAttributionService {
                 for (Map.Entry<String, Long> e : qty.entrySet()) {
                     if (e.getValue() == null || e.getValue() == 0) continue;
                     String code = e.getKey(); Map<LocalDate, Bar> bm = bars.getOrDefault(code, Map.of()); Bar b = bm.get(date);
-                    if (b == null || b.preClose() == null || b.close() == null || b.preClose().signum() <= 0 || b.close().signum() <= 0) { missing.add(code); continue; }
+                    BigDecimal close = null, preClose = null;
+                    boolean noUsableBar = b == null || b.close() == null || b.close().signum() <= 0 || "SUSPENDED".equals(b.tradeStatus());
+                    if (noUsableBar) {
+                        if (medSemi) {
+                            close = previousClose.get(code);
+                            if (close != null && close.signum() > 0) { preClose = close; carriedForward.add(date + ":" + code); }
+                        }
+                        if (close == null) { missing.add(code); continue; }
+                    } else {
+                        close = b.close(); preClose = b.preClose();
+                        if (preClose == null || preClose.signum() <= 0) {
+                            if (medSemi) {
+                                preClose = previousClose.get(code);
+                                if (preClose != null && preClose.signum() > 0) preCloseFallback.add(date + ":" + code);
+                            }
+                            if (preClose == null || preClose.signum() <= 0) { missing.add(code); continue; }
+                        }
+                    }
                     String ind = industryByCode.getOrDefault(code, UNCLASSIFIED);
-                    preValue.merge(ind, b.preClose().multiply(BigDecimal.valueOf(e.getValue()), MC), (a, c) -> a.add(c, MC));
-                    endValue.merge(ind, b.close().multiply(BigDecimal.valueOf(e.getValue()), MC), (a, c) -> a.add(c, MC));
+                    preValue.merge(ind, preClose.multiply(BigDecimal.valueOf(e.getValue()), MC), (a, c) -> a.add(c, MC));
+                    endValue.merge(ind, close.multiply(BigDecimal.valueOf(e.getValue()), MC), (a, c) -> a.add(c, MC));
                 }
                 if (!missing.isEmpty()) { skip = true; skipReason = "MISSING_OR_INVALID_PRICE:" + String.join(",", missing); }
                 BigDecimal preTotal = ZERO; for (BigDecimal v : preValue.values()) preTotal = add(preTotal, v);
@@ -161,8 +181,16 @@ public class BrinsonAttributionService {
                         BigDecimal sumRet = ZERO; int n = 0;
                         for (String c : membersByIndustry.getOrDefault(ind, List.of())) {
                             Bar b = bars.getOrDefault(c, Map.of()).get(date);
-                            if (b == null || b.close() == null || b.preClose() == null || b.close().signum() <= 0 || b.preClose().signum() <= 0 || "SUSPENDED".equals(b.tradeStatus())) continue;
-                            sumRet = add(sumRet, div(b.close(), b.preClose()).subtract(ONE, MC)); n++;
+                            if (b == null || b.close() == null || b.close().signum() <= 0 || "SUSPENDED".equals(b.tradeStatus())) continue;
+                            BigDecimal memberPre = b.preClose();
+                            if (memberPre == null || memberPre.signum() <= 0) {
+                                if (medSemi) {
+                                    memberPre = previousClose.get(c);
+                                    if (memberPre != null && memberPre.signum() > 0) preCloseFallback.add(date + ":" + c);
+                                }
+                                if (memberPre == null || memberPre.signum() <= 0) continue;
+                            }
+                            sumRet = add(sumRet, div(b.close(), memberPre).subtract(ONE, MC)); n++;
                         }
                         if (n == 0) { skip = true; skipReason = "BENCHMARK_MEMBER_RETURN_MISSING:" + ind; break; }
                         rb.put(ind, div(sumRet, BigDecimal.valueOf(n)));
@@ -196,6 +224,12 @@ public class BrinsonAttributionService {
                 long q = f.qty();
                 if ("BUY".equals(f.side())) { qty.merge(f.code(), q, Long::sum); cash = cash.subtract(f.amount(), MC).subtract(f.fee(), MC); }
                 else if ("SELL".equals(f.side())) { qty.merge(f.code(), -q, Long::sum); cash = cash.add(f.amount(), MC).subtract(f.fee(), MC); }
+            }
+            if (medSemi) {
+                for (Map.Entry<String, Map<LocalDate, Bar>> be : bars.entrySet()) {
+                    Bar bb = be.getValue().get(date);
+                    if (bb != null && bb.close() != null && bb.close().signum() > 0) previousClose.put(be.getKey(), bb.close());
+                }
             }
         }
         if (dailyRes.isEmpty()) {
@@ -260,6 +294,8 @@ public class BrinsonAttributionService {
         warnings.add("RETURN_USES_PRE_CLOSE: 行业基准用 close/pre_close-1 等权，未做分红复权");
         warnings.add("ARITHMETIC_DAILY_LINKING: 各效应为日度算术和，复利总超额与算术和间有 linkingGap");
         warnings.add("SHORT_SAMPLE_DIAGNOSTIC_ONLY: 仅 " + usedDays + " 个交易日，用于诊断，不构成预测或正式评估结论");
+        if (!carriedForward.isEmpty()) warnings.add("SUSPENDED_CLOSE_CARRIED_FORWARD");
+        if (!preCloseFallback.isEmpty()) warnings.add("PRE_CLOSE_FALLBACK_PRIOR_CLOSE");
         if (skipped.stream().anyMatch(s -> str(s.get("reason")).contains("NO_OPENING_HOLDINGS_FIRST_DAY"))) warnings.add("FIRST_DAY_EXCLUDED_NO_OPENING_HOLDINGS: 首日无前收持仓作为可归因组合权重，已跳过首日；详见 skippedDates");
         Map<String, Object> dataQuality = new LinkedHashMap<>();
         dataQuality.put("requestedFromDate", from.toString()); dataQuality.put("requestedToDate", to.toString());
@@ -268,6 +304,12 @@ public class BrinsonAttributionService {
         dataQuality.put("weightsMinSum", rd(minWeightSum)); dataQuality.put("weightsMaxSum", rd(maxWeightSum));
         dataQuality.put("benchmarkCode", bench);
         dataQuality.put("benchmarkMemberCoverage", benchmarkIndustries.stream().map(i -> String.valueOf(membersByIndustry.get(i).size())).collect(java.util.stream.Collectors.joining("+")));
+        if (medSemi) {
+            dataQuality.put("carriedForwardCloseCount", carriedForward.size());
+            dataQuality.put("carriedForwardCloseExamples", new ArrayList<>(carriedForward).subList(0, Math.min(20, carriedForward.size())));
+            dataQuality.put("preCloseFallbackCount", preCloseFallback.size());
+            dataQuality.put("preCloseFallbackExamples", new ArrayList<>(preCloseFallback).subList(0, Math.min(20, preCloseFallback.size())));
+        }
         Boolean cashReconciles = null;
         if (to.equals(lastFill)) cashReconciles = cash.compareTo(dec(account.get("cash_total"))) == 0;
         dataQuality.put("computedCash", rd(cash)); dataQuality.put("cashReconciles", cashReconciles);
@@ -275,6 +317,7 @@ public class BrinsonAttributionService {
         method.put("model", "BRINSON_FACHLER"); method.put("weightBasis", "opening holdings at previous close + cash");
         method.put("allocation", "(wp_i - wb_i) * (Rb_i - Rb)"); method.put("selection", "wb_i * (Rp_i - Rb_i)"); method.put("interaction", "(wp_i - wb_i) * (Rp_i - Rb_i)");
         method.put("cashSector", "wp=cash weight, wb=0, Rp=0, Rb=0"); method.put("linking", "daily arithmetic sum; compounded totals reported separately");
+        if (medSemi) { method.put("suspensionPricePolicy", "CARRY_LAST_AVAILABLE_CLOSE_WITH_ZERO_RETURN_NO_FUTURE"); method.put("preCloseFallbackPolicy", "PRIOR_LAST_AVAILABLE_CLOSE_NO_FUTURE"); }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("standard", STANDARD); out.put("schemaVersion", SCHEMA); out.put("status", "OK");
         out.put("accountId", acc); out.put("requestedFromDate", from.toString()); out.put("requestedToDate", to.toString()); out.put("asOfDate", to.toString());

@@ -328,6 +328,7 @@ public class HumanPostTradeService {
         return switch (code) {
             case "RISK_FREE_RATE_ZERO_ASSUMED" -> new String[]{"无风险利率按 0 处理，夏普/索提诺等指标不含无风险收益。", "可在证据里查看原始假设；当前只作短样本参考。"};
             case "SUSPENDED_CLOSE_CARRIED_FORWARD" -> new String[]{"持仓股票停牌没有当日收盘时，按最近一个可得收盘延续估值，不补造当日价格。", "停牌期间收益按 0 处理；复牌后再按真实价格更新。"};
+            case "PRE_CLOSE_FALLBACK_PRIOR_CLOSE" -> new String[]{"当日有收盘但 pre_close 为空时，用截至前一日最近可得收盘作为前收计算收益。", "不使用未来数据；原始 pre_close 空值保留在行情源。"};
             case "BENCHMARK_INTERNAL_NOT_OFFICIAL" -> new String[]{"归因基准是内部政策参考，不是官方指数或可交易产品。", "只用于诊断，不能当官方业绩基准。"};
             case "BENCHMARK_WEIGHTS_FIXED_50_50" -> new String[]{"归因基准按两个行业各 50% 等权，不代表市场真实权重。", "看归因时把行业权重差异当作配置假设。"};
             case "INDUSTRY_MEMBERSHIP_STATIC" -> new String[]{"行业成员使用静态研究名单，早期日期可能存在分类偏差。", "不要把它当逐日时点行业名单。"};
