@@ -262,6 +262,7 @@ docs/
 | PHASE3-17 | 审计修复与残留清理（2026-12-30）：冲销1.2M测试凭证、CASH_MISMATCH按账户修复、清理6,020条旧流/429条ops log、审计OPEN=0、12-30数据集补建 | [审计修复测试报告](test/phase3/PHASE3-17-AUDIT-REPAIR-TEST-REPORT.md)（OPEN=0；chain valid；DSV-20261230-0001 PASS；公司行动/年度完整审计仍缺） |
 | PHASE3-18 | 第二轮 IT服务数据准备：全年1min/5min可得性与无前视执行口径 | [测试报告](test/phase3/PHASE3-18-IT-SERVICE-MINUTE-FEASIBILITY-TEST-REPORT.md)（🧪 现有DB全年仅日线；baostock可补5min但不能1min；未交易/未改账） |
 | PHASE3-18 | 第二轮IT服务行业名录/候选股票池（801103；eligible108 / excluded15） | [数据准备报告](test/phase3/PHASE3-18-IT-SERVICES-UNIVERSE-DATA-PREP-TEST-REPORT.md)（🧪 PUBLIC_POC快照 IND-SW2021-20261229-da8ab1b1；节点/成员master已写；未挂规则） |
+| PHASE3-18 | 第二轮IT服务实时数据准备：Baostock 2026全年5min不复权回补（123只，1,416,384行，29,508股票日） | [回补QA报告](test/phase3/PHASE3-18-BAOSTOCK-5MIN-BACKFILL-TEST-REPORT.md)（🧪 240/239/235日覆盖；115只240日；无半天/重复/补0；daily聚合约99.4%三项一致；旧000938 Sina数据已备份并被Baostock统一替换） |
 
 ---
 
@@ -477,3 +478,4 @@ docs/
 | v5.03 | 2026-12-30 | PHASE3-17 审计修复：冲销 TEST-FILL-FLINK-1 1.2M测试凭证、修复并按账户重跑 CASH_MISMATCH、清旧03/04/05残留；audit OPEN=0、chain valid(60块)、DSV-20261230-0001发布 |
 | v5.04 | 2026-12-30 | PHASE3-18 IT服务数据准备：现有分钟仅1min 9日/5min 52日（IT候选0/1只），baostock 5min全全年样本通过但1min不支持；给出日线无前视/DAILY_BF与5min边界设计 |
 | v5.05 | 2026-12-30 | PHASE3-18 IT服务行业名录：801103当前123→eligible108/excluded15；SW21-COMPUTER/SW21-IT-SERV节点和PUBLIC_POC快照落库；历史时点成员/全量历史ST仍缺 |
+| v5.06 | 2026-12-30 | PHASE3-18 Baostock 5min全年回补完成：123只/29,508股票日/1,416,384行，115只240日、7只239日、301218235日；全覆盖日48根；daily对比open/close/volume99.41%一致、high/low边界差异已量化；旧000938 Sina数据2,452行备份后由Baostock统一替换；1min仍不可得 |
