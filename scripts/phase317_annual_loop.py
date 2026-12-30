@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PHASE3-17 2026 annual daily-simulation loop (SIM-QTEST-04 only).
+"""PHASE3-17 2026 annual daily-simulation loop (SIM-QTEST-01 only).
 
 The script is deliberately API-first for all writes. It uses read-only SQL for
 finding already-materialised HFQ run IDs and active parent decisions because
@@ -8,10 +8,11 @@ the documented APIs cannot filter rule runs by date or page decisions.
 Commands:
   python3 scripts/phase317_annual_loop.py run-day --date 2026-01-05
   python3 scripts/phase317_annual_loop.py verify-day --date 2026-01-05
+  python3 scripts/phase317_annual_loop.py review-pending --as-of 2026-01-09
   python3 scripts/phase317_annual_loop.py state
 
 Only the first trial day (2026-01-05) is intended for the initial smoke.
-Do not point this at any account other than SIM-QTEST-04.
+Do not point this at any account other than SIM-QTEST-01.
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = os.environ.get("HAKIRA_BASE_URL", "http://localhost:9000").rstrip("/")
 ADMIN_USER = os.environ.get("HAKIRA_ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("HAKIRA_ADMIN_PASSWORD", "admin123")
-ACCOUNT = "SIM-QTEST-04"
+ACCOUNT = "SIM-QTEST-01"
 USER_NAME = "phase317-annual-loop"
 
 RULES = [
@@ -48,13 +49,15 @@ EXIT_POLICY = {
     "timeExit": "T+1_CLOSE",
 }
 PORTFOLIO_NAME = "年度模拟-医药半导体-2026回补-校正"
-PORTFOLIO_DESC = "PHASE3-17 SIM-QTEST-04 校正账户：HFQ信号、raw执行/账务/估值；NEXT_OPEN 委托必需 portfolioId"
+PORTFOLIO_DESC = "PHASE3-17 SIM-QTEST-01 校正账户：HFQ信号、raw执行/账务/估值；NEXT_OPEN 委托必需 portfolioId"
 
 LOG_DIR = ROOT / ".runtime/phase317/annual-loop"
 STATE_FILE = LOG_DIR / "state.json"
 RUNS_DIR = LOG_DIR / "runs"
 RUN_KEY = "phase317-annual-loop-v2-raw-execution"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+REVIEW_FROM = "2026-01-05"
+REVIEW_DIR = LOG_DIR / "reviews"
 
 TOKEN = None
 
@@ -237,7 +240,7 @@ def ensure_rule_decision(rule_id: str, signal_date: str, seed: bool):
             "backfill": True,
             "backfillReason": "PHASE3-17 年度日线回补：" + rule_id + " 信号 " + signal_date +
                               "；" + ("入期前种子，2026-01-05开盘执行" if seed else "2026年度逐日迭代") +
-                              "；仅SIM-QTEST-04，100k/日（医药5万+半导体5万）",
+                              "；仅SIM-QTEST-01，100k/日（医药5万+半导体5万）",
         }
         created = api("POST", "/quant/decisions", body=body)
         decision_id = decide_id_from(created)
@@ -481,6 +484,102 @@ def evaluate_and_execute_daily_exits(exit_ids):
     return out
 
 
+def last_sell_trade_date(decision_id: str):
+    """Actual day a decision became flat; used as the as-of date of its review."""
+    return sql_scalar(
+        "SELECT MAX(f.trade_date) FROM trade_fill f JOIN trade_order o ON o.order_id=f.order_id "
+        "WHERE o.account_id='" + ACCOUNT + "' AND o.decision_id='" + decision_id.replace("'", "''") + "' "
+        "AND f.side='SELL'")
+
+
+def review_pending(as_of: str):
+    """Auto-review all new-window SIM-QTEST-01 decisions that are READY and unreviewed.
+
+    Semantics mirror the existing automated daily-stage reviewer: review only when
+    review-precheck says READY/canReview; use reviewDate = last SELL fill trade_date
+    (the day the decision actually closed), exitReason = existing default MANUAL,
+    and leave the optional opinion field followUp unset.  No old December decision
+    (decision_date < REVIEW_FROM) is ever selected. Writes only go through the
+    existing quant API; a NOT_READY candidate is recorded and retried next day.
+    """
+    rows = mysql_rows(
+        "SELECT d.decision_id, d.decision_date FROM quant_decision d "
+        "LEFT JOIN quant_decision_review r ON r.decision_id=d.decision_id "
+        "WHERE d.account_id='" + ACCOUNT + "' AND d.decision_date >= '" + REVIEW_FROM + "' "
+        "AND d.decision_date <= '" + as_of + "' AND d.status='CONFIRMED' "
+        "AND r.review_id IS NULL ORDER BY d.decision_date, d.decision_id")
+    out = {
+        "asOf": as_of, "accountId": ACCOUNT, "from": REVIEW_FROM,
+        "candidateCount": len(rows), "reviewedCount": 0, "alreadyReviewedCount": 0,
+        "notReadyCount": 0, "errorCount": 0, "notReadyByBlocker": {},
+        "reviewed": [], "notReady": [], "errors": [],
+        "policy": {
+            "reviewDate": "last SELL fill trade_date (the day the decision became flat)",
+            "exitReason": "MANUAL (existing API default, not an inferred strategy label)",
+            "followUp": None,
+            "followUpNote": "PHASE3-17 annual-loop auto review; no opinion field auto-filled",
+            "operatorHeader": USER_NAME,
+            "notice": "reviewed_by is the authenticated gateway principal; the runner provenance is this review file and the daily run record",
+        },
+    }
+    for did, ddate in rows:
+        try:
+            pre = data_of(api("GET", "/quant/decisions/" + did + "/review-precheck")) or {}
+            state = pre.get("state")
+            if state == "REVIEWED" or pre.get("reviewCount"):
+                out["alreadyReviewedCount"] += 1
+                continue
+            if state != "READY" or not pre.get("canReview"):
+                blocker = pre.get("primaryBlocker") or "UNKNOWN"
+                out["notReadyCount"] += 1
+                out["notReadyByBlocker"][blocker] = out["notReadyByBlocker"].get(blocker, 0) + 1
+                out["notReady"].append({
+                    "decisionId": did, "decisionDate": ddate, "state": state,
+                    "primaryBlocker": blocker,
+                    "blockers": [b.get("code") for b in (pre.get("blockers") or []) if isinstance(b, dict)],
+                })
+                continue
+            review_date = last_sell_trade_date(did)
+            if not review_date:
+                out["notReadyCount"] += 1
+                out["notReadyByBlocker"]["NO_SELL_FILL_DATE"] = out["notReadyByBlocker"].get("NO_SELL_FILL_DATE", 0) + 1
+                out["notReady"].append({"decisionId": did, "decisionDate": ddate, "state": state,
+                                        "primaryBlocker": "NO_SELL_FILL_DATE", "blockers": []})
+                continue
+            res = data_of(api("POST", "/quant/decisions/" + did + "/review", body={
+                "reviewDate": review_date, "exitReason": "MANUAL",
+                "followUpNote": "PHASE3-17 annual-loop auto review; no opinion field auto-filled"
+            })) or {}
+            outcome = res.get("outcome")
+            if outcome == "REVIEWED":
+                rv = res.get("review") or {}
+                out["reviewedCount"] += 1
+                out["reviewed"].append({
+                    "decisionId": did, "decisionDate": ddate, "reviewDate": review_date,
+                    "reviewId": rv.get("reviewId"), "netPnl": rv.get("netPnl"),
+                    "netReturn": rv.get("netReturn"), "exitReason": rv.get("exitReason"),
+                    "followUp": rv.get("followUp"), "reviewedBy": rv.get("reviewedBy"),
+                })
+            elif outcome == "ALREADY_REVIEWED":
+                out["alreadyReviewedCount"] += 1
+            elif outcome == "NOT_READY":
+                out["notReadyCount"] += 1
+                p = res.get("precheck") or {}
+                b = p.get("primaryBlocker") or "UNKNOWN"
+                out["notReadyByBlocker"][b] = out["notReadyByBlocker"].get(b, 0) + 1
+                out["notReady"].append({"decisionId": did, "decisionDate": ddate, "state": p.get("state"),
+                                        "primaryBlocker": b, "blockers": []})
+            else:
+                out["errorCount"] += 1
+                out["errors"].append({"decisionId": did, "error": "unexpected review outcome " + str(outcome)})
+        except Exception as e:  # keep one bad decision from hiding the rest; retried next day
+            out["errorCount"] += 1
+            out["errors"].append({"decisionId": did, "error": str(e)[:500]})
+    REVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    (REVIEW_DIR / (as_of + ".json")).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
+    return out
+
+
 def day_already_has_fills(day: str) -> int:
     return int(sql_scalar(
         "SELECT COUNT(*) FROM trade_fill f JOIN trade_order o ON o.order_id=f.order_id "
@@ -538,6 +637,16 @@ def verify_day(day: str):
                             "status": x.get("status"), "backfill": x.get("backfill")} for x in today_ds],
         "seedDecision360": {}, "todayDecision360": {},
         "counts": {},
+    }
+    out["reviewCoverage"] = {
+        "newDecisionCount": int(sql_scalar(
+            "SELECT COUNT(*) FROM quant_decision WHERE account_id='" + ACCOUNT + "' AND decision_date >= '2026-01-05' AND decision_date <= '" + day + "'") or 0),
+        "newReviewedCount": int(sql_scalar(
+            "SELECT COUNT(*) FROM quant_decision_review r JOIN quant_decision d ON d.decision_id=r.decision_id "
+            "WHERE d.account_id='" + ACCOUNT + "' AND d.decision_date >= '2026-01-05' AND d.decision_date <= '" + day + "'") or 0),
+        "otherReviewCount": int(sql_scalar(
+            "SELECT COUNT(*) FROM quant_decision_review r JOIN quant_decision d ON d.decision_id=r.decision_id "
+            "WHERE d.account_id='" + ACCOUNT + "' AND d.decision_date NOT BETWEEN '2026-01-05' AND '" + day + "'") or 0),
     }
     for bucket, ds in (("seedDecision360", seed_ds), ("todayDecision360", today_ds)):
         for d in ds:
@@ -668,11 +777,16 @@ def run_day(day: str, force=False):
     })))
     step("daily_exit", lambda: evaluate_and_execute_daily_exits(exit_ids))
 
+    review_result = step("review_ready", lambda: review_pending(day))
+
     today = step("ensure_today_decisions", lambda: ensure_decisions_for_signal(day, False))
     # Deliberately do NOT create today's orders: day 2 is for the next invocation.
     rec["seedSignalDate"] = seed_day
     rec["seedDecisionIds"] = [x["decisionId"] for x in seed]
     rec["todayDecisionIds"] = [x["decisionId"] for x in today]
+    rec["reviewResult"] = {"reviewedCount": review_result.get("reviewedCount"),
+                           "notReadyCount": review_result.get("notReadyCount"),
+                           "errorCount": review_result.get("errorCount")}
     rec["portfolioId"] = portfolio_id
     rec["completedAt"] = now_iso()
     rec["status"] = "completed"
@@ -696,6 +810,8 @@ def main(argv=None):
     p.add_argument("--force", action="store_true", help="re-run all idempotent steps even if state completed")
     p = sub.add_parser("verify-day")
     p.add_argument("--date", required=True)
+    p = sub.add_parser("review-pending")
+    p.add_argument("--as-of", required=True, help="last decision date to consider (YYYY-MM-DD)")
     sub.add_parser("state")
     args = ap.parse_args(argv)
     if args.cmd == "state":
@@ -704,6 +820,9 @@ def main(argv=None):
     login()
     if args.cmd == "verify-day":
         print(json.dumps(verify_day(ensure_date(args.date)), ensure_ascii=False, indent=2))
+        return 0
+    if args.cmd == "review-pending":
+        print(json.dumps(review_pending(ensure_date(args.as_of)), ensure_ascii=False, indent=2))
         return 0
     return run_day(ensure_date(args.date), force=args.force)
 

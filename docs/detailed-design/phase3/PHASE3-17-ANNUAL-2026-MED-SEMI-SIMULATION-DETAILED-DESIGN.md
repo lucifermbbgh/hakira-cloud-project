@@ -180,3 +180,13 @@
 - 2-02～2-06：96笔委托全部FILLED；BUY48笔/10,100股/182,593.00元，SELL48笔/9,500股/180,532.09元；逐日verify-day的22个SELL action全对应NEXT_OPEN SELL委托并FILLED（missing=0）。pnl summary cumulativeNetPnl=-1,167.80、fees573.85；2-06现金1,960,888.74、9只/2,000股、成本33,846.70、2-06 raw close市值33,701.00、权益1,994,589.74；reconcile diff全0。
 - 审计：anchor 202601（height41 VOUCHER189）与202602后 chain valid=true，blockCount=41，mismatchedPeriods=0，unanchoredVouchers=0；默认docker-healthcheck全部通过。
 - 数据/脚本：scripts/phase317_annual_loop.py 的 find_run_id 改取日期/规则最新DONE run（修正后旧run仍保留）；新增报告 PHASE3-17-HFQ-MISSING-BAR-CORRECTION-TEST-REPORT。
+
+## 17. 实施注（2026-12-30，逐日 review 自动补录；当前唯一 AI 账户 SIM-QTEST-01）
+
+- 背景：用户纠正本年度模拟只能使用唯一 AI 账户 SIM-QTEST-01（不再使用新建的 03/04/05 作为 AI 账户）；且年度回补缺少 review 步骤。当前 state 已按用户纠正重跑至 2026-01-09（5 个交易日）。
+- 脚本 scripts/phase317_annual_loop.py 新增 review_pending(as_of)；候选仅 accountId=SIM-QTEST-01、decision_date 在 [2026-01-05, as_of]、status=CONFIRMED、无 review 的决策。只读 review-precheck，仅 READY/canReview 才 POST review；未就绪只记录 primaryBlocker/blockers，不写。旧 12 月决策与 38 条旧 review 不进入候选，不改写。
+- reviewDate 取该 decision 的 MAX(SELL fill.trade_date)（实际全平日），非今天、也非固定 decisionDate；exitReason=MANUAL（既有 API 默认，不根据混合策略 outcome 编造标签）；followUp 留 NULL；followUpNote 写固定自动说明。reviewed_by 实际为 admin（网关登录主体），runner 来源由 reviews/YYYY-MM-DD.json、每日 review_ready step 记录和 followUpNote 留痕。
+- 每日 run_day 在 daily_exit 之后、ensure_today_decisions 之前执行 review_ready（review_pending(day)），每日 run record 写 reviewResult；新增命令 review-pending --as-of <date> 可对历史回补；verify-day 加只读 reviewCoverage（newDecisionCount/newReviewedCount/otherReviewCount）。复盘仅调用既有 precheck/review API，不触碰订单、成交、凭证。
+- 2026-01-09 回补：候选 10 条，READY 6 条（1-05～1-07 每行业各1）→补 6 条 review；未就绪 4 条（1-08 两条 NOT_CLOSED、1-09 两条 NO_LINKED_ORDERS）留待后续自动重试。重复运行：candidate=4、reviewed=0、notReady=4、error=0。
+- 数据结果：SIM-QTEST-01 全库 review 38→44（旧 38 + 新 6），6 条决策 CONFIRMED→CLOSED，4 条保持 CONFIRMED；audit_log 新增 6 条 DECISION_REVIEWED（operator=admin）；review 有 input_digest。verify-day 1-09：reviewCoverage=10/6/38，exitSellAssertions.ok=true。
+- 边界：未重算 quant_feedback_daily、未启用反馈闸门；exitReason=MANUAL 不自动产生 STOP_LOSS 计数；后续交易日 run-day 自动尝试未就绪项。详见 docs/test/phase3/PHASE3-17-ANNUAL-REVIEW-STEP-TEST-REPORT.md。
