@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.52 · 2026-12-30
+> **版本：** v3.53 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -699,13 +699,13 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | /quant/metrics/compute-hfq?tradeDate=&industryCode= | QUANT_MANAGE。只计算并写 5 个 *_HFQ 指标（TREND_STRENGTH_HFQ/ROC20_HFQ/VOL20_HFQ/AMT20_HFQ/RSI14_HFQ）；hfq 四价=raw×as-of factor（4位小数），amount 原值；幂等，返回 metricSet=HFQ/universeSize/codesWithMetrics/valueRows |
+| POST | /quant/metrics/compute-hfq?tradeDate=&industryCode= | QUANT_MANAGE。只计算并写 5 个 *_HFQ 指标（TREND_STRENGTH_HFQ/ROC20_HFQ/VOL20_HFQ/AMT20_HFQ/RSI14_HFQ）；hfq 四价=raw×as-of factor（4位小数），amount 原值；幂等；**目标日无daily bar的code不得产出/保留HFQ值，旧 *_HFQ会被删除**；返回 metricSet=HFQ/universeSize/codesWithMetrics/valueRows/codesSkippedNoBar/staleHfqRowsRemoved |
 | POST | /quant/rules/QR-MED-SCORE-V1-HFQ/run?tradeDate= | 同原五指标权重但使用 _HFQ 指标；SW21-MED；TopN10；运行自动走 compute-hfq，不触碰旧指标 |
 | POST | /quant/rules/QR-SEMI-SCORE-V1-HFQ/run?tradeDate= | 同上，行业 SW21-SEMI（静态研究池180只）；TopN10 |
 
 新增行业/规则：quant_industry_node SW21-SEMI=半导体；quant_industry_member 增加 180 只（as_of_date=2026-12-30，source=SW801081_CURRENT_SNAPSHOT_20261230）；quant_industry_snapshot IND-SW2021-20261230-50a43444（9节点/297成员，非官方静态，checksum 50a43444...）。行业成员旧读接口的 as-of 选择改为每个 industry_code 各自最新，SW21-MED 仍79、SW21-BANK仍38。
 
-已回填：2025-09-01～2025-12-31 预热82日 + 2026-01-05～2026-12-29 240日，共322交易日；HFQ 值403,859条；两规则各322条 run，hitCount均为10。2026-12-30待日线入库。旧值基线（2026-11-30～12-28，22,113行）前后sha256一致，未变。
+已回填：2025-09-01～2025-12-31 预热82日 + 2026-01-05～2026-12-29 240日，共322交易日；HFQ 值403,859条；两规则各322条 run，hitCount均为10。2026-12-30待日线入库。旧值基线（2026-11-30～12-28，22,113行）前后sha256一致，未变。2026-12-30 missing-bar修正：75个受影响日期重算、150次规则重跑、删除396条stale *_HFQ（值304082→303686）；1-05～1-30 top10成员/triggered未变。
 
 ### 3.29 PHASE3-17 日线退出评估与 DAILY_BF 受控回补（2026-12-30）
 
@@ -840,3 +840,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.50 | 2026-12-30 | PHASE3-17 数据底座：SW21-SEMI 180只/静态快照；5个_HFQ指标与2个HFQ规则；POST /quant/metrics/compute-hfq；旧指标/旧规则不改；322日HFQ回填 |
 | v3.51 | 2026-12-30 | PHASE3-17 日线退出评估 /quant/daily-exit + DAILY_BF 受控回补 /trade/daily-exit-backfill；phase56 三表；仅 SIM-QTEST-03；未启动241日回补 |
 | v3.52 | 2026-12-30 | PHASE3-17 纠偏：HFQ只用于信号/指标；daily-exit/成交/账务/估值改raw；guard改SIM-QTEST-04（03废例）；补exit decision SELL→NEXT_OPEN SELL委托；04 重跑1-05～1-09 |
+| v3.53 | 2026-12-30 | PHASE3-17 缺失bar HFQ修正：compute-hfq无当日bar不产出/删除旧值；重算75日/150规则run；04 2-02恢复并跑至2-06；旧1-05～1-30 top10成员未变 |

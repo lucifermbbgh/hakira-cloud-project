@@ -167,3 +167,16 @@
 - 04 5日末：现金1,975,111.57；6只持仓/1,400股，成本24,566.12；以1-09 raw close 计市值25,153.00，总权益2,000,264.57（+264.57）；已实现净盈亏-322.31、累计费用329.76；reconcile diff 全0。注：/trade/account 最新价可能为12-29，不能用其 totalEquity 当1-09估值。
 - 审计/健康：04开户后 anchor 202612/202601；五日结束 anchor 202601 height=39（VOUCHER=56, PERIOD=1）；chain/verify valid=true, mismatchedPeriods=0, unanchoredVouchers=0；15:44/15:59 后 docker-healthcheck 全部通过。
 - 继续条件：可从 2026-01-12 继续；尚未全量验收，12-30 日线仍缺；review/feedback 验证待完整闭合。详见 PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT。
+
+## 16. 实施注（2026-12-30，缺失bar HFQ修正与2-02恢复）
+
+- 触发：2-02 `POST /quant/decisions` 报“缺少参考价（300666 2026-02-02 无收盘价）”。根因 computeHfq 取 [date-250,date] 全部bars，无目标日bar时用旧bar继续算指标；300666 停牌仍进半导体 top10（2-02第3）。
+- 修复：computeHfq 要求目标日有 daily bar 才计算；无bar则 metricMapper.deleteHfqValues(date,code) 只删该日/该code的5个 *_HFQ 指标并跳过；加 @Transactional；返回 codesSkippedNoBar/staleHfqRowsRemoved。旧 compute 路径未改。
+- 回归：HfqMetricServiceTest 新增 missingBarSkipsHfqAndDeletesStaleValuesForThatDate；quant全量 Maven test exit0（surefire 382 tests，0 fail，0 error，5 skipped）。
+- 重算：2026-01-05～12-29 中75个受影响日期×2条HFQ规则=150次再跑；stale 396条/12codes/75dates 清零；HFQ值 304,082→303,686。
+- 历史影响：1-05～1-30 的40个规则集合 top10成员/triggered 全部不变；5个SEMI集合 rank顺序变化（1-05/06/07/12/14），9个SEMI集合 score变化（1-05/06/07/08/09/12/13/14/30）；删除stale只改变百分位参考集。40个历史决策400项 target_weight全0.095，每只数量由预算/参考价决定，不依赖 rank；无需回滚/改账。
+- 后续日期：2-02～2-05 SEMI top10 去300666，分别补002156/603061/600584/300672；2-06恢复有bar，不变。全部75个受影响日期中22个top10集合变化。
+- 2-02 恢复：原 MED decision（QD-20261230160345475082，失败前已建、无orders、top10未变）复用；新 SEMI decision QD-20261230160756048115 来自修正run QRUN-20261230160652886930，无300666。随后2-03～2-06运行成功，state.lastCompletedTradeDate=2026-02-06；未进入2-09。
+- 2-02～2-06：96笔委托全部FILLED；BUY48笔/10,100股/182,593.00元，SELL48笔/9,500股/180,532.09元；逐日verify-day的22个SELL action全对应NEXT_OPEN SELL委托并FILLED（missing=0）。pnl summary cumulativeNetPnl=-1,167.80、fees573.85；2-06现金1,960,888.74、9只/2,000股、成本33,846.70、2-06 raw close市值33,701.00、权益1,994,589.74；reconcile diff全0。
+- 审计：anchor 202601（height41 VOUCHER189）与202602后 chain valid=true，blockCount=41，mismatchedPeriods=0，unanchoredVouchers=0；默认docker-healthcheck全部通过。
+- 数据/脚本：scripts/phase317_annual_loop.py 的 find_run_id 改取日期/规则最新DONE run（修正后旧run仍保留）；新增报告 PHASE3-17-HFQ-MISSING-BAR-CORRECTION-TEST-REPORT。

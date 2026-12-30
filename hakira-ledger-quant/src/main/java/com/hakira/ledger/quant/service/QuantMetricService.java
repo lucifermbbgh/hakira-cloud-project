@@ -7,6 +7,7 @@ import com.hakira.ledger.quant.mapper.QuantMetricMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -144,6 +145,7 @@ public class QuantMetricService {
      * hfq 四价 = raw open/high/low/close × 生效的后复权因子（与 MarketDataService hfq 同口径、价格保留4位小数）；
      * amount 保持原始成交额（不随复权价缩放），供 AMT20_HFQ 使用。
      */
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> computeHfq(String dateStr, String industryCode) {
         LocalDate date = resolveDate(dateStr);
         List<Map<String, Object>> universe = members(industryCode);
@@ -162,9 +164,17 @@ public class QuantMetricService {
         }
         int valueRows = 0;
         int codeWithMetrics = 0;
+        int skippedNoBar = 0;
+        int staleRowsRemoved = 0;
         for (String code : codes) {
             List<Map<String, Object>> bs = byCode.getOrDefault(code, List.of());
-            if (bs.isEmpty()) continue;
+            // A suspended/no-bar day must NOT reuse an older bar for ranking.
+            boolean hasCurrentBar = bs.stream().anyMatch(b -> date.equals(toLocalDate(b.get("tradeDate"))));
+            if (!hasCurrentBar) {
+                staleRowsRemoved += metricMapper.deleteHfqValues(date, code);
+                skippedNoBar++;
+                continue;
+            }
             Map<String, Double> base = calc(adjustHfqBars(bs, factorsByCode.getOrDefault(code, List.of())));
             Map<String, Double> vals = new LinkedHashMap<>();
             for (String baseCode : HFQ_BASE_CODES) {
@@ -186,7 +196,9 @@ public class QuantMetricService {
         out.put("universeSize", codes.size());
         out.put("codesWithMetrics", codeWithMetrics);
         out.put("valueRows", valueRows);
-        log.info("HFQ 指标已计算: date={}, industry={}, universe={}, valueRows={}", date, industryCode, codes.size(), valueRows);
+        out.put("codesSkippedNoBar", skippedNoBar);
+        out.put("staleHfqRowsRemoved", staleRowsRemoved);
+        log.info("HFQ 指标已计算: date={}, industry={}, universe={}, valueRows={}, skippedNoBar={}, staleRemoved={}", date, industryCode, codes.size(), valueRows, skippedNoBar, staleRowsRemoved);
         return out;
     }
 

@@ -1,5 +1,6 @@
 package com.hakira.ledger.quant.mapper;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -38,6 +39,10 @@ public interface QuantMetricMapper {
             "ON DUPLICATE KEY UPDATE value = VALUES(value), computed_at = CURRENT_TIMESTAMP")
     int upsertValue(@Param("tradeDate") LocalDate tradeDate, @Param("code") String code,
                     @Param("metricCode") String metricCode, @Param("value") BigDecimal value);
+
+    @Delete("DELETE FROM quant_metric_value WHERE trade_date = #{tradeDate} AND code = #{code} " +
+            "AND metric_code IN ('TREND_STRENGTH_HFQ','ROC20_HFQ','VOL20_HFQ','AMT20_HFQ','RSI14_HFQ')")
+    int deleteHfqValues(@Param("tradeDate") LocalDate tradeDate, @Param("code") String code);
 
     @Select("SELECT metric_code AS metricCode, value FROM quant_metric_value " +
             "WHERE trade_date = #{tradeDate} AND code = #{code} ORDER BY metric_code")

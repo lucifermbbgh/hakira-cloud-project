@@ -157,11 +157,11 @@ def find_run_id(rule_id: str, signal_date: str) -> str:
         "SELECT run_id FROM quant_rule_run WHERE rule_id='" + rule_id +
         "' AND trade_date='" + signal_date + "' AND status='DONE' ORDER BY created_at DESC, run_id DESC LIMIT 5"
     )
-    ids = sorted({r[0] for r in rows if r and r[0]})
+    ids = [r[0] for r in rows if r and r[0]]
     if not ids:
         raise RuntimeError(f"no DONE HFQ run for {rule_id} {signal_date}")
-    if len(ids) != 1:
-        raise RuntimeError(f"ambiguous HFQ runs for {rule_id} {signal_date}: {ids}")
+    # PHASE3-17 missing-bar correction: affected dates now have both the old
+    # (stale-metric) run and the corrected superseding run. Always use newest.
     return ids[0]
 
 

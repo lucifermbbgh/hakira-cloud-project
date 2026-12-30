@@ -65,6 +65,29 @@ class HfqMetricServiceTest {
     }
 
     @Test
+    void missingBarSkipsHfqAndDeletesStaleValuesForThatDate() {
+        QuantMetricMapper mapper = mock(QuantMetricMapper.class);
+        QuantIndustryMapper ind = mock(QuantIndustryMapper.class);
+        QuantMetricService svc = new QuantMetricService(mapper, ind);
+        LocalDate date = LocalDate.parse("2026-02-02");
+        Map<String, Object> member = new LinkedHashMap<>();
+        member.put("code", "300666"); member.put("industryCode", "SW21-SEMI");
+        when(ind.listMembers("SW2021")).thenReturn(List.of(member));
+        List<Map<String, Object>> oldBars = bars(date);
+        oldBars.removeIf(b -> date.equals(b.get("tradeDate")));
+        when(mapper.selectBars(anyList(), any(LocalDate.class), eq(date))).thenReturn(oldBars);
+        when(mapper.selectAdjustFactors(anyList())).thenReturn(List.of());
+        when(mapper.deleteHfqValues(date, "300666")).thenReturn(5);
+        Map<String, Object> out = svc.computeHfq("2026-02-02", "SW21-SEMI");
+        verify(mapper).deleteHfqValues(date, "300666");
+        verify(mapper, never()).upsertValue(any(), anyString(), anyString(), any(BigDecimal.class));
+        assertEquals(0, out.get("codeWithMetrics") == null ? out.get("codesWithMetrics") : out.get("codeWithMetrics"));
+        assertEquals(0, out.get("valueRows"));
+        assertEquals(1, out.get("codesSkippedNoBar"));
+        assertEquals(5, out.get("staleHfqRowsRemoved"));
+    }
+
+    @Test
     void legacyComputeNeverWritesHfqCodes() {
         QuantMetricMapper mapper = mock(QuantMetricMapper.class);
         QuantIndustryMapper ind = mock(QuantIndustryMapper.class);
