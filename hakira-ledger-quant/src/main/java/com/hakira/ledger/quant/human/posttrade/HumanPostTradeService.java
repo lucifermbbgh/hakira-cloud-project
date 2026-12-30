@@ -1,5 +1,7 @@
 package com.hakira.ledger.quant.human.posttrade;
 
+import com.hakira.common.exception.BizErrorCode;
+import com.hakira.common.exception.BizException;
 import com.hakira.ledger.quant.attribution.brinson.BrinsonAttributionService;
 import com.hakira.ledger.quant.evaluation.v2.EvaluationV2Service;
 import com.hakira.ledger.quant.human.HumanGlossary;
@@ -35,7 +37,7 @@ public class HumanPostTradeService {
 
     public Map<String, Object> view(String accountId, String fromDate, String toDate, String benchmark) {
         String acc = accountId == null ? null : accountId.trim();
-        if (acc == null || acc.isBlank()) throw new IllegalArgumentException("accountId 必填");
+        if (acc == null || acc.isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "交易账户编号必填");
 
         Map<String, Object> eval = evaluationV2Service.evaluate(acc, fromDate, toDate, "IDX-000300", BigDecimal.ZERO);
         String effectiveFrom = text(eval.get("fromDate"));
@@ -327,6 +329,7 @@ public class HumanPostTradeService {
     private String[] warningText(String code) {
         return switch (code) {
             case "RISK_FREE_RATE_ZERO_ASSUMED" -> new String[]{"无风险利率按 0 处理，夏普/索提诺等指标不含无风险收益。", "可在证据里查看原始假设；当前只作短样本参考。"};
+            case "FROM_DATE_CLAMPED_TO_FIRST_FILL" -> new String[]{"评价开始日早于首笔成交日，已自动从首笔成交日开始评价。", "实际生效日期以页面显示的起止日为准，未使用未来数据。"};
             case "SUSPENDED_CLOSE_CARRIED_FORWARD" -> new String[]{"持仓股票停牌没有当日收盘时，按最近一个可得收盘延续估值，不补造当日价格。", "停牌期间收益按 0 处理；复牌后再按真实价格更新。"};
             case "PRE_CLOSE_FALLBACK_PRIOR_CLOSE" -> new String[]{"当日有收盘但 pre_close 为空时，用截至前一日最近可得收盘作为前收计算收益。", "不使用未来数据；原始 pre_close 空值保留在行情源。"};
             case "BENCHMARK_INTERNAL_NOT_OFFICIAL" -> new String[]{"归因基准是内部政策参考，不是官方指数或可交易产品。", "只用于诊断，不能当官方业绩基准。"};

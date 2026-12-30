@@ -1,5 +1,7 @@
 package com.hakira.ledger.quant.attribution.brinson;
 
+import com.hakira.common.exception.BizErrorCode;
+import com.hakira.common.exception.BizException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -61,8 +63,20 @@ public class BrinsonAttributionService {
         return switch (code) { case MED -> "医药"; case BANK -> "银行"; case CASH -> "现金"; case UNCLASSIFIED -> "未分类"; default -> code; };
     }
 
-    private static IllegalArgumentException bad(String code, String detail) {
-        return new IllegalArgumentException(code + (detail == null ? "" : ": " + detail));
+    private static BizException bad(String code, String detail) {
+        String d = detail == null ? "" : detail.trim();
+        String message = switch (code) {
+            case "BRINSON_ACCOUNT_ID_REQUIRED" -> "归因评价需要提供交易账户编号。";
+            case "BRINSON_ACCOUNT_NOT_FOUND" -> "找不到交易账户：" + d;
+            case "BRINSON_NO_FILLS" -> "账户没有成交记录，无法计算归因：" + d;
+            case "BRINSON_FROM_BEFORE_FIRST_FILL" -> "归因开始日不能早于首笔成交日。";
+            case "BRINSON_TO_BEFORE_FROM" -> "归因结束日不能早于开始日：" + d;
+            case "BRINSON_DATE_NOT_TRADING_DAY" -> "归因起止日期必须是交易日：" + d;
+            case "BRINSON_UNKNOWN_BENCHMARK" -> "不支持的归因基准：" + d;
+            case "BRINSON_INVALID_DATE" -> "日期格式不正确：" + d + "；请使用 yyyy-MM-dd。";
+            default -> "归因评价参数无效，请检查账户、日期和基准。" + (d.isBlank() ? "" : "（" + d + "）");
+        };
+        return new BizException(BizErrorCode.BIZ_ERROR, message);
     }
 
     private static LocalDate parseDate(String raw, String field, LocalDate fallback) {
@@ -81,9 +95,10 @@ public class BrinsonAttributionService {
         if (account == null) throw bad("BRINSON_ACCOUNT_NOT_FOUND", acc);
         LocalDate firstFill = repo.firstFillDate(acc), lastFill = repo.lastFillDate(acc);
         if (firstFill == null || lastFill == null) throw bad("BRINSON_NO_FILLS", acc);
-        LocalDate from = parseDate(fromRaw, "fromDate", firstFill);
+        LocalDate requestedFrom = parseDate(fromRaw, "fromDate", firstFill);
         LocalDate to = parseDate(toRaw, "toDate", lastFill);
-        if (from.isBefore(firstFill)) throw bad("BRINSON_FROM_BEFORE_FIRST_FILL", "firstFill=" + firstFill);
+        boolean fromClamped = requestedFrom.isBefore(firstFill);
+        LocalDate from = fromClamped ? firstFill : requestedFrom;
         if (to.isBefore(from)) throw bad("BRINSON_TO_BEFORE_FROM", from + ".." + to);
         List<LocalDate> dates = repo.tradingDates(firstFill, to);
         if (dates.isEmpty() || !dates.contains(from) || !dates.contains(to)) {
@@ -234,8 +249,12 @@ public class BrinsonAttributionService {
         }
         if (dailyRes.isEmpty()) {
             Map<String, Object> out = new LinkedHashMap<>(); out.put("standard", STANDARD); out.put("schemaVersion", SCHEMA); out.put("status", "INSUFFICIENT_DATA");
-            out.put("accountId", acc); out.put("requestedFromDate", from.toString()); out.put("requestedToDate", to.toString());
-            out.put("asOfDate", to.toString()); out.put("usedDays", 0); out.put("warnings", List.of("NO_ATTRIBUTION_DAYS")); return out;
+            out.put("accountId", acc); out.put("requestedFromDate", requestedFrom.toString()); out.put("requestedToDate", to.toString());
+            if (fromClamped) { out.put("fromDateClamped", true); out.put("fromDateClampNote", "归因开始日 " + requestedFrom + " 早于首笔成交日 " + firstFill + "，已自动从 " + firstFill + " 开始归因。"); }
+            out.put("asOfDate", to.toString()); out.put("usedDays", 0);
+            List<String> earlyWarnings = new ArrayList<>(); earlyWarnings.add("NO_ATTRIBUTION_DAYS");
+            if (fromClamped) earlyWarnings.add(0, "FROM_DATE_CLAMPED_TO_FIRST_FILL");
+            out.put("warnings", earlyWarnings); return out;
         }
         Map<String, Acc> accBySector = new LinkedHashMap<>();
         BigDecimal sumAlloc = ZERO, sumSel = ZERO, sumInt = ZERO, sumExcess = ZERO, sumRp = ZERO, sumRb = ZERO;
@@ -287,6 +306,7 @@ public class BrinsonAttributionService {
             s.put("averageBenchmarkWeight", rd(div(a.sumWb, BigDecimal.valueOf(a.days)))); s.put("days", a.days); sectors.add(s);
         }
         List<String> warnings = new ArrayList<>();
+        if (fromClamped) warnings.add("FROM_DATE_CLAMPED_TO_FIRST_FILL");
         warnings.add("BENCHMARK_INTERNAL_NOT_OFFICIAL: " + bench + " 是内部政策基准，不是官方或可交易指数");
         warnings.add("BENCHMARK_WEIGHTS_FIXED_50_50: 按每日两行业各5万预算近似，固定50/50；并非自由流通市值权重");
         warnings.add("INDUSTRY_MEMBERSHIP_STATIC: 使用 quant_industry_member 静态研究池(asOf=" + repo.membershipAsOf() + ")用于全期，非逐日时点成员，早期日期可能含前视分类偏差");
@@ -298,7 +318,7 @@ public class BrinsonAttributionService {
         if (!preCloseFallback.isEmpty()) warnings.add("PRE_CLOSE_FALLBACK_PRIOR_CLOSE");
         if (skipped.stream().anyMatch(s -> str(s.get("reason")).contains("NO_OPENING_HOLDINGS_FIRST_DAY"))) warnings.add("FIRST_DAY_EXCLUDED_NO_OPENING_HOLDINGS: 首日无前收持仓作为可归因组合权重，已跳过首日；详见 skippedDates");
         Map<String, Object> dataQuality = new LinkedHashMap<>();
-        dataQuality.put("requestedFromDate", from.toString()); dataQuality.put("requestedToDate", to.toString());
+        dataQuality.put("requestedFromDate", requestedFrom.toString()); dataQuality.put("requestedToDate", to.toString());
         dataQuality.put("usedFromDate", effectiveFrom == null ? null : effectiveFrom.toString()); dataQuality.put("usedToDate", effectiveTo == null ? null : effectiveTo.toString());
         dataQuality.put("daysRequested", dates.stream().filter(d -> !d.isBefore(from)).count()); dataQuality.put("daysUsed", usedDays); dataQuality.put("skippedDates", skipped);
         dataQuality.put("weightsMinSum", rd(minWeightSum)); dataQuality.put("weightsMaxSum", rd(maxWeightSum));
@@ -320,7 +340,9 @@ public class BrinsonAttributionService {
         if (medSemi) { method.put("suspensionPricePolicy", "CARRY_LAST_AVAILABLE_CLOSE_WITH_ZERO_RETURN_NO_FUTURE"); method.put("preCloseFallbackPolicy", "PRIOR_LAST_AVAILABLE_CLOSE_NO_FUTURE"); }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("standard", STANDARD); out.put("schemaVersion", SCHEMA); out.put("status", "OK");
-        out.put("accountId", acc); out.put("requestedFromDate", from.toString()); out.put("requestedToDate", to.toString()); out.put("asOfDate", to.toString());
+        out.put("accountId", acc); out.put("requestedFromDate", requestedFrom.toString()); out.put("requestedToDate", to.toString()); out.put("asOfDate", to.toString());
+        out.put("fromDate", from.toString()); out.put("fromDateClamped", fromClamped);
+        if (fromClamped) out.put("fromDateClampNote", "归因开始日 " + requestedFrom + " 早于首笔成交日 " + firstFill + "，已自动从 " + firstFill + " 开始归因。");
         out.put("usedFromDate", effectiveFrom == null ? null : effectiveFrom.toString()); out.put("usedToDate", effectiveTo == null ? null : effectiveTo.toString());
         out.put("benchmark", meta); out.put("methodology", method); out.put("summary", summary); out.put("sectors", sectors); out.put("daily", daily);
         out.put("warnings", warnings); out.put("dataQuality", dataQuality); return out;

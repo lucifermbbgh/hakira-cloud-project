@@ -99,7 +99,7 @@ class HumanPostTradeServiceTest {
         BrinsonAttributionService br = mock(BrinsonAttributionService.class);
         TcaService tc = mock(TcaService.class);
         when(ev.evaluate(anyString(), any(), any(), anyString(), any())).thenReturn(evaluation());
-        when(br.evaluate(anyString(), any(), any())).thenReturn(brinson());
+        when(br.evaluate(anyString(), any(), any(), any())).thenReturn(brinson());
         when(tc.summary(anyString(), any(), any(), any())).thenReturn(tca());
         HumanPostTradeService service = new HumanPostTradeService(ev, br, tc, jdbc());
         return service.view("SIM-QTEST-01", "2026-12-01", "2026-12-29");
@@ -143,5 +143,29 @@ class HumanPostTradeServiceTest {
         assertEquals("-0.1571%", twr.get("value"));
         assertEquals("EV-1", twr.get("evidenceRef"));
         assertTrue(String.valueOf(perf.get("headline")).contains("-0.16%"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void screenshotRangeBeforeFirstFillIsAcceptedAndShowsClampedStartWarning() {
+        EvaluationV2Service ev = mock(EvaluationV2Service.class);
+        BrinsonAttributionService br = mock(BrinsonAttributionService.class);
+        TcaService tc = mock(TcaService.class);
+        Map<String,Object> clampedEval = new LinkedHashMap<>(evaluation());
+        clampedEval.put("fromDate", "2026-01-05");
+        clampedEval.put("toDate", "2026-12-30");
+        clampedEval.put("asOfDate", "2026-12-30");
+        clampedEval.put("warnings", List.of("RISK_FREE_RATE_ZERO_ASSUMED", "FROM_DATE_CLAMPED_TO_FIRST_FILL"));
+        when(ev.evaluate(anyString(), any(), any(), anyString(), any())).thenReturn(clampedEval);
+        when(br.evaluate(anyString(), any(), any(), any())).thenReturn(brinson());
+        when(tc.summary(anyString(), any(), any(), any())).thenReturn(tca());
+
+        Map<String,Object> out = new HumanPostTradeService(ev, br, tc, jdbc())
+                .view("SIM-QTEST-01", "2026-01-01", "2026-12-30");
+
+        assertEquals("2026-01-05", out.get("fromDate"));
+        assertEquals("2026-12-30", out.get("toDate"));
+        assertTrue(String.valueOf(out.get("warnings")).contains("评价开始日早于首笔成交日"));
+        assertFalse(String.valueOf(out).contains("EVAL_V2"));
     }
 }

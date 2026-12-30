@@ -1,5 +1,7 @@
 package com.hakira.ledger.quant.evaluation.v2;
 
+import com.hakira.common.exception.BizErrorCode;
+import com.hakira.common.exception.BizException;
 import com.hakira.ledger.quant.research.support.ResearchSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,8 +33,26 @@ public class EvaluationV2Service {
     private static LocalDate ld(Object v) { return v == null ? null : (v instanceof LocalDate l ? l : ((Date) v).toLocalDate()); }
     private static BigDecimal q(BigDecimal v) { return v == null ? null : v.setScale(10, RoundingMode.HALF_UP); }
     private static BigDecimal ratio(BigDecimal a, BigDecimal b) { return a.divide(b, MC).subtract(BigDecimal.ONE); }
-    private static IllegalArgumentException bad(String code, String detail) {
-        return new IllegalArgumentException(code + (detail == null ? "" : ": " + detail));
+    private static BizException bad(String code, String detail) {
+        String d = detail == null ? "" : detail.trim();
+        String message = switch (code) {
+            case "EVAL_V2_ACCOUNT_ID_REQUIRED" -> "需要提供交易账户编号。";
+            case "EVAL_V2_ACCOUNT_NOT_FOUND" -> "找不到交易账户：" + d;
+            case "EVAL_V2_NO_FILLS" -> "账户没有成交记录，无法计算组合评价：" + d;
+            case "EVAL_V2_FROM_BEFORE_FIRST_FILL" -> "评价开始日不能早于首笔成交日。";
+            case "EVAL_V2_TO_BEFORE_FROM" -> "评价结束日不能早于评价开始日：" + d;
+            case "EVAL_V2_NO_PREVIOUS_TRADING_DATE" -> "评价开始日 " + d + " 没有上一个交易日，无法建立期初权益。";
+            case "EVAL_V2_CALENDAR_GAP" -> "评价日期范围无效：开始日、结束日与期初日都必须是交易日。";
+            case "EVAL_V2_BENCHMARK_NOT_FOUND" -> "找不到基准指数：" + d;
+            case "EVAL_V2_IN_PERIOD_CAPITAL_FLOW_UNSUPPORTED" -> "评价期内存在暂不支持的追加或转出资金记录：" + d;
+            case "EVAL_V2_BAD_DATE" -> "日期格式不正确：" + d + "；请使用 yyyy-MM-dd。";
+            default -> "组合评价参数无效，请检查账户与日期范围。" + (d.isBlank() ? "" : "（" + d + "）");
+        };
+        return new BizException(BizErrorCode.BIZ_ERROR, message);
+    }
+
+    private static String fromClampNote(LocalDate requested, LocalDate effective) {
+        return "评价开始日 " + requested + " 早于首笔成交日 " + effective + "，已自动从 " + effective + " 开始评价。";
     }
 
     public Map<String, Object> evaluate(String accountId, String fromDateStr, String toDateStr, String benchmarkCode, BigDecimal riskFreeRate) {
@@ -43,9 +63,10 @@ public class EvaluationV2Service {
         LocalDate firstFill = repo.firstFillDate(acc);
         LocalDate lastFill = repo.lastFillDate(acc);
         if (firstFill == null || lastFill == null) throw bad("EVAL_V2_NO_FILLS", acc);
-        LocalDate from = fromDateStr == null || fromDateStr.isBlank() ? firstFill : parse(fromDateStr, "fromDate");
-        LocalDate to = toDateStr == null || toDateStr.isBlank() ? lastFill : parse(toDateStr, "toDate");
-        if (from.isBefore(firstFill)) throw bad("EVAL_V2_FROM_BEFORE_FIRST_FILL", String.valueOf(firstFill));
+        LocalDate requestedFrom = fromDateStr == null || fromDateStr.isBlank() ? firstFill : parse(fromDateStr, "开始日");
+        LocalDate to = toDateStr == null || toDateStr.isBlank() ? lastFill : parse(toDateStr, "结束日");
+        boolean fromClamped = requestedFrom.isBefore(firstFill);
+        LocalDate from = fromClamped ? firstFill : requestedFrom;
         if (to.isBefore(from)) throw bad("EVAL_V2_TO_BEFORE_FROM", from + ".." + to);
         LocalDate opening = repo.previousTradingDate(from);
         if (opening == null) throw bad("EVAL_V2_NO_PREVIOUS_TRADING_DATE", from.toString());
@@ -111,9 +132,12 @@ public class EvaluationV2Service {
         boolean missingPrices = !missingClose.isEmpty();
         if (missingPrices || (negativeQtyCount != null)) {
             List<String> warnings = new ArrayList<>();
+            if (fromClamped) warnings.add("FROM_DATE_CLAMPED_TO_FIRST_FILL");
             if (missingPrices) warnings.add("MISSING_CLOSE_FOR_HELD_POSITION");
             if (negativeQtyCount != null) warnings.add("NEGATIVE_POSITION_SEEN");
-            return base(acc, from, to, opening, dates, benchCode, bench, account, cash, equityByDate, cashByDate, valueByDate, fills, missingClose, warnings);
+            Map<String, Object> out = base(acc, from, to, opening, dates, benchCode, bench, account, cash, equityByDate, cashByDate, valueByDate, fills, missingClose, warnings);
+            addRequestedFrom(out, requestedFrom, from, fromClamped);
+            return out;
         }
 
         Map<LocalDate, BigDecimal> index = repo.indexCloses(indexCode, opening, to);
@@ -121,6 +145,7 @@ public class EvaluationV2Service {
         List<BigDecimal> bRets = new ArrayList<>();
         List<Map<String, Object>> daily = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        if (fromClamped) warnings.add(0, "FROM_DATE_CLAMPED_TO_FIRST_FILL");
         if (!carriedForward.isEmpty()) warnings.add("SUSPENDED_CLOSE_CARRIED_FORWARD");
         int fromIdx = dates.indexOf(from);
         int benchMissing = 0;
@@ -162,6 +187,7 @@ public class EvaluationV2Service {
         out.put("asOfDate", to.toString());
         out.put("fromDate", from.toString());
         out.put("toDate", to.toString());
+        addRequestedFrom(out, requestedFrom, from, fromClamped);
         out.put("openingDate", opening.toString());
         out.put("sampleDays", rets.size());
         out.put("benchmark", benchmarkView(benchCode, bench, indexCode));
@@ -178,6 +204,12 @@ public class EvaluationV2Service {
         out.put("warnings", warnings);
         out.put("daily", daily);
         return out;
+    }
+
+    private static void addRequestedFrom(Map<String, Object> out, LocalDate requestedFrom, LocalDate effectiveFrom, boolean fromClamped) {
+        out.put("requestedFromDate", requestedFrom.toString());
+        out.put("fromDateClamped", fromClamped);
+        out.put("fromDateClampNote", fromClamped ? fromClampNote(requestedFrom, effectiveFrom) : null);
     }
 
     private static LocalDate parse(String s, String field) {

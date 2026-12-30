@@ -2,7 +2,7 @@
 
 > **阶段：** PHASE3-17（SIM-QTEST-01，2026-01-05～2026-11-30）
 > **状态：** ✅ 修复后 EVAL_STD_V2 OK（219日）、Brinson 新基准 218日可用、TCA 换手可算；未开反馈闸门
-> **版本：** v0.2 · 2026-12-30（补价格可得性修复）
+> **版本：** v0.3 · 2026-12-30（补充阶段交易评价日期范围宽容修复）
 > **上游：** [PHASE3-17 反馈与评价验证报告](PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)
 > **原始响应快照：** .runtime/phase317/eval_fixed/
 
@@ -98,3 +98,36 @@
 - .runtime/phase317/eval_fixed/tca.json
 - .runtime/phase317/eval_fixed/human.json
 - v0.2 补正快照：.runtime/phase317/eval_fixed/brinson_new2.json、brinson_old2.json、human2.json
+
+
+## 7. v0.3 追加：阶段交易评价任意日期范围（2026-12-30）
+
+### 7.1 背景与行为
+
+截图范围 `fromDate=2026-01-01&toDate=2026-12-30` 曾因 fromDate 早于首笔成交日 2026-01-05 触发 `EVAL_V2_FROM_BEFORE_FIRST_FILL`，并经通用异常处理器显示 88888。修复后：
+
+- EvaluationV2：fromDate 早于首笔成交日时自动截为 firstFill（不改变有效范围），继续正常评价；输出 `fromDate`（生效开始日）、`requestedFromDate`（原请求）、`fromDateClamped`、中文 `fromDateClampNote`，warnings 加 `FROM_DATE_CLAMPED_TO_FIRST_FILL`。无前收的不足数据分支也带该 warning。
+- Brinson：同样将 fromDate clamp 到 firstFill 并加 `FROM_DATE_CLAMPED_TO_FIRST_FILL`、`requestedFromDate`/`fromDateClamped`/`fromDateClampNote`；有效范围的 usedDays/summary/daily 不变。
+- 日期早于首笔时不再抛 old code；toDate<生效fromDate 仍拒绝，但返回中文业务提示（resultCode=1，errorCode=1000，不带 EVAL_V2_*/BRINSON_*/88888）。
+- HumanPostTradeService 将 `FROM_DATE_CLAMPED_TO_FIRST_FILL` 翻成中文 warning；accountId 必填也改为中文 BizException。
+- 其他本路径错误：EvaluationV2 全部 bad() 分支（账户必填/不存在、无成交、to<from、无前交易日、非交易日历、未知基准、期间资金流不支持、日期格式）和 Brinson 对应分支均转成中文 BizException，消息不含内部代码串。
+- 不改 frontend/src。前端待 Kimi：阶段评价默认/查询日期用研究窗口或服务端实际生效范围；成功后用响应 fromDate/toDate/fromDateClamped 刷新；错误展示用中文 errorInfo，不拼接错误码或代码串。已登记 `docs/frontend/README.md` 与 FE-5 详细设计 §13.4。
+
+### 7.2 实测（真实网关，SIM-QTEST-01）
+
+- `GET /quant/research/evaluations/v2/portfolio?fromDate=2026-01-01&toDate=2026-11-30`：resultCode=0，fromDate=2026-01-05，requestedFromDate=2026-01-01，fromDateClamped=true，sampleDays=219；warnings 含 FROM_DATE_CLAMPED_TO_FIRST_FILL；metrics/daily 与显式 2026-01-05..11-30 完全一致（TWR −2.2516% 不变）。
+- Brinson 新医药/半导体基准同范围：fromDate=2026-01-05，requestedFromDate=2026-01-01，fromDateClamped=true，usedDays=218，warnings 含 FROM_DATE_CLAMPED_TO_FIRST_FILL；归因数字不变。
+- 显式 `fromDate=2026-01-05&toDate=2026-11-30` 完全照旧（219日，−2.2516%）。
+- 旧截图范围 `GET /quant/human/post-trade?accountId=SIM-QTEST-01&fromDate=2026-01-01&toDate=2026-12-30`：resultCode=0，返回 fromDate=2026-01-05、toDate=2026-12-30（241交易日），中文headline 及夹紧开始日的 warning；没有 EVAL_V2/88888。
+- `GET /quant/research/evaluations/v2/portfolio?...fromDate=2026-01-05&toDate=2026-01-02`：resultCode=1，errorCode=1000，error=`业务处理失败：评价结束日不能早于评价开始日：2026-01-05..2026-01-02`（无内部代码串）。
+- 警告：human post-trade 未传 benchmark 时仍默认旧 INTERNAL_EW_50_50（医药/银行），所以截图旧范围内归因文案仍是旧基准；本次未改默认基准规则，前端调用未传 benchmark 时不能声称是医药/半导体新基准归因（需后续明确）。
+
+### 7.3 测试与部署
+
+- 新增 EvaluationV2ServiceSuspensionTest：早于首笔→clamp 且与显式区间 metrics/daily/sampleDays 相同；to<from 中文业务消息（共 5 个测试通过）。
+- 新增 BrinsonAttributionServiceBenchmarkTest：早于首笔→clamp 且 summary/daily/usedDays 相同（3 个测试）。
+- 新增 HumanPostTradeServiceTest：旧截图范围、fromDate 自动 align、中文 warning（4 个测试）；同时修正既有 Brinson mock 的 4-arg 匹配。
+- quant 全量：393 tests，0 failures，0 errors，5 skipped。
+- 部署：Docker Buildx 的沙盒 home 写入被拒，改用 legacy builder `DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose build --no-cache quant`，从新 package（先 mvn package）重建并 force-recreate quant。
+- 部署后首次 healthcheck 因 quant 启动窗口 gateway 44 条 connection refused 日志未通过；quant 起来、重新创建 gateway 清掉该重启窗口日志后，`python3 scripts/docker-healthcheck.py` **全部通过**（exit 0），并重新调通旧截图范围和年度范围。
+- 原始响应快照：.runtime/phase317/eval_fixed/clamp_*.json。

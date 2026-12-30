@@ -1,5 +1,6 @@
 package com.hakira.ledger.quant.evaluation.v2;
 
+import com.hakira.common.exception.BizException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -99,5 +100,32 @@ class EvaluationV2ServiceSuspensionTest {
         assertTrue(((List<String>) out.get("warnings")).contains("MISSING_CLOSE_FOR_HELD_POSITION"));
         assertNull(out.get("metrics"));
         assertEquals(0, ((Number) out.get("sampleDays")).intValue());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void fromDateBeforeFirstFillClampsToFirstFillAndMatchesExplicitRange() {
+        EvaluationV2Service svc = service(stubbed(true));
+        Map<String, Object> explicit = svc.evaluate("A", "2026-01-05", "2026-01-06", "IDX-000300", BigDecimal.ZERO);
+        Map<String, Object> clamped = svc.evaluate("A", "2026-01-01", "2026-01-06", "IDX-000300", BigDecimal.ZERO);
+
+        assertEquals("OK", clamped.get("status"));
+        assertEquals("2026-01-05", clamped.get("fromDate"));
+        assertEquals("2026-01-01", clamped.get("requestedFromDate"));
+        assertEquals(true, clamped.get("fromDateClamped"));
+        assertTrue(String.valueOf(clamped.get("fromDateClampNote")).contains("首笔成交日"));
+        assertTrue(((List<String>) clamped.get("warnings")).contains("FROM_DATE_CLAMPED_TO_FIRST_FILL"));
+        assertFalse(((List<String>) explicit.get("warnings")).contains("FROM_DATE_CLAMPED_TO_FIRST_FILL"));
+        assertEquals(explicit.get("metrics"), clamped.get("metrics"));
+        assertEquals(explicit.get("daily"), clamped.get("daily"));
+        assertEquals(explicit.get("sampleDays"), clamped.get("sampleDays"));
+    }
+
+    @Test
+    void toBeforeFromUsesChineseBusinessMessageWithoutRawCode() {
+        BizException e = assertThrows(BizException.class,
+                () -> service(stubbed(true)).evaluate("A", "2026-01-05", "2026-01-02", "IDX-000300", BigDecimal.ZERO));
+        assertTrue(e.getMessage().contains("评价结束日不能早于评价开始日"));
+        assertFalse(e.getMessage().contains("EVAL_V2_"));
     }
 }

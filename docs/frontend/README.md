@@ -1,7 +1,7 @@
 # 前端工程文档与交付进度
 
 > **文档 ID：** DOC-FE-INDEX
-> **版本：** v3.15 · 2026-12-30
+> **版本：** v3.16 · 2026-12-30
 > **状态：** 活跃
 > **维护人：** Kimi
 > **关联：** [../INDEX.md](../INDEX.md) · [../design/API-DOCUMENT.md](../design/API-DOCUMENT.md)
@@ -69,6 +69,8 @@ W1 的 NEXT_OPEN 前端适配已完成，量化研究使用左侧子菜单和独
 
 PHASE3-13～16 已形成面向交易员的三段阅读路径：`/quant/research/decisions` 默认中文事前简报，`/quant/research/in-flight` 为真实分页持仓处置，`/quant/research/post-trade` 为事后四问。原始技术面板独立保留在 `/quant/research/feedback/technical`，默认人类视图不显示内部代码/编号。当前反馈经验全部为“仅观察，未用于买入判断”，不冒充生产评分或闸门。全量 35 个单测文件 105/105、22/22 真实网关 E2E 通过；量化 OpenAPI 网关 404 作为后端文档缺口登记。
 
+> **待 Kimi（前端，2026-12-30）**：阶段交易评价默认/查询日期应取当前研究窗口（SIM-QTEST-01 本年 2026-01-05～2026-11-30）或服务端实际生效 fromDate/toDate；用户 fromDate 早于首笔成交日后端会自动从首笔成交日开始并返回中文 warning，前端要用响应 fromDate 刷新“实际评价区间”，不要再用旧 EVAL_V2_FROM_BEFORE_FIRST_FILL 阻断。错误展示用服务端中文 errorInfo，不拼接 88888/1000 错误码或 EVAL_V2/BRINSON 代码串。本次只改后端，frontend/src 未改；详见 FE-5 详细设计 §13.4。
+
 ## 七、持续迭代与协作
 
 1. 任务开始读取协作约定、对方 outbox、锁和 Git 状态。
@@ -102,3 +104,4 @@ PHASE3-13～16 已形成面向交易员的三段阅读路径：`/quant/research/
 | v3.13 | 2026-12-29 | 买卖真实 /page 与中文退出模板落地；正持仓日线 asOf、NOT_CLOSED 复盘前置约束及 REVIEWED 分支通过专项验收；86 单测、20/20 E2E，健康检查全部通过 |
 | v3.14 | 2026-12-30 | 新增 PHASE3-12 交易反馈与评价工作区：20D 反馈/来源、组合评价 v2、Brinson、TCA 与 Shadow；33 文件 98 单测、21/21 E2E，INSUFFICIENT 和全部 warnings 可见，健康检查全部通过 |
 | v3.15 | 2026-12-30 | PHASE3-13～16 人类评价上线：事前中文简报、事中分页处置、事后四问及 feedbackUse；35 文件 105 单测、22/22 E2E，原始技术证据独立保留 |
+| v3.16 | 2026-12-30 | 待 Kimi：阶段交易评价默认/查询日期用研究窗口或服务端生效范围；早于首笔自动对齐后的响应日期刷新；业务错误不显示代码串/88888 |
