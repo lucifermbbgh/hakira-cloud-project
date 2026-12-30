@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.86 · 2026-12-30
+> **版本：** v4.87 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -127,7 +127,7 @@ docs/
 | PHASE3-12 | 交易反馈指标与决策经验闭环 | ✅ 用户 2026-12-30 确认阶段完成（分析底座/只读评价；生产闸门未启用）；未完成项转 PHASE3-13 | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-TEST-REPORT.md) |
 | PHASE3-13 | 术语中文化与人类事前决策简报 | 🧪 实现 + 开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-TEST-REPORT.md) |
 | PHASE3-14 | 事中评价：T+1 持仓处置与复盘人类视图 | 🧪 已实现并部署，开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-TEST-REPORT.md) |
-| PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 📝 设计待评审 | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) |
+| PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 🧪 已实现并部署，开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) | · [测试报告](test/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-TEST-REPORT.md)
 | PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | 📝 设计待评审；实现需前瞻验证通过 | [设计](design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DETAILED-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
@@ -192,7 +192,7 @@ docs/
 | PHASE3-12 | 交易反馈指标与决策经验闭环 | [详细设计](detailed-design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DETAILED-DESIGN.md) |
 | PHASE3-13 | 术语中文化与事前决策简报 | [详细设计](detailed-design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DETAILED-DESIGN.md) |
 | PHASE3-14 | 事中评价（T+1 持仓处置与复盘） | [详细设计](detailed-design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DETAILED-DESIGN.md) |
-| PHASE3-15 | 事后评价（组合/归因/执行/经验） | [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) |
+| PHASE3-15 | 事后评价（组合/归因/执行/经验） | [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) | · [测试报告](test/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-TEST-REPORT.md)
 | PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | [详细设计](detailed-design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DETAILED-DESIGN.md) |
 
 ---
@@ -444,3 +444,4 @@ docs/
 | v4.84 | 2026-12-30 | 补齐 PHASE3-13～16 详细设计并在 INDEX 登记（此前只落了设计文档；详细设计现已落盘） |
 | v4.85 | 2026-12-30 | PHASE3-13 实现：/quant/human/decisions/{id}/brief（中文化 Human Brief，focusCode 可选）与 /quant/human/glossary；8项测试/真实smoke通过；待用户验收 |
 | v4.86 | 2026-12-30 | PHASE3-14 实现：/quant/human/in-flight 列表+详情（T+1、1分钟/收盘结果、成交、复盘中文化）；phase3-14 设计/详细设计状态更新与测试报告登记 |
+| v4.87 | 2026-12-30 | PHASE3-15 人类事后评价只读 API 实现并部署（四问题摘要/中文warnings/证据），API-DOCUMENT v3.48；测试3+1通过 |
