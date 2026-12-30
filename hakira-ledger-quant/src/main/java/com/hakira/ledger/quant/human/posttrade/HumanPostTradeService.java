@@ -42,7 +42,10 @@ public class HumanPostTradeService {
         Map<String, Object> eval = evaluationV2Service.evaluate(acc, fromDate, toDate, "IDX-000300", BigDecimal.ZERO);
         String effectiveFrom = text(eval.get("fromDate"));
         String effectiveTo = text(eval.get("toDate"));
-        Map<String, Object> brinson = brinsonAttributionService.evaluate(acc, effectiveFrom, effectiveTo, benchmark);
+        // Human post-trade defaults to the current med+semi policy benchmark; raw Brinson keeps its old default.
+        String effectiveBenchmark = benchmark == null || benchmark.isBlank()
+                ? BrinsonAttributionService.BENCHMARK_INTERNAL_EW_MED_SEMI_50_50 : benchmark.trim();
+        Map<String, Object> brinson = brinsonAttributionService.evaluate(acc, effectiveFrom, effectiveTo, effectiveBenchmark);
         Map<String, Object> tca = tcaService.summary(acc, effectiveFrom, effectiveTo, effectiveTo);
         ExperienceData experience = loadExperience();
 

@@ -281,6 +281,7 @@ E2E 增加周五→下一开市日和无日历用例；现有工作日样例继�
 - 阶段交易评价的默认/查询日期应取当前研究窗口（SIM-QTEST-01 本年 2026-01-05～2026-11-30），或使用服务端响应中的实际生效 fromDate/toDate；不要把 2026-01-01/2026-12-30 当成唯一默认。
 - 用户填写开始日早于首笔成交日时，后端现在自动从首笔成交日开始评价并返回 warning，不再抛 EVAL_V2_FROM_BEFORE_FIRST_FILL；前端不得把旧错误当成阻断，应使用响应 fromDate/toDate/fromDateClamped/fromDateClampNote 与中文 warning 刷新“实际评价区间”。
 - 错误展示使用服务端中文业务信息（resultCode=1 的 errorInfo），不拼接 88888/1000 错误码，也不显示 EVAL_V2_* / BRINSON_* 代码串。
+- 后端 v3.57 起，human post-trade 的 benchmark 缺省为 INTERNAL_EW_MED_SEMI_50_50（医药/半导体年度基准）；前端无需再补 benchmark 参数即可看到新基准；显式传 INTERNAL_EW_50_50 仍可。raw `/quant/research/attributions/brinson` 默认旧基准不变。
 - 本次只改后端；frontend/src 未改。待 Kimi 实现/复核。
 
 ## 十四、变更记录

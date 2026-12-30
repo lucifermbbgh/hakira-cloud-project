@@ -2,7 +2,7 @@
 
 > **阶段：** PHASE3-17（SIM-QTEST-01，2026-01-05～2026-11-30）
 > **状态：** ✅ 修复后 EVAL_STD_V2 OK（219日）、Brinson 新基准 218日可用、TCA 换手可算；未开反馈闸门
-> **版本：** v0.3 · 2026-12-30（补充阶段交易评价日期范围宽容修复）
+> **版本：** v0.4 · 2026-12-30（补 human post-trade 缺省新基准）
 > **上游：** [PHASE3-17 反馈与评价验证报告](PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)
 > **原始响应快照：** .runtime/phase317/eval_fixed/
 
@@ -37,7 +37,7 @@
 - 可选参数：
   - GET /quant/research/attributions/brinson?...&benchmark=INTERNAL_EW_MED_SEMI_50_50
   - GET /quant/human/post-trade?...&benchmark=INTERNAL_EW_MED_SEMI_50_50
-  - 不传 benchmark 默认仍是 INTERNAL_EW_50_50（医药/银行），旧 3-12 结果语义不变。
+  - v0.2 当时不传 benchmark 默认仍是 INTERNAL_EW_50_50（医药/银行）；**v0.4 已改 human post-trade 缺省为新基准，见 §8，raw Brinson 仍默认旧基准**。
 - 旧基准回归：summary/usedFrom/usedTo/warnings 与修复前一致，权重仍 MED+BANK 各0.5，成员117；新输出只多 dataQuality.benchmarkCode。
 - 新基准 usedDays=**218 / 219**，usedFrom=2026-01-06，usedTo=2026-11-30；**唯一剩余skip**为 2026-01-05（NO_OPENING_HOLDINGS_FIRST_DAY_EXCLUDED：首日无开盘持仓，不能构造期初权重）。不计入当日等权、不回填首日。
 
@@ -120,7 +120,7 @@
 - 显式 `fromDate=2026-01-05&toDate=2026-11-30` 完全照旧（219日，−2.2516%）。
 - 旧截图范围 `GET /quant/human/post-trade?accountId=SIM-QTEST-01&fromDate=2026-01-01&toDate=2026-12-30`：resultCode=0，返回 fromDate=2026-01-05、toDate=2026-12-30（241交易日），中文headline 及夹紧开始日的 warning；没有 EVAL_V2/88888。
 - `GET /quant/research/evaluations/v2/portfolio?...fromDate=2026-01-05&toDate=2026-01-02`：resultCode=1，errorCode=1000，error=`业务处理失败：评价结束日不能早于评价开始日：2026-01-05..2026-01-02`（无内部代码串）。
-- 警告：human post-trade 未传 benchmark 时仍默认旧 INTERNAL_EW_50_50（医药/银行），所以截图旧范围内归因文案仍是旧基准；本次未改默认基准规则，前端调用未传 benchmark 时不能声称是医药/半导体新基准归因（需后续明确）。
+- v0.3 时警告：human post-trade 未传 benchmark 时仍默认旧 INTERNAL_EW_50_50（医药/银行）。**该遗留已在 v0.4 修正**：缺省改为 INTERNAL_EW_MED_SEMI_50_50，显式 old 仍可，raw Brinson 默认旧基准不变；详见 §8。
 
 ### 7.3 测试与部署
 
@@ -131,3 +131,13 @@
 - 部署：Docker Buildx 的沙盒 home 写入被拒，改用 legacy builder `DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose build --no-cache quant`，从新 package（先 mvn package）重建并 force-recreate quant。
 - 部署后首次 healthcheck 因 quant 启动窗口 gateway 44 条 connection refused 日志未通过；quant 起来、重新创建 gateway 清掉该重启窗口日志后，`python3 scripts/docker-healthcheck.py` **全部通过**（exit 0），并重新调通旧截图范围和年度范围。
 - 原始响应快照：.runtime/phase317/eval_fixed/clamp_*.json。
+
+
+## 8. v0.4 human post-trade 缺省基准改回当前年度口径（2026-12-30）
+
+- 截图页面调用 `/quant/human/post-trade` 未传 benchmark；v0.3 的 human 视图仍回退到 raw Brinson 默认旧 INTERNAL_EW_50_50，导致医药/银行旧基准出现在年度页面。
+- `HumanPostTradeService.view` 在 benchmark 为 null/blank 时显式传 `INTERNAL_EW_MED_SEMI_50_50`；显式 `benchmark=INTERNAL_EW_50_50` 仍原样透传；raw `/quant/research/attributions/brinson` 默认仍 INTERNAL_EW_50_50 不变。
+- 新增 HumanPostTradeServiceTest：ArgumentCaptor 断言未传 benchmark 传新基准、显式旧 benchmark 仍传旧；全量 quant 394 tests，0 failures，0 errors，5 skipped。
+- 真实验证（SIM-QTEST-01，fromDate=2026-01-05&toDate=2026-11-30，无 benchmark）：resultCode=0，attribution benchmarkText 为内部医药/半导体 50/50；usedDays=218；归因摘要与新基准一致。
+- 更新 API-DOCUMENT v3.57、FE-5 §13.4、frontend README v3.17（只文档，不改 frontend/src）。
+- 实调快照：.runtime/phase317/eval_fixed/human_default_medsemi_v357.json（无benchmark→新基准、coverageText 218日）、human_explicit_old_v357.json（显式old→医药/银行203日）、brinson_raw_default_old_v357.json（raw默认仍old 203日）。

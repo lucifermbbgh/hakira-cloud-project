@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.56 · 2026-12-30
+> **版本：** v3.57 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -676,7 +676,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数通常INTERNAL_EW_50_50；PHASE3-17年度传INTERNAL_EW_MED_SEMI_50_50，benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。 v3.56：fromDate早于首笔成交日自动对齐首笔成交日开始评价（响应fromDate为生效日，含中文clamp警告）；业务错误均用中文errorInfo，不显示EVAL_V2/BRINSON代码串或88888。
+| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数；v3.57起省略benchmark默认INTERNAL_EW_MED_SEMI_50_50（医药/半导体），显式INTERNAL_EW_50_50仍可；raw Brinson默认仍是旧INTERNAL_EW_50_50不变。benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。 v3.56：fromDate早于首笔成交日自动对齐首笔成交日开始评价（响应fromDate为生效日，含中文clamp警告）；业务错误均用中文errorInfo，不显示EVAL_V2/BRINSON代码串或88888。
 
 
 ### 3.27 PHASE3-16 feedbackUse 快照与验证门禁（2026-12-30）
@@ -844,3 +844,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.54 | 2026-12-30 | PHASE3-17评价修复：EVAL_STD_V2停牌沿用前收+资本金初判；Brinson/ human post-trade可选新医药半导体基准；TCA换手有平均权益；未改旧数据、未开闸门 |
 | v3.55 | 2026-12-30 | PHASE3-17 Brinson新基准仅新代码启用停牌前收延续/pre_close前收回退（218/219日，仅首日skip）；旧基准仍203日不变；报告补正 |
 | v3.56 | 2026-12-30 | 阶段交易评价日期范围宽容：eval v2/Brinson fromDate早于首笔成交日自动对齐并给warning，有效区间数字不变；日期/参数校验改为中文业务提示，不暴露EVAL_V2/BRINSON代码串或88888；前端默认日期/错误展示待Kimi |
+| v3.57 | 2026-12-30 | human post-trade 省略 benchmark 默认改为 INTERNAL_EW_MED_SEMI_50_50（218日年度归因）；显式传旧 INTERNAL_EW_50_50 仍可；raw Brinson 默认旧基准不变；日期clamp等 v3.56 行为不变 |

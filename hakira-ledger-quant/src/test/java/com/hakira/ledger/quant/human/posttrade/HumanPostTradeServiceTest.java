@@ -4,6 +4,7 @@ import com.hakira.ledger.quant.attribution.brinson.BrinsonAttributionService;
 import com.hakira.ledger.quant.evaluation.v2.EvaluationV2Service;
 import com.hakira.ledger.quant.tca.TcaService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
@@ -16,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class HumanPostTradeServiceTest {
@@ -167,5 +170,24 @@ class HumanPostTradeServiceTest {
         assertEquals("2026-12-30", out.get("toDate"));
         assertTrue(String.valueOf(out.get("warnings")).contains("评价开始日早于首笔成交日"));
         assertFalse(String.valueOf(out).contains("EVAL_V2"));
+    }
+
+    @Test
+    void noBenchmarkDefaultsToMedSemiButExplicitOldBenchmarkStillPassesThrough() {
+        EvaluationV2Service ev = mock(EvaluationV2Service.class);
+        BrinsonAttributionService br = mock(BrinsonAttributionService.class);
+        TcaService tc = mock(TcaService.class);
+        when(ev.evaluate(anyString(), any(), any(), anyString(), any())).thenReturn(evaluation());
+        when(br.evaluate(anyString(), any(), any(), any())).thenReturn(brinson());
+        when(tc.summary(anyString(), any(), any(), any())).thenReturn(tca());
+        HumanPostTradeService service = new HumanPostTradeService(ev, br, tc, jdbc());
+
+        service.view("SIM-QTEST-01", "2026-12-01", "2026-12-29");
+        service.view("SIM-QTEST-01", "2026-12-01", "2026-12-29", BrinsonAttributionService.BENCHMARK_INTERNAL_EW_50_50);
+
+        ArgumentCaptor<String> benchmark = ArgumentCaptor.forClass(String.class);
+        verify(br, times(2)).evaluate(anyString(), any(), any(), benchmark.capture());
+        assertEquals(List.of(BrinsonAttributionService.BENCHMARK_INTERNAL_EW_MED_SEMI_50_50,
+                BrinsonAttributionService.BENCHMARK_INTERNAL_EW_50_50), benchmark.getAllValues());
     }
 }
