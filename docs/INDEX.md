@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.97 · 2026-12-30
+> **版本：** v4.98 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -256,6 +256,7 @@ docs/
 | PHASE3-17 | 价格口径与 SELL 漏单纠偏（SIM-QTEST-04 五日） | [测试报告](test/phase3/PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT.md)（🧪 04五日重跑通过；03废例） |
 | PHASE3-17 | HFQ 缺失bar修正与2-02～06继续试跑 | [测试报告](test/phase3/PHASE3-17-HFQ-MISSING-BAR-CORRECTION-TEST-REPORT.md)（🧪 04跑至2-06；旧top10成员未变） |
 | PHASE3-17 | 年度回补逐日 review 自动补录（SIM-QTEST-01，1-05～1-09） | [测试报告](test/phase3/PHASE3-17-ANNUAL-REVIEW-STEP-TEST-REPORT.md)（🧪 6条补录、4条未就绪；旧38条未动） |
+| PHASE3-17 | 全年反馈与评价验证（SIM-QTEST-01，219日）：feedback 5D/20D重建、因子再验证、eval v2/Brinson/TCA/human post | [测试报告](test/phase3/PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)（🧪 样本量ADEQUATE；评价v2被688432缺价阻断；Brinson仍旧基准；TCA可用） |
 
 ---
 
@@ -463,3 +464,4 @@ docs/
 | v4.95 | 2026-12-30 | PHASE3-17 纠偏：HFQ仅信号、raw执行/账务；03废例保留、04校正5日重跑通过；补SELL委托与verify断言；phase57 trade_instrument |
 | v4.96 | 2026-12-30 | PHASE3-17缺失bar HFQ修正：2-02失败根因、computeHfq跳过+删除旧值、75日重算、旧top10未变、04跑至2-06 |
 | v4.97 | 2026-12-30 | PHASE3-17 年度回补新增逐日 review 自动补录（READY-only；reviewDate=最后卖出日；回补1-05～1-09 6条；4条未就绪）；旧38条未动 |
+| v4.98 | 2026-12-30 | PHASE3-17 反馈与评价：重建5D/20D；新因子验证ADEQUATE但方向未复现；eval v2因688432缺价INSUFFICIENT_DATA；Brinson仍旧医药/银行基准；TCA可用；未开闸门 |
