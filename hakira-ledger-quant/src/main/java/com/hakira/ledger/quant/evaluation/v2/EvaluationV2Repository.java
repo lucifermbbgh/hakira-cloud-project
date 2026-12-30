@@ -78,6 +78,22 @@ public class EvaluationV2Repository {
         return out;
     }
 
+    /** Latest close on or before the given date for each code; used only to value suspended holdings (no future data). */
+    public Map<String, BigDecimal> latestClosesOnOrBefore(Collection<String> codes, LocalDate date) {
+        Map<String, BigDecimal> out = new LinkedHashMap<>();
+        if (codes == null || codes.isEmpty()) return out;
+        List<Object> args = new ArrayList<>();
+        args.add(d(date));
+        args.addAll(codes);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT b.code, b.close FROM market_daily_bar b JOIN (" +
+                "SELECT code, MAX(trade_date) AS md FROM market_daily_bar WHERE trade_date <= ? AND close IS NOT NULL " +
+                "AND code IN (" + in(codes.size()) + ") GROUP BY code) x " +
+                "ON b.code = x.code AND b.trade_date = x.md", args.toArray());
+        for (Map<String, Object> r : rows) out.put(String.valueOf(r.get("code")), (BigDecimal) r.get("close"));
+        return out;
+    }
+
     public Map<String, Object> findBenchmark(String benchmarkCode) {
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT benchmark_code, benchmark_type, index_code, " +
                 "method_version, status FROM quant_benchmark WHERE benchmark_code = ?", benchmarkCode);

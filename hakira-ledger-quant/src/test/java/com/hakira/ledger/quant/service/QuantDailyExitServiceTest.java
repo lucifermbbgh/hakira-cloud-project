@@ -129,7 +129,7 @@ class QuantDailyExitServiceTest {
     @Test
     void rejectsLegacyAccountToProtectRawPriceLedgers() {
         when(exitMapper.selectById("EXD-OLD")).thenReturn(m(
-                "exitDecisionId","EXD-OLD","parentDecisionId","QD-OLD","accountId","SIM-QTEST-01",
+                "exitDecisionId","EXD-OLD","parentDecisionId","QD-OLD","accountId","SIM-QTEST-02",
                 "decisionDate",DATE,"status","CONFIRMED","policyJson","{}"));
         assertThrows(com.hakira.common.exception.BizException.class,
                 () -> service.evaluate(new LinkedHashMap<>(Map.of("exitDecisionId","EXD-OLD")), "tester"));

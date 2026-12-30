@@ -62,6 +62,9 @@ public class EvaluationV2Service {
         Set<String> codes = new LinkedHashSet<>();
         for (Map<String, Object> f : fills) codes.add(str(f.get("code")));
         Map<String, BigDecimal> closes = repo.dailyCloses(codes, dates.get(0), to);
+        // A held stock may be suspended (no daily bar). Carry its last close known on/before the
+        // valuation date as a suspension mark; never use a later close (no future data).
+        Map<String, BigDecimal> lastKnownClose = new LinkedHashMap<>(repo.latestClosesOnOrBefore(codes, dates.get(0)));
 
         Map<LocalDate, List<Map<String, Object>>> fillsByDate = new LinkedHashMap<>();
         for (Map<String, Object> f : fills) fillsByDate.computeIfAbsent(ld(f.get("trade_date")), k -> new ArrayList<>()).add(f);
@@ -71,6 +74,7 @@ public class EvaluationV2Service {
         Map<LocalDate, BigDecimal> cashByDate = new LinkedHashMap<>();
         Map<LocalDate, BigDecimal> valueByDate = new LinkedHashMap<>();
         List<String> missingClose = new ArrayList<>();
+        List<String> carriedForward = new ArrayList<>();
         Integer negativeQtyCount = null;
         for (LocalDate date : dates) {
             for (Map<String, Object> f : fillsByDate.getOrDefault(date, List.of())) {
@@ -91,6 +95,12 @@ public class EvaluationV2Service {
                 if (e.getValue() == 0L) continue;
                 if (e.getValue() < 0) negativeQtyCount = (negativeQtyCount == null ? 0 : negativeQtyCount) + 1;
                 BigDecimal c = closes.get(e.getKey() + "|" + date);
+                if (c != null) {
+                    lastKnownClose.put(e.getKey(), c);
+                } else {
+                    c = lastKnownClose.get(e.getKey());
+                    if (c != null) carriedForward.add(date + ":" + e.getKey());
+                }
                 if (c == null) { missingClose.add(date + ":" + e.getKey()); continue; }
                 mv = mv.add(c.multiply(BigDecimal.valueOf(e.getValue())));
             }
@@ -111,6 +121,7 @@ public class EvaluationV2Service {
         List<BigDecimal> bRets = new ArrayList<>();
         List<Map<String, Object>> daily = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        if (!carriedForward.isEmpty()) warnings.add("SUSPENDED_CLOSE_CARRIED_FORWARD");
         int fromIdx = dates.indexOf(from);
         int benchMissing = 0;
         for (int i = fromIdx; i < dates.size(); i++) {
@@ -135,7 +146,7 @@ public class EvaluationV2Service {
             daily.add(row);
         }
         if (benchMissing > 0) warnings.add("BENCHMARK_DAYS_MISSING_" + benchMissing);
-        List<Map<String, Object>> caps = capitalFlowView(acc, from, to);
+        List<Map<String, Object>> caps = capitalFlowView(acc, from, to, dec(account.get("initial_cash")));
         for (Map<String, Object> cf : caps) if ("IN_PERIOD_CAPITAL_FLOW_UNSUPPORTED".equals(cf.get("treatment"))) {
             throw bad("EVAL_V2_IN_PERIOD_CAPITAL_FLOW_UNSUPPORTED", str(cf.get("entryDate")) + " " + str(cf.get("voucherNo")));
         }
@@ -162,7 +173,7 @@ public class EvaluationV2Service {
         closing.put("positionValue", q(valueByDate.get(to)));
         out.put("closing", closing);
         out.put("metrics", cr.metrics());
-        out.put("dataQuality", dataQuality(account, acc, to, lastFill, fills, dates, missingClose, benchMissing, rets.size(), cashByDate.get(to)));
+        out.put("dataQuality", dataQuality(account, acc, to, lastFill, fills, dates, missingClose, carriedForward, benchMissing, rets.size(), cashByDate.get(to)));
         out.put("capitalFlows", caps);
         out.put("warnings", warnings);
         out.put("daily", daily);
@@ -198,16 +209,20 @@ public class EvaluationV2Service {
         a.put("downsideThreshold", "ZERO_DAILY_RETURN");
         a.put("maxDrawdownDurationUnit", "TRADING_DAYS_FROM_PEAK_TO_RECOVERY_OR_END");
         a.put("capitalInjectionTreatment", "PRE_PERIOD_INJECTION_IN_OPENING_EQUITY_NOT_RETURN");
+        a.put("suspensionPriceTreatment", "CARRY_LAST_AVAILABLE_CLOSE_NO_FUTURE_DATA");
         return a;
     }
     private Map<String, Object> openingView(BigDecimal eq, LocalDate opening) {
         Map<String, Object> o = new LinkedHashMap<>(); o.put("date", opening.toString()); o.put("equity", q(eq)); return o;
     }
-    private Map<String, Object> dataQuality(Map<String, Object> account, String acc, LocalDate to, LocalDate lastFill, List<Map<String, Object>> fills, List<LocalDate> dates, List<String> missingClose, int benchMissing, int sampleDays, BigDecimal computedCash) {
+    private Map<String, Object> dataQuality(Map<String, Object> account, String acc, LocalDate to, LocalDate lastFill, List<Map<String, Object>> fills, List<LocalDate> dates, List<String> missingClose, List<String> carriedForward, int benchMissing, int sampleDays, BigDecimal computedCash) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("fillCount", fills.size());
         d.put("sampleDays", sampleDays);
         d.put("priceMissingCount", missingClose.size());
+        d.put("missingCloseCount", missingClose.size());
+        d.put("carriedForwardCloseCount", carriedForward.size());
+        d.put("carriedForwardCloseExamples", carriedForward.subList(0, Math.min(20, carriedForward.size())));
         d.put("benchmarkMissingCount", benchMissing);
         d.put("computedCash", q(computedCash));
         d.put("accountCash", dec(account.get("cash_total")));
@@ -216,8 +231,14 @@ public class EvaluationV2Service {
         d.put("cashReconcileNote", to.equals(lastFill) ? "computed ending cash vs trade_account.cash_total" : "toDate is not the latest fill date; not compared");
         return d;
     }
-    private List<Map<String, Object>> capitalFlowView(String acc, LocalDate from, LocalDate to) {
+    private List<Map<String, Object>> capitalFlowView(String acc, LocalDate from, LocalDate to, BigDecimal initialCash) {
         List<Map<String, Object>> raw = repo.capitalFlows(acc, to);
+        // Existing accounts may already have their full paid-in capital recorded as contributions (e.g. a prior-period
+        // injection re-dated inside this research window). If all recorded contributions sum to trade_account.initial_cash,
+        // they are the opening capital basis already used by cash=initial_cash and must not be treated as a new flow.
+        BigDecimal allContributions = ZERO;
+        for (Map<String, Object> rr : repo.capitalFlows(acc, LocalDate.of(9999, 12, 31))) allContributions = allContributions.add(dec(rr.get("amount")));
+        boolean capitalInInitialCash = allContributions.signum() > 0 && allContributions.compareTo(initialCash) == 0;
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> f : raw) {
             LocalDate day = ld(f.get("entry_date"));
@@ -229,6 +250,7 @@ public class EvaluationV2Service {
             String treatment;
             if (desc != null && desc.contains("期初资金")) treatment = "OPENING_CAPITAL_NOT_NEW_FLOW";
             else if (day.isBefore(from)) treatment = "PRE_PERIOD_OPENING_CAPITAL_NOT_RETURN";
+            else if (capitalInInitialCash) treatment = "CAPITAL_ALREADY_IN_INITIAL_CASH_NOT_NEW_FLOW";
             else treatment = "IN_PERIOD_CAPITAL_FLOW_UNSUPPORTED";
             x.put("treatment", treatment);
             out.add(x);

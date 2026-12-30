@@ -28,13 +28,17 @@ public class BrinsonAttributionService {
     public static final String SCHEMA = "r3-brinson-attr-v1";
     public static final String MED = "SW21-MED";
     public static final String BANK = "SW21-BANK";
+    public static final String SEMI = "SW21-SEMI";
+    public static final String BENCHMARK_INTERNAL_EW_50_50 = "INTERNAL_EW_50_50";
+    public static final String BENCHMARK_INTERNAL_EW_MED_SEMI_50_50 = "INTERNAL_EW_MED_SEMI_50_50";
     public static final String CASH = "CASH";
     public static final String UNCLASSIFIED = "UNCLASSIFIED";
     private static final MathContext MC = MathContext.DECIMAL128;
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final BigDecimal ONE = BigDecimal.ONE;
     private static final BigDecimal HALF = new BigDecimal("0.5");
-    private static final List<String> BENCHMARK_INDUSTRIES = List.of(MED, BANK);
+    private static final List<String> BENCHMARK_INDUSTRIES_MED_BANK = List.of(MED, BANK);
+    private static final List<String> BENCHMARK_INDUSTRIES_MED_SEMI = List.of(MED, SEMI);
     private final BrinsonAttributionRepository repo;
 
     private record Bar(BigDecimal close, BigDecimal preClose, String tradeStatus) {}
@@ -67,6 +71,10 @@ public class BrinsonAttributionService {
     }
 
     public Map<String, Object> evaluate(String accountId, String fromRaw, String toRaw) {
+        return evaluate(accountId, fromRaw, toRaw, null);
+    }
+
+    public Map<String, Object> evaluate(String accountId, String fromRaw, String toRaw, String benchmarkCode) {
         if (accountId == null || accountId.isBlank()) throw bad("BRINSON_ACCOUNT_ID_REQUIRED", null);
         String acc = accountId.trim();
         Map<String, Object> account = repo.findAccount(acc);
@@ -81,10 +89,14 @@ public class BrinsonAttributionService {
         if (dates.isEmpty() || !dates.contains(from) || !dates.contains(to)) {
             throw bad("BRINSON_DATE_NOT_TRADING_DAY", "from=" + from + ", to=" + to);
         }
-        List<Map<String, Object>> memberRows = repo.industryMembers();
+        String bench = benchmarkCode == null || benchmarkCode.isBlank() ? BENCHMARK_INTERNAL_EW_50_50 : benchmarkCode.trim();
+        boolean medSemi = BENCHMARK_INTERNAL_EW_MED_SEMI_50_50.equals(bench);
+        if (!medSemi && !BENCHMARK_INTERNAL_EW_50_50.equals(bench)) throw bad("BRINSON_UNKNOWN_BENCHMARK", bench);
+        List<String> benchmarkIndustries = medSemi ? BENCHMARK_INDUSTRIES_MED_SEMI : BENCHMARK_INDUSTRIES_MED_BANK;
+        List<Map<String, Object>> memberRows = medSemi ? repo.industryMembersMedSemi() : repo.industryMembers();
         Map<String, String> industryByCode = new LinkedHashMap<>();
         Map<String, List<String>> membersByIndustry = new LinkedHashMap<>();
-        membersByIndustry.put(MED, new ArrayList<>()); membersByIndustry.put(BANK, new ArrayList<>());
+        for (String ind : benchmarkIndustries) membersByIndustry.put(ind, new ArrayList<>());
         for (Map<String, Object> r : memberRows) {
             String code = str(r.get("code")), ic = str(r.get("industryCode"));
             if (code == null || ic == null || industryByCode.containsKey(code)) continue;
@@ -142,7 +154,7 @@ public class BrinsonAttributionService {
                 }
                 if (!skip) {
                     Map<String, BigDecimal> wp = new LinkedHashMap<>(), rp = new LinkedHashMap<>(), wb = new LinkedHashMap<>(), rb = new LinkedHashMap<>();
-                    for (String ind : BENCHMARK_INDUSTRIES) {
+                    for (String ind : benchmarkIndustries) {
                         BigDecimal pre = preValue.getOrDefault(ind, ZERO), end = endValue.getOrDefault(ind, ZERO);
                         wp.put(ind, div(pre, openingEquity)); rp.put(ind, pre.signum() == 0 ? ZERO : div(end, pre).subtract(ONE, MC));
                         wb.put(ind, HALF);
@@ -220,13 +232,18 @@ public class BrinsonAttributionService {
         summary.put("totalEffect", rd(totalEffect));
         summary.put("linkingGap", rd(sub(excessComp, sumExcess)));
         Map<String, Object> meta = new LinkedHashMap<>();
-        meta.put("benchmarkCode", "INTERNAL_EW_50_50"); meta.put("benchmarkName", "内部医药/银行 50/50 行业等权政策基准");
-        meta.put("benchmarkType", "INTERNAL_INDUSTRY_EW_50_50"); meta.put("official", false); meta.put("investable", false);
-        meta.put("methodVersion", "INTERNAL_EW_50_50_V1"); meta.put("benchmarkWeights", Map.of(MED, HALF, BANK, HALF));
+        Map<String, BigDecimal> benchmarkWeights = new LinkedHashMap<>();
+        for (String ind : benchmarkIndustries) benchmarkWeights.put(ind, HALF);
+        Map<String, Integer> benchmarkMemberCounts = new LinkedHashMap<>();
+        for (String ind : benchmarkIndustries) benchmarkMemberCounts.put(ind, membersByIndustry.get(ind).size());
+        meta.put("benchmarkCode", bench);
+        meta.put("benchmarkName", medSemi ? "内部医药/半导体 50/50 行业等权政策基准" : "内部医药/银行 50/50 行业等权政策基准");
+        meta.put("benchmarkType", medSemi ? "INTERNAL_INDUSTRY_EW_MED_SEMI_50_50" : "INTERNAL_INDUSTRY_EW_50_50"); meta.put("official", false); meta.put("investable", false);
+        meta.put("methodVersion", medSemi ? "INTERNAL_EW_MED_SEMI_50_50_V1" : "INTERNAL_EW_50_50_V1"); meta.put("benchmarkWeights", benchmarkWeights);
         meta.put("benchmarkReturnMethod", "equal-weight daily price return of members using close/pre_close-1; no costs; no dividends");
         meta.put("membershipSource", "quant_industry_member"); meta.put("membershipAsOf", str(repo.membershipAsOf()));
         meta.put("benchmarkMemberCount", industryByCode.size());
-        meta.put("benchmarkMemberCounts", Map.of(MED, membersByIndustry.get(MED).size(), BANK, membersByIndustry.get(BANK).size()));
+        meta.put("benchmarkMemberCounts", benchmarkMemberCounts);
         List<Map<String, Object>> sectors = new ArrayList<>();
         for (String sc : seenSectors) {
             Acc a = accBySector.get(sc); if (a == null) continue;
@@ -236,7 +253,7 @@ public class BrinsonAttributionService {
             s.put("averageBenchmarkWeight", rd(div(a.sumWb, BigDecimal.valueOf(a.days)))); s.put("days", a.days); sectors.add(s);
         }
         List<String> warnings = new ArrayList<>();
-        warnings.add("BENCHMARK_INTERNAL_NOT_OFFICIAL: INTERNAL_EW_50_50 是内部政策基准，不是官方或可交易指数");
+        warnings.add("BENCHMARK_INTERNAL_NOT_OFFICIAL: " + bench + " 是内部政策基准，不是官方或可交易指数");
         warnings.add("BENCHMARK_WEIGHTS_FIXED_50_50: 按每日两行业各5万预算近似，固定50/50；并非自由流通市值权重");
         warnings.add("INDUSTRY_MEMBERSHIP_STATIC: 使用 quant_industry_member 静态研究池(asOf=" + repo.membershipAsOf() + ")用于全期，非逐日时点成员，早期日期可能含前视分类偏差");
         warnings.add("BRINSON_RETURNS_GROSS_OF_FEES: 归因用价格/持仓毛收益，不含佣金/印花税/滑点；账户TWR另由EVAL_STD_V2提供");
@@ -249,7 +266,8 @@ public class BrinsonAttributionService {
         dataQuality.put("usedFromDate", effectiveFrom == null ? null : effectiveFrom.toString()); dataQuality.put("usedToDate", effectiveTo == null ? null : effectiveTo.toString());
         dataQuality.put("daysRequested", dates.stream().filter(d -> !d.isBefore(from)).count()); dataQuality.put("daysUsed", usedDays); dataQuality.put("skippedDates", skipped);
         dataQuality.put("weightsMinSum", rd(minWeightSum)); dataQuality.put("weightsMaxSum", rd(maxWeightSum));
-        dataQuality.put("benchmarkMemberCoverage", membersByIndustry.get(MED).size() + "+" + membersByIndustry.get(BANK).size());
+        dataQuality.put("benchmarkCode", bench);
+        dataQuality.put("benchmarkMemberCoverage", benchmarkIndustries.stream().map(i -> String.valueOf(membersByIndustry.get(i).size())).collect(java.util.stream.Collectors.joining("+")));
         Boolean cashReconciles = null;
         if (to.equals(lastFill)) cashReconciles = cash.compareTo(dec(account.get("cash_total"))) == 0;
         dataQuality.put("computedCash", rd(cash)); dataQuality.put("cashReconciles", cashReconciles);

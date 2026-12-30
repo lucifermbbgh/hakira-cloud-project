@@ -27,7 +27,14 @@ public class HumanPostTradeController {
             @RequestParam("accountId") String accountId,
             @RequestParam(value = "fromDate", required = false) String fromDate,
             @RequestParam(value = "toDate", required = false) String toDate,
+            @RequestParam(value = "benchmark", required = false) String benchmark,
             @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        QuantPermission.require(roles, "QUANT_VIEW");
+        return Result.returnSuccess(service.view(accountId, fromDate, toDate, benchmark));
+    }
+
+    /** Backward-compatible Java overload for existing contract tests; not a second mapped route. */
+    public Result<Map<String, Object>> view(String accountId, String fromDate, String toDate, String roles) {
         QuantPermission.require(roles, "QUANT_VIEW");
         return Result.returnSuccess(service.view(accountId, fromDate, toDate));
     }

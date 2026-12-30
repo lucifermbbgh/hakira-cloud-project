@@ -58,6 +58,13 @@ public class BrinsonAttributionRepository {
                 "FROM quant_industry_member WHERE industry_code LIKE 'SW21-MED%' OR industry_code LIKE 'SW21-BANK%'");
     }
 
+    /** Medical + semiconductor static membership for the PHASE3-17 internal policy benchmark. */
+    public List<Map<String, Object>> industryMembersMedSemi() {
+        return jdbc.queryForList("SELECT DISTINCT code, CASE WHEN industry_code LIKE 'SW21-MED%' THEN 'SW21-MED' " +
+                "WHEN industry_code = 'SW21-SEMI' THEN 'SW21-SEMI' ELSE industry_code END AS industryCode " +
+                "FROM quant_industry_member WHERE industry_code LIKE 'SW21-MED%' OR industry_code = 'SW21-SEMI'");
+    }
+
     public LocalDate membershipAsOf() {
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT MAX(as_of_date) AS d FROM quant_industry_member");
         Object v = rows.isEmpty() ? null : rows.get(0).get("d");

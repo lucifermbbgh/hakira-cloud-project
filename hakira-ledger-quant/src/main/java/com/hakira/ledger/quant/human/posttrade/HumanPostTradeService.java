@@ -30,13 +30,17 @@ public class HumanPostTradeService {
     private final JdbcTemplate jdbcTemplate;
 
     public Map<String, Object> view(String accountId, String fromDate, String toDate) {
+        return view(accountId, fromDate, toDate, null);
+    }
+
+    public Map<String, Object> view(String accountId, String fromDate, String toDate, String benchmark) {
         String acc = accountId == null ? null : accountId.trim();
         if (acc == null || acc.isBlank()) throw new IllegalArgumentException("accountId 必填");
 
         Map<String, Object> eval = evaluationV2Service.evaluate(acc, fromDate, toDate, "IDX-000300", BigDecimal.ZERO);
         String effectiveFrom = text(eval.get("fromDate"));
         String effectiveTo = text(eval.get("toDate"));
-        Map<String, Object> brinson = brinsonAttributionService.evaluate(acc, effectiveFrom, effectiveTo);
+        Map<String, Object> brinson = brinsonAttributionService.evaluate(acc, effectiveFrom, effectiveTo, benchmark);
         Map<String, Object> tca = tcaService.summary(acc, effectiveFrom, effectiveTo, effectiveTo);
         ExperienceData experience = loadExperience();
 
@@ -89,7 +93,7 @@ public class HumanPostTradeService {
 
         Map<String,Object> dq = map(eval.get("dataQuality"));
         boolean cashOk = Boolean.TRUE.equals(dq.get("cashReconciles"));
-        String dqText = "现金重建" + (cashOk ? "与账户一致" : "存在差异，请先核对") + "；价格缺失 " + intOf(dq.get("priceMissingCount")) + " 条；基准缺失 " + intOf(dq.get("benchmarkMissingCount")) + " 条；成交 " + intOf(dq.get("fillCount")) + " 笔。";
+        String dqText = "现金重建" + (cashOk ? "与账户一致" : "存在差异，请先核对") + "；价格缺失 " + intOf(dq.get("priceMissingCount")) + " 条；停牌沿用上一可得收盘 " + intOf(dq.get("carriedForwardCloseCount")) + " 条；基准缺失 " + intOf(dq.get("benchmarkMissingCount")) + " 条；成交 " + intOf(dq.get("fillCount")) + " 笔。";
         List<Map<String,Object>> w = translatedWarnings(eval.get("warnings"), "组合表现", warnings, seen);
         Map<String,Object> out = new LinkedHashMap<>();
         out.put("title", "一、这段时间表现");
@@ -149,7 +153,8 @@ public class HumanPostTradeService {
         String coverage = "实际归因 " + intOf(dq.get("daysUsed")) + " 个交易日（" + used + "）";
         if (intOf(dq.get("daysRequested")) > intOf(dq.get("daysUsed"))) coverage += "；第一天因没有上一日持仓未纳入";
         BigDecimal weight = cashWeight == null ? null : cashWeight;
-        String head = "按内部“医药/银行各 50%”等权参考基准，行业配置贡献 " + pct(summary.get("allocationEffect"), 2) +
+        String benchName = text(bench.get("benchmarkName"));
+        String head = "按" + (benchName == null ? "内部参考基准" : benchName) + "，行业配置贡献 " + pct(summary.get("allocationEffect"), 2) +
                 "，选股贡献 " + pct(summary.get("selectionEffect"), 2) + "，交互贡献 " + pct(summary.get("interactionEffect"), 2) +
                 "；平均现金仓位 " + pct(weight, 1) + "，现金拖累 " + (cashDrag == null ? "未提供" : cashDrag) + "。";
         Map<String,Object> out = new LinkedHashMap<>();
@@ -322,8 +327,9 @@ public class HumanPostTradeService {
     private String[] warningText(String code) {
         return switch (code) {
             case "RISK_FREE_RATE_ZERO_ASSUMED" -> new String[]{"无风险利率按 0 处理，夏普/索提诺等指标不含无风险收益。", "可在证据里查看原始假设；当前只作短样本参考。"};
+            case "SUSPENDED_CLOSE_CARRIED_FORWARD" -> new String[]{"持仓股票停牌没有当日收盘时，按最近一个可得收盘延续估值，不补造当日价格。", "停牌期间收益按 0 处理；复牌后再按真实价格更新。"};
             case "BENCHMARK_INTERNAL_NOT_OFFICIAL" -> new String[]{"归因基准是内部政策参考，不是官方指数或可交易产品。", "只用于诊断，不能当官方业绩基准。"};
-            case "BENCHMARK_WEIGHTS_FIXED_50_50" -> new String[]{"归因基准按医药、银行各 50% 等权，不代表市场真实权重。", "看归因时把行业权重差异当作配置假设。"};
+            case "BENCHMARK_WEIGHTS_FIXED_50_50" -> new String[]{"归因基准按两个行业各 50% 等权，不代表市场真实权重。", "看归因时把行业权重差异当作配置假设。"};
             case "INDUSTRY_MEMBERSHIP_STATIC" -> new String[]{"行业成员使用静态研究名单，早期日期可能存在分类偏差。", "不要把它当逐日时点行业名单。"};
             case "BRINSON_RETURNS_GROSS_OF_FEES" -> new String[]{"归因收益没有扣除手续费；费用请看执行质量部分。", "不要把归因收益当账户净收益。"};
             case "RETURN_USES_PRE_CLOSE" -> new String[]{"行业收益按前收盘价计算，未考虑分红复权。", "如需精确比较，等待复权口径完善。"};
