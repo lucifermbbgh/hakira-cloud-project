@@ -14,17 +14,17 @@
 - 区间：2026-01-05～2026-12-30，241 个交易日。
 - 主行情：market_daily_bar 日线未复权价格 + market_adjust_factor 后复权因子。
 - 医药池：SW21-MED，现有 79 只。半导体池：PHASE3-17-内部半导体研究池-V1（申万 801081 当前成分 180 只；来源和 sha256 在 .runtime/phase317/meta）。
-- 指标规则：TREND_STRENGTH 30%、ROC20 25%、VOL20 20%、AMT20 15%、RSI14 10%；行业横截面百分位，Top10；新建 QR-SEMI-SCORE-V1 与 QR-MED-SCORE-V1 公式相同。
+- 指标规则（同公式、独立版本）：TREND_STRENGTH_HFQ 30%、ROC20_HFQ 25%、VOL20_HFQ 20%、AMT20_HFQ 15%、RSI14_HFQ 10%；行业横截面百分位，Top10；新建规则 QR-MED-SCORE-V1-HFQ 与 QR-SEMI-SCORE-V1-HFQ。
 - 现有 SIM-QTEST-01 的 12 月历史不读写。
 
 ## 2. 数据补充步骤（实施前置）
 
 1. 在 quant_industry_node 新增 SW21-SEMI「半导体」；沿用现有 node 结构。
 2. 用冻结的 180 只 pool 写 quant_industry_member/quant_industry_snapshot（as_of_date=2026-12-30；source=SW801081_CURRENT_SNAPSHOT_20261230）；由于不是历史时点成员，related notes 必须标静态研究池。
-3. 复用现有 5 个指标定义；不改旧指标。
+3. 新增 5 个 _HFQ 指标定义/计算（与旧 5 指标公式相同但输入为 hfq 价）；**绝不覆盖旧 quant_metric_value**，旧指标定义/数值不变。
 4. 12-30 收盘后执行日线采集；未到数据前 12-30 不计算。
 5. 计算准备期：用 2025-09-01～2025-12-31 数据预热，不产生交易。窗口不足的个股不为它补造数据。
-6. 新增规则 QR-SEMI-SCORE-V1（version=1, SCORE, topN=10, industry_code=SW21-SEMI, ACTIVE）；如已有则复用，不重造。
+6. 新增规则 QR-MED-SCORE-V1-HFQ 与 QR-SEMI-SCORE-V1-HFQ（version=1, SCORE, topN=10, 分别 industry_code=SW21-MED / SW21-SEMI, ACTIVE），指标引用 5 个 _HFQ 码；原 QR-MED-SCORE-V1 不改。
 
 ## 3. 后复权研究价格（必须先测试）
 
@@ -112,7 +112,7 @@
 ## 11. 待完成项清单
 
 - 固化 SW21-SEMI 行业成员并录入（当前仅 .runtime 文件，尚未写 quant_industry_node/member）。
-- 建立 QR-SEMI-SCORE-V1 规则并验证。
+- 建立 5 个 _HFQ 指标 + QR-MED-SCORE-V1-HFQ / QR-SEMI-SCORE-V1-HFQ 规则并验证（不覆盖旧指标/规则）。
 - 实现 daily exit evaluator + execution/backfill（+ migration phase55）。
 - 测试 5 日试跑 -> 全量 241 日。
 - 12-30 收盘数据等待。
