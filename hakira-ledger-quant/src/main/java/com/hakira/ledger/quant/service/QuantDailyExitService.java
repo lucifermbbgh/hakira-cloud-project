@@ -25,7 +25,7 @@ import java.util.UUID;
 /**
  * PHASE3-17 daily-resolution exit evaluation (simulation only).
  * Uses confirmed 09:30 exit-decision HOLD items and RAW unadjusted daily OHLC for execution.
- * Signals/metrics stay HFQ; only the corrected SIM-QTEST-04 raw-ledger account is allowed.
+ * Signals/metrics stay HFQ; only the corrected SIM-QTEST-01 raw-ledger account is allowed.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,8 +42,8 @@ public class QuantDailyExitService {
         if (blank(exitId)) throw new BizException(BizErrorCode.BIZ_ERROR, "exitDecisionId 必填");
         Map<String,Object> ex = exitMapper.selectById(exitId);
         if (ex == null) throw new BizException(BizErrorCode.BIZ_ERROR, "退出决策不存在: " + exitId);
-        if (!"SIM-QTEST-04".equals(str(ex.get("accountId"))))
-            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17 daily-exit 只可用于 SIM-QTEST-04（raw执行价校正账套），拒绝03废例/旧账户");
+        if (!"SIM-QTEST-01".equals(str(ex.get("accountId"))))
+            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17 daily-exit 只可用于 SIM-QTEST-01（raw执行价校正账套），拒绝03/04废例/旧账户");
         Map<String,Object> existing = dailyMapper.findByExitDecision(exitId);
         if (existing != null) return detail(str(existing.get("runId")));
         if (!"CONFIRMED".equals(str(ex.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "退出决策必须已确认");

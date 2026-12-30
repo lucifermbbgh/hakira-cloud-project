@@ -44,7 +44,7 @@ class QuantDailyExitServiceTest {
     void setUp() {
         service = new QuantDailyExitService(dailyMapper, exitMapper, metricMapper, new ObjectMapper());
         when(exitMapper.selectById("EXD-1")).thenReturn(m(
-                "exitDecisionId","EXD-1","parentDecisionId","QD-1","accountId","SIM-QTEST-04",
+                "exitDecisionId","EXD-1","parentDecisionId","QD-1","accountId","SIM-QTEST-01",
                 "decisionDate",DATE,"status","CONFIRMED",
                 "policyJson","{\"takeProfitNetPct\":0.005,\"stopLossPct\":0.03,\"timeExit\":\"T+1_CLOSE\"}"));
         when(exitMapper.listItems("EXD-1")).thenReturn(new ArrayList<>(List.of(m(
@@ -69,7 +69,7 @@ class QuantDailyExitServiceTest {
         Map<String,Object> out = service.evaluate(new LinkedHashMap<>(Map.of("exitDecisionId","EXD-1")), "tester");
         Map<String,Object> run = (Map<String,Object>) out.get("run");
         List<Map<String,Object>> items = (List<Map<String,Object>>) out.get("items");
-        assertEquals("DONE", run.get("status")); assertEquals("SIM-QTEST-04", run.get("accountId"));
+        assertEquals("DONE", run.get("status")); assertEquals("SIM-QTEST-01", run.get("accountId"));
         assertEquals(1, items.size());
         assertEquals("DAILY_TAKE_PROFIT", items.get(0).get("outcome"));
         assertEquals(new BigDecimal("10.0601"), new BigDecimal(String.valueOf(items.get(0).get("simFillPrice"))));
