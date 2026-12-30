@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.82 · 2026-12-30
+> **版本：** v4.83 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -125,7 +125,10 @@ docs/
 | PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E + NORMAL 11-stage 集成（mock trade/entry）；独立实现 review APPROVE；待用户验收 | [设计](design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md) |
 | PHASE3-11 | 三期总验收（预审）：全量回归、五条终局判据、证据/缺口收口 | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL + NORMAL 11-stage 集成（mock）已跑，真实 trade/entry 待补 | [设计](design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
 | PHASE3-12 | 交易反馈指标与决策经验闭环 | ✅ 用户 2026-12-30 确认阶段完成（分析底座/只读评价；生产闸门未启用）；未完成项转 PHASE3-13 | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-TEST-REPORT.md) |
-| PHASE3-13 | 人类决策评价体系与人机双视图（拆分 3-13A～D；当前**仅 3-13A 设计**：术语+事前决策简报） | 📝 3-13A 设计待用户评审；13B-D 待另行设计，不同时开发 | [3-13A 设计](design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) |
+| PHASE3-13 | 术语中文化与人类事前决策简报 | 📝 设计待评审 | [设计](design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) |
+| PHASE3-14 | 事中评价：T+1 持仓处置与复盘人类视图 | 📝 设计待评审 | [设计](design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DESIGN.md) |
+| PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 📝 设计待评审 | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) |
+| PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | 📝 设计待评审；实现需前瞻验证通过 | [设计](design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -432,3 +435,4 @@ docs/
 | v4.80 | 2026-12-30 | 新增前端 PHASE3-12 交易反馈与评价工作区：20D 反馈/来源、组合评价 v2、Brinson、TCA、Shadow 与样本不足证据，全部只读；33 文件 98 单测、21/21 E2E，健康检查全部通过 |
 | v4.81 | 2026-12-30 | 用户确认 PHASE3-12 阶段完成；新增 PHASE3-13 人类决策评价体系与人机双视图设计（事前/事中/事后，术语/Brief/决策报告集成） |
 | v4.82 | 2026-12-30 | 按用户要求 PHASE3-13 拆步：当前仅设计 3-13A（术语中文化+人类事前决策简报）；13B 事中/13C 事后/13D 反馈入决策仅占位 |
+| v4.83 | 2026-12-30 | 按用户要求取消字母代号：顺序建立 PHASE3-13/14/15/16（术语+事前/事中/事后/反馈入决策），四阶段设计一次完成 |

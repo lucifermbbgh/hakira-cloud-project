@@ -307,4 +307,4 @@ Qlib 和 Alphalens 的公开做法适合把“交易结果反馈”当 alpha 因
 
 ## 12. 2026-12-30 用户验收与移交
 
-用户 2026-12-30 确认 PHASE3-12 已交付的分析底座算完成。以下未完成项转入 [PHASE3-13A 人类事前决策简报与术语基础](PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md)：术语中文化、三阶段人类评价、人类 Brief / View Model、按决策任务的信息架构、决策报告消费反馈经验、可信度标签与验收场景。
+用户 2026-12-30 确认 PHASE3-12 已交付的分析底座算完成。以下未完成项转入 [PHASE3-13 术语中文化与人类事前决策简报](PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md)：术语中文化、三阶段人类评价、人类 Brief / View Model、按决策任务的信息架构、决策报告消费反馈经验、可信度标签与验收场景。
