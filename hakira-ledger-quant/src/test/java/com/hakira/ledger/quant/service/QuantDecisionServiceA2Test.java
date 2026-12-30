@@ -2,6 +2,7 @@ package com.hakira.ledger.quant.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hakira.common.exception.BizException;
+import com.hakira.ledger.quant.feedback.FeedbackDecisionSnapshotService;
 import com.hakira.ledger.quant.SurefireWarmupBase;
 import com.hakira.ledger.quant.decision.*;
 import com.hakira.ledger.quant.dto.QuantDecisionCreateRequest;
@@ -46,6 +47,7 @@ class QuantDecisionServiceA2Test extends SurefireWarmupBase {
     @Mock private DecisionReviewAuditService reviewAuditService;
     @Mock private Decision360Service decision360Service;
     @Mock private DecisionAttentionService decisionAttentionService;
+    @Mock private FeedbackDecisionSnapshotService feedbackDecisionSnapshotService;
     private QuantDecisionService service;
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 27);
     private static final LocalDate YESTERDAY = LocalDate.of(2026, 12, 26);
@@ -62,7 +64,7 @@ class QuantDecisionServiceA2Test extends SurefireWarmupBase {
         service = new QuantDecisionService(decisionMapper, ruleMapper, metricService, metricMapper,
                 new ObjectMapper(), clock, snapshotBuilder, memoService, precheckService, reviewService,
                 reviewAuditService, decision360Service, decisionAttentionService,
-                org.mockito.Mockito.mock(com.hakira.ledger.quant.research.r2.service.ExperimentGuard.class));
+                org.mockito.Mockito.mock(com.hakira.ledger.quant.research.r2.service.ExperimentGuard.class), feedbackDecisionSnapshotService);
         when(decisionMapper.countAccount("SIM-001")).thenReturn(1);
         when(ruleMapper.selectRun("QRUN-1")).thenReturn(m("runId", "QRUN-1", "ruleId", "QR-1", "ruleVersion", 1,
                 "tradeDate", YESTERDAY, "industryCode", "SW21", "universeSize", 1, "topN", 10));
@@ -113,6 +115,7 @@ class QuantDecisionServiceA2Test extends SurefireWarmupBase {
         verify(decisionMapper).insertSnapshot(scap.capture());
         assertEquals("BACKFILL", scap.getValue().get("captureStage"));
         verify(decisionMapper).insertAuditLog(eq("DECISION_CREATED"), eq("alice"), anyString(), anyString());
+        verify(feedbackDecisionSnapshotService).ensureForDecision(anyString(), eq("SIM-001"), eq("QR-1"), eq(1), eq(YESTERDAY), eq("alice"));
     }
 
     @Test

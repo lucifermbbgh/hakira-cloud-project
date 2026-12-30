@@ -2,6 +2,7 @@ package com.hakira.ledger.quant.human;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hakira.common.exception.BizException;
+import com.hakira.ledger.quant.feedback.FeedbackDecisionSnapshotService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -31,6 +32,7 @@ class HumanDecisionBriefServiceTest {
             if (sql.contains("FROM quant_rule_result WHERE")) return withDetail ? List.of(Map.of("code","600285","detail_json", DETAIL)) : List.of();
             if (sql.contains("FROM quant_decision_review WHERE")) return outcome;
             if (sql.contains("quant_factor_validation")) return List.of(Map.of("validation_id","VL-TEST","metric_code","FB_WIN_RATE_20D","sample_status","INSUFFICIENT","status","SUCCESS","date_from",Date.valueOf("2026-12-07"),"date_to",Date.valueOf("2026-12-29")));
+            if (sql.contains("quant_decision_feedback_snapshot")) return List.of();
             if (sql.contains("COUNT(*) AS n")) return List.of(Map.of("n",20,"first_date",Date.valueOf("2026-12-07"),"last_date",Date.valueOf("2026-12-28")));
             throw new AssertionError("unexpected sql: " + sql);
         });
@@ -62,7 +64,7 @@ class HumanDecisionBriefServiceTest {
 
     @Test
     void buildsReadableBriefFromRealFieldsWithAtMostThreeReasons() {
-        HumanDecisionBriefService service = new HumanDecisionBriefService(database(true, List.of()), new ObjectMapper());
+        HumanDecisionBriefService service = new HumanDecisionBriefService(database(true, List.of()), new ObjectMapper(), new FeedbackDecisionSnapshotService(database(true, List.of()), new ObjectMapper()));
         Map<String,Object> b = service.brief("QD-TEST");
         assertEquals("human-pre-brief-v1", b.get("schemaVersion"));
         assertEquals("2026-12-28", b.get("asOfDate"));
@@ -83,7 +85,7 @@ class HumanDecisionBriefServiceTest {
 
     @Test
     void focusCodeSelectsNamedStockReasonsWithoutLeakingCode() {
-        HumanDecisionBriefService service = new HumanDecisionBriefService(database(true, List.of()), new ObjectMapper());
+        HumanDecisionBriefService service = new HumanDecisionBriefService(database(true, List.of()), new ObjectMapper(), new FeedbackDecisionSnapshotService(database(true, List.of()), new ObjectMapper()));
         Map<String,Object> b = service.brief("QD-TEST", "600285");
         assertEquals("羚锐制药", b.get("focusStockName"));
         assertTrue(String.valueOf(b.get("title")).contains("买入决策"));
@@ -93,7 +95,7 @@ class HumanDecisionBriefServiceTest {
 
     @Test
     void missingDetailDoesNotFabricateReasons() {
-        HumanDecisionBriefService service = new HumanDecisionBriefService(database(false, List.of()), new ObjectMapper());
+        HumanDecisionBriefService service = new HumanDecisionBriefService(database(false, List.of()), new ObjectMapper(), new FeedbackDecisionSnapshotService(database(false, List.of()), new ObjectMapper()));
         Map<String,Object> b = service.brief("QD-TEST");
         assertTrue(((List<?>) b.get("reasons")).isEmpty());
         assertTrue(String.valueOf(b.get("risks")).contains("无法列出"));
@@ -108,8 +110,24 @@ class HumanDecisionBriefServiceTest {
             if (sql.contains("FROM quant_exit_decision WHERE")) return List.of(Map.of("exit_decision_id","EXD-1"));
             return List.of();
         });
-        HumanDecisionBriefService service = new HumanDecisionBriefService(jdbc, new ObjectMapper());
+        HumanDecisionBriefService service = new HumanDecisionBriefService(jdbc, new ObjectMapper(), new FeedbackDecisionSnapshotService(jdbc, new ObjectMapper()));
         BizException ex = assertThrows(BizException.class, () -> service.brief("EXD-1"));
         assertTrue(ex.getMessage().contains("目前只提供买入决策"));
     }
+
+    @Test
+    void readsFeedbackUseFromSnapshot() {
+        JdbcTemplate jdbc = database(true, List.of());
+        FeedbackDecisionSnapshotService snap = mock(FeedbackDecisionSnapshotService.class);
+        when(snap.view("QD-TEST")).thenReturn(Map.of(
+                "state", "OBSERVED_ONLY",
+                "stateText", "仅观察，未用于本次买入判断",
+                "reason", "来自快照：反馈验证证据不足"));
+        HumanDecisionBriefService service = new HumanDecisionBriefService(jdbc, new ObjectMapper(), snap);
+        Map<String,Object> b = service.brief("QD-TEST");
+        Map<?,?> fu = (Map<?,?>) b.get("feedbackUse");
+        assertEquals("来自快照：反馈验证证据不足", fu.get("reason"));
+        assertEquals("OBSERVED_ONLY", fu.get("state"));
+    }
+
 }

@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.48 · 2026-12-30
+> **版本：** v3.49 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -679,6 +679,20 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 |
 
 
+### 3.27 PHASE3-16 feedbackUse 快照与验证门禁（2026-12-30）
+
+> phase54 新增 quant_decision_feedback_snapshot；validation 顶层仍 INSUFFICIENT，当前只允许 OBSERVED_ONLY / NOT_APPLICABLE，不启用 APPLIED、EXCLUDED、反馈评分或闸门。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/decisions/{decisionId} | 既有响应新增顶层 feedbackUse：{state,stateText,reason,evidenceRef,feedbackProfileVersion,validationStatus,validationId,asOfDate,policyVersion,source}；老字段保持不变。反馈Use 优先来自不可变快照 |
+| GET | /quant/decisions/{decisionId}/360 | 同上新增顶层 feedbackUse；其余旧字段不变 |
+| GET | /quant/human/decisions/{decisionId}/brief | feedbackUse（state/stateText/reason/evidenceRef）优先读快照；3-13 原响应结构不变 |
+| POST | /quant/feedback/decision-snapshots/backfill?accountId= | QUANT_MANAGE + X-User-Name。幂等补建缺失 quant_decision_feedback_snapshot，已存在不覆盖；只写快照，不改决策/规则/订单；当前可返回 total/created/existing |
+
+当前约束：snapshot 的 feedback_use 只允许 OBSERVED_ONLY（有验证且证据不足）或 NOT_APPLICABLE（无验证）；validation_status=INSUFFICIENT；不用新数据造 APPLIED/EXCLUDED。回填记录 source=BACKFILL:…，不是当时已验证的证明。
+
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -789,3 +803,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.46 | 2026-12-30 | PHASE3-13 人类事前决策简报（/quant/human/decisions/{decisionId}/brief?focusCode=）与 HUMAN_VIEW_BOOK_V1 术语字典；中文理由/风险/证据/反馈只观察；只读 |
 | v3.47 | 2026-12-30 | PHASE3-14 人类事中评价只读 API：/quant/human/in-flight 列表与详情（T+1、09:30退出、1分钟/收盘结果、成交、复盘、中文术语；无写操作） |
 | v3.48 | 2026-12-30 | PHASE3-15 人类事后评价只读 API（/quant/human/post-trade）：四问题摘要、中文 warnings、原始码只留 technicalDetails |
+| v3.49 | 2026-12-30 | PHASE3-16 phase54 feedbackUse 快照/回填/决策详情+360 集成；Human Brief 从快照读取；验证门禁只 OBSERVED_ONLY，未启用闸门/评分 |

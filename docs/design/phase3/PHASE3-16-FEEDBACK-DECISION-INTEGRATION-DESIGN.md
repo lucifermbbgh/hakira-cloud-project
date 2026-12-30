@@ -1,9 +1,9 @@
 # PHASE3-16 反馈经验进入下一轮决策报告与闸门 — 设计
 
 > **文档 ID：** DOC-PHASE3-16-DESIGN
-> **版本：** v0.1 · 2026-12-30
+> **版本：** v0.2 · 2026-12-30
 > **阶段：** PHASE3-16（位于 PHASE3-15 之后；实现需额外前置验证）
-> **状态：** 📝 设计中（待用户评审；当前前置条件未满足，未开始开发）
+> **状态：** 🧪 实现+开发自测通过（待用户验收）；只上线快照/feedbackUse；validation INSUFFICIENT，评分/闸门未启用
 > **维护人：** hakira
 > **上游：** [PHASE3-12 反馈指标层](PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [PHASE3-13 事前简报](PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) · [PHASE3-15 事后评价](PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [ROADMAP](../../requirements/ROADMAP.md) · [INDEX](../../INDEX.md)
 

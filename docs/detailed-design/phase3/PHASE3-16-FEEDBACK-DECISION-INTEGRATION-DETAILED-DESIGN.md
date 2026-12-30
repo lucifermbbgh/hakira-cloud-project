@@ -1,9 +1,9 @@
 # PHASE3-16 反馈经验进入下一轮决策报告与闸门 — 详细设计
 
 > **文档 ID：** DOC-PHASE3-16-DETAILED
-> **版本：** v0.1 · 2026-12-30
+> **版本：** v0.2 · 2026-12-30
 > **阶段：** PHASE3-16
-> **状态：** 待评审（实现需前置验证通过）
+> **状态：** 🧪 实现+开发自测通过（待用户验收）；已实现 phase54/快照/feedbackUse；评分闸门未启用
 > **维护人：** hakira
 > **上游：** [PHASE3-16 设计](../../design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) · [INDEX](../../INDEX.md)
 

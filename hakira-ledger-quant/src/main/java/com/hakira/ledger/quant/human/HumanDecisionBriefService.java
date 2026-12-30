@@ -24,6 +24,7 @@ import java.util.Map;
 public class HumanDecisionBriefService {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final com.hakira.ledger.quant.feedback.FeedbackDecisionSnapshotService feedbackDecisionSnapshotService;
 
     public Map<String, Object> brief(String rawDecisionId) { return brief(rawDecisionId, null); }
 
@@ -138,10 +139,13 @@ public class HumanDecisionBriefService {
         boolean hasValidation = !latestByMetric.isEmpty();
         boolean sufficient = hasValidation && latestByMetric.values().stream().allMatch(v ->
                 "ADEQUATE".equals(text(v, "sample_status")) && "SUCCESS".equals(text(v, "status")));
-        String fbState = hasValidation ? "OBSERVED_ONLY" : "NOT_APPLICABLE";
-        String fbStateText = hasValidation ? "仅观察，未用于本次买入判断" : "本次未使用反馈经验";
+        Map<String, Object> feedbackSnapshot = feedbackDecisionSnapshotService.view(decisionId);
+        String fbState = feedbackSnapshot != null ? String.valueOf(feedbackSnapshot.get("state")) : (hasValidation ? "OBSERVED_ONLY" : "NOT_APPLICABLE");
+        String fbStateText = feedbackSnapshot != null && feedbackSnapshot.get("stateText") != null
+                ? String.valueOf(feedbackSnapshot.get("stateText")) : (hasValidation ? "仅观察，未用于本次买入判断" : "本次未使用反馈经验");
         String fbReason;
-        if (!hasValidation) fbReason = "尚未找到反馈因子验证记录，本次未使用反馈经验。";
+        if (feedbackSnapshot != null && feedbackSnapshot.get("reason") != null) fbReason = String.valueOf(feedbackSnapshot.get("reason"));
+        else if (!hasValidation) fbReason = "尚未找到反馈因子验证记录，本次未使用反馈经验。";
         else if (!sufficient) fbReason = "反馈因子验证为证据不足：最长 20 日观察尚无足够的后续结果，样本或覆盖率未达门槛。本次只展示经验信息，不参与买入判断。";
         else fbReason = "反馈因子已通过验证，但尚未接入本次使用的规则版本；本次只展示，不参与买入判断。";
 
@@ -185,8 +189,7 @@ public class HumanDecisionBriefService {
                 (anchorName == null ? "" : "中文理由以 " + anchorName + " 为例；") + "本条决策按 " + (rule == null ? "既定选股规则" : safeRuleName(text(rule, "rule_name"), ruleId)) + " 产生；共 " + items.size() + " 只候选，其中 " + triggeredCount + " 只入选。"));
         evidence.add(evidence("EV-2", "买入计划与预算",
                 "计划买入 " + plannedCount + " 只，合计 " + HumanTextFormatter.qty(plannedQtySum.longValue()) + "，预估 " + HumanTextFormatter.money(estimatedSum) + "；预算上限 " + HumanTextFormatter.money(budget) + "。"));
-        evidence.add(evidence("EV-3", "反馈因子验证",
-                hasValidation ? "最近验证结果：" + (sufficient ? "样本达标" : "证据不足") + "。本次未把反馈经验作为买入依据。" : "尚无反馈因子验证记录。"));
+        evidence.add(evidence("EV-3", "反馈因子验证", fbStateText + "：" + fbReason));
         evidence.add(evidence("EV-4", "后续复盘状态", review == null ? "尚未形成复盘。" : "已形成复盘；复盘日期 " + dateText(review.get("review_date")) + "，净盈亏 " + HumanTextFormatter.money(decimal(review.get("net_pnl"))) + "。"));
 
         Map<String, Object> reviewSummary = new LinkedHashMap<>();

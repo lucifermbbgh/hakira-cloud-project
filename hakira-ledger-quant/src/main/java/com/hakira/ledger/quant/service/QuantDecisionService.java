@@ -12,6 +12,7 @@ import com.hakira.ledger.quant.dto.QuantDecisionCreateRequest;
 import com.hakira.ledger.quant.dto.QuantDecisionManualCreateRequest;
 import com.hakira.ledger.quant.dto.QuantDecisionReviewRequest;
 import com.hakira.ledger.quant.dto.DecisionCancelRequest;
+import com.hakira.ledger.quant.feedback.FeedbackDecisionSnapshotService;
 import com.hakira.ledger.quant.mapper.QuantDecisionMapper;
 import com.hakira.ledger.quant.mapper.QuantMetricMapper;
 import com.hakira.ledger.quant.mapper.QuantRuleMapper;
@@ -54,6 +55,7 @@ public class QuantDecisionService {
     private final Decision360Service decision360Service;
     private final DecisionAttentionService decisionAttentionService;
     private final ExperimentGuard experimentGuard;
+    private final FeedbackDecisionSnapshotService feedbackDecisionSnapshotService;
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> page(String accountId, String dateStr, String status, String sourceStr, Integer page, Integer size) {
@@ -70,6 +72,7 @@ public class QuantDecisionService {
         out.put("totalPages", (total + s - 1) / s); return out;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> create(QuantDecisionCreateRequest req, String operator) {
         if (req == null || req.getRunId() == null || req.getRunId().isBlank()) throw new BizException(BizErrorCode.BIZ_ERROR, "runId 不能为空");
         String op = DecisionSupport.requireOperator(operator);
@@ -139,6 +142,9 @@ public class QuantDecisionService {
         List<Map<String, Object>> ruleItems = ruleId == null ? new ArrayList<>() : ruleMapper.listItems(ruleId);
         Map<String, Object> snap = snapshotBuilder.buildRule(decisionId, d, items, run, allResults, rule, ruleItems, metricMapper.listMetrics(), op, bf ? "BACKFILL" : "CREATE");
         decisionMapper.insertSnapshot(snap);
+        feedbackDecisionSnapshotService.ensureForDecision(decisionId, accountId, ruleId,
+                run.get("ruleVersion") instanceof Number ? ((Number) run.get("ruleVersion")).intValue() : null,
+                decisionDate, op);
         auditCreated(decisionId, "RULE", accountId, decisionDate, budget, items.size(), ruleId, run.get("runId"), bf, snap.get("snapshotHash"), op);
         log.info("量化决策卡已创建: {} source=RULE run={} account={} items={}", decisionId, req.getRunId(), accountId, picked.size());
         return detail(decisionId);
@@ -224,6 +230,7 @@ public class QuantDecisionService {
         if (req.getMemo() != null) decisionMapper.insertMemo(memoService.newMemoRow(decisionId, 1, req.getMemo(), op));
         Map<String, Object> snap = snapshotBuilder.buildManual(decisionId, d, items, sourceRefs, op, bf ? "BACKFILL" : "CREATE");
         decisionMapper.insertSnapshot(snap);
+        feedbackDecisionSnapshotService.ensureForDecision(decisionId, accountId, null, null, decisionDate, op);
         auditCreated(decisionId, "MANUAL", accountId, decisionDate, budget, items.size(), null, null, bf, snap.get("snapshotHash"), op);
         log.info("手工决策已创建: {} account={} items={} backfill={}", decisionId, accountId, items.size(), bf);
         return detail(decisionId);
@@ -292,6 +299,7 @@ public class QuantDecisionService {
         out.put("decision", d); out.put("items", items); out.put("review", review);
         out.put("memo", memo); out.put("reviewPrecheck", precheck);
         out.put("legacy", Boolean.TRUE.equals(precheck.get("legacy")));
+        out.put("feedbackUse", feedbackDecisionSnapshotService.view(decisionId));
         return out;
     }
 
@@ -368,7 +376,11 @@ public class QuantDecisionService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> reviewAudit(String decisionId, DecisionReviewAuditRequest req, String operator) { return reviewAuditService.audit(decisionId, req, operator); }
 
-    public Map<String, Object> decision360(String decisionId) { return decision360Service.build(decisionId); }
+    public Map<String, Object> decision360(String decisionId) {
+        Map<String, Object> out = decision360Service.build(decisionId);
+        out.put("feedbackUse", feedbackDecisionSnapshotService.view(decisionId));
+        return out;
+    }
 
     public Map<String, Object> attention(String accountId, Integer limit) { return decisionAttentionService.attention(accountId, limit); }
 

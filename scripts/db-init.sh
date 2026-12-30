@@ -104,6 +104,7 @@ run_sql phase50_quant_intraday_exit.sql
 run_sql phase51_quant_intraday_exit_execution.sql
 run_sql phase52_quant_feedback.sql
 run_sql phase53_quant_feedback_factor_metrics.sql
+run_sql phase54_quant_decision_feedback_snapshot.sql
 
 echo "==> 校验"
 docker exec -i "$CONTAINER" mysql -u"$DB_USER" -p"$DB_PASS" -N -e "
