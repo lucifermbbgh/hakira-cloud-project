@@ -7,6 +7,8 @@
 > **范围：** SIM-QTEST-01 的 2026-01-05～2026-11-30 年度窗口，及截至 2026-12-30 19:49 的系统快照
 > **上游：** [最终验收报告](PHASE3-17-FINAL-ACCEPTANCE-TEST-REPORT.md) · [详细设计](../../detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) · [INDEX](../../INDEX.md)
 
+> **后续修复：** 本文为修复前只读快照（2026-12-30 19:49）。可立即修复项的处置与复核结果见 [PHASE3-17 审计修复测试报告](PHASE3-17-AUDIT-REPAIR-TEST-REPORT.md)：审计 OPEN=0、chain valid=true、12-30 数据集已发布；公司行动入账与年度正式审计意见仍缺。
+
 ## 0. 结论摘要
 
 1. **到今天的审计有自动规则检查，但没有完成一份可签字的 2026 年度完整审计。**

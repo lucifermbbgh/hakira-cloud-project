@@ -58,12 +58,31 @@ public record AuditRule(String code, String name, String severity, String entity
                     """),
             new AuditRule("CASH_MISMATCH", "账户现金与账簿不符", "HIGH", "TRADE_ACCOUNT", """
                     SELECT a.account_id AS entity_id,
-                           CONCAT('账户现金=', a.cash_total, ', 1002 余额=', j.balance,
-                                  ', 差额=', a.cash_total - j.balance) AS detail
+                           CONCAT('账户现金=', a.cash_total, ', 该账户 1002 账簿余额=', COALESCE(l.balance, 0),
+                                  ', 差额=', a.cash_total - COALESCE(l.balance, 0)) AS detail
                     FROM trade_account a
-                    CROSS JOIN (SELECT COALESCE(SUM(debit_amount - credit_amount), 0) AS balance
-                                FROM journal_entry_line WHERE subject_code = '1002') j
-                    WHERE ABS(a.cash_total - j.balance) > 0.005
+                    LEFT JOIN (
+                        SELECT x.account_id, SUM(x.amt) AS balance
+                        FROM (
+                            SELECT COALESCE(
+                                       (SELECT MAX(ax.value_code) FROM journal_entry_line_aux ax
+                                        WHERE ax.line_id = jl.line_id AND ax.dimension_code = 'TRADE_ACCOUNT'),
+                                       f.account_id,
+                                       -- 历史期初凭证 PZ-OPEN-001 无 account 辅助核算；其 200000 元
+                                       -- 与唯一账户 SIM-001 initial_cash 一致。仅此单据使用明确归属。
+                                       CASE WHEN je.voucher_no = 'PZ-OPEN-001' THEN 'SIM-001' END
+                                   ) AS account_id,
+                                   jl.debit_amount - jl.credit_amount AS amt
+                            FROM journal_entry_line jl
+                            JOIN journal_entry je ON je.entry_id = jl.entry_id
+                            LEFT JOIN trade_voucher_link tvl ON tvl.entry_id = je.entry_id
+                            LEFT JOIN trade_fill f ON f.fill_id = tvl.fill_id
+                            WHERE jl.subject_code = '1002'
+                        ) x
+                        WHERE x.account_id IS NOT NULL
+                        GROUP BY x.account_id
+                    ) l ON l.account_id = a.account_id
+                    WHERE ABS(a.cash_total - COALESCE(l.balance, 0)) > 0.005
                     """),
             new AuditRule("BIG_AMOUNT", "大额成交", "MEDIUM", "TRADE_FILL", """
                     SELECT f.fill_id AS entity_id,
