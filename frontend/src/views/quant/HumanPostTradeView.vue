@@ -19,6 +19,8 @@ const state = useRequest(getHumanPostTrade)
 const data = computed(() => state.data.value)
 const detailVisible = ref(false)
 const activeSection = ref<'performance' | 'attribution' | 'execution' | 'experience' | null>(null)
+// Historical links/bookmarks must keep working after the approved account-ID corrections.
+const legacyAccountIds: Record<string, string> = { 'SIM-QTEST-06': 'SIM-QTEST-03' }
 const rangeError = computed(() => fromDate.value && toDate.value && dayjs(toDate.value).isBefore(dayjs(fromDate.value), 'day') ? '评价结束日不能早于开始日' : '')
 const cards = computed(() => data.value ? [
   { key: 'performance' as const, data: data.value.performance, action: '看懂这段时间的表现' },
@@ -27,15 +29,24 @@ const cards = computed(() => data.value ? [
 ] : [])
 async function load(): Promise<void> {
   if (!accountId.value || !fromDate.value || !toDate.value || rangeError.value) return
+  if (!accountStore.accounts.some((item) => item.accountId === accountId.value)) return
   await state.execute({ accountId: accountId.value, fromDate: fromDate.value, toDate: toDate.value })
+}
+function resolveAccountSelection(): void {
+  const normalized = legacyAccountIds[accountId.value] || accountId.value
+  const exists = (id: string) => accountStore.accounts.some((item) => item.accountId === id)
+  if (exists(normalized)) accountId.value = normalized
+  else if (!exists(accountId.value)) accountId.value = exists(accountStore.selectedAccountId) ? accountStore.selectedAccountId : (accountStore.accounts[0]?.accountId || '')
+  if (accountId.value && accountStore.selectedAccountId !== accountId.value) accountStore.select(accountId.value)
 }
 function openDetail(section: 'performance' | 'attribution' | 'execution' | 'experience'): void {
   activeSection.value = section
   detailVisible.value = true
 }
 onMounted(async () => {
-  await accountStore.load().catch(() => undefined)
-  if (!accountStore.accounts.some((item) => item.accountId === accountId.value)) accountId.value = accountStore.selectedAccountId || accountStore.accounts[0]?.accountId || ''
+  // The store caches accounts across views; force a reload so renamed/new accounts are visible.
+  await accountStore.load(true).catch(() => undefined)
+  resolveAccountSelection()
   await load()
 })
 </script>
