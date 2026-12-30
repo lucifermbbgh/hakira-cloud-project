@@ -263,6 +263,7 @@ docs/
 | PHASE3-18 | 第二轮 IT服务数据准备：全年1min/5min可得性与无前视执行口径 | [测试报告](test/phase3/PHASE3-18-IT-SERVICE-MINUTE-FEASIBILITY-TEST-REPORT.md)（🧪 现有DB全年仅日线；baostock可补5min但不能1min；未交易/未改账） |
 | PHASE3-18 | 第二轮IT服务行业名录/候选股票池（801103；eligible108 / excluded15） | [数据准备报告](test/phase3/PHASE3-18-IT-SERVICES-UNIVERSE-DATA-PREP-TEST-REPORT.md)（🧪 PUBLIC_POC快照 IND-SW2021-20261229-da8ab1b1；节点/成员master已写；未挂规则） |
 | PHASE3-18 | 第二轮IT服务实时数据准备：Baostock 2026全年5min不复权回补（123只，1,416,384行，29,508股票日） | [回补QA报告](test/phase3/PHASE3-18-BAOSTOCK-5MIN-BACKFILL-TEST-REPORT.md)（🧪 240/239/235日覆盖；115只240日；无半天/重复/补0；daily聚合约99.4%三项一致；旧000938 Sina数据已备份并被Baostock统一替换） |
+| PHASE3-18 | 第二轮IT服务HFQ指标与评分规则：108只，2025-2026共483日指标；QR-IT-SERV-SCORE-V1-HFQ；241日Top10 | [HFQ规则/信号测试报告](test/phase3/PHASE3-18-IT-SERVICE-HFQ-RULE-SIGNAL-TEST-REPORT.md)（🧪 新建SCORE规则top10；2026每日10只全有；缺52值不补造；旧值hash不变；未下单） |
 
 ---
 
@@ -479,3 +480,4 @@ docs/
 | v5.04 | 2026-12-30 | PHASE3-18 IT服务数据准备：现有分钟仅1min 9日/5min 52日（IT候选0/1只），baostock 5min全全年样本通过但1min不支持；给出日线无前视/DAILY_BF与5min边界设计 |
 | v5.05 | 2026-12-30 | PHASE3-18 IT服务行业名录：801103当前123→eligible108/excluded15；SW21-COMPUTER/SW21-IT-SERV节点和PUBLIC_POC快照落库；历史时点成员/全量历史ST仍缺 |
 | v5.06 | 2026-12-30 | PHASE3-18 Baostock 5min全年回补完成：123只/29,508股票日/1,416,384行，115只240日、7只239日、301218235日；全覆盖日48根；daily对比open/close/volume99.41%一致、high/low边界差异已量化；旧000938 Sina数据2,452行备份后由Baostock统一替换；1min仍不可得 |
+| v5.07 | 2026-12-30 | PHASE3-18 IT服务HFQ指标与评分规则：新建QR-IT-SERV-SCORE-V1-HFQ（TopN10、权重30/25/20/15/10）；2025-2026共483日259,253指标行；241日rule_run/26,028结果，每日Top10；2026缺52值不补造；旧值hash不变；尚未下单 |
