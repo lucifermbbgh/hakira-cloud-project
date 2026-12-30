@@ -1,9 +1,9 @@
 # PHASE3-14 事中评价：T+1 持仓处置与复盘人类视图 — 详细设计
 
 > **文档 ID：** DOC-PHASE3-14-DETAILED
-> **版本：** v0.1 · 2026-12-30
+> **版本：** v1.0 · 2026-12-30
 > **阶段：** PHASE3-14
-> **状态：** 待评审（未开始开发）
+> **状态：** 🧪 已实现并部署（开发自测通过；待用户验收）
 > **维护人：** hakira
 > **上游：** [PHASE3-14 设计](../../design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DESIGN.md) · [INDEX](../../INDEX.md)
 
@@ -95,3 +95,8 @@ asOfDate 限定：review_date <= asOfDate；1min 评估 trade_date <= asOfDate�
 ## 9. 实施顺序
 
 PHASE3-13 完成后 → 先实现只读 list/detail → 做真实 SIM 样本对照 → 交付契约给前端。不改变已有 API 的字段语义；旧的 raw API 保留。
+
+
+## 10. 实现注（2026-12-30）
+
+根据真实历史数据可回放性调整：asOf 的持仓/可卖数量取自所选交易日 quant_exit_decision_item.held_qty/available_qty 快照（不用当前 trade_position 回填历史）。列表按该交易日 exit decision（按 parent 去重）分组；detailRef 携带 asOfDate。对平：12-18 14组/78项/32500股，12-28 5组/17项/5600股，12-29 3组/23项/8300股。

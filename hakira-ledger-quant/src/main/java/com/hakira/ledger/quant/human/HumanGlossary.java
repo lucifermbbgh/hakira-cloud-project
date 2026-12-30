@@ -48,6 +48,33 @@ public final class HumanGlossary {
         EXECUTION_TERMS.put("EVAL_STD_V2", new Term("EVAL_STD_V2", "组合风险评价", "内部评价版本，默认界面不展示版本号", "内部标准"));
     }
 
+
+    private static final Map<String, Term> ACTIONS = new LinkedHashMap<>();
+    private static final Map<String, Term> OUTCOMES = new LinkedHashMap<>();
+    private static final Map<String, Term> ORDER_STATUSES = new LinkedHashMap<>();
+    static {
+        ACTIONS.put("HOLD", new Term("HOLD", "继续观察", "开盘检查未触发退出条件，等待盘中或收盘评估", "处置动作"));
+        ACTIONS.put("SELL", new Term("SELL", "触发卖出", "达到退出条件，按规则执行卖出", "处置动作"));
+        OUTCOMES.put("SIMULATED_FILLED_TAKE_PROFIT", new Term("SIMULATED_FILLED_TAKE_PROFIT", "盘中达到止盈并回放成交", "按1分钟历史行情回放，触发止盈后有可观成交量", "盘中结果"));
+        OUTCOMES.put("SIMULATED_FILLED_STOP_LOSS", new Term("SIMULATED_FILLED_STOP_LOSS", "盘中触发止损并回放成交", "按1分钟历史行情回放，触发止损后有可观成交量", "盘中结果"));
+        OUTCOMES.put("SIMULATED_TIME_EXIT", new Term("SIMULATED_TIME_EXIT", "收盘时间退出", "全天未触及止盈止损，按收盘价回放退出", "盘中结果"));
+        OUTCOMES.put("SIMULATED_PARTIAL_VOLUME_CAP", new Term("SIMULATED_PARTIAL_VOLUME_CAP", "部分成交", "成交量限制只成交一部分，剩余未成交", "盘中结果"));
+        OUTCOMES.put("UNFILLED_LIMIT_DOWN", new Term("UNFILLED_LIMIT_DOWN", "跌停无法卖出", "触发后遇到跌停，未能成交", "未成交"));
+        OUTCOMES.put("UNFILLED_VOLUME", new Term("UNFILLED_VOLUME", "可卖出量不足", "触发后可观成交量不足，未成交", "未成交"));
+        OUTCOMES.put("UNFILLED_NO_NEXT_BAR", new Term("UNFILLED_NO_NEXT_BAR", "没有下一根分钟行情", "触发后没有下一根可成交行情，未成交", "未成交"));
+        OUTCOMES.put("UNFILLED_NO_PRICE", new Term("UNFILLED_NO_PRICE", "没有可用价格", "触发后没有有效价格，未成交", "未成交"));
+        OUTCOMES.put("AMBIGUOUS_BAR", new Term("AMBIGUOUS_BAR", "同分钟触达止盈止损", "同一分钟同时触及止盈与止损，无法判定先后，本次不成交", "未成交"));
+        OUTCOMES.put("NO_BARS", new Term("NO_BARS", "没有分钟行情", "当天没有可用的1分钟行情", "未成交"));
+        OUTCOMES.put("NO_TRADE", new Term("NO_TRADE", "没有可成交结果", "回放没有形成成交", "未成交"));
+        OUTCOMES.put("UNSUPPORTED_TIME_EXIT_POLICY", new Term("UNSUPPORTED_TIME_EXIT_POLICY", "时间退出策略不支持", "当前规则不支持这种时间退出方式", "未成交"));
+        OUTCOMES.put("SKIPPED_OPEN_ACTION_SELL", new Term("SKIPPED_OPEN_ACTION_SELL", "已按开盘卖出处理", "该持仓已在开盘卖出，不再重复做盘中判断", "盘中结果"));
+        ORDER_STATUSES.put("NEW", new Term("NEW", "待成交", "委托尚未成交", "委托状态"));
+        ORDER_STATUSES.put("PARTIALLY_FILLED", new Term("PARTIALLY_FILLED", "部分成交", "委托只成交了一部分", "委托状态"));
+        ORDER_STATUSES.put("FILLED", new Term("FILLED", "已成交", "委托已全部成交", "委托状态"));
+        ORDER_STATUSES.put("CANCELLED", new Term("CANCELLED", "已撤单", "委托已撤销", "委托状态"));
+        ORDER_STATUSES.put("EXPIRED", new Term("EXPIRED", "已过期", "委托已过期，不再有效", "委托状态"));
+    }
+
     private HumanGlossary() {}
 
     public static Term metric(String code) { return METRICS.get(code); }
@@ -56,6 +83,9 @@ public final class HumanGlossary {
     public static Term exitReason(String code) { return EXIT_REASONS.get(code); }
     public static Term validationStatus(String code) { return VALIDATION_STATUSES.get(code); }
     public static Term execution(String code) { return EXECUTION_TERMS.get(code); }
+    public static Term action(String code) { return ACTIONS.get(code); }
+    public static Term outcome(String code) { return OUTCOMES.get(code); }
+    public static Term orderStatus(String code) { return ORDER_STATUSES.get(code); }
 
     public static String statusLabel(String code) {
         Term t = status(code);
@@ -83,6 +113,9 @@ public final class HumanGlossary {
         out.put("exitReasons", new ArrayList<>(EXIT_REASONS.values()));
         out.put("validationStatuses", new ArrayList<>(VALIDATION_STATUSES.values()));
         out.put("executionTerms", new ArrayList<>(EXECUTION_TERMS.values()));
+        out.put("actions", new ArrayList<>(ACTIONS.values()));
+        out.put("outcomes", new ArrayList<>(OUTCOMES.values()));
+        out.put("orderStatuses", new ArrayList<>(ORDER_STATUSES.values()));
         return out;
     }
 
