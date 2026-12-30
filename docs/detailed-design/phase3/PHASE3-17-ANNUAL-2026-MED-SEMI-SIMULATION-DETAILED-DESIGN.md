@@ -140,3 +140,16 @@
 - DAILY_BF 已加入 DecisionPrecheckService 的关联委托执行策略合法枚举；原 NEXT_OPEN/INTRADAY_BF 语义未变。
 - 未启动 2026 决策/241 日回补，未改旧账户；回补前 await 2026-12-30 日线及指标。
 - 测试：DailyExitEngineTest 18/18；QuantDailyExitServiceTest 4/4；DecisionPrecheckServiceTest 9/9；DailyExitBackfillServiceIT 1/1（@Transactional，PHASE317_IT_DB_URL，回滚检查无残留）。详见 PHASE3-17-DAILY-EXIT-TEST-REPORT。
+
+## 14. 实施注（2026-12-30，2026-01-05 首日编排试跑）
+
+- 新增 scripts/phase317_annual_loop.py（API 写、只读 SQL 找 HFQ run 与活跃 parent；仅 ACCOUNT= SIM-QTEST-03）。run-day 从空账户开始：unlock -> 活跃持仓 exit-decision -> 前日种子 BUY decisions/orders -> execute -> daily-exit -> 收盘生成当日 CONFIRMED 次日 BUY decision；只允许 --date 逐日推进。state/runs 写在 .runtime/phase317/annual-loop/。
+- 首日按 2025-12-31 号 HFQ 信号做入期种子，2026-01-05 开盘买：2 个 seed decision（QD-...441929 医药 / QD-...173613 半导体）；8 笔 NEXT_OPEN BUY，7 FILLED + 1 EXPIRED（603127 昭衍新药 2026-01-05 LIMIT_UP，未成交）；成交 2,500 股，25,671.00 元，费用 35.28 元。
+- 7 张凭证 PZ-20260105-001..007 全部 POSTED；7 个 ORDER_FILLED outbox SENT；7 笔 fills 与 vouchers 一一对应；reconcile diffCash/diffCost/diffPnl=0；7 个持仓 qtyAvailable=0。
+- 当日 09:30 没有可卖持仓（期初为空）；走完 1-05 未产生 exit decision / daily-exit run / review；未创建 1-06 委托。
+- 收盘后 1-05 HFQ 信号生成 2 个 CONFIRMED 次日 decision（QD-...546543 医药 1800 股计划，QD-...781288 半导体 500 股计划），无 orders/fills。
+- 发现并修复：300053 在首次下单报“标的不存在”。根因 trade_instrument 只有 124 条，180 只半导体研究池全部缺失（quant_industry_member 不等于可下单 instrument）。新增并应用 phase57_quant_phase317_semiconductor_trade_instruments.sql：从 market_instrument 以交易参数 INSERT IGNORE 补齐 180 只半导体（交易费率/涨跌停等）；trade_instrument 124->304。复跑后成功，不绕过校验。
+- 幂等重跑（--force）：decisions=4, orders=8, fills=7, voucher links=7 不变；unlock 识别当日已有成交拒绝再解锁，execute scanned 0。
+- 2026-01-05 后会重新 anchor 202601（7 vouchers + 1 period）：height=36 blockHash=58bd8e220b21b6b1ab9680d70e731ddaf1977396a611fad0c3f03f9c6e20f455；chain verify valid=true，mismatchedPeriods=0，unanchoredVouchers=0。
+- 试跑证据：.runtime/phase317/annual-loop/runs/2026-01-05.json；test/phase3/PHASE3-17-ANNUAL-LOOP-DAY1-TEST-REPORT.md。未继续 2026-01-06 及以后。
+- 首日复检：15:44:10 默认 docker-healthcheck 全部通过；chain verify valid=true，mismatchedPeriods=0。

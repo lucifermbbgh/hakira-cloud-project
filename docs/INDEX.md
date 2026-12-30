@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.93 · 2026-12-30
+> **版本：** v4.94 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -130,7 +130,7 @@ docs/
 | PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 🧪 已实现并部署，开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) | · [测试报告](test/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-TEST-REPORT.md)
 | PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | 🧪 实现 + 开发自测通过（待用户验收）；validation 门禁保持 INSUFFICIENT，<br>未启用评分/闸门 | [设计](design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-TEST-REPORT.md) |
 | PHASE3-17 | 2026 全年医药+半导体日线模拟 | [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) |
-| PHASE3-17 | 2026 全年医药+半导体日线交易模拟（新账户、241交易日、每日10万） | 🚧 数据底座完成；**日线退出引擎/DAILY_BF 回补实现并自测**；全年交易回补未开始 | [设计](design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) · [HFQ数据底座测试报告](test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md) · [日线退出测试报告](test/phase3/PHASE3-17-DAILY-EXIT-TEST-REPORT.md) |
+| PHASE3-17 | 2026 全年医药+半导体日线交易模拟（新账户、241交易日、每日10万） | 🚧 数据底座完成；**日线退出引擎/DAILY_BF 回补实现并自测**；全年交易回补未开始 | [设计](design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) · [HFQ数据底座测试报告](test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md) · [日线退出测试报告](test/phase3/PHASE3-17-DAILY-EXIT-TEST-REPORT.md) · [首日试跑报告](test/phase3/PHASE3-17-ANNUAL-LOOP-DAY1-TEST-REPORT.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -455,3 +455,4 @@ docs/
 | v4.91 | 2026-12-30 | 新增 PHASE3-17 详细设计：hfq复权、日线退出规则、DAILY_BF结算、241日批量回补与验收 |
 | v4.92 | 2026-12-30 | PHASE3-17 数据底座：SW21-SEMI 180只/静态快照；5个_HFQ指标、2个HFQ规则、322日回填；旧指标值和旧规则未改；HFQ测试报告登记 |
 | v4.93 | 2026-12-30 | PHASE3-17 日线退出评估/DAILY_BF 受控回补：phase56、/quant/daily-exit、/trade/daily-exit-backfill、DAILY_BF precheck；日线退出测试报告登记；未启动241日回补 |
+| v4.94 | 2026-12-30 | PHASE3-17 首日 2026-01-05 日线回补试跑：脚本、7成交/7凭证/8委托1涨停expired、phase57补半导体trade_instrument、对平；未继续1-06 |
