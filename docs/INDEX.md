@@ -258,6 +258,7 @@ docs/
 | PHASE3-17 | 全年反馈与评价验证（SIM-QTEST-01，219日）：feedback 5D/20D重建、因子再验证、eval v2/Brinson/TCA/human post | [测试报告](test/phase3/PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)（初查记录；最终评价修复与验收见最终验收报告） |
 | PHASE3-17 | 评价修复追补：EVAL_STD_V2停牌延续、Brinson新医药/半导体基准、TCA换手、human | [测试报告](test/phase3/PHASE3-17-EVALUATION-REPAIR-TEST-REPORT.md)（✅ EVAL OK 219日；Brinson新基准218日、仅首日skip；TCA换手5.98） |
 | PHASE3-17 | 最终验收（唯一 AI 账户 SIM-QTEST-01，219/219 日，2026-01-05～11-30） | [最终验收报告](test/phase3/PHASE3-17-FINAL-ACCEPTANCE-TEST-REPORT.md)（✅ 已完成，待用户验收；EVAL v2 OK 219日、Brinson 218/219、反馈方向不支持、未开闸门） |
+| PHASE3-17 | 审计与数据缺口只读复核（截至2026-12-30）：自动规则审计/大数据平台/公司行动 | [只读复核报告](test/phase3/PHASE3-17-AUDIT-AND-DATA-GAP-REVIEW-TEST-REPORT.md)（无完整年度审计；7条现行OPEN；数据集到12-29；年度持仓期10个EX_RIGHTS未入账） |
 
 ---
 
@@ -469,3 +470,4 @@ docs/
 | v4.99 | 2026-12-30 | PHASE3-17 评价修复：EVAL_STD_V2停牌沿用前收恢复219日/资本金已含initial_cash；Brinson可选新医药/半导体基准；TCA换手恢复；未开闸门 |
 | v5.00 | 2026-12-30 | PHASE3-17 Brinson新基准价格可得性补正：无bar持仓沿用前收、pre_close空用前收、usedDays218/219；旧基准仍203日输出不变；报告v0.2 |
 | v5.01 | 2026-12-30 | PHASE3-17 最终验收：唯一AI账户 SIM-QTEST-01、219/219日；EVAL v2 OK219日；Brinson新基准218/219；反馈样本量ADEQUATE但方向不支持、未开闸门；03/04/05旧账已清理；INDEX旧废例报告标注 |
+| v5.02 | 2026-12-30 | PHASE3-17 审计与数据缺口只读复核：有自动规则巡检但无完整年度审计；7条现行OPEN；数据集只到12-29；年度持仓期10个EX_RIGHTS未入账；stream仍有已删账户事件 |
