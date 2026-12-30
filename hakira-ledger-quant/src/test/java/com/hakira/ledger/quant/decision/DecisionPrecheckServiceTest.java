@@ -150,6 +150,20 @@ class DecisionPrecheckServiceTest extends SurefireWarmupBase {
     }
 
     @Test
+    void dailyBfIsAnAllowedExecutionPolicy() {
+        readyFixture();
+        List<Map<String, Object>> oo = new ArrayList<>((List<Map<String, Object>>) mapper.selectLinkedOrdersAll("QD-1"));
+        Map<String, Object> sell = new LinkedHashMap<>(oo.get(1));
+        sell.put("executionPolicy", "DAILY_BF");
+        oo.set(1, sell);
+        when(mapper.selectLinkedOrdersAll("QD-1")).thenReturn(oo);
+        Map<String, Object> p = service.precheck("QD-1");
+        assertEquals("READY", p.get("state"));
+        List<Map<String, Object>> bs = (List<Map<String, Object>>) p.get("blockers");
+        assertTrue(bs.stream().noneMatch(b -> "LINK_INTEGRITY_ERROR".equals(b.get("code"))));
+    }
+
+    @Test
     void backfillIsNotFormalEligible() {
         when(mapper.selectDecision("QD-1")).thenReturn(decision("CONFIRMED", "RULE", 1));
         when(mapper.selectSnapshot("QD-1")).thenReturn(m("captureStage", "BACKFILL"));

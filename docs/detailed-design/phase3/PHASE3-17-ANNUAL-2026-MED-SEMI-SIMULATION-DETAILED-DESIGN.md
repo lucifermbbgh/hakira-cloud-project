@@ -127,3 +127,16 @@
 - 预热 2025-09-01～12-31（82日）+ 2026-01-05～12-29（240日）共322日，HFQ 值403,859条，两规则各322条 run、hitCount 均10；12-30 未到，未算。
 - 600285 2026-06-11 手工核对：TREND -0.004774、ROC20 -0.011063、VOL20 0.212766、RSI14 55.020753、AMT20 142,589,463.90，与存值一致（4位复权价）。
 - 测试报告：docs/test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md。
+
+## 13. 实施注（2026-12-30，日线退出引擎与受控回补）
+
+- phase56 已落地：quant_daily_exit_run/item/execution；实际编号 56（设计稿中的拟 phase55 已被 HFQ 指标迁移占用）。
+- 新 API：POST /quant/daily-exit/evaluate、GET /quant/daily-exit、GET /quant/daily-exit/{runId}、POST /trade/daily-exit-backfill/execute、GET /trade/daily-exit-backfill/executions。
+- 日线 evaluate 只允许 PHASE3-17 HFQ 账户 SIM-QTEST-03；非该账户（如 SIM-QTEST-01）直接拒绝，防止旧未复权成本与 HFQ 价混用。
+- 日线价格采用 market_daily_bar × market_adjust_factor 生效因子的 hfq OHLC（与 _HFQ 指标同口径）；不用 1 分钟；不改变旧指标。
+- daily exit 采用 09:30 exit decision 的 HOLD 项（也已确认）；SELL 项记 SKIPPED_OPEN_ACTION_*；T+1 可用不足则 SKIPPED_NOT_T1_AVAILABLE。
+- 成交可落地的 outcome：DAILY_OPEN_TAKE_PROFIT、DAILY_OPEN_STOP_LOSS、DAILY_TAKE_PROFIT、DAILY_STOP_LOSS、DAILY_CLOSE_TIME_EXIT、AMBIGUOUS_DAILY_BAR_CLOSE_TIME_EXIT。部分成交量仍用同一 outcome，simRemainingQty>0，下一交易日重评。
+- 非开盘成交用 15:00 作日级别近似，fill_time_precision=DAY_APPROXIMATE 并写入 warnings（不是分钟证据）；开盘 gap 为 09:30/SESSION_OPEN。
+- DAILY_BF 已加入 DecisionPrecheckService 的关联委托执行策略合法枚举；原 NEXT_OPEN/INTRADAY_BF 语义未变。
+- 未启动 2026 决策/241 日回补，未改旧账户；回补前 await 2026-12-30 日线及指标。
+- 测试：DailyExitEngineTest 18/18；QuantDailyExitServiceTest 4/4；DecisionPrecheckServiceTest 9/9；DailyExitBackfillServiceIT 1/1（@Transactional，PHASE317_IT_DB_URL，回滚检查无残留）。详见 PHASE3-17-DAILY-EXIT-TEST-REPORT。

@@ -123,7 +123,7 @@ public class DecisionPrecheckService {
                 String side = String.valueOf(o.get("side"));
                 String policy = DecisionSupport.str(o.get("executionPolicy"));
                 if (!account.equals(String.valueOf(o.get("accountId"))) || !itemByCode.containsKey(code)
-                        || (!"BUY".equals(side) && !"SELL".equals(side)) || !("NEXT_OPEN".equals(policy) || "INTRADAY_BF".equals(policy))) integrity = true;
+                        || (!"BUY".equals(side) && !"SELL".equals(side)) || !("NEXT_OPEN".equals(policy) || "INTRADAY_BF".equals(policy) || "DAILY_BF".equals(policy))) integrity = true;
             }
             for (Map<String, Object> f : fills) {
                 if (!itemByCode.containsKey(String.valueOf(f.get("code")))) integrity = true;

@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.50 · 2026-12-30
+> **版本：** v3.51 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -707,6 +707,25 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 已回填：2025-09-01～2025-12-31 预热82日 + 2026-01-05～2026-12-29 240日，共322交易日；HFQ 值403,859条；两规则各322条 run，hitCount均为10。2026-12-30待日线入库。旧值基线（2026-11-30～12-28，22,113行）前后sha256一致，未变。
 
+### 3.29 PHASE3-17 日线退出评估与 DAILY_BF 受控回补（2026-12-30）
+
+> 仅用于 PHASE3-17 的 HFQ 账户 SIM-QTEST-03；旧 SIM-QTEST-01/02 拒绝。9:30 已确认 exit decision 的 HOLD 项用 hfq 日线 OHLC 评估，不使用 1 分钟数据。evaluate 为模拟（不写订单），只有显式 confirm+reason 调用 trade daily-exit-backfill 才落正式 order/fill/outbox→凭证。非正式前瞻。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | /quant/daily-exit/evaluate | body {exitDecisionId, participationRate?:0.10}；需 QUANT_MANAGE；exit decision 必须 CONFIRMED；仅评估 action=HOLD 的项（SELL 项记 SKIPPED_OPEN_ACTION_*）。按 market_daily_bar × market_adjust_factor(hfq) 的 OHLC 与 09:30 后字段；同 exitDecisionId 幂等。返回 {run, items[]}，run.summary 有 outcomes/heldQty/availableQty/simFillQty/simRemainingQty/priceBasis=HFQ_RESEARCH_PRICE |
+| GET | /quant/daily-exit?accountId=&tradeDate=&limit= | run 列表（limit 默认20、最大100） |
+| GET | /quant/daily-exit/{runId} | 评估详情；items 含 heldQty/availableQty/takeProfitPrice/stopLossPrice/outcome/triggerReason/triggerHigh/triggerLow/simFillPrice/simFillTime/simFillQty/simRemainingQty/fillPhase/fillTimePrecision/detail |
+
+日线 outcome：DAILY_OPEN_TAKE_PROFIT / DAILY_OPEN_STOP_LOSS（开盘 gap，09:30，SESSION_OPEN）；DAILY_TAKE_PROFIT / DAILY_STOP_LOSS（仅触一边，阈值价回放，15:00，DAY_APPROXIMATE）；AMBIGUOUS_DAILY_BAR_CLOSE_TIME_EXIT（high/low 同时触止盈止损→不猜先后，用 close timeExit）；DAILY_CLOSE_TIME_EXIT（未触发收盘退出）。UNFILLED_DAILY_LIMIT_DOWN、UNFILLED_DAILY_VOLUME、NO_DAILY_BAR、SKIPPED_NOT_T1_AVAILABLE、SKIPPED_NO_COST、SKIPPED_ZERO_QTY、UNSUPPORTED_TIME_EXIT_POLICY、NO_DAILY_TRADE 不产生成交。部分成交量仍用同一 outcome，simFillQty<heldQty 且 simRemainingQty>0，下一交易日重新评估剩余。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | /trade/daily-exit-backfill/execute | body {runId, confirm:"EXECUTE_DAILY_BACKFILL", reason:"至少8字"}；需 TRADE_ORDER + X-User-Name。仅接受可成交的 6 类 DAILY outcome；未成交/跌停/量不足不落单。每笔生成正式 trade_order/trade_fill + trade_event_outbox（由原链路生成凭证）；幂等。fillTimePrecision=DAY_APPROXIMATE 的 15:00 只代表日级近似，不是真实分钟；必须显式确认 |
+| GET | /trade/daily-exit-backfill/executions?runId= | 落地映射：outcome/simulatedFillTime/consumedTradeTime/price/requestedQty/bookedQty/unfilledQty/orderId/fillId/entryId/voucherNo/fillPhase/fillTimePrecision/warnings |
+
+**结算约定：** trade_order.execution_policy=DAILY_BF、strategy=DAILY_EXIT、tif=DAY、order_type=LIMIT、source=STRATEGY、decision_id=父BUY决策、signal_date=父决策日；DecisionPrecheckService 的关联委托完整性枚举许可 NEXT_OPEN / INTRADAY_BF / DAILY_BF（旧语义不变）。表新增 phase56 quant_daily_exit_run / quant_daily_exit_item / quant_daily_exit_execution。2026-01-05～12-30 的 241 日编排未启动；不写旧账户、不写旧 3-12 指标。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -819,3 +838,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.48 | 2026-12-30 | PHASE3-15 人类事后评价只读 API（/quant/human/post-trade）：四问题摘要、中文 warnings、原始码只留 technicalDetails |
 | v3.49 | 2026-12-30 | PHASE3-16 phase54 feedbackUse 快照/回填/决策详情+360 集成；Human Brief 从快照读取；验证门禁只 OBSERVED_ONLY，未启用闸门/评分 |
 | v3.50 | 2026-12-30 | PHASE3-17 数据底座：SW21-SEMI 180只/静态快照；5个_HFQ指标与2个HFQ规则；POST /quant/metrics/compute-hfq；旧指标/旧规则不改；322日HFQ回填 |
+| v3.51 | 2026-12-30 | PHASE3-17 日线退出评估 /quant/daily-exit + DAILY_BF 受控回补 /trade/daily-exit-backfill；phase56 三表；仅 SIM-QTEST-03；未启动241日回补 |
