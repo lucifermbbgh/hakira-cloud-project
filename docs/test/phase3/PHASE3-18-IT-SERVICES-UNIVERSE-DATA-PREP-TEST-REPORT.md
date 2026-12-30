@@ -77,6 +77,7 @@
 - 旧快照 `IND-SW2021-20261230-50a43444` 的 297 成员未改；`quant_rule` 引用 `SW21-IT-SERV`/`SW21-COMPUTER` 为 0；未下单、未改任何交易/账户/决策。
 - `/quant/industry/members?industryCode=SW21-IT-SERV` 返回 108；`?industryCode=SW21-MED` 仍 79。
 - 写前备份：`.runtime/phase318/backups/industry_tables_before_20261230.sql`；导入 stdout/stderr：`industry_import_stdout.json`、`industry_import_stderr.log`。
+- 导入审计事件已存证（anchor block 20），`chain/verify valid=true`、unanchoredAuditEvents=0；`scripts/docker-healthcheck.py` 全部通过。
 
 ## 6. 局限下可执行下一步
 
