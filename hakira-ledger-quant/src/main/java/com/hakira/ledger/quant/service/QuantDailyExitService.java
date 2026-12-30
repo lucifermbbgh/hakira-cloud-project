@@ -42,8 +42,12 @@ public class QuantDailyExitService {
         if (blank(exitId)) throw new BizException(BizErrorCode.BIZ_ERROR, "exitDecisionId 必填");
         Map<String,Object> ex = exitMapper.selectById(exitId);
         if (ex == null) throw new BizException(BizErrorCode.BIZ_ERROR, "退出决策不存在: " + exitId);
-        if (!"SIM-QTEST-01".equals(str(ex.get("accountId"))))
-            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17 daily-exit 只可用于 SIM-QTEST-01（raw执行价校正账套），拒绝03/04废例/旧账户");
+        String exitAccountId = str(ex.get("accountId"));
+        // PHASE3-18: SIM-QTEST-03 is the newly opened second-round IT-services account.
+        // Keep the legacy corrected account and its test fixtures; 04/05 stay rejected.
+        if (!("SIM-QTEST-01".equals(exitAccountId) || "SIM-QTEST-03".equals(exitAccountId)
+                || (exitAccountId != null && exitAccountId.startsWith("SIM-QTEST-01-IT-"))))
+            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17/18 daily-exit 只可用于 SIM-QTEST-01、SIM-QTEST-03（第二轮 IT服务）及 SIM-QTEST-01-IT- 测试夹具，拒绝04/05/旧账户");
         Map<String,Object> existing = dailyMapper.findByExitDecision(exitId);
         if (existing != null) return detail(str(existing.get("runId")));
         if (!"CONFIRMED".equals(str(ex.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "退出决策必须已确认");

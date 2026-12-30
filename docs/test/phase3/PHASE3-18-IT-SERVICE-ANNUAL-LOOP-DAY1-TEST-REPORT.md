@@ -3,7 +3,7 @@
 > **文档 ID：** DOC-PHASE3-18-IT-SERVICE-ANNUAL-LOOP-DAY1  
 > **版本：** v0.1 · 2026-12-30  
 > **阶段：** PHASE3-18（第二轮 IT服务；唯一账户 SIM-QTEST-03）  
-> **状态：** 🧪 loop 实现并通过首日实际执行；仅 1/240 日已跑，未完成全年  
+> **状态：** 🧪 首日历史记录；后续 1-06～1-09 已完成（5/240）；见 [首周测试报告](PHASE3-18-IT-SERVICE-ANNUAL-LOOP-WEEK1-TEST-REPORT.md)  
 > **设计：** [执行设计](../../design/phase3/PHASE3-18-IT-SERVICES-SECOND-ROUND-EXECUTION-DESIGN.md)  
 > **数据前置：** [行业名录](PHASE3-18-IT-SERVICES-UNIVERSE-DATA-PREP-TEST-REPORT.md) · [HFQ规则/信号](PHASE3-18-IT-SERVICE-HFQ-RULE-SIGNAL-TEST-REPORT.md) · [5min回补](PHASE3-18-BAOSTOCK-5MIN-BACKFILL-TEST-REPORT.md)
 

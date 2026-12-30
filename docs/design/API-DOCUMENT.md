@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.57 · 2026-12-30
+> **版本：** v3.58 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -709,7 +709,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 ### 3.29 PHASE3-17 日线退出评估与 DAILY_BF 受控回补（2026-12-30）
 
-> 仅用于 PHASE3-17 的校正账户 **SIM-QTEST-04**；原错误口径 SIM-QTEST-03 已冻结为废例（保留原账/凭证，不得再用于 daily-exit），旧 SIM-QTEST-01/02 同样拒绝。**HFQ 仅用于信号/指标；9:30 exit decision、daily-exit 的阈值判定/模拟成交/账务/估值全部用 market_daily_bar 未复权 raw 日线 OHLC**，不使用 1 分钟数据。2026-12-30 复核发现03的 HFQ 执行价与 raw 买入成本错配，并漏掉 28 个 exit-decision SELL→委托；04 重新试跑 1-05～1-09。evaluate 为模拟（不写订单），只有显式 confirm+reason 调用 trade daily-exit-backfill 才落正式 order/fill/outbox→凭证。非正式前瞻。
+> **日线退出账号授权（2026-12-30 PHASE3-18 更新）：** daily-exit evaluate/backfill 允许 **SIM-QTEST-01**（原校正账套）、**SIM-QTEST-03**（PHASE3-18 第二轮 IT服务；旧03脏数据已清理并重开）和 **SIM-QTEST-01-IT-*** 测试夹具；**SIM-QTEST-04/05 及其他旧账户拒绝**。**HFQ 仅用于信号/指标；9:30 exit decision、daily-exit 的阈值判定/模拟成交/账务/估值全部用 market_daily_bar 未复权 raw 日线 OHLC**，不使用 1 分钟数据。evaluate 为模拟（不写订单），只有显式 confirm+reason 调用 trade daily-exit-backfill 才落正式 order/fill/outbox→凭证。非正式前瞻。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -844,4 +844,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.54 | 2026-12-30 | PHASE3-17评价修复：EVAL_STD_V2停牌沿用前收+资本金初判；Brinson/ human post-trade可选新医药半导体基准；TCA换手有平均权益；未改旧数据、未开闸门 |
 | v3.55 | 2026-12-30 | PHASE3-17 Brinson新基准仅新代码启用停牌前收延续/pre_close前收回退（218/219日，仅首日skip）；旧基准仍203日不变；报告补正 |
 | v3.56 | 2026-12-30 | 阶段交易评价日期范围宽容：eval v2/Brinson fromDate早于首笔成交日自动对齐并给warning，有效区间数字不变；日期/参数校验改为中文业务提示，不暴露EVAL_V2/BRINSON代码串或88888；前端默认日期/错误展示待Kimi |
-| v3.57 | 2026-12-30 | human post-trade 省略 benchmark 默认改为 INTERNAL_EW_MED_SEMI_50_50（218日年度归因）；显式传旧 INTERNAL_EW_50_50 仍可；raw Brinson 默认旧基准不变；日期clamp等 v3.56 行为不变 |
+| v3.57 | 2026-12-30 | human post-trade 省略 benchmark 默认改为 INTERNAL_EW_MED_SEMI_50_50（218日年度归因）；显式传旧 INTERNAL_EW_50_50 仍可；raw Brinson 默认旧基准不变；日期clamp等 v3.56 行为不变 || v3.58 | 2026-12-30 | PHASE3-18 daily-exit 账号 guard：允许 SIM-QTEST-03（第二轮 IT服务）加入 SIM-QTEST-01/01-IT 夹具；04/05仍拒；1-06 幂等补完与首周执行 |

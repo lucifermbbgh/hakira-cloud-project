@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v5.08 · 2026-12-30
+> **版本：** v5.09 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -265,6 +265,7 @@ docs/
 | PHASE3-18 | 第二轮IT服务实时数据准备：Baostock 2026全年5min不复权回补（123只，1,416,384行，29,508股票日） | [回补QA报告](test/phase3/PHASE3-18-BAOSTOCK-5MIN-BACKFILL-TEST-REPORT.md)（🧪 240/239/235日覆盖；115只240日；无半天/重复/补0；daily聚合约99.4%三项一致；旧000938 Sina数据已备份并被Baostock统一替换） |
 | PHASE3-18 | 第二轮IT服务HFQ指标与评分规则：108只，2025-2026共483日指标；QR-IT-SERV-SCORE-V1-HFQ；241日Top10 | [HFQ规则/信号测试报告](test/phase3/PHASE3-18-IT-SERVICE-HFQ-RULE-SIGNAL-TEST-REPORT.md)（🧪 新建SCORE规则top10；2026每日10只全有；缺52值不补造；旧值hash不变；未下单） |
 | PHASE3-18 | 第二轮IT服务交易loop（SIM-QTEST-03，10万元，每只100股/最多10只/1000股；首日2026-01-05） | [执行设计](design/phase3/PHASE3-18-IT-SERVICES-SECOND-ROUND-EXECUTION-DESIGN.md) · [首日测试报告](test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-DAY1-TEST-REPORT.md)（🧪 只跑1/240日：10 BUY×100股=1000股、无SELL；reconcile0；review未就绪；chain/audit/health通过；5min已采集但首版仍日线） |
+| PHASE3-18 | 第二轮IT服务首周交易（SIM-QTEST-03，2026-01-05～01-09，5/240日）：daily-exit guard允许03、1-06幂等补完 | [首周测试报告](test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-WEEK1-TEST-REPORT.md)（🧪 45 BUY/35 SELL成交、80凭证POSTED、7 EXPIRED涨跌停、3 review闭环；首周末权益101,669.24；chain valid 22/audit0/health pass；5min首版未用） |
 
 ---
 
@@ -483,3 +484,4 @@ docs/
 | v5.06 | 2026-12-30 | PHASE3-18 Baostock 5min全年回补完成：123只/29,508股票日/1,416,384行，115只240日、7只239日、301218235日；全覆盖日48根；daily对比open/close/volume99.41%一致、high/low边界差异已量化；旧000938 Sina数据2,452行备份后由Baostock统一替换；1min仍不可得 |
 | v5.07 | 2026-12-30 | PHASE3-18 IT服务HFQ指标与评分规则：新建QR-IT-SERV-SCORE-V1-HFQ（TopN10、权重30/25/20/15/10）；2025-2026共483日259,253指标行；241日rule_run/26,028结果，每日Top10；2026缺52值不补造；旧值hash不变；尚未下单 |
 | v5.08 | 2026-12-30 | PHASE3-18 IT服务交易loop+首日2026-01-05：SIM-QTEST-03，MANUAL Top10×100股/1000股上限；10 BUY全FILLED、无SELL、10凭证POSTED、recon0；首日as-of close权益100,270.69；补108只trade_instrument；chain valid 21、audit0；仅1/240日 |
+| v5.09 | 2026-12-30 | PHASE3-18 首周1-05～09：daily-exit guard允许SIM-QTEST-03并保持04/05拒；1-06幂等补完无重复；5日verify通过、5/240；80 fills全POSTED；3 review；1-09 close权益101,669.24；chain22/audit0/health通过 |

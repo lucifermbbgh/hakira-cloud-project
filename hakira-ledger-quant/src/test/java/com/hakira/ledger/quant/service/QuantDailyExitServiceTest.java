@@ -117,13 +117,30 @@ class QuantDailyExitServiceTest {
     }
 
     @Test
-    void rejectsFrozenWrongPriceAccount03() {
+    void allowsPhase318SecondRoundAccount03() {
         when(exitMapper.selectById("EXD-03")).thenReturn(m(
                 "exitDecisionId","EXD-03","parentDecisionId","QD-03","accountId","SIM-QTEST-03",
                 "decisionDate",DATE,"status","CONFIRMED","policyJson","{}"));
-        assertThrows(com.hakira.common.exception.BizException.class,
-                () -> service.evaluate(new LinkedHashMap<>(Map.of("exitDecisionId","EXD-03")), "tester"));
-        verify(dailyMapper, never()).insertRun(any());
+        when(dailyMapper.findByExitDecision("EXD-03")).thenReturn(m("runId","DXR-EXISTING-03"));
+        when(dailyMapper.selectRun("DXR-EXISTING-03")).thenReturn(m(
+                "runId","DXR-EXISTING-03","exitDecisionId","EXD-03","accountId","SIM-QTEST-03",
+                "status","DONE","tradeDate",DATE));
+        when(dailyMapper.listItems("DXR-EXISTING-03")).thenReturn(new ArrayList<>());
+        Map<String,Object> out = service.evaluate(new LinkedHashMap<>(Map.of("exitDecisionId","EXD-03")), "tester");
+        assertEquals("SIM-QTEST-03", ((Map<?,?>)out.get("run")).get("accountId"));
+    }
+
+    @Test
+    void stillRejectsUnauthorized04And05() {
+        for (String denied : List.of("SIM-QTEST-04", "SIM-QTEST-05")) {
+            String exid = "EXD-" + denied;
+            when(exitMapper.selectById(exid)).thenReturn(m(
+                    "exitDecisionId", exid, "parentDecisionId", "QD-DENIED", "accountId", denied,
+                    "decisionDate", DATE, "status", "CONFIRMED", "policyJson", "{}"));
+            assertThrows(com.hakira.common.exception.BizException.class,
+                    () -> service.evaluate(new LinkedHashMap<>(Map.of("exitDecisionId", exid)), "tester"));
+            verify(dailyMapper, never()).insertRun(any());
+        }
     }
 
     @Test

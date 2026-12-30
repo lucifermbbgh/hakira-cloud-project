@@ -1,10 +1,10 @@
 # PHASE3-18 第二轮 IT服务 2026 全年交易模拟 — 执行设计
 
 > **文档 ID：** DOC-PHASE3-18-IT-SERVICE-EXECUTION-LOOP  
-> **版本：** v0.1 · 2026-12-30  
+> **版本：** v0.2 · 2026-12-30  
 > **阶段：** PHASE3-18（第二轮 IT服务，唯一账户 SIM-QTEST-03）  
-> **状态：** 🧪 loop 已实现；仅实际执行 2026-01-05 首日（1/240）；后续逐日继续  
-> **上游：** [行业名录](../../test/phase3/PHASE3-18-IT-SERVICES-UNIVERSE-DATA-PREP-TEST-REPORT.md) · [HFQ规则/信号](../../test/phase3/PHASE3-18-IT-SERVICE-HFQ-RULE-SIGNAL-TEST-REPORT.md) · [首日测试报告](../../test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-DAY1-TEST-REPORT.md)
+> **状态：** 🧪 loop 已实现；首周 2026-01-05～01-09 已实际执行（5/240）；daily-exit guard 已允许03  
+> **上游：** [行业名录](../../test/phase3/PHASE3-18-IT-SERVICES-UNIVERSE-DATA-PREP-TEST-REPORT.md) · [HFQ规则/信号](../../test/phase3/PHASE3-18-IT-SERVICE-HFQ-RULE-SIGNAL-TEST-REPORT.md) · [首日测试报告](../../test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-DAY1-TEST-REPORT.md) · [首周测试报告](../../test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-WEEK1-TEST-REPORT.md)
 
 ## 0. 结论
 
@@ -89,3 +89,13 @@
 1. 逐日执行 2026-01-06～12-29，先小批测试（如 1/6 一天）确认首次 T+1 退出、review、T+1 释放/卖出无 bug 后再周批推进。
 2. 全周期完成后运行反馈重建、因子再验证、EVAL v2/Brinson/TCA/human、最终审计与验收。
 3. 不得修改本设计中的“只账户03、不补钱、不换账户、日总股数≤1000、不使用未来数据”。
+
+## 9. 2026-12-30 首周执行及 daily-exit guard 补记
+
+- 1-06 首次 `daily-exit` 因 guard 只允许 SIM-QTEST-01 被拒；已把 **SIM-QTEST-03** 加入 `QuantDailyExitService` 与 `DailyExitBackfillService` 允许集合（保留 SIM-QTEST-01 及 SIM-QTEST-01-IT-* 测试夹具；04/05 仍拒），并更新注释/测试/API文档。
+- 1-06 重跑幂等补完：失败前5笔SELL/9笔BUY/1笔EXPIRED BUY未重复；5个HOLD项由 daily-exit 处理，末尾当日SELL 1000股。未改state伪装成功。
+- 1-07～1-09 逐日 `run-day` + `verify-day` 均通过；state 2026-01-05～01-09 完成，**5/240**，lastCompletedTradeDate=2026-01-09。
+- 1-09 收盘：现金71,596.24、持仓10只/1,000股/成本28,689.25、当日raw close市值30,073.00、权益 **101,669.24（首周+1.67%）**。
+- 首周 BUY 45笔/4,500股/205,356.00元，SELL 35笔/3,500股/177,449.52元；80笔全部有POSTED凭证；7笔EXPIRED（涨跌停）；3条review已闭环，剩余1-07/1-08 NOT_CLOSED、1-09 review步骤后生成。
+- 周终 anchor 202601后 chain valid（blockCount=22，recordCount=19227，mismatch/unanchored均为0），audit hit/open=0，health通过。
+- 首周详情见[首周测试报告](../../test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-WEEK1-TEST-REPORT.md)。

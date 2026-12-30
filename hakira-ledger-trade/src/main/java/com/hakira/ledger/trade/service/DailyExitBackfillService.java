@@ -54,9 +54,11 @@ public class DailyExitBackfillService {
         if (run == null) throw new BizException(BizErrorCode.BIZ_ERROR, "日线退出评估不存在: " + runId);
         if (!"DONE".equals(str(run.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "日线退出评估 run 未完成");
         String accountId = str(run.get("accountId"));
-        // PHASE3-17 correction: 03 is an invalid HFQ-price ledger; only 04 (and its IT fixtures) may be booked.
-        if (!("SIM-QTEST-01".equals(accountId) || accountId.startsWith("SIM-QTEST-01-IT-")))
-            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17 daily-exit 只可回补 SIM-QTEST-01 校正账户，拒绝03/04废例/旧账户");
+        // PHASE3-18: 03 is the reopened second-round IT-services account (prior 03/04/05
+        // dirty accounts were cleaned). Allow 01 + its test fixtures + 03; keep 04/05 rejected.
+        if (!("SIM-QTEST-01".equals(accountId) || "SIM-QTEST-03".equals(accountId)
+                || accountId.startsWith("SIM-QTEST-01-IT-")))
+            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17/18 daily-exit 只可回补 SIM-QTEST-01、SIM-QTEST-03（第二轮 IT服务）及 SIM-QTEST-01-IT- 测试夹具，拒绝04/05/旧账户");
         String parentId = str(run.get("parentDecisionId"));
         String exitId = str(run.get("exitDecisionId"));
         LocalDate tradeDate = parseDate(str(run.get("tradeDate")));
