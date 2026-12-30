@@ -24,11 +24,18 @@ public final class HumanGlossary {
         METRICS.put("VOL20", new Term("VOL20", "20日波动", "近20日价格波动大小", "百分比"));
         METRICS.put("AMT20", new Term("AMT20", "20日成交额", "近20日日均成交活跃度", "元"));
         METRICS.put("RSI14", new Term("RSI14", "14日相对强弱", "用来观察涨跌是否过热或过冷", "指数"));
+        METRICS.put("TREND_STRENGTH_HFQ", new Term("TREND_STRENGTH_HFQ", "趋势强度（后复权）", "按后复权价计算的近期走势相对同行业强弱", "相对强度"));
+        METRICS.put("ROC20_HFQ", new Term("ROC20_HFQ", "20日动量（后复权）", "按后复权价计算的近20个交易日涨幅表现", "百分比"));
+        METRICS.put("VOL20_HFQ", new Term("VOL20_HFQ", "20日波动（后复权）", "按后复权价计算的近20日价格波动大小", "百分比"));
+        METRICS.put("AMT20_HFQ", new Term("AMT20_HFQ", "20日成交额（HFQ口径）", "近20日日均成交活跃度；成交额保持原始成交金额", "元"));
+        METRICS.put("RSI14_HFQ", new Term("RSI14_HFQ", "14日相对强弱（后复权）", "按后复权价计算的涨跌是否过热或过冷", "指数"));
         METRICS.put("FB_WIN_RATE_20D", new Term("FB_WIN_RATE_20D", "近20日复盘胜率", "已闭合决策中净盈利的占比", "比例"));
         METRICS.put("FB_NET_PNL_20D", new Term("FB_NET_PNL_20D", "近20日累计净盈亏", "近20日已复盘决策扣除费用后的净盈亏合计", "元"));
         METRICS.put("FB_LOSS_STREAK", new Term("FB_LOSS_STREAK", "连续亏损次数", "最近连续净亏的已复盘决策次数", "次"));
         RULES.put("QR-MED-SCORE-V1", new Term("QR-MED-SCORE-V1", "医药趋势质量评分", "在医药行业内按趋势质量指标打分并选出前列股票", "规则"));
         RULES.put("QR-BANK-SCORE-V1", new Term("QR-BANK-SCORE-V1", "银行趋势质量评分", "在银行行业内按趋势质量指标打分并选出前列股票", "规则"));
+        RULES.put("QR-MED-SCORE-V1-HFQ", new Term("QR-MED-SCORE-V1-HFQ", "医药趋势质量评分（后复权）", "在医药行业内按后复权指标打分并选出前列股票", "规则"));
+        RULES.put("QR-SEMI-SCORE-V1-HFQ", new Term("QR-SEMI-SCORE-V1-HFQ", "半导体趋势质量评分（后复权）", "在半导体行业内按后复权指标打分并选出前列股票", "规则"));
         STATUSES.put("DRAFT", new Term("DRAFT", "草稿", "决策还未确认，不会生成委托", "状态"));
         STATUSES.put("CONFIRMED", new Term("CONFIRMED", "已确认", "决策已确认，可按既定执行规则处理", "状态"));
         STATUSES.put("REVIEWED", new Term("REVIEWED", "已复盘", "已完整卖出并完成复盘", "状态"));
@@ -95,6 +102,7 @@ public final class HumanGlossary {
     public static String industryLabel(String industryCode) {
         if ("SW21-MED".equals(industryCode)) return "医药行业";
         if ("SW21-BANK".equals(industryCode)) return "银行行业";
+        if ("SW21-SEMI".equals(industryCode)) return "半导体行业";
         return "未识别行业";
     }
 

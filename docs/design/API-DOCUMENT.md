@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.49 · 2026-12-30
+> **版本：** v3.50 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -693,6 +693,20 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 当前约束：snapshot 的 feedback_use 只允许 OBSERVED_ONLY（有验证且证据不足）或 NOT_APPLICABLE（无验证）；validation_status=INSUFFICIENT；不用新数据造 APPLIED/EXCLUDED。回填记录 source=BACKFILL:…，不是当时已验证的证明。
 
 
+### 3.28 PHASE3-17 HFQ 指标与 SW21-SEMI（2026-12-30）
+
+> phase55 新增 SW21-SEMI（180只静态研究池）及 5 个 _HFQ 指标/2 个 HFQ 规则。旧 9 指标、旧 quant_metric_value、QR-MED-SCORE-V1 均不修改。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | /quant/metrics/compute-hfq?tradeDate=&industryCode= | QUANT_MANAGE。只计算并写 5 个 *_HFQ 指标（TREND_STRENGTH_HFQ/ROC20_HFQ/VOL20_HFQ/AMT20_HFQ/RSI14_HFQ）；hfq 四价=raw×as-of factor（4位小数），amount 原值；幂等，返回 metricSet=HFQ/universeSize/codesWithMetrics/valueRows |
+| POST | /quant/rules/QR-MED-SCORE-V1-HFQ/run?tradeDate= | 同原五指标权重但使用 _HFQ 指标；SW21-MED；TopN10；运行自动走 compute-hfq，不触碰旧指标 |
+| POST | /quant/rules/QR-SEMI-SCORE-V1-HFQ/run?tradeDate= | 同上，行业 SW21-SEMI（静态研究池180只）；TopN10 |
+
+新增行业/规则：quant_industry_node SW21-SEMI=半导体；quant_industry_member 增加 180 只（as_of_date=2026-12-30，source=SW801081_CURRENT_SNAPSHOT_20261230）；quant_industry_snapshot IND-SW2021-20261230-50a43444（9节点/297成员，非官方静态，checksum 50a43444...）。行业成员旧读接口的 as-of 选择改为每个 industry_code 各自最新，SW21-MED 仍79、SW21-BANK仍38。
+
+已回填：2025-09-01～2025-12-31 预热82日 + 2026-01-05～2026-12-29 240日，共322交易日；HFQ 值403,859条；两规则各322条 run，hitCount均为10。2026-12-30待日线入库。旧值基线（2026-11-30～12-28，22,113行）前后sha256一致，未变。
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -804,3 +818,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.47 | 2026-12-30 | PHASE3-14 人类事中评价只读 API：/quant/human/in-flight 列表与详情（T+1、09:30退出、1分钟/收盘结果、成交、复盘、中文术语；无写操作） |
 | v3.48 | 2026-12-30 | PHASE3-15 人类事后评价只读 API（/quant/human/post-trade）：四问题摘要、中文 warnings、原始码只留 technicalDetails |
 | v3.49 | 2026-12-30 | PHASE3-16 phase54 feedbackUse 快照/回填/决策详情+360 集成；Human Brief 从快照读取；验证门禁只 OBSERVED_ONLY，未启用闸门/评分 |
+| v3.50 | 2026-12-30 | PHASE3-17 数据底座：SW21-SEMI 180只/静态快照；5个_HFQ指标与2个HFQ规则；POST /quant/metrics/compute-hfq；旧指标/旧规则不改；322日HFQ回填 |

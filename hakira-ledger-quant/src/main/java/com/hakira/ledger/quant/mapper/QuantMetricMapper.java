@@ -20,12 +20,18 @@ public interface QuantMetricMapper {
     @Select("SELECT MAX(trade_date) FROM market_daily_bar")
     LocalDate latestTradeDate();
 
-    @Select("<script>SELECT code, trade_date AS tradeDate, close, high, low, amount, volume, trade_status AS tradeStatus " +
+    @Select("<script>SELECT code, trade_date AS tradeDate, open, close, high, low, amount, volume, trade_status AS tradeStatus " +
             "FROM market_daily_bar WHERE code IN " +
             "<foreach collection='codes' item='c' open='(' separator=',' close=')'>#{c}</foreach> " +
             "AND trade_date BETWEEN #{fromDate} AND #{toDate} ORDER BY code, trade_date</script>")
     List<Map<String, Object>> selectBars(@Param("codes") List<String> codes, @Param("fromDate") LocalDate fromDate,
                                         @Param("toDate") LocalDate toDate);
+
+    @Select("<script>SELECT code, trade_date AS tradeDate, factor " +
+            "FROM market_adjust_factor WHERE code IN " +
+            "<foreach collection='codes' item='c' open='(' separator=',' close=')'>#{c}</foreach> " +
+            "ORDER BY code, trade_date</script>")
+    List<Map<String, Object>> selectAdjustFactors(@Param("codes") List<String> codes);
 
     @Insert("INSERT INTO quant_metric_value(trade_date, code, metric_code, value) " +
             "VALUES(#{tradeDate}, #{code}, #{metricCode}, #{value}) " +

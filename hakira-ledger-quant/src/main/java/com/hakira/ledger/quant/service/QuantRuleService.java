@@ -162,7 +162,11 @@ public class QuantRuleService {
         String industryCode = String.valueOf(rule.get("industryCode"));
         List<Map<String, Object>> universe = metricService.members(industryCode);
         if (universe.isEmpty()) throw new BizException(BizErrorCode.BIZ_ERROR, "行业股票池为空: " + industryCode);
-        metricService.compute(date.toString(), industryCode);
+        List<Map<String, Object>> items = ruleMapper.listItems(ruleId);
+        // PHASE3-17：*_HFQ 规则走独立的后复权指标路径，不重算/覆盖旧 quant_metric_value。
+        boolean hfqRule = items.stream().anyMatch(it -> String.valueOf(it.get("metricCode")).endsWith("_HFQ"));
+        if (hfqRule) metricService.computeHfq(date.toString(), industryCode);
+        else metricService.compute(date.toString(), industryCode);
         List<String> codes = new ArrayList<>();
         Map<String, String> nameByCode = new HashMap<>();
         for (Map<String, Object> u : universe) {
@@ -170,7 +174,6 @@ public class QuantRuleService {
             codes.add(c);
             nameByCode.put(c, u.get("name") == null ? c : String.valueOf(u.get("name")));
         }
-        List<Map<String, Object>> items = ruleMapper.listItems(ruleId);
         List<Map<String, Object>> vrows = metricMapper.listValuesForCodes(date, codes);
         Map<String, Map<String, Double>> vmap = new HashMap<>();
         for (Map<String, Object> vr : vrows) {

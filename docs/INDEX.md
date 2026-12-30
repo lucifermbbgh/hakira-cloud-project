@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.91 · 2026-12-30
+> **版本：** v4.92 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -130,7 +130,7 @@ docs/
 | PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 🧪 已实现并部署，开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) | · [测试报告](test/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-TEST-REPORT.md)
 | PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | 🧪 实现 + 开发自测通过（待用户验收）；validation 门禁保持 INSUFFICIENT，<br>未启用评分/闸门 | [设计](design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-TEST-REPORT.md) |
 | PHASE3-17 | 2026 全年医药+半导体日线模拟 | [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) |
-| PHASE3-17 | 2026 全年医药+半导体日线交易模拟（新账户、241交易日、每日10万） | 📝 设计中（待详细设计/数据准备/实现） | [设计](design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) |
+| PHASE3-17 | 2026 全年医药+半导体日线交易模拟（新账户、241交易日、每日10万） | 🚧 数据底座完成（SW21-SEMI/HFQ指标/规则/322日回填）；全年交易模拟未开始 | [设计](design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) · [HFQ数据底座测试报告](test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -250,6 +250,7 @@ docs/
 | PHASE3-09 | 评估标准与评估报告（R3） | [测试报告](test/phase3/PHASE3-09-EVALUATION-STANDARD-REPORT-TEST-REPORT.md)（🧪 实现/迁移/API 负例 smoke；review APPROVE） |
 | PHASE3-10 | 自动化日跑与全链复现（A3） | [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md)（🧪 实现/迁移/BACKFILL 6-stage E2E；review APPROVE） |
 | PHASE3-11 | 三期总验收（预审） | [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md)（🚧 预审完成，待用户验收；未签收） |
+| PHASE3-17 | HFQ 指标与 SW21-SEMI 数据底座 | [测试报告](test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md)（🧪 数据底座测试通过；待用户验收） |
 
 ---
 
@@ -451,3 +452,4 @@ docs/
 | v4.89 | 2026-12-30 | PHASE3-13～16 前端人类评价：事前中文简报、事中真实分页处置、事后四问及 feedbackUse；原始技术证据独立；35 文件 105 单测、22/22 E2E |
 | v4.90 | 2026-12-30 | 新增 PHASE3-17 2026 全年医药+半导体日线交易模拟设计（新账户/241日/每日10万；分钟与新闻不混入主实验） |
 | v4.91 | 2026-12-30 | 新增 PHASE3-17 详细设计：hfq复权、日线退出规则、DAILY_BF结算、241日批量回补与验收 |
+| v4.92 | 2026-12-30 | PHASE3-17 数据底座：SW21-SEMI 180只/静态快照；5个_HFQ指标、2个HFQ规则、322日回填；旧指标值和旧规则未改；HFQ测试报告登记 |

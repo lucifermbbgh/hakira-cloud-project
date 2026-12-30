@@ -44,7 +44,7 @@ public class QuantController {
         return Result.returnSuccess(metricService.members(industryCode));
     }
 
-    @Operation(summary = "指标字典", description = "9 个 v0.1 指标：TREND_STRENGTH/ROC20/VOL20/AMT20/RSI14/MA20/MA60/CLOSE_MA20_DIST/MA20_SLOPE")
+    @Operation(summary = "指标字典", description = "9 个 v0.1 指标 + 5 个 PHASE3-17 HFQ 指标（后复权指标集，独立指标码）")
     @GetMapping("/metrics")
     public Result<List<Map<String, Object>>> metrics() { return Result.returnSuccess(metricService.listMetrics()); }
 
@@ -56,6 +56,16 @@ public class QuantController {
             @RequestHeader(value = "X-User-Roles", required = false) String roles) {
         QuantPermission.require(roles, "QUANT_MANAGE");
         return Result.returnSuccess(metricService.compute(tradeDate, industryCode));
+    }
+
+    @Operation(summary = "计算 HFQ 指标快照（PHASE3-17）", description = "仅写 5 个 *_HFQ 指标码（后复权四价 × factor）；不重算/修改旧指标；需 QUANT_MANAGE；幂等")
+    @PostMapping("/metrics/compute-hfq")
+    public Result<Map<String, Object>> computeHfq(
+            @RequestParam(value = "tradeDate", required = false) String tradeDate,
+            @RequestParam(value = "industryCode", defaultValue = "SW21-MED") String industryCode,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        QuantPermission.require(roles, "QUANT_MANAGE");
+        return Result.returnSuccess(metricService.computeHfq(tradeDate, industryCode));
     }
 
     @Operation(summary = "单只股票的指标快照", description = "GET /quant/metrics/values?tradeDate=&code=600276")

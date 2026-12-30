@@ -117,3 +117,13 @@
 - 测试 5 日试跑 -> 全量 241 日。
 - 12-30 收盘数据等待。
 - 全量报告与验收。
+
+## 12. 实施注（2026-12-30，HFQ 指标数据底座）
+
+- phase55 已落地：quant_industry_node SW21-SEMI（半导体）、180 只 quant_industry_member（as_of_date=2026-12-30，source=SW801081_CURRENT_SNAPSHOT_20261230）；quant_industry_snapshot IND-SW2021-20261230-50a43444（9节点/297成员，非官方静态，checksum 50a43444f285fd0a3147d891a83074370c27f1826afc16a24e16a61d3e2d7205）。
+- SW21-MED 79只与 SW21-BANK 38只成员未改。QuantIndustryMapper.listMembers 改为按 industry_code 各自取最新 as_of，否则 SW21-SEMI 的 12-30 会遮住旧医药池。
+- 新增 5 个 _HFQ 指标和 quant_metric_version；新增 POST /quant/metrics/compute-hfq（也可由 _HFQ 规则 run 自动触发）；hfq 四价使用 4 位价格舍入、factor 按日期向前生效、AMT20_HFQ 使用原 amount。
+- 新规则 QR-MED-SCORE-V1-HFQ / QR-SEMI-SCORE-V1-HFQ，原 QR-MED-SCORE-V1 与旧指标值未改：2026-11-30～12-28 旧值 22113 行 sha256 前后一致（392af288...554f4）；旧指标定义 sha256 一致。
+- 预热 2025-09-01～12-31（82日）+ 2026-01-05～12-29（240日）共322日，HFQ 值403,859条，两规则各322条 run、hitCount 均10；12-30 未到，未算。
+- 600285 2026-06-11 手工核对：TREND -0.004774、ROC20 -0.011063、VOL20 0.212766、RSI14 55.020753、AMT20 142,589,463.90，与存值一致（4位复权价）。
+- 测试报告：docs/test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md。
