@@ -372,7 +372,9 @@ def ensure_exit_decisions(day: str):
             st = (data.get("decision") or {}).get("status")
             if st == "DRAFT":
                 api("POST", "/quant/exit-decisions/" + exid + "/confirm", body={})
-        if st not in ("CONFIRMED", None):
+                data = data_of(api("GET", "/quant/exit-decisions/" + exid)) or {}
+                st = (data.get("decision") or {}).get("status")
+        if st != "CONFIRMED":
             raise RuntimeError("exit decision not confirmed: " + exid + " " + str(st))
         out.append(exid)
     return out
