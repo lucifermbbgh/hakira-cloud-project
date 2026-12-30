@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v5.00 · 2026-12-30
+> **版本：** v5.01 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -129,8 +129,7 @@ docs/
 | PHASE3-14 | 事中评价：T+1 持仓处置与复盘人类视图 | 🧪 已实现并部署，开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-TEST-REPORT.md) |
 | PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 🧪 已实现并部署，开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) | · [测试报告](test/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-TEST-REPORT.md)
 | PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | 🧪 实现 + 开发自测通过（待用户验收）；validation 门禁保持 INSUFFICIENT，<br>未启用评分/闸门 | [设计](design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-TEST-REPORT.md) |
-| PHASE3-17 | 2026 全年医药+半导体日线模拟 | [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) |
-| PHASE3-17 | 2026 全年医药+半导体日线交易模拟（新账户、241交易日、每日10万） | 🧪 SIM-QTEST-04 跑至2026-02-06；缺失bar HFQ已修；03废例；全量未完成 | [设计](design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) · [HFQ数据底座测试报告](test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md) · [日线退出测试报告](test/phase3/PHASE3-17-DAILY-EXIT-TEST-REPORT.md) · [首日试跑报告](test/phase3/PHASE3-17-ANNUAL-LOOP-DAY1-TEST-REPORT.md) · [纠偏五日报](test/phase3/PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT.md) · [缺失bar修正报告](test/phase3/PHASE3-17-HFQ-MISSING-BAR-CORRECTION-TEST-REPORT.md) |
+| PHASE3-17 | 2026 医药+半导体日线交易模拟（唯一 AI 账户 SIM-QTEST-01；219/219 交易日，2026-01-05～11-30） | ✅ 已完成，待用户验收（逐日 review；EVAL v2 OK 219日、Brinson 新基准 218/219；反馈样本量 ADEQUATE 但方向不支持，未开闸门） | [设计](design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-17-ANNUAL-2026-MED-SEMI-SIMULATION-DETAILED-DESIGN.md) · [最终验收报告](test/phase3/PHASE3-17-FINAL-ACCEPTANCE-TEST-REPORT.md) |
 
 > 第三期唯一总体设计（跨阶段，非 PHASE 编号）：[第三期 量化研究分析与大数据平台 — 总体设计](design/phase3/QUANT-RESEARCH-SYSTEM-OVERALL-DESIGN.md)（DeepSeek + Kimi 联合设计，v1.5 · 2026-12-26；阶段/FE 已获用户确认）。
 >
@@ -252,12 +251,13 @@ docs/
 | PHASE3-11 | 三期总验收（预审） | [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md)（🚧 预审完成，待用户验收；未签收） |
 | PHASE3-17 | HFQ 指标与 SW21-SEMI 数据底座 | [测试报告](test/phase3/PHASE3-17-HFQ-METRIC-BASELINE-TEST-REPORT.md)（🧪 数据底座测试通过；待用户验收） |
 | PHASE3-17 | 日线退出引擎与 DAILY_BF 受控回补 | [测试报告](test/phase3/PHASE3-17-DAILY-EXIT-TEST-REPORT.md)（🧪 引擎/服务/预检/可逆真实记账 IT；241日回补未开始） |
-| PHASE3-17 | 原首日试跑（SIM-QTEST-03，废例） | [测试报告](test/phase3/PHASE3-17-ANNUAL-LOOP-DAY1-TEST-REPORT.md)（❌ 无效；HFQ执行价/SELL漏单） |
-| PHASE3-17 | 价格口径与 SELL 漏单纠偏（SIM-QTEST-04 五日） | [测试报告](test/phase3/PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT.md)（🧪 04五日重跑通过；03废例） |
-| PHASE3-17 | HFQ 缺失bar修正与2-02～06继续试跑 | [测试报告](test/phase3/PHASE3-17-HFQ-MISSING-BAR-CORRECTION-TEST-REPORT.md)（🧪 04跑至2-06；旧top10成员未变） |
+| PHASE3-17 | 历史废例：原首日试跑（SIM-QTEST-03，已清理，不得引用） | [测试报告](test/phase3/PHASE3-17-ANNUAL-LOOP-DAY1-TEST-REPORT.md)（❌ 已失效：HFQ 执行价/SELL 漏单；账户及数据已清理） |
+| PHASE3-17 | 历史废例：价格口径与 SELL 漏单纠偏（SIM-QTEST-04 五日，已清理） | [测试报告](test/phase3/PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT.md)（❌ 已失效：04 未经许可账户已清理；纠偏代码保留） |
+| PHASE3-17 | 历史废例：HFQ 缺失 bar 修正与 SIM-QTEST-04 试跑 | [测试报告](test/phase3/PHASE3-17-HFQ-MISSING-BAR-CORRECTION-TEST-REPORT.md)（❌ 04 账户已清理；HFQ 缺失 bar 修正仍有效） |
 | PHASE3-17 | 年度回补逐日 review 自动补录（SIM-QTEST-01，1-05～1-09） | [测试报告](test/phase3/PHASE3-17-ANNUAL-REVIEW-STEP-TEST-REPORT.md)（🧪 6条补录、4条未就绪；旧38条未动） |
-| PHASE3-17 | 全年反馈与评价验证（SIM-QTEST-01，219日）：feedback 5D/20D重建、因子再验证、eval v2/Brinson/TCA/human post | [测试报告](test/phase3/PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)（🧪 样本量ADEQUATE；评价v2被688432缺价阻断；Brinson仍旧基准；TCA可用） |
+| PHASE3-17 | 全年反馈与评价验证（SIM-QTEST-01，219日）：feedback 5D/20D重建、因子再验证、eval v2/Brinson/TCA/human post | [测试报告](test/phase3/PHASE3-17-FEEDBACK-AND-EVALUATION-TEST-REPORT.md)（初查记录；最终评价修复与验收见最终验收报告） |
 | PHASE3-17 | 评价修复追补：EVAL_STD_V2停牌延续、Brinson新医药/半导体基准、TCA换手、human | [测试报告](test/phase3/PHASE3-17-EVALUATION-REPAIR-TEST-REPORT.md)（✅ EVAL OK 219日；Brinson新基准218日、仅首日skip；TCA换手5.98） |
+| PHASE3-17 | 最终验收（唯一 AI 账户 SIM-QTEST-01，219/219 日，2026-01-05～11-30） | [最终验收报告](test/phase3/PHASE3-17-FINAL-ACCEPTANCE-TEST-REPORT.md)（✅ 已完成，待用户验收；EVAL v2 OK 219日、Brinson 218/219、反馈方向不支持、未开闸门） |
 
 ---
 
@@ -468,3 +468,4 @@ docs/
 | v4.98 | 2026-12-30 | PHASE3-17 反馈与评价：重建5D/20D；新因子验证ADEQUATE但方向未复现；eval v2因688432缺价INSUFFICIENT_DATA；Brinson仍旧医药/银行基准；TCA可用；未开闸门 |
 | v4.99 | 2026-12-30 | PHASE3-17 评价修复：EVAL_STD_V2停牌沿用前收恢复219日/资本金已含initial_cash；Brinson可选新医药/半导体基准；TCA换手恢复；未开闸门 |
 | v5.00 | 2026-12-30 | PHASE3-17 Brinson新基准价格可得性补正：无bar持仓沿用前收、pre_close空用前收、usedDays218/219；旧基准仍203日输出不变；报告v0.2 |
+| v5.01 | 2026-12-30 | PHASE3-17 最终验收：唯一AI账户 SIM-QTEST-01、219/219日；EVAL v2 OK219日；Brinson新基准218/219；反馈样本量ADEQUATE但方向不支持、未开闸门；03/04/05旧账已清理；INDEX旧废例报告标注 |

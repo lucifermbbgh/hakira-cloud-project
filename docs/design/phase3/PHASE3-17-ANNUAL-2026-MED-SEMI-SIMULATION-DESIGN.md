@@ -3,9 +3,11 @@
 > **文档 ID：** DOC-PHASE3-17-DESIGN
 > **版本：** v0.1 · 2026-12-30
 > **阶段：** PHASE3-17（2026-12-30 用户同意开展全年日线主实验）
-> **状态：** 📝 设计中（待详细设计、数据和实现；不含分钟/新闻扩展）
+> **状态：** ✅ 已执行完成，待用户验收（历史设计底稿；最终口径见下方醒目注）
 > **维护人：** hakira
 > **上游：** [PHASE3-12 反馈指标层](PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [PHASE3-13 人类事前简报](PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) · [PHASE3-15 事后评价](PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [ROADMAP](../../requirements/ROADMAP.md) · [INDEX](../../INDEX.md)
+
+> **⛔ 最终执行口径（2026-12-30，覆盖下文早期方案）：** 唯一 AI 账户为 SIM-QTEST-01（原 AI 账户，保留旧 12 月历史）；未经许可生成的 SIM-QTEST-03/04/05 及相关账簿、交易、决策已清理。最终区间为 **2026-01-05～11-30（219 个交易日）**，12-30 不做交易。信号/指标用 HFQ；成交/退出/账务/估值用未复权 raw 价；逐日 review 已纳入年度 loop。最终结果见 [PHASE3-17 最终验收报告](../../test/phase3/PHASE3-17-FINAL-ACCEPTANCE-TEST-REPORT.md)。下文早期“新账户/241 日/等收市”等方案均为历史记录，以本条和最终验收报告为准。
 
 ## 0. 摘要与目标
 
