@@ -428,4 +428,4 @@ docs/
 | v4.77 | 2026-12-29 | PHASE3-12 反馈闸门只读 Shadow 预览 API 上线；validation INSUFFICIENT，不激活规则 |
 | v4.78 | 2026-12-29 | 收口 PHASE3-12 详细设计与测试报告（反馈指标/评估v2/因子验证/Brinson/TCA/shadow，验证不足不启用生产规则） |
 | v4.79 | 2026-12-29 | PHASE3-12 最终门禁复跑：doc-lint 0/0、healthcheck 全部通过、chain valid=true；开发自测完成，待用户验收 |
-| v4.80 | 2026-12-30 | 新增前端 PHASE3-12 交易反馈与评价工作区：20D 反馈/来源、组合评价 v2、Brinson、TCA、Shadow 与样本不足证据，全部只读；33 文件 98 单测、21/21 E2E |
+| v4.80 | 2026-12-30 | 新增前端 PHASE3-12 交易反馈与评价工作区：20D 反馈/来源、组合评价 v2、Brinson、TCA、Shadow 与样本不足证据，全部只读；33 文件 98 单测、21/21 E2E，健康检查全部通过 |
