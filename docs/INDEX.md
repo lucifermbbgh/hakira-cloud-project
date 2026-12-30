@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v5.09 · 2026-12-30
+> **版本：** v5.10 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -266,6 +266,7 @@ docs/
 | PHASE3-18 | 第二轮IT服务HFQ指标与评分规则：108只，2025-2026共483日指标；QR-IT-SERV-SCORE-V1-HFQ；241日Top10 | [HFQ规则/信号测试报告](test/phase3/PHASE3-18-IT-SERVICE-HFQ-RULE-SIGNAL-TEST-REPORT.md)（🧪 新建SCORE规则top10；2026每日10只全有；缺52值不补造；旧值hash不变；未下单） |
 | PHASE3-18 | 第二轮IT服务交易loop（SIM-QTEST-03，10万元，每只100股/最多10只/1000股；首日2026-01-05） | [执行设计](design/phase3/PHASE3-18-IT-SERVICES-SECOND-ROUND-EXECUTION-DESIGN.md) · [首日测试报告](test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-DAY1-TEST-REPORT.md)（🧪 只跑1/240日：10 BUY×100股=1000股、无SELL；reconcile0；review未就绪；chain/audit/health通过；5min已采集但首版仍日线） |
 | PHASE3-18 | 第二轮IT服务首周交易（SIM-QTEST-03，2026-01-05～01-09，5/240日）：daily-exit guard允许03、1-06幂等补完 | [首周测试报告](test/phase3/PHASE3-18-IT-SERVICE-ANNUAL-LOOP-WEEK1-TEST-REPORT.md)（🧪 45 BUY/35 SELL成交、80凭证POSTED、7 EXPIRED涨跌停、3 review闭环；首周末权益101,669.24；chain valid 22/audit0/health pass；5min首版未用） |
+| PHASE3-18 | 第二轮 IT服务 2026 全年最终验收（SIM-QTEST-03，240/240日，2026-01-05～12-29） | [最终验收报告](test/phase3/PHASE3-18-FINAL-ACCEPTANCE-TEST-REPORT.md)（✅ 交易完成，待用户验收；EVAL v2 OK 240日 TWR −43.75%、maxDD 49.28%；review 238/238 CLOSED；3 CONFIRMED未闭合；feedback 5D/20D重建；5min未用于执行、旧仓三日卖出超1000口径与审计瞬态披露） |
 
 ---
 
@@ -485,3 +486,4 @@ docs/
 | v5.07 | 2026-12-30 | PHASE3-18 IT服务HFQ指标与评分规则：新建QR-IT-SERV-SCORE-V1-HFQ（TopN10、权重30/25/20/15/10）；2025-2026共483日259,253指标行；241日rule_run/26,028结果，每日Top10；2026缺52值不补造；旧值hash不变；尚未下单 |
 | v5.08 | 2026-12-30 | PHASE3-18 IT服务交易loop+首日2026-01-05：SIM-QTEST-03，MANUAL Top10×100股/1000股上限；10 BUY全FILLED、无SELL、10凭证POSTED、recon0；首日as-of close权益100,270.69；补108只trade_instrument；chain valid 21、audit0；仅1/240日 |
 | v5.09 | 2026-12-30 | PHASE3-18 首周1-05～09：daily-exit guard允许SIM-QTEST-03并保持04/05拒；1-06幂等补完无重复；5日verify通过、5/240；80 fills全POSTED；3 review；1-09 close权益101,669.24；chain22/audit0/health通过 |
+| v5.10 | 2026-12-30 | PHASE3-18 第二轮 IT服务最终验收：SIM-QTEST-03，240/240日、CLOSED238/CONFIRMED3、review238；EVAL v2 TWR−43.75%、maxDD49.28%；TCA 4,355成交/费用25,773.21/换手180.50；feedback 5D/20D重建；5min未用于执行；未启用gate |
