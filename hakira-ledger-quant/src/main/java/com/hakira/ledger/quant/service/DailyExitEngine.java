@@ -6,7 +6,7 @@ import java.math.RoundingMode;
 /**
  * PHASE3-17 daily-resolution exit evaluator. PURE simulation; never creates orders/fills.
  *
- * Input prices must already be HFQ research prices (same series as the PHASE3-17 metrics).
+ * Input prices must be RAW unadjusted execution prices. HFQ is only for signals/metrics.
  * It deliberately does not use minute-bar paths: a daily high/low cannot prove what happened first.
  */
 public final class DailyExitEngine {

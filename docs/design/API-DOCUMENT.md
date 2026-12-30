@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.51 · 2026-12-30
+> **版本：** v3.52 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -709,11 +709,11 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 ### 3.29 PHASE3-17 日线退出评估与 DAILY_BF 受控回补（2026-12-30）
 
-> 仅用于 PHASE3-17 的 HFQ 账户 SIM-QTEST-03；旧 SIM-QTEST-01/02 拒绝。9:30 已确认 exit decision 的 HOLD 项用 hfq 日线 OHLC 评估，不使用 1 分钟数据。evaluate 为模拟（不写订单），只有显式 confirm+reason 调用 trade daily-exit-backfill 才落正式 order/fill/outbox→凭证。非正式前瞻。
+> 仅用于 PHASE3-17 的校正账户 **SIM-QTEST-04**；原错误口径 SIM-QTEST-03 已冻结为废例（保留原账/凭证，不得再用于 daily-exit），旧 SIM-QTEST-01/02 同样拒绝。**HFQ 仅用于信号/指标；9:30 exit decision、daily-exit 的阈值判定/模拟成交/账务/估值全部用 market_daily_bar 未复权 raw 日线 OHLC**，不使用 1 分钟数据。2026-12-30 复核发现03的 HFQ 执行价与 raw 买入成本错配，并漏掉 28 个 exit-decision SELL→委托；04 重新试跑 1-05～1-09。evaluate 为模拟（不写订单），只有显式 confirm+reason 调用 trade daily-exit-backfill 才落正式 order/fill/outbox→凭证。非正式前瞻。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | /quant/daily-exit/evaluate | body {exitDecisionId, participationRate?:0.10}；需 QUANT_MANAGE；exit decision 必须 CONFIRMED；仅评估 action=HOLD 的项（SELL 项记 SKIPPED_OPEN_ACTION_*）。按 market_daily_bar × market_adjust_factor(hfq) 的 OHLC 与 09:30 后字段；同 exitDecisionId 幂等。返回 {run, items[]}，run.summary 有 outcomes/heldQty/availableQty/simFillQty/simRemainingQty/priceBasis=HFQ_RESEARCH_PRICE |
+| POST | /quant/daily-exit/evaluate | body {exitDecisionId, participationRate?:0.10}；需 QUANT_MANAGE；exit decision 必须 CONFIRMED；仅评估 action=HOLD 的项（SELL 项记 SKIPPED_OPEN_ACTION_*）。按 market_daily_bar 的 raw 未复权 OHLC 与 09:30 后字段；HFQ 仅用于信号指标；同 exitDecisionId 幂等。返回 {run, items[]}，run.summary 有 outcomes/heldQty/availableQty/simFillQty/simRemainingQty/priceBasis=RAW_EXECUTION_PRICE |
 | GET | /quant/daily-exit?accountId=&tradeDate=&limit= | run 列表（limit 默认20、最大100） |
 | GET | /quant/daily-exit/{runId} | 评估详情；items 含 heldQty/availableQty/takeProfitPrice/stopLossPrice/outcome/triggerReason/triggerHigh/triggerLow/simFillPrice/simFillTime/simFillQty/simRemainingQty/fillPhase/fillTimePrecision/detail |
 
@@ -724,7 +724,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | POST | /trade/daily-exit-backfill/execute | body {runId, confirm:"EXECUTE_DAILY_BACKFILL", reason:"至少8字"}；需 TRADE_ORDER + X-User-Name。仅接受可成交的 6 类 DAILY outcome；未成交/跌停/量不足不落单。每笔生成正式 trade_order/trade_fill + trade_event_outbox（由原链路生成凭证）；幂等。fillTimePrecision=DAY_APPROXIMATE 的 15:00 只代表日级近似，不是真实分钟；必须显式确认 |
 | GET | /trade/daily-exit-backfill/executions?runId= | 落地映射：outcome/simulatedFillTime/consumedTradeTime/price/requestedQty/bookedQty/unfilledQty/orderId/fillId/entryId/voucherNo/fillPhase/fillTimePrecision/warnings |
 
-**结算约定：** trade_order.execution_policy=DAILY_BF、strategy=DAILY_EXIT、tif=DAY、order_type=LIMIT、source=STRATEGY、decision_id=父BUY决策、signal_date=父决策日；DecisionPrecheckService 的关联委托完整性枚举许可 NEXT_OPEN / INTRADAY_BF / DAILY_BF（旧语义不变）。表新增 phase56 quant_daily_exit_run / quant_daily_exit_item / quant_daily_exit_execution。2026-01-05～12-30 的 241 日编排未启动；不写旧账户、不写旧 3-12 指标。
+**结算约定：** trade_order.execution_policy=DAILY_BF、strategy=DAILY_EXIT、tif=DAY、order_type=LIMIT、source=STRATEGY、decision_id=父BUY决策、signal_date=父决策日；**每次 09:30 exit-decision action=SELL 还必须生成 NEXT_OPEN SELL 委托**：strategy=EXIT_POLICY、signalDate=上一交易日、tradeDate=当日、decision_id=父BUY、qty=availableQty，并走 /trade/orders/execute 以 raw open 成交；遗漏由 verify-day 断言；DecisionPrecheckService 的关联委托完整性枚举许可 NEXT_OPEN / INTRADAY_BF / DAILY_BF（旧语义不变）。表新增 phase56 quant_daily_exit_run / quant_daily_exit_item / quant_daily_exit_execution。2026-01-05～12-30 的 241 日编排未启动；不写旧账户、不写旧 3-12 指标。
 
 ## 4. 规划中接口（可视化前置）
 
@@ -839,3 +839,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.49 | 2026-12-30 | PHASE3-16 phase54 feedbackUse 快照/回填/决策详情+360 集成；Human Brief 从快照读取；验证门禁只 OBSERVED_ONLY，未启用闸门/评分 |
 | v3.50 | 2026-12-30 | PHASE3-17 数据底座：SW21-SEMI 180只/静态快照；5个_HFQ指标与2个HFQ规则；POST /quant/metrics/compute-hfq；旧指标/旧规则不改；322日HFQ回填 |
 | v3.51 | 2026-12-30 | PHASE3-17 日线退出评估 /quant/daily-exit + DAILY_BF 受控回补 /trade/daily-exit-backfill；phase56 三表；仅 SIM-QTEST-03；未启动241日回补 |
+| v3.52 | 2026-12-30 | PHASE3-17 纠偏：HFQ只用于信号/指标；daily-exit/成交/账务/估值改raw；guard改SIM-QTEST-04（03废例）；补exit decision SELL→NEXT_OPEN SELL委托；04 重跑1-05～1-09 |

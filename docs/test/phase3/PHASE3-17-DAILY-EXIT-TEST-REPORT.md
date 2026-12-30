@@ -1,5 +1,7 @@
 # PHASE3-17 日线退出引擎与 DAILY_BF 受控回补 — 测试报告
 
+> ⚠ **2026-12-30 校正说明：** 本报告测试的是早期 HFQ 执行价版本；该口径已错误，被后续 raw 执行口径取代。当前 daily-exit 只用 raw 未复权日线，只用 SIM-QTEST-04；原 SIM-QTEST-03 为废例。请看 PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT。本文件保留为历史证据，不再作为当前验收依据。
+
 > **阶段：** PHASE3-17（日线退出引擎与受控回补；241 日回补未开始）
 > **时间：** 2026-12-30
 > **提交范围：** phase56 / quant_daily_exit_* / DAILY_BF / 日线退出 API

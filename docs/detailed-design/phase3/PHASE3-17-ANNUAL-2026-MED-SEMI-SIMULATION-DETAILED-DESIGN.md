@@ -9,7 +9,7 @@
 
 ## 1. 冻结的输入
 
-- 账户：SIM-QTEST-03 / 年度模拟-医药半导体（已建，initialCash=2,000,000，cash=2,000,000，无持仓）。
+- 账户：**SIM-QTEST-04 / 年度模拟-医药半导体-校正**（2026-12-30 新建，initialCash=2,000,000，干净账户）。原 SIM-QTEST-03 是 HFQ 执行价错误口径的 5 日废例：保留全部账/凭证，不删改、不复用。
 - 每日预算：100,000，医药 50,000 + 半导体 50,000，每行业 maxItems=10。
 - 区间：2026-01-05～2026-12-30，241 个交易日。
 - 主行情：market_daily_bar 日线未复权价格 + market_adjust_factor 后复权因子。
@@ -26,27 +26,28 @@
 5. 计算准备期：用 2025-09-01～2025-12-31 数据预热，不产生交易。窗口不足的个股不为它补造数据。
 6. 新增规则 QR-MED-SCORE-V1-HFQ 与 QR-SEMI-SCORE-V1-HFQ（version=1, SCORE, topN=10, 分别 industry_code=SW21-MED / SW21-SEMI, ACTIVE），指标引用 5 个 _HFQ 码；原 QR-MED-SCORE-V1 不改。
 
-## 3. 后复权研究价格（必须先测试）
+## 3. 价格口径（2026-12-30 校正：HFQ 信号，raw 执行）
 
-- 采用 hfq 复权：hfq_price = raw_price × factor_t；factor 来自 market_adjust_factor，按日期向前生效。无复权记录时，依现有市场数据规则按无公司行动延续（无已知值则1）；但须对有/无记录的代码进行校验，写入报告。
-- 信号指标、账户交易价、持仓估值全部统一使用同一 hfq 序列；这是研究模拟价，不是交易所实际报价。
-- 采用 hfq 后不在账务外再重复记现金分红/送转；该口径是总回报式研究近似。
-- trade_status（涨跌停/停牌）仍用原日线实际状态；无 bar 视为当日不可交易；不用复权价反推涨跌停。
-- 四价（open/high/low/close）统一复权，不混用 raw 与 hfq。用 600285 2026-06-11（factor=9.0526）做手工核对并报告差异。
+- 信号/指标继续采用 hfq：hfq_price = raw_price × factor_t（factor 来自 market_adjust_factor，按日期向前生效）；_HFQ 指标与两条 HFQ 规则不变。
+- **执行/退出/账务/估值一律使用 market_daily_bar 未复权 raw 四价**（open/high/low/close、pre_close），不得再使用 hfq 序列计算成交价、阈值价、成本、市值、已实现盈亏或凭证。NEXT_OPEN 与 09:30 exit decision 原本已是 raw，daily-exit 必须与其一致。
+- 03 是已停用的错误 HFQ 执行价试跑：它的 HFQ 价格、凭证、账户和审计保持原样，作为废例保存；不得再在 03 上评估/回补 daily-exit，不得删除或改账。04 是唯一校正账户/回补账户。
+- trade_status（涨跌停/停牌）按 raw 日线；无 bar 当日不可交易；不用复权价反推涨跌停。
+- 公司行动未另做现金/送转入账，本实验只声称 raw 价格口径；不得把 hfq 的连续收益与 raw 账务混为同一口径。
+- raw 价格用 600332 等真实案例手工核对（不得再出现 25.74 买 vs 385.539 卖）。
 
 ## 4. 逐日循环（T 日，按 market_calendar 顺序）
 
 1. **开盘前 T：** 解锁上一交易日（用于 T 日 T+1 可卖）；取活跃 BUY 持仓。
-2. **T 09:30 开盘决策：** 调用现有 exit decision 逻辑（按开盘价判阈值）生成所有 active parent 的退出决定；action=SELL 生成 SELL NEXT_OPEN 订单；未触发的为 HOLD。
-3. **T 开盘执行：** 执行当日 SELL 及前一日产生的 BUY（executionPolicy=NEXT_OPEN），使用 T 日 hfq open 作为成交价。受停牌/涨跌停/可用数量/资金约束，失败原因保留。
-4. **T 日内：** 对 HOLD 项使用 PHASE3-17 daily exit engine，以 T 日 hfq open/high/low/close 评估。09:30 已 SELL 的 item 不再参与；未成交的持仓保留。
+2. **T 09:30 开盘决策：** 调用现有 exit decision 逻辑（按开盘价判阈值）生成所有 active parent 的退出决定；action=SELL 必须生成 SELL NEXT_OPEN 订单（signalDate=上一交易日、strategy=EXIT_POLICY、decisionId=父BUY决策、qty=availableQty）；未触发的为 HOLD。2026-12-30 复核确认原脚本漏了此转换，现已补并由 verify-day 断言。
+3. **T 开盘执行：** 执行当日 SELL 及前一日产生的 BUY（executionPolicy=NEXT_OPEN），使用 T 日 raw 未复权 open 作为成交价。受停牌/涨跌停/可用数量/资金约束，失败原因保留。
+4. **T 日内：** 对 HOLD 项使用 PHASE3-17 daily exit engine，以 T 日 raw 未复权 open/high/low/close 评估。09:30 已 SELL 的 item 不再参与；未成交的持仓保留。
 5. **T 收盘：** 生成次日 BUY 决策（指标用 T 日数据及预热序列；规则 Top10；每行业50k；先 DRAFT，由研究回补受权确认）并生成买入计划；写 decision/item/memo。
 6. **日终：** 更新 T 日持仓估值、T+1 unlock；生成/刷新 feedback 指标所需 review（仅完整闭合）。
 7. 固定交易日顺序，禁止未来数据：T 的日高/低不得用于早于 T 开盘的决策；T 的指标仅用于 T+1 的 BUY。第3步已 SELL 的项，第4步不重复，保证只卖一次。
 
 ## 5. 日线退出引擎（新模块：daily exit）
 
-输入：parent BUY 的剩余持仓、avgCost（含买入费用）、exitPolicy（takeProfitNetPct=0.5%、stopLossPct=3%、timeExit=T+1_CLOSE）、T 日 hfq OHLC、trade_status、volume、availableQty。
+输入：parent BUY 的剩余持仓、avgCost（含买入费用）、exitPolicy（takeProfitNetPct=0.5%、stopLossPct=3%、timeExit=T+1_CLOSE）、T 日 raw 未复权 OHLC、trade_status、volume、availableQty。
 
 确定性算法：
 
@@ -132,18 +133,20 @@
 
 - phase56 已落地：quant_daily_exit_run/item/execution；实际编号 56（设计稿中的拟 phase55 已被 HFQ 指标迁移占用）。
 - 新 API：POST /quant/daily-exit/evaluate、GET /quant/daily-exit、GET /quant/daily-exit/{runId}、POST /trade/daily-exit-backfill/execute、GET /trade/daily-exit-backfill/executions。
-- 日线 evaluate 只允许 PHASE3-17 HFQ 账户 SIM-QTEST-03；非该账户（如 SIM-QTEST-01）直接拒绝，防止旧未复权成本与 HFQ 价混用。
-- 日线价格采用 market_daily_bar × market_adjust_factor 生效因子的 hfq OHLC（与 _HFQ 指标同口径）；不用 1 分钟；不改变旧指标。
+- 日线 evaluate 只允许校正账户 SIM-QTEST-04；原 SIM-QTEST-03（错误 HFQ 执行价废例）及旧账户直接拒绝。DailyExitBackfillService 也校验只回补 04（IT 用 SIM-QTEST-04-IT-* 夹具）。
+- 日线价格采用 market_daily_bar 的 raw 未复权 OHLC（HFQ 仅用于信号/指标）；不用 1 分钟；不改变旧指标。
 - daily exit 采用 09:30 exit decision 的 HOLD 项（也已确认）；SELL 项记 SKIPPED_OPEN_ACTION_*；T+1 可用不足则 SKIPPED_NOT_T1_AVAILABLE。
 - 成交可落地的 outcome：DAILY_OPEN_TAKE_PROFIT、DAILY_OPEN_STOP_LOSS、DAILY_TAKE_PROFIT、DAILY_STOP_LOSS、DAILY_CLOSE_TIME_EXIT、AMBIGUOUS_DAILY_BAR_CLOSE_TIME_EXIT。部分成交量仍用同一 outcome，simRemainingQty>0，下一交易日重评。
 - 非开盘成交用 15:00 作日级别近似，fill_time_precision=DAY_APPROXIMATE 并写入 warnings（不是分钟证据）；开盘 gap 为 09:30/SESSION_OPEN。
 - DAILY_BF 已加入 DecisionPrecheckService 的关联委托执行策略合法枚举；原 NEXT_OPEN/INTRADAY_BF 语义未变。
 - 未启动 2026 决策/241 日回补，未改旧账户；回补前 await 2026-12-30 日线及指标。
-- 测试：DailyExitEngineTest 18/18；QuantDailyExitServiceTest 4/4；DecisionPrecheckServiceTest 9/9；DailyExitBackfillServiceIT 1/1（@Transactional，PHASE317_IT_DB_URL，回滚检查无残留）。详见 PHASE3-17-DAILY-EXIT-TEST-REPORT。
+- 测试：DailyExitEngineTest 18/18；QuantDailyExitServiceTest 5/5（纠偏回归后）；DecisionPrecheckServiceTest 9/9；DailyExitBackfillServiceIT 1/1（@Transactional，PHASE317_IT_DB_URL，回滚检查无残留）。详见 PHASE3-17-DAILY-EXIT-TEST-REPORT。
 
 ## 14. 实施注（2026-12-30，2026-01-05 首日编排试跑）
 
-- 新增 scripts/phase317_annual_loop.py（API 写、只读 SQL 找 HFQ run 与活跃 parent；仅 ACCOUNT= SIM-QTEST-03）。run-day 从空账户开始：unlock -> 活跃持仓 exit-decision -> 前日种子 BUY decisions/orders -> execute -> daily-exit -> 收盘生成当日 CONFIRMED 次日 BUY decision；只允许 --date 逐日推进。state/runs 写在 .runtime/phase317/annual-loop/。
+> ⚠ **本节是已作废的 SIM-QTEST-03 HFQ 执行价试跑记录，不可作为验收依据。** 见 §15 及 PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT。
+
+- 新增 scripts/phase317_annual_loop.py（API 写、只读 SQL 找 HFQ run 与活跃 parent；仅 ACCOUNT= SIM-QTEST-03（已废例））。run-day 从空账户开始：unlock -> 活跃持仓 exit-decision -> 前日种子 BUY decisions/orders -> execute -> daily-exit -> 收盘生成当日 CONFIRMED 次日 BUY decision；只允许 --date 逐日推进。state/runs 旧路径已归档到 .runtime/phase317/annual-loop-SIM-QTEST-03-invalid/。
 - 首日按 2025-12-31 号 HFQ 信号做入期种子，2026-01-05 开盘买：2 个 seed decision（QD-...441929 医药 / QD-...173613 半导体）；8 笔 NEXT_OPEN BUY，7 FILLED + 1 EXPIRED（603127 昭衍新药 2026-01-05 LIMIT_UP，未成交）；成交 2,500 股，25,671.00 元，费用 35.28 元。
 - 7 张凭证 PZ-20260105-001..007 全部 POSTED；7 个 ORDER_FILLED outbox SENT；7 笔 fills 与 vouchers 一一对应；reconcile diffCash/diffCost/diffPnl=0；7 个持仓 qtyAvailable=0。
 - 当日 09:30 没有可卖持仓（期初为空）；走完 1-05 未产生 exit decision / daily-exit run / review；未创建 1-06 委托。
@@ -153,3 +156,14 @@
 - 2026-01-05 后会重新 anchor 202601（7 vouchers + 1 period）：height=36 blockHash=58bd8e220b21b6b1ab9680d70e731ddaf1977396a611fad0c3f03f9c6e20f455；chain verify valid=true，mismatchedPeriods=0，unanchoredVouchers=0。
 - 试跑证据：.runtime/phase317/annual-loop/runs/2026-01-05.json；test/phase3/PHASE3-17-ANNUAL-LOOP-DAY1-TEST-REPORT.md。未继续 2026-01-06 及以后。
 - 首日复检：15:44:10 默认 docker-healthcheck 全部通过；chain verify valid=true，mismatchedPeriods=0。
+
+## 15. 实施注（2026-12-30，价格口径纠偏与 SIM-QTEST-04 五日重跑）
+
+- 复核确认原 SIM-QTEST-03 5日试跑无效：daily-exit 读 hfq 价、买入/09:30退出按 raw 价，形成虚假利润；且 exit-decision action=SELL 未生成 NEXT_OPEN SELL 委托（5日28个SELL action，NEXT_OPEN SELL=0）。03的账户、委托、成交、凭证、审计保持原样，作为废例；不复用、不删改。
+- 代码纠偏：QuantDailyExitService 改读 market_daily_bar raw 未复权 OHLC（priceBasis=RAW_EXECUTION_PRICE，detail rawOpen/rawHigh/rawLow/rawClose）；仍只接受 SIM-QTEST-04；DailyExitBackfillService 加04守卫（集成测试用SIM-QTEST-04-IT-*）。信号/指标仍用 HFQ 指标与规则。
+- 脚本纠偏：ACCOUNT=SIM-QTEST-04；state schema v2；新增 exit_sell_orders（SELL NEXT_OPEN、strategy EXIT_POLICY、signalDate=前一交易日、tradeDate=当日、decisionId=父BUY、qty=availableQty）；verify-day 对每个SELL action断言存在SELL订单、数量对平、终态FILLED或EXPIRED；缺则抛错。
+- 旧03 state/runs：归档 .runtime/phase317/annual-loop-SIM-QTEST-03-invalid/；新04 .runtime/phase317/annual-loop/；03 baseline account/reconcile 比对 unchanged=True。
+- 04 试跑 2026-01-05～01-09（仅5日，未进入1-12）：12个决策（2种子+10当日），59委托（56 FILLED、3 EXPIRED），56成交：BUY 31笔/8700股/119,671.00元；SELL 25笔/7300股/95,112.33元。SELL action 14个→NEXT_OPEN SELL 14笔全部FILLED，缺失0。8个exit decision、8个daily-exit run全部RAW_EXECUTION_PRICE；11条可成交模拟明细价格均在raw日线 low/high 内；600332 1-06止盈@25.9825（非385.539）。
+- 04 5日末：现金1,975,111.57；6只持仓/1,400股，成本24,566.12；以1-09 raw close 计市值25,153.00，总权益2,000,264.57（+264.57）；已实现净盈亏-322.31、累计费用329.76；reconcile diff 全0。注：/trade/account 最新价可能为12-29，不能用其 totalEquity 当1-09估值。
+- 审计/健康：04开户后 anchor 202612/202601；五日结束 anchor 202601 height=39（VOUCHER=56, PERIOD=1）；chain/verify valid=true, mismatchedPeriods=0, unanchoredVouchers=0；15:44/15:59 后 docker-healthcheck 全部通过。
+- 继续条件：可从 2026-01-12 继续；尚未全量验收，12-30 日线仍缺；review/feedback 验证待完整闭合。详见 PHASE3-17-PRICE-BASIS-CORRECTION-TEST-REPORT。

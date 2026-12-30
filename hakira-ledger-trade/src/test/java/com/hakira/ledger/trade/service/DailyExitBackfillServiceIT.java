@@ -39,7 +39,7 @@ class DailyExitBackfillServiceIT {
     @Test
     void booksDailyTakeProfitIntoFormalOrderFillOutboxAndIsIdempotent() {
         String suffix = Long.toString(System.nanoTime());
-        String account = "DIT-" + suffix;
+        String account = "SIM-QTEST-04-IT-" + suffix;
         String parent = "QD-DIT-" + suffix;
         String runId = "DXR-IT-" + suffix;
         String exitId = "EXD-IT-" + suffix;

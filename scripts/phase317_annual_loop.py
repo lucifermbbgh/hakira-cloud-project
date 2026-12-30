@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PHASE3-17 2026 annual daily-simulation loop (SIM-QTEST-03 only).
+"""PHASE3-17 2026 annual daily-simulation loop (SIM-QTEST-04 only).
 
 The script is deliberately API-first for all writes. It uses read-only SQL for
 finding already-materialised HFQ run IDs and active parent decisions because
@@ -11,7 +11,7 @@ Commands:
   python3 scripts/phase317_annual_loop.py state
 
 Only the first trial day (2026-01-05) is intended for the initial smoke.
-Do not point this at any account other than SIM-QTEST-03.
+Do not point this at any account other than SIM-QTEST-04.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = os.environ.get("HAKIRA_BASE_URL", "http://localhost:9000").rstrip("/")
 ADMIN_USER = os.environ.get("HAKIRA_ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("HAKIRA_ADMIN_PASSWORD", "admin123")
-ACCOUNT = "SIM-QTEST-03"
+ACCOUNT = "SIM-QTEST-04"
 USER_NAME = "phase317-annual-loop"
 
 RULES = [
@@ -47,13 +47,13 @@ EXIT_POLICY = {
     "stopRule": "T+1_OPEN_GAP_OR_INTRADAY",
     "timeExit": "T+1_CLOSE",
 }
-PORTFOLIO_NAME = "年度模拟-医药半导体-2026回补"
-PORTFOLIO_DESC = "PHASE3-17 SIM-QTEST-03 年度日线回补；NEXT_OPEN 委托必需 portfolioId；风控读实时账户参数"
+PORTFOLIO_NAME = "年度模拟-医药半导体-2026回补-校正"
+PORTFOLIO_DESC = "PHASE3-17 SIM-QTEST-04 校正账户：HFQ信号、raw执行/账务/估值；NEXT_OPEN 委托必需 portfolioId"
 
 LOG_DIR = ROOT / ".runtime/phase317/annual-loop"
 STATE_FILE = LOG_DIR / "state.json"
 RUNS_DIR = LOG_DIR / "runs"
-RUN_KEY = "phase317-annual-loop-v1"
+RUN_KEY = "phase317-annual-loop-v2-raw-execution"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 TOKEN = None
@@ -237,7 +237,7 @@ def ensure_rule_decision(rule_id: str, signal_date: str, seed: bool):
             "backfill": True,
             "backfillReason": "PHASE3-17 年度日线回补：" + rule_id + " 信号 " + signal_date +
                               "；" + ("入期前种子，2026-01-05开盘执行" if seed else "2026年度逐日迭代") +
-                              "；仅SIM-QTEST-03，100k/日（医药5万+半导体5万）",
+                              "；仅SIM-QTEST-04，100k/日（医药5万+半导体5万）",
         }
         created = api("POST", "/quant/decisions", body=body)
         decision_id = decide_id_from(created)
@@ -387,6 +387,76 @@ DAILY_EXECUTABLE = {
 }
 
 
+def exit_decisions_on(day: str):
+    d = data_of(api("GET", "/quant/exit-decisions", params={
+        "accountId": ACCOUNT, "date": day, "limit": 100
+    })) or []
+    if isinstance(d, dict):
+        d = d.get("items") or []
+    return d
+
+
+def list_all_orders(decision_id: str):
+    all_items = []
+    page = 1
+    while True:
+        d = data_of(api("GET", "/trade/orders", params={
+            "accountId": ACCOUNT, "decisionId": decision_id, "page": page, "size": 100
+        })) or {}
+        items = d.get("items") or []
+        all_items.extend(items)
+        total = int(d.get("total") or 0)
+        if len(all_items) >= total or not items:
+            break
+        page += 1
+    return all_items
+
+
+def ensure_sell_orders_from_exit_decisions(exit_ids, day: str, portfolio_id: str):
+    """Convert every confirmed exit-decision action=SELL to a NEXT_OPEN SELL order.
+
+    signalDate=previous trading day so NEXT_OPEN resolves to tradeDate=day,
+    mirroring the December SIM-QTEST-01 convention (strategy EXIT_POLICY).
+    decisionId stays the parent BUY decision; qty uses availableQty/heldQty.
+    Idempotent per parent+code+day.
+    """
+    prev = previous_trading_day(day)
+    created = []
+    skipped = []
+    for exid in exit_ids:
+        det = data_of(api("GET", "/quant/exit-decisions/" + exid)) or {}
+        exd = det.get("decision") or {}
+        parent = exd.get("parentDecisionId") or det.get("parentDecisionId")
+        if not parent:
+            raise RuntimeError("exit decision has no parentDecisionId: " + exid)
+        existing = list_all_orders(parent)
+        for it in det.get("items") or []:
+            if it.get("action") != "SELL":
+                continue
+            code = it.get("code")
+            qty = int(it.get("availableQty") or it.get("heldQty") or 0)
+            if qty <= 0:
+                skipped.append({"exitDecisionId": exid, "code": code, "reason": "zero available/held qty"})
+                continue
+            same = [o for o in existing if o.get("side") == "SELL" and o.get("code") == code
+                    and o.get("tradeDate") == day]
+            if same:
+                skipped.append({"exitDecisionId": exid, "code": code, "existing": [o.get("orderId") for o in same]})
+                continue
+            out = data_of(api("POST", "/trade/orders", body={
+                "accountId": ACCOUNT, "portfolioId": portfolio_id,
+                "code": code, "side": "SELL", "qty": qty, "orderType": "MARKET", "tif": "DAY",
+                "strategy": "EXIT_POLICY", "tradeDate": day, "executionPolicy": "NEXT_OPEN",
+                "signalDate": prev, "decisionId": parent,
+            })) or {}
+            oid = out.get("orderId") or (out.get("order") or {}).get("orderId")
+            if not oid:
+                raise RuntimeError("SELL order create returned no orderId: " + json.dumps(out, ensure_ascii=False)[:800])
+            created.append({"orderId": oid, "exitDecisionId": exid, "parentDecisionId": parent,
+                            "code": code, "qty": qty, "signalDate": prev, "tradeDate": day})
+    return {"created": created, "skipped": skipped}
+
+
 def evaluate_and_execute_daily_exits(exit_ids):
     out = []
     for exid in exit_ids:
@@ -504,6 +574,54 @@ def verify_day(day: str):
     out["counts"]["accountOutboxSent"] = int(sql_scalar(
         "SELECT COUNT(*) FROM trade_event_outbox o JOIN trade_fill f ON JSON_UNQUOTE(JSON_EXTRACT(o.payload,'$.data.fillId'))=f.fill_id "
         "WHERE f.account_id='" + ACCOUNT + "' AND o.status='SENT'") or 0)
+
+    # PHASE3-17 correction assertion: every action=SELL item of every today's exit
+    # decision must have a NEXT_OPEN SELL order, and its net qty must reconcile.
+    exits = exit_decisions_on(day)
+    cache = {}
+    sa = {"sellActionCount": 0, "sellOrderCount": 0, "missing": 0,
+          "qtyMismatch": 0, "nonTerminal": 0, "actions": [], "ok": True}
+    for ex in exits:
+        exid = ex.get("exitDecisionId")
+        det = data_of(api("GET", "/quant/exit-decisions/" + exid)) or {}
+        exd = det.get("decision") or {}
+        parent = exd.get("parentDecisionId") or det.get("parentDecisionId")
+        if parent not in cache:
+            cache[parent] = list_all_orders(parent)
+        for it in det.get("items") or []:
+            if it.get("action") != "SELL":
+                continue
+            sa["sellActionCount"] += 1
+            code = it.get("code")
+            expected_qty = int(it.get("availableQty") or 0)
+            # 09:30 exit-decision SELL items must have available=held; if not, list it as an error.
+            if expected_qty <= 0:
+                expected_qty = int(it.get("heldQty") or 0)
+            sell_orders = [o for o in cache[parent] if o.get("side") == "SELL" and o.get("code") == code
+                           and o.get("tradeDate") == day and o.get("executionPolicy") == "NEXT_OPEN"]
+            oq = sum(int(o.get("qty") or 0) for o in sell_orders)
+            fq = sum(int(o.get("filledQty") or 0) for o in sell_orders)
+            statuses = sorted({o.get("status") for o in sell_orders})
+            terminal = all(o.get("status") in ("FILLED", "EXPIRED") for o in sell_orders) and bool(sell_orders)
+            errors = []
+            if not sell_orders:
+                errors.append("MISSING_NEXT_OPEN_SELL_ORDER"); sa["missing"] += 1
+            if sell_orders and oq != expected_qty:
+                errors.append(f"QTY_MISMATCH expected={expected_qty} orders={oq}"); sa["qtyMismatch"] += 1
+            if sell_orders and not terminal:
+                errors.append("NON_TERMINAL_SELL_ORDER"); sa["nonTerminal"] += 1
+            row = {"exitDecisionId": exid, "parentDecisionId": parent, "code": code,
+                   "expectedQty": expected_qty, "orderQty": oq, "filledQty": fq,
+                   "unfilledQty": max(oq - fq, 0), "orderCount": len(sell_orders),
+                   "orderIds": [o.get("orderId") for o in sell_orders], "statuses": statuses,
+                   "ok": not errors, "errors": errors}
+            sa["sellOrderCount"] += len(sell_orders)
+            sa["actions"].append(row)
+            if errors:
+                sa["ok"] = False
+    out["exitSellAssertions"] = sa
+    if not sa["ok"]:
+        raise RuntimeError("exit SELL assertion failed: " + json.dumps(sa, ensure_ascii=False)[:3000])
     return out
 
 
@@ -543,6 +661,7 @@ def run_day(day: str, force=False):
 
     seed_day = previous_trading_day(day)
     seed = step("ensure_seed_decisions", lambda: ensure_decisions_for_signal(seed_day, True))
+    step("exit_sell_orders", lambda: ensure_sell_orders_from_exit_decisions(exit_ids, day, portfolio_id))
     step("seed_orders", lambda: create_buy_orders_for_decisions(seed, seed_day, day, portfolio_id))
     step("execute_orders", lambda: data_of(api("POST", "/trade/orders/execute", params={
         "tradeDate": day, "accountId": ACCOUNT

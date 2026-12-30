@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-@Tag(name = "PHASE3-17 日线退出评估", description = "在09:30 exit decision 基础上，对HOLD项用日线 HFQ OHLC 评估；纯模拟，不写真实成交；不使用1分钟数据")
+@Tag(name = "PHASE3-17 日线退出评估", description = "在09:30 exit decision 基础上，对HOLD项用 RAW 未复权日线 OHLC 评估；信号指标仍为HFQ；纯模拟，不写真实成交；不使用1分钟数据")
 @RestController
 @RequestMapping("/quant/daily-exit")
 @RequiredArgsConstructor
@@ -20,7 +20,7 @@ public class QuantDailyExitController {
     private final QuantDailyExitService service;
 
     @Operation(summary = "评估一个已确认 exit decision 的 HOLD 项（PHASE3-17日线口径）",
-            description = "body {exitDecisionId, participationRate?}；要求 exit decision 已 CONFIRMED；对 action=HOLD 项用 market_daily_bar × market_adjust_factor 的 hfq open/high/low/close；结果全部为模拟")
+            description = "body {exitDecisionId, participationRate?}；要求 exit decision 已 CONFIRMED；仅 SIM-QTEST-04 校正账户；对 action=HOLD 项用 market_daily_bar 的 raw open/high/low/close（HFQ仅用于信号指标）；结果全部为模拟")
     @PostMapping("/evaluate")
     public Result<Map<String,Object>> evaluate(@RequestBody Map<String,Object> body,
             @RequestHeader(value="X-User-Name", required=false) String operator,

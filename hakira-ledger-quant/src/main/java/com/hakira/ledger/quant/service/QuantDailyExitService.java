@@ -24,7 +24,8 @@ import java.util.UUID;
 
 /**
  * PHASE3-17 daily-resolution exit evaluation (simulation only).
- * Uses confirmed 09:30 exit-decision HOLD items and HFQ daily OHLC; never writes orders/fills.
+ * Uses confirmed 09:30 exit-decision HOLD items and RAW unadjusted daily OHLC for execution.
+ * Signals/metrics stay HFQ; only the corrected SIM-QTEST-04 raw-ledger account is allowed.
  */
 @Service
 @RequiredArgsConstructor
@@ -41,8 +42,8 @@ public class QuantDailyExitService {
         if (blank(exitId)) throw new BizException(BizErrorCode.BIZ_ERROR, "exitDecisionId 必填");
         Map<String,Object> ex = exitMapper.selectById(exitId);
         if (ex == null) throw new BizException(BizErrorCode.BIZ_ERROR, "退出决策不存在: " + exitId);
-        if (!"SIM-QTEST-03".equals(str(ex.get("accountId"))))
-            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17 daily-exit 只可用于 SIM-QTEST-03（HFQ账套），拒绝旧账户");
+        if (!"SIM-QTEST-04".equals(str(ex.get("accountId"))))
+            throw new BizException(BizErrorCode.BIZ_ERROR, "PHASE3-17 daily-exit 只可用于 SIM-QTEST-04（raw执行价校正账套），拒绝03废例/旧账户");
         Map<String,Object> existing = dailyMapper.findByExitDecision(exitId);
         if (existing != null) return detail(str(existing.get("runId")));
         if (!"CONFIRMED".equals(str(ex.get("status")))) throw new BizException(BizErrorCode.BIZ_ERROR, "退出决策必须已确认");
@@ -60,13 +61,11 @@ public class QuantDailyExitService {
         List<String> codes = new ArrayList<>();
         for (Map<String,Object> it : exitItems) { String c = str(it.get("code")); if (c != null && !codes.contains(c)) codes.add(c); }
 
-        Map<String, Map<String,Object>> adjustedBar = new LinkedHashMap<>();
+        // EXECUTION PRICE: raw/unadjusted daily bar. HFQ is for signals/metrics only.
+        Map<String, Map<String,Object>> rawBar = new LinkedHashMap<>();
         if (!codes.isEmpty()) {
             List<Map<String,Object>> rawBars = metricMapper.selectBars(codes, date, date);
-            List<Map<String,Object>> factors = metricMapper.selectAdjustFactors(codes);
-            for (Map<String,Object> b : QuantMetricService.adjustHfqBars(rawBars, factors)) {
-                adjustedBar.putIfAbsent(str(b.get("code")), b);
-            }
+            for (Map<String,Object> b : rawBars) rawBar.putIfAbsent(str(b.get("code")), b);
         }
 
         String runId = "DXR-" + LocalDateTime.now().format(ID_TS) + UUID.randomUUID().toString().substring(0,4).toUpperCase();
@@ -90,7 +89,7 @@ public class QuantDailyExitService {
                 outItems.add(o); skipped++; holdQty += held; availQty += avail; remainQty += held; continue;
             }
             holdCandidates++;
-            Map<String,Object> b = adjustedBar.get(code);
+            Map<String,Object> b = rawBar.get(code);
             DailyExitEngine.Input in = new DailyExitEngine.Input();
             in.heldQty = held; in.availableQty = avail; in.costBasis = cost; in.takeProfitNetPct = tp; in.stopLossPct = sl;
             in.participationRate = rate; in.lotSize = 100; in.timeExit = timeExit;
@@ -110,20 +109,19 @@ public class QuantDailyExitService {
             o.put("simNetReturn", rr.netReturn == null ? null : BigDecimal.valueOf(rr.netReturn).setScale(6, RoundingMode.HALF_UP));
             Map<String,Object> detailMap = new LinkedHashMap<>();
             detailMap.put("detail", rr.detail == null ? "" : rr.detail);
-            detailMap.put("barSource", "market_daily_bar × market_adjust_factor (hfq)");
-            detailMap.put("priceBasis", "HFQ_RESEARCH_PRICE");
+            detailMap.put("barSource", "market_daily_bar (raw/unadjusted; signals use separate HFQ metrics)");
+            detailMap.put("priceBasis", "RAW_EXECUTION_PRICE");
             detailMap.put("barDate", date.toString());
             detailMap.put("costBasis", round2(cost));
             if (b != null) {
-                detailMap.put("hfqFactor", b.get("hfqFactor"));
-                detailMap.put("hfqOpen", dec4(num(b.get("open")))); detailMap.put("hfqHigh", dec4(num(b.get("high"))));
-                detailMap.put("hfqLow", dec4(num(b.get("low")))); detailMap.put("hfqClose", dec4(num(b.get("close"))));
+                detailMap.put("rawOpen", dec4(num(b.get("open")))); detailMap.put("rawHigh", dec4(num(b.get("high"))));
+                detailMap.put("rawLow", dec4(num(b.get("low")))); detailMap.put("rawClose", dec4(num(b.get("close"))));
                 detailMap.put("tradeStatus", b.get("tradeStatus")); detailMap.put("volume", b.get("volume"));
             }
             Map<String,Object> th = new LinkedHashMap<>(); th.put("takeProfitNetPct", tp); th.put("stopLossPct", sl);
             th.put("timeExit", timeExit == null ? "T+1_CLOSE" : timeExit); detailMap.put("thresholds", th);
             detailMap.put("participationRate", rate);
-            detailMap.put("note", "PHASE3-17日线回放；不使用1分钟数据；日内触发/收盘fillTime仅为日级别近似");
+            detailMap.put("note", "PHASE3-17日线回放；HFQ仅用于信号/指标，退出与成交按raw未复权日线价；不使用1分钟数据；日内触发/收盘fillTime仅为日级别近似");
             o.put("detailJson", json(detailMap));
             counts.merge(rr.outcome, 1, Integer::sum);
             holdQty += held; availQty += avail; fillQty += rr.simFillQty; remainQty += rr.simRemainingQty;
@@ -133,7 +131,7 @@ public class QuantDailyExitService {
         summary.put("totalItems", exitItems.size()); summary.put("holdCandidates", holdCandidates);
         summary.put("skippedOpenActions", skipped); summary.put("heldQty", holdQty); summary.put("availableQty", availQty);
         summary.put("simFillQty", fillQty); summary.put("simRemainingQty", remainQty); summary.put("outcomes", counts);
-        summary.put("priceBasis", "HFQ_RESEARCH_PRICE");
+        summary.put("priceBasis", "RAW_EXECUTION_PRICE");
         summary.put("note", "PHASE3-17日线模拟，未写 trade_order/trade_fill/voucher；仅显式确认后才可执行日线回放");
         Map<String,Object> run = new LinkedHashMap<>();
         run.put("runId", runId); run.put("exitDecisionId", exitId); run.put("parentDecisionId", ex.get("parentDecisionId"));
