@@ -1,7 +1,7 @@
 # 账簿系统 — 文档索引
 
 > **文档 ID：** DOC-INDEX
-> **版本：** v4.84 · 2026-12-30
+> **版本：** v4.85 · 2026-12-30
 > **状态：** 活跃
 > **结构：** 路线 / 总体设计 / 详细设计 / 测试 + 约定；前端工程文档独立
 > **维护：** 新增/移动/删除文档必须同步本索引；提交前跑 `bash scripts/doc-lint.sh`
@@ -125,7 +125,7 @@ docs/
 | PHASE3-10 | 自动化日跑与全链复现：日跑编排、幂等/重试、run ledger、全链回放（三期 A3） | 🧪 实现 + phase47 迁移 + 真实 BACKFILL 6-stage E2E + NORMAL 11-stage 集成（mock trade/entry）；独立实现 review APPROVE；待用户验收 | [设计](design/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-DESIGN.md) · [测试报告](test/phase3/PHASE3-10-AUTOMATED-DAILY-RUN-FULL-CHAIN-REPLAY-TEST-REPORT.md) |
 | PHASE3-11 | 三期总验收（预审）：全量回归、五条终局判据、证据/缺口收口 | 🚧 预审完成，待用户验收（未签收）；A3 BACKFILL + NORMAL 11-stage 集成（mock）已跑，真实 trade/entry 待补 | [设计](design/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-DESIGN.md) · [预审报告](test/phase3/PHASE3-11-THIRD-PHASE-ACCEPTANCE-TEST-REPORT.md) |
 | PHASE3-12 | 交易反馈指标与决策经验闭环 | ✅ 用户 2026-12-30 确认阶段完成（分析底座/只读评价；生产闸门未启用）；未完成项转 PHASE3-13 | [设计](design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-12-TRADING-FEEDBACK-EXPERIENCE-TEST-REPORT.md) |
-| PHASE3-13 | 术语中文化与人类事前决策简报 | 📝 设计待评审 | [设计](design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DETAILED-DESIGN.md) |
+| PHASE3-13 | 术语中文化与人类事前决策简报 | 🧪 实现 + 开发自测通过（待用户验收） | [设计](design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-DETAILED-DESIGN.md) · [测试报告](test/phase3/PHASE3-13-HUMAN-DECISION-EVALUATION-TEST-REPORT.md) |
 | PHASE3-14 | 事中评价：T+1 持仓处置与复盘人类视图 | 📝 设计待评审 | [设计](design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-14-INFLIGHT-HUMAN-VIEW-DETAILED-DESIGN.md) |
 | PHASE3-15 | 事后评价：组合回顾、归因、执行与经验的人类视图 | 📝 设计待评审 | [设计](design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-15-POSTTRADE-HUMAN-VIEW-DETAILED-DESIGN.md) |
 | PHASE3-16 | 反馈经验进入下一轮决策报告与闸门 | 📝 设计待评审；实现需前瞻验证通过 | [设计](design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DESIGN.md) · [详细设计](detailed-design/phase3/PHASE3-16-FEEDBACK-DECISION-INTEGRATION-DETAILED-DESIGN.md) |
@@ -442,3 +442,4 @@ docs/
 | v4.82 | 2026-12-30 | 按用户要求 PHASE3-13 拆步：当前仅设计 3-13A（术语中文化+人类事前决策简报）；13B 事中/13C 事后/13D 反馈入决策仅占位 |
 | v4.83 | 2026-12-30 | 按用户要求取消字母代号：顺序建立 PHASE3-13/14/15/16（术语+事前/事中/事后/反馈入决策），四阶段设计一次完成 |
 | v4.84 | 2026-12-30 | 补齐 PHASE3-13～16 详细设计并在 INDEX 登记（此前只落了设计文档；详细设计现已落盘） |
+| v4.85 | 2026-12-30 | PHASE3-13 实现：/quant/human/decisions/{id}/brief（中文化 Human Brief，focusCode 可选）与 /quant/human/glossary；8项测试/真实smoke通过；待用户验收 |

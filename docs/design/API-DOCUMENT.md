@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.45 · 2026-12-29
+> **版本：** v3.46 · 2026-12-30
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -650,6 +650,16 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | GET | /quant/feedback/gate-preview?accountId=&ruleId=&date=&window=20&lossStreakThreshold=2&outcomeAsOf= | QUANT_VIEW。返回 shadowOnly=true/productionPolicy=false、thresholds、candidates[code/name/rankNo/score/feedback/gateDecision=WOULD_BLOCK\|WOULD_PASS\|NO_FEEDBACK_DATA/wouldBlock/blockReasons/subsequentOutcome=KNOWN_REVIEW_LOOKBACK], comparison（blocked/unblocked 的 review 数、netPnl、winRate）, warnings。`subsequentOutcome` 是候选股票级历史 review 回顾，`retrospectiveOnly=true`，不是当时可知、也不是组合收益。固定 warnings 包括 SHADOW_ONLY_NOT_PRODUCTION_POLICY、FEEDBACK_FACTOR_VALIDATION_INSUFFICIENT、RETROSPECTIVE_OUTCOMES |
 
 
+### 3.24 PHASE3-13 人类事前决策简报与术语（只读）
+
+> 默认响应已中文化；除 technicalDetails 与 contracts 外，不得出现 metricCode/ruleId/runId/decisionId/orderId/内部版本号。仅支持 BUY；SELL 属 PHASE3-14。全部只读。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /quant/human/decisions/{decisionId}/brief?focusCode= | QUANT_VIEW。返回 schemaVersion=human-pre-brief-v1、stage=pre、asOfDate、title、focusStockName（可选）、statusText、conclusionText（基于真实 plannedQty/预算/状态）、reasons[最多3条，text/evidenceRef/metricLabel/description/displayValue/unit/contributionText]、risks[level/levelText/text]、actionText、confidence{asOfDate,label,sampleCount,sampleText,explanation}、feedbackUse{state=OBSERVED_ONLY|NOT_APPLICABLE,stateText,reason,evidenceRef}、reviewSummary、evidence[EV-1..4]、technicalDetails（raw code/id/ruleVersion/run/detail_json引用）。focusCode 可选，必须在本决策候选中；仅改变以哪只候选展示理由。无数据时不编造、证据不足显示中文原因。 |
+| GET | /quant/human/glossary | QUANT_VIEW。HUMAN_VIEW_BOOK_V1 术语字典：metrics/rules/statuses/exitReasons/validationStatuses/executionTerms，各有 code+中文label/description/unit。用于前端映射，不作为默认页可见文案。 |
+
+
 ## 4. 规划中接口（可视化前置）
 
 | 优先级 | 接口 | 用途 |
@@ -757,3 +767,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.43 | 2026-12-29 | PHASE3-12 评估 v2：GET /quant/research/evaluations/v2/portfolio（TWR/年化/Sharpe/Sortino/Calmar/IR/maxDD；资本流处理；只读独立于 EVAL_STD_V1） |
 | v3.44 | 2026-12-29 | PHASE3-12 Brinson 行业归因与 TCA 执行质量只读 API 上线；基准为内部等权政策，warnings/不可比价为null |
 | v3.45 | 2026-12-29 | PHASE3-12 反馈闸门 Shadow 预览 API：只读候选级 WOULD_BLOCK/WOULD_PASS，不激活规则，不下单 |
+| v3.46 | 2026-12-30 | PHASE3-13 人类事前决策简报（/quant/human/decisions/{decisionId}/brief?focusCode=）与 HUMAN_VIEW_BOOK_V1 术语字典；中文理由/风险/证据/反馈只观察；只读 |
