@@ -1,6 +1,6 @@
 # 账簿系统 — API 文档（v3.0）
 
-> **版本：** v3.58 · 2026-12-30
+> **版本：** v3.60 · 2026-12-31
 > **定位：** **唯一权威 API 文档**（通用约定 + 接口清单 + 规划中接口）。原 API 盘点文档已合并至此，不再单独维护。
 > **网关入口：** `http://localhost:9000`（统一路由 + JWT 校验）
 > **直连端口：** auth 9010 / entry 9020 / stock 9030 / trade 9040
@@ -677,7 +677,7 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数；v3.57起省略benchmark默认INTERNAL_EW_MED_SEMI_50_50（医药/半导体），v3.59起 SIM-QTEST-03 默认 INTERNAL_EW_IT_SERV_100（IT服务100%等权，108只静态快照），显式INTERNAL_EW_50_50仍可；raw Brinson默认仍是旧INTERNAL_EW_50_50不变。benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。 v3.56：fromDate早于首笔成交日自动对齐首笔成交日开始评价（响应fromDate为生效日，含中文clamp警告）；业务错误均用中文errorInfo，不显示EVAL_V2/BRINSON代码串或88888。
+| GET | /quant/human/post-trade?accountId=&fromDate=&toDate= | 返回 schemaVersion=human-posttrade-v1、stage=post、asOfDate、headline、performance、attribution、execution、experience、warnings、evidenceRefs、technicalDetails。performance 含时间加权收益/最大回撤/相对基准超额等中文指标；attribution 为行业配置/选股/交互/现金拖累；execution 为成单率/成交率/费用/换手/滑点（无独立基准为“无法判断”）；experience 展示反馈因子证据状态、覆盖率、5日观察，当前证据不足且不用于下一步买入。warning 统一中文 text/whatToDo/source；raw code 与源标准只在 technicalDetails。 | v3.54可选 benchmark 参数；v3.57起省略benchmark默认INTERNAL_EW_MED_SEMI_50_50（医药/半导体），v3.59起 SIM-QTEST-03 默认 INTERNAL_EW_IT_SERV_100（IT服务100%等权，108只静态快照），显式INTERNAL_EW_50_50仍可；raw Brinson默认仍是旧INTERNAL_EW_50_50不变。benchmark文案随响应动态显示；停牌沿用前收加入中文警告。 v3.55行业归因中文警告新增PRE_CLOSE_FALLBACK_PRIOR_CLOSE（及SUSPENDED_CLOSE_CARRIED_FORWARD）。 v3.56：fromDate早于首笔成交日自动对齐首笔成交日开始评价（响应fromDate为生效日，含中文clamp警告）；业务错误均用中文errorInfo，不显示EVAL_V2/BRINSON代码串或88888。 v3.60新增顶层summaryNarrative（不删改原字段）：title/asOfDate/accountId/fromDate/toDate/coverage/sectionCount/sections[]；sections固定6节，key依次 scope/performance/attribution/execution/experience/warnings，每节{key,title,text,bullets[]}；text为中文短文，bullets列全部performance.metrics、attribution.metrics/sectors、execution.metrics/policySummaries、experience details（statusText/5日/20日/coverageText/usableForDecision）、去重warnings（text+whatToDo），缺失为暂无数据；无LLM，由已计算块确定性组装。
 
 
 ### 3.27 PHASE3-16 feedbackUse 快照与验证门禁（2026-12-30）
@@ -847,3 +847,4 @@ POST /login (form)  →  DBUserManager + BCrypt  →  JWT
 | v3.56 | 2026-12-30 | 阶段交易评价日期范围宽容：eval v2/Brinson fromDate早于首笔成交日自动对齐并给warning，有效区间数字不变；日期/参数校验改为中文业务提示，不暴露EVAL_V2/BRINSON代码串或88888；前端默认日期/错误展示待Kimi |
 | v3.57 | 2026-12-30 | human post-trade 省略 benchmark 默认改为 INTERNAL_EW_MED_SEMI_50_50（218日年度归因）；显式传旧 INTERNAL_EW_50_50 仍可；raw Brinson 默认旧基准不变；日期clamp等 v3.56 行为不变 || v3.58 | 2026-12-30 | PHASE3-18 daily-exit 账号 guard：允许 SIM-QTEST-03（第二轮 IT服务）加入 SIM-QTEST-01/01-IT 夹具；04/05仍拒；1-06 幂等补完与首周执行 |
 | v3.59 | 2026-12-30 | PHASE3-18 IT服务基准适配：Brinson新增 INTERNAL_EW_IT_SERV_100（快照108只，100%等权，IT无分类改有行业），human post-trade 对 SIM-QTEST-03 默认新基准；旧med+bank/med+semi与旧默认不变；新增中文warning；不改交易/数据 |
+| v3.60 | 2026-12-31 | 阶段交易评价新增顶层 summaryNarrative（保留原 headline/四块结构）：title/asOfDate/coverage/sectionCount/sections[]，固定六节 scope/performance/attribution/execution/experience/warnings，每节 {key,title,text,bullets?}；由已算 performance/attribution/execution/experience 的 metrics、sectors、policySummaries、details 与去重 warnings 确定性组装，不用LLM；全量指标label/value/description、行业权重贡献、执行方式与滑点口径、3项反馈经验、全部口径提醒；缺失值明确“暂无数据”。补 BENCHMARK_DAYS_MISSING_n / BENCHMARK_RETURNS_INCOMPLETE 中文warning；cashReconciles=null 的 dataQualityText 改为暂无数据（原误报差异） |

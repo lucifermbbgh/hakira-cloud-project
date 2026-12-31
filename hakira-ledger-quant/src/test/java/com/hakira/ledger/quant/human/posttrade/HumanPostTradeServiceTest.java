@@ -38,6 +38,8 @@ class HumanPostTradeServiceTest {
         return m("standard","EVAL_STD_V2","schemaVersion","r3-eval-v2-portfolio-v1","status","OK","fromDate","2026-12-01","toDate","2026-12-29",
                 "asOfDate","2026-12-29","metrics",metricMap(),
                 "dataQuality",m("cashReconciles",true,"priceMissingCount",0,"benchmarkMissingCount",0,"fillCount",603),
+                "opening",m("date","2025-12-31","equity",100000.0),
+                "closing",m("equity",98429.0,"cash",45000.0,"positionValue",53429.0),
                 "warnings",List.of("RISK_FREE_RATE_ZERO_ASSUMED"));
     }
     private static Map<String,Object> brinson() {
@@ -189,6 +191,105 @@ class HumanPostTradeServiceTest {
         verify(br, times(2)).evaluate(anyString(), any(), any(), benchmark.capture());
         assertEquals(List.of(BrinsonAttributionService.BENCHMARK_INTERNAL_EW_MED_SEMI_50_50,
                 BrinsonAttributionService.BENCHMARK_INTERNAL_EW_50_50), benchmark.getAllValues());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void summaryNarrativeIsOrderedStructuredAndCoversAllReturnedMetricDetails() {
+        Map<String,Object> x = call();
+        Map<String,Object> n = (Map<String,Object>) x.get("summaryNarrative");
+        assertNotNull(n);
+        assertEquals("阶段交易评价·完整总结", n.get("title"));
+        assertEquals("2026-12-29", n.get("asOfDate"));
+        assertEquals(6, n.get("sectionCount"));
+        String coverage = String.valueOf(n.get("coverage"));
+        assertTrue(coverage.contains("覆盖组合表现 13 项"));
+        assertTrue(coverage.contains("行业归因 7 项及 3 个归因板块"));
+        assertTrue(coverage.contains("执行质量 6 项及 3 类执行方式"));
+        assertTrue(coverage.contains("反馈经验 3 项"));
+        assertFalse(String.valueOf(n).contains("。。"));
+
+        List<Map<String,Object>> secs = (List<Map<String,Object>>) n.get("sections");
+        assertEquals(6, secs.size());
+        assertEquals(List.of("scope","performance","attribution","execution","experience","warnings"),
+                secs.stream().map(s -> s.get("key")).toList());
+        assertEquals(List.of("一、评价范围与数据质量","二、这段时间表现","三、钱从哪里来","四、执行质量","五、哪些交易经验可用","六、口径提醒与限制"),
+                secs.stream().map(s -> s.get("title")).toList());
+        for (Map<String,Object> s : secs) {
+            assertFalse(String.valueOf(s.get("text")).isBlank());
+            assertFalse(((List<?>)s.get("bullets")).isEmpty());
+        }
+        assertTrue(String.valueOf(secs.get(0).get("text")).contains("100,000.00"));
+        assertTrue(String.valueOf(secs.get(0).get("text")).contains("98,429.00"));
+
+        Map<String,Object> perf = (Map<String,Object>) x.get("performance");
+        List<Map<String,Object>> perfMetrics = (List<Map<String,Object>>) perf.get("metrics");
+        List<String> perfBullets = (List<String>) secs.get(1).get("bullets");
+        assertEquals(perfMetrics.size(), perfBullets.size());
+        for (Map<String,Object> m : perfMetrics) assertTrue(perfBullets.stream().anyMatch(s -> s.contains(String.valueOf(m.get("label")) + "：" + m.get("value"))));
+
+        Map<String,Object> attr = (Map<String,Object>)x.get("attribution");
+        List<String> attrBullets = (List<String>) secs.get(2).get("bullets");
+        for (Map<String,Object> m : (List<Map<String,Object>>)attr.get("metrics")) assertTrue(attrBullets.stream().anyMatch(s -> s.contains(String.valueOf(m.get("label")) + "：" + m.get("value"))));
+        for (Map<String,Object> s : (List<Map<String,Object>>)attr.get("sectors")) {
+            assertTrue(attrBullets.stream().anyMatch(b -> b.startsWith(String.valueOf(s.get("name")) + "：") && b.contains(String.valueOf(s.get("averagePortfolioWeight"))) && b.contains(String.valueOf(s.get("totalContribution")))));
+        }
+        assertTrue(attrBullets.stream().anyMatch(s -> s.contains(String.valueOf(attr.get("benchmarkText")))));
+        assertTrue(attrBullets.stream().anyMatch(s -> s.contains(String.valueOf(attr.get("coverageText")))));
+
+        Map<String,Object> exec = (Map<String,Object>)x.get("execution");
+        List<String> execBullets = (List<String>) secs.get(3).get("bullets");
+        for (Map<String,Object> m : (List<Map<String,Object>>)exec.get("metrics")) assertTrue(execBullets.stream().anyMatch(s -> s.contains(String.valueOf(m.get("label")) + "：" + m.get("value"))));
+        for (Map<String,Object> p : (List<Map<String,Object>>)exec.get("policySummaries")) assertTrue(execBullets.stream().anyMatch(s -> s.startsWith(String.valueOf(p.get("label")) + "：") && s.contains(String.valueOf(p.get("slippageText")))));
+        assertTrue(execBullets.stream().anyMatch(s -> s.contains(String.valueOf(exec.get("note")))));
+
+        List<Map<String,Object>> expDetails = (List<Map<String,Object>>)((Map<String,Object>)x.get("experience")).get("details");
+        List<String> expBullets = (List<String>) secs.get(4).get("bullets");
+        assertEquals(expDetails.size(), expBullets.size());
+        for (Map<String,Object> d : expDetails) {
+            assertTrue(expBullets.stream().anyMatch(s -> s.contains(String.valueOf(d.get("label"))) && s.contains(String.valueOf(d.get("statusText"))) && s.contains(String.valueOf(d.get("coverageText")))));
+        }
+
+        List<Map<String,Object>> w = (List<Map<String,Object>>) x.get("warnings");
+        List<String> warnBullets = (List<String>) secs.get(5).get("bullets");
+        assertEquals(w.size(), warnBullets.size());
+        for (Map<String,Object> one : w) assertTrue(warnBullets.stream().anyMatch(s -> s.contains(String.valueOf(one.get("text")))));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void summaryNarrativeExplainsMissingBenchmarkAndNullCashReconcileWithoutFakingNumbers() {
+        EvaluationV2Service ev = mock(EvaluationV2Service.class);
+        BrinsonAttributionService br = mock(BrinsonAttributionService.class);
+        TcaService tc = mock(TcaService.class);
+        Map<String,Object> missing = new LinkedHashMap<>(evaluation());
+        Map<String,Object> metrics = new LinkedHashMap<>((Map<String,Object>) missing.get("metrics"));
+        metrics.put("benchmarkTwr", null); metrics.put("excessReturn", null); metrics.put("annualizedExcessReturn", null);
+        metrics.put("trackingErrorAnnualized", null); metrics.put("informationRatio", null); metrics.put("sampleDays", 242);
+        missing.put("metrics", metrics);
+        Map<String,Object> dq = new LinkedHashMap<>((Map<String,Object>) missing.get("dataQuality"));
+        dq.put("benchmarkMissingCount", 1); dq.put("cashReconciles", null); dq.put("carriedForwardCloseCount", 11); dq.put("sampleDays", 242);
+        missing.put("dataQuality", dq); missing.put("sampleDays", 242);
+        missing.put("warnings", List.of("BENCHMARK_DAYS_MISSING_1", "BENCHMARK_RETURNS_INCOMPLETE"));
+        when(ev.evaluate(anyString(), any(), any(), anyString(), any())).thenReturn(missing);
+        when(br.evaluate(anyString(), any(), any(), any())).thenReturn(brinson());
+        when(tc.summary(anyString(), any(), any(), any())).thenReturn(tca());
+
+        Map<String,Object> x = new HumanPostTradeService(ev, br, tc, jdbc()).view("SIM-QTEST-01", "2026-01-05", "2026-12-31");
+        Map<String,Object> perf = (Map<String,Object>) x.get("performance");
+        assertTrue(String.valueOf(perf.get("headline")).contains("暂无数据"));
+        assertTrue(String.valueOf(perf.get("headline")).contains("无法比较基准"));
+        assertTrue(String.valueOf(perf.get("dataQualityText")).contains("暂无数据"));
+        assertFalse(String.valueOf(perf.get("dataQualityText")).contains("存在差异"));
+        String all = String.valueOf(x.get("summaryNarrative"));
+        assertTrue(all.contains("基准缺失：1 条"));
+        assertTrue(all.contains("基准数据不完整"));
+        assertTrue(all.contains("现金重建对账：暂无数据"));
+        assertFalse(all.contains("存在差异"));
+        assertTrue(String.valueOf(x.get("warnings")).contains("基准有 1 个交易日缺行情"));
+        assertTrue(String.valueOf(x.get("warnings")).contains("基准日收益不完整"));
+        List<Map<String,Object>> ns = (List<Map<String,Object>>)((Map<String,Object>)x.get("summaryNarrative")).get("sections");
+        assertTrue(String.valueOf(ns.get(1).get("bullets")).contains("暂无数据"));
     }
 
     @Test

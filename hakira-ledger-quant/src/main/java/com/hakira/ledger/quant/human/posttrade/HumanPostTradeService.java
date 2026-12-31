@@ -59,6 +59,7 @@ public class HumanPostTradeService {
         Map<String, Object> attribution = attributionBlock(brinson, allWarnings, seenWarnings);
         Map<String, Object> execution = executionBlock(tca, allWarnings, seenWarnings);
         Map<String, Object> expBlock = experienceBlock(experience, allWarnings, seenWarnings);
+        Map<String, Object> narrative = summaryNarrative(acc, eval, performance, attribution, execution, expBlock, allWarnings);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("schemaVersion", "human-posttrade-v1");
@@ -69,6 +70,7 @@ public class HumanPostTradeService {
         out.put("asOfDate", effectiveTo);
         out.put("title", "这段时间的交易评价");
         out.put("headline", performance.get("headline"));
+        out.put("summaryNarrative", narrative);
         out.put("performance", performance);
         out.put("attribution", attribution);
         out.put("execution", execution);
@@ -101,8 +103,7 @@ public class HumanPostTradeService {
         metricList.add(metric("informationRatio", "信息比率", fixed(metrics.get("informationRatio"), 4), "每单位跟踪误差获得的超额回报", false, sample, "EV-1"));
 
         Map<String,Object> dq = map(eval.get("dataQuality"));
-        boolean cashOk = Boolean.TRUE.equals(dq.get("cashReconciles"));
-        String dqText = "现金重建" + (cashOk ? "与账户一致" : "存在差异，请先核对") + "；价格缺失 " + intOf(dq.get("priceMissingCount")) + " 条；停牌沿用上一可得收盘 " + intOf(dq.get("carriedForwardCloseCount")) + " 条；基准缺失 " + intOf(dq.get("benchmarkMissingCount")) + " 条；成交 " + intOf(dq.get("fillCount")) + " 笔。";
+        String dqText = "现金重建" + cashReconcileLabel(dq) + "；价格缺失 " + intOf(dq.get("priceMissingCount")) + " 条；停牌沿用上一可得收盘 " + intOf(dq.get("carriedForwardCloseCount")) + " 条；基准缺失 " + intOf(dq.get("benchmarkMissingCount")) + " 条；成交 " + intOf(dq.get("fillCount")) + " 笔。";
         List<Map<String,Object>> w = translatedWarnings(eval.get("warnings"), "组合表现", warnings, seen);
         Map<String,Object> out = new LinkedHashMap<>();
         out.put("title", "一、这段时间表现");
@@ -123,6 +124,227 @@ public class HumanPostTradeService {
                 "时间加权收益 " + pct(metrics.get("twr"), 2) + "，最大回撤 " + pct(metrics.get("maxDrawdown"), 2) +
                 "；同期沪深300 " + pct(metrics.get("benchmarkTwr"), 2) + "，" + compare +
                 "。仅 " + days + " 个交易日，短样本只作参考。";
+    }
+
+    // ---------- structured narrative ----------
+    /** Deterministic, complete Chinese narrative built only from the already-computed blocks. */
+    private Map<String,Object> summaryNarrative(String acc, Map<String,Object> eval, Map<String,Object> perf,
+                                                Map<String,Object> attr, Map<String,Object> exec,
+                                                Map<String,Object> exp, List<Map<String,Object>> warnings) {
+        Map<String,Object> dq = map(eval.get("dataQuality"));
+        List<Map<String,Object>> perfMetrics = listOfMaps(perf.get("metrics"));
+        List<Map<String,Object>> attrMetrics = listOfMaps(attr.get("metrics"));
+        List<Map<String,Object>> sectors = listOfMaps(attr.get("sectors"));
+        List<Map<String,Object>> execMetrics = listOfMaps(exec.get("metrics"));
+        List<Map<String,Object>> policies = listOfMaps(exec.get("policySummaries"));
+        List<Map<String,Object>> details = listOfMaps(exp.get("details"));
+
+        List<Map<String,Object>> sections = new ArrayList<>();
+        sections.add(narrativeSection("scope", "一、评价范围与数据质量",
+                scopeNarrative(acc, eval), scopeBullets(acc, eval, dq)));
+        sections.add(narrativeSection("performance", "二、这段时间表现",
+                performanceNarrative(perf, perfMetrics), metricBullets(perfMetrics)));
+        sections.add(narrativeSection("attribution", "三、钱从哪里来",
+                attributionNarrative(attr), attributionBullets(attr, attrMetrics, sectors)));
+        sections.add(narrativeSection("execution", "四、执行质量",
+                executionNarrative(exec), executionBullets(exec, execMetrics, policies)));
+        sections.add(narrativeSection("experience", "五、哪些交易经验可用",
+                experienceNarrative(exp), experienceBullets(exp, details)));
+        sections.add(narrativeSection("warnings", "六、口径提醒与限制",
+                warningsNarrative(warnings), warningBullets(warnings)));
+
+        Map<String,Object> out = new LinkedHashMap<>();
+        out.put("title", "阶段交易评价·完整总结");
+        out.put("asOfDate", text(eval.get("toDate")));
+        out.put("accountId", acc);
+        out.put("fromDate", text(eval.get("fromDate")));
+        out.put("toDate", text(eval.get("toDate")));
+        out.put("coverage", narrativeCoverage(acc, eval, perfMetrics, attrMetrics, sectors, execMetrics, policies, details, warnings));
+        out.put("sectionCount", sections.size());
+        out.put("sections", sections);
+        return out;
+    }
+
+    private static Map<String,Object> narrativeSection(String key, String title, String text, List<String> bullets) {
+        Map<String,Object> s = new LinkedHashMap<>();
+        s.put("key", key); s.put("title", title); s.put("text", text); s.put("bullets", bullets);
+        return s;
+    }
+
+    private String narrativeCoverage(String acc, Map<String,Object> eval, List<Map<String,Object>> perfMetrics,
+                                     List<Map<String,Object>> attrMetrics, List<Map<String,Object>> sectors,
+                                     List<Map<String,Object>> execMetrics, List<Map<String,Object>> policies,
+                                     List<Map<String,Object>> details, List<Map<String,Object>> warnings) {
+        return "账户 " + acc + "；评价区间 " + textOrNa(eval.get("fromDate")) + " 至 " + textOrNa(eval.get("toDate"))
+                + "；" + sampleDaysText(eval) + "；覆盖组合表现 " + perfMetrics.size() + " 项、行业归因 " + attrMetrics.size()
+                + " 项及 " + sectors.size() + " 个归因板块、执行质量 " + execMetrics.size() + " 项及 " + policies.size()
+                + " 类执行方式、反馈经验 " + details.size() + " 项、去重口径提醒 " + warnings.size() + " 条。";
+    }
+
+    private String scopeNarrative(String acc, Map<String,Object> eval) {
+        Map<String,Object> dq = map(eval.get("dataQuality"));
+        Map<String,Object> opening = map(eval.get("opening"));
+        Map<String,Object> closing = map(eval.get("closing"));
+        String text = "本次评价账户为 " + textOrNa(acc) + "，评价区间为 " + textOrNa(eval.get("fromDate")) + " 至 "
+                + textOrNa(eval.get("toDate")) + "，共 " + sampleDaysText(eval) + "。期初权益为 " + fmtMoney(opening.get("equity"))
+                + "，期末权益为 " + fmtMoney(closing.get("equity")) + "，其中现金 " + fmtMoney(closing.get("cash"))
+                + "、持仓市值 " + fmtMoney(closing.get("positionValue")) + "；区间成交 " + withUnit(dq.get("fillCount"), "笔") + "。";
+        text += "数据质量方面：现金重建对账" + cashReconcileLabel(dq) + "；价格缺失 " + withUnit(dq.get("priceMissingCount"), "条")
+                + "，停牌沿用最近可得收盘 " + withUnit(dq.get("carriedForwardCloseCount"), "条")
+                + "，基准缺失 " + withUnit(dq.get("benchmarkMissingCount"), "条") + "。";
+        if (dq.get("benchmarkMissingCount") != null && intOf(dq.get("benchmarkMissingCount")) > 0) {
+            text += "基准数据不完整，因此相对基准的比较指标暂无数据，不能把缺失基准当作 0 收益。";
+        }
+        return text;
+    }
+
+    private List<String> scopeBullets(String acc, Map<String,Object> eval, Map<String,Object> dq) {
+        List<String> b = new ArrayList<>();
+        Map<String,Object> opening = map(eval.get("opening"));
+        Map<String,Object> closing = map(eval.get("closing"));
+        b.add("账户：" + textOrNa(acc));
+        b.add("评价区间：" + textOrNa(eval.get("fromDate")) + " 至 " + textOrNa(eval.get("toDate")));
+        b.add("样本交易日：" + sampleDaysText(eval));
+        String openingDate = text(opening.get("date"));
+        b.add("期初权益：" + fmtMoney(opening.get("equity")) + (openingDate == null ? "" : "（" + openingDate + "）"));
+        b.add("期末权益：" + fmtMoney(closing.get("equity")));
+        b.add("期末现金：" + fmtMoney(closing.get("cash")));
+        b.add("期末持仓市值：" + fmtMoney(closing.get("positionValue")));
+        b.add("成交笔数：" + withUnit(dq.get("fillCount"), "笔"));
+        b.add("现金重建对账：" + cashReconcileLabel(dq));
+        b.add("价格缺失：" + withUnit(dq.get("priceMissingCount"), "条"));
+        b.add("停牌沿用最近可得收盘：" + withUnit(dq.get("carriedForwardCloseCount"), "条"));
+        b.add("基准缺失：" + withUnit(dq.get("benchmarkMissingCount"), "条"));
+        return b;
+    }
+
+    private String performanceNarrative(Map<String,Object> perf, List<Map<String,Object>> metrics) {
+        if (metrics.isEmpty()) return "组合表现：暂无数据（本次评价未返回可用的表现指标）。";
+        return "从组合表现看：" + textOrNa(perf.get("headline")) + " 以下要点逐项列出接口返回的全部 " + metrics.size() + " 项表现指标。";
+    }
+
+    private String attributionNarrative(Map<String,Object> attr) {
+        return "归因部分回答“钱从哪里来”：" + textOrNa(attr.get("headline")) + " 归因基准：" + textOrNa(attr.get("benchmarkText"))
+                + "。" + textOrNa(attr.get("coverageText")) + "。" + textOrNa(attr.get("methodText"));
+    }
+
+    private List<String> attributionBullets(Map<String,Object> attr, List<Map<String,Object>> metrics,
+                                             List<Map<String,Object>> sectors) {
+        List<String> b = new ArrayList<>();
+        b.add("归因基准：" + textOrNa(attr.get("benchmarkText")));
+        b.add("归因覆盖：" + textOrNa(attr.get("coverageText")));
+        b.addAll(metricBullets(metrics));
+        for (Map<String,Object> s : sectors) {
+            b.add(textOrNa(s.get("name")) + "：平均组合权重 " + textOrNa(s.get("averagePortfolioWeight"))
+                    + "，平均基准权重 " + textOrNa(s.get("averageBenchmarkWeight"))
+                    + "；行业配置贡献 " + textOrNa(s.get("weightContribution"))
+                    + "，选股贡献 " + textOrNa(s.get("selectionContribution"))
+                    + "，交互贡献 " + textOrNa(s.get("interactionContribution"))
+                    + "，合计贡献 " + textOrNa(s.get("totalContribution")) + "。");
+        }
+        if (sectors.isEmpty()) b.add("行业与现金归因明细：暂无数据（本次评价未返回板块归因）。");
+        b.add("归因方法：" + textOrNa(attr.get("methodText")));
+        return b;
+    }
+
+    private String executionNarrative(Map<String,Object> exec) {
+        return "执行部分回答“执行得怎么样”：" + textOrNa(exec.get("headline")) + " " + textOrNa(exec.get("note"));
+    }
+
+    private List<String> executionBullets(Map<String,Object> exec, List<Map<String,Object>> metrics,
+                                         List<Map<String,Object>> policies) {
+        List<String> b = new ArrayList<>(metricBullets(metrics));
+        for (Map<String,Object> p : policies) {
+            b.add(textOrNa(p.get("label")) + "：委托 " + textOrNa(p.get("orderCount")) + " 笔，已成交 "
+                    + textOrNa(p.get("filledOrderCount")) + " 笔，撤单 " + textOrNa(p.get("cancelledOrderCount"))
+                    + " 笔；成单率 " + textOrNa(p.get("orderFillRate")) + "，数量成交率 " + textOrNa(p.get("quantityFillRate"))
+                    + "，费用 " + textOrNa(p.get("feeAmount")) + "；滑点 " + textOrNa(p.get("slippageText")) + "。");
+        }
+        if (policies.isEmpty()) b.add("执行方式明细：暂无数据（本次评价未返回执行方式统计）。");
+        b.add("执行与滑点口径：" + textOrNa(exec.get("note")));
+        return b;
+    }
+
+    private String experienceNarrative(Map<String,Object> exp) {
+        return "反馈经验方面：整体状态为“" + textOrNa(exp.get("statusText")) + "”。" + textOrNa(exp.get("headline"))
+                + " 是否可用于下一笔买入：" + yesNo(exp.get("usableForDecision")) + "。";
+    }
+
+    private List<String> experienceBullets(Map<String,Object> exp, List<Map<String,Object>> details) {
+        List<String> b = new ArrayList<>();
+        for (Map<String,Object> d : details) {
+            String h5 = text(d.get("h5SignalText"));
+            String h20 = text(d.get("h20Text"));
+            b.add(textOrNa(d.get("label")) + "：状态「" + textOrNa(d.get("statusText")) + "」；用于下一笔买入："
+                    + yesNo(d.get("usableForDecision")) + "。含义：" + trimEndSentence(textOrNa(d.get("description"))) + "。验证："
+                    + trimEndSentence(textOrNa(d.get("summaryText"))) + "。5日观察：" + (h5 == null ? "暂无数据（验证未提供5日观察）" : h5)
+                    + "。20日观察：" + (h20 == null ? "暂无数据（验证未提供20日观察）" : h20)
+                    + "。样本覆盖：" + trimEndSentence(textOrNa(d.get("coverageText"))) + "。");
+        }
+        if (details.isEmpty()) b.add("反馈因子明细：暂无数据（本次评价未返回验证结果）。");
+        return b;
+    }
+
+    private String warningsNarrative(List<Map<String,Object>> warnings) {
+        if (warnings.isEmpty()) return "本次评价没有返回额外的口径提醒；指标仍按各自的样本范围阅读。";
+        return "全文按来源和文字去重后共收集 " + warnings.size() + " 条口径提醒。阅读前面的收益、归因、执行与经验指标时，请一并确认以下限制；这些提醒说明数据范围和统计口径，不等于账务一定出错。";
+    }
+
+    private List<String> warningBullets(List<Map<String,Object>> warnings) {
+        List<String> b = new ArrayList<>();
+        for (Map<String,Object> w : warnings) {
+            String line = "【" + textOrNa(w.get("source")) + "】" + textOrNa(w.get("text"));
+            String todo = text(w.get("whatToDo"));
+            if (todo != null && !todo.isBlank()) line += " 建议：" + todo;
+            b.add(line);
+        }
+        if (b.isEmpty()) b.add("暂无数据（本次评价没有返回额外的口径提醒）。");
+        return b;
+    }
+
+    private List<String> metricBullets(List<Map<String,Object>> metrics) {
+        List<String> b = new ArrayList<>();
+        for (Map<String,Object> m : metrics) {
+            String line = textOrNa(m.get("label")) + "：" + textOrNa(m.get("value"));
+            String desc = text(m.get("description"));
+            if (desc != null && !desc.isBlank()) line += "（" + desc + "）";
+            b.add(line);
+        }
+        if (b.isEmpty()) b.add("指标：暂无数据（本次评价未返回该组指标）。");
+        return b;
+    }
+
+    private static String cashReconcileLabel(Map<String,Object> dq) {
+        Object v = dq.get("cashReconciles");
+        if (v == null) return "暂无数据（评价截止日不是账户最后成交日，未与当前账户现金比较）";
+        return Boolean.TRUE.equals(v) ? "与账户一致" : "存在差异，请先核对";
+    }
+
+    private static String sampleDaysText(Map<String,Object> eval) {
+        int days = intOf(eval.get("sampleDays"));
+        if (days == 0) days = intOf(map(eval.get("metrics")).get("sampleDays"));
+        return days > 0 ? days + " 个交易日" : "暂无数据（未提供交易日数）";
+    }
+
+    private static String withUnit(Object v, String unit) {
+        return v == null ? "暂无数据" : intOf(v) + " " + unit;
+    }
+
+    private static String yesNo(Object v) {
+        if (v == null) return "暂无数据";
+        return Boolean.TRUE.equals(v) ? "是" : "否";
+    }
+
+    private static String textOrNa(Object o) {
+        String s = text(o);
+        return s == null || s.isBlank() ? "暂无数据" : s;
+    }
+
+    private static String trimEndSentence(String s) {
+        if (s == null) return "";
+        String out = s.strip();
+        while (out.endsWith("。") || out.endsWith(".")) out = out.substring(0, out.length() - 1).strip();
+        return out;
     }
 
     // ---------- attribution ----------
@@ -334,7 +556,12 @@ public class HumanPostTradeService {
         out.add(w); all.add(w);
     }
     private String[] warningText(String code) {
+        if (code.startsWith("BENCHMARK_DAYS_MISSING_")) {
+            String n = code.substring("BENCHMARK_DAYS_MISSING_".length());
+            return new String[]{"基准有 " + n + " 个交易日缺行情，含基准的比较指标暂无数据。", "补齐基准数据后再看相对基准的收益与超额；不要把缺失当作 0 收益。"};
+        }
         return switch (code) {
+            case "BENCHMARK_RETURNS_INCOMPLETE" -> new String[]{"基准日收益不完整，区间基准收益和相对基准超额暂无数据。", "补齐区间全部基准日收益后再比较，不使用部分区间的基准结果。"};
             case "RISK_FREE_RATE_ZERO_ASSUMED" -> new String[]{"无风险利率按 0 处理，夏普/索提诺等指标不含无风险收益。", "可在证据里查看原始假设；当前只作短样本参考。"};
             case "FROM_DATE_CLAMPED_TO_FIRST_FILL" -> new String[]{"评价开始日早于首笔成交日，已自动从首笔成交日开始评价。", "实际生效日期以页面显示的起止日为准，未使用未来数据。"};
             case "SUSPENDED_CLOSE_CARRIED_FORWARD" -> new String[]{"持仓股票停牌没有当日收盘时，按最近一个可得收盘延续估值，不补造当日价格。", "停牌期间收益按 0 处理；复牌后再按真实价格更新。"};
