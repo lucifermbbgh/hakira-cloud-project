@@ -66,6 +66,31 @@ describe('人类评价 API 运行时契约', () => {
     expect(result.execution.policySummaries[0]?.slippageText).not.toContain('0.00')
     expect(result.attribution.sectors[0]?.name).toBe('现金')
     expect(result.experience.usableForDecision).toBe(false)
+    expect(result.summaryNarrative).toBeUndefined()
+  })
+
+  it('事后评价保留 summaryNarrative 的章节、正文与 bullets', async () => {
+    requestMock.mockResolvedValue({
+      accountId: 'SIM-QTEST-03', fromDate: '2026-01-05', toDate: '2026-12-29', asOfDate: '2026-12-29', title: '交易评价', headline: '短摘要',
+      summaryNarrative: {
+        title: '阶段交易评价·完整总结', asOfDate: '2026-12-29', accountId: 'SIM-QTEST-03', fromDate: '2026-01-05', toDate: '2026-12-29',
+        coverage: '240 个交易日；6 节', sectionCount: 6,
+        sections: [
+          { key: 'scope', title: '一、评价范围与数据质量', text: '评价范围正文', bullets: ['账户：SIM-QTEST-03', '样本交易日：240 个交易日'] },
+          { key: 'performance', title: '二、这段时间表现', text: '表现正文', bullets: ['时间加权收益：-43.7509%'] },
+        ],
+      },
+      performance: { ...section(), sampleText: '240 个交易日', dataQualityText: '现金一致' },
+      attribution: { ...section(), sectors: [], benchmarkText: 'IT服务100%等权' },
+      execution: { ...section(), policySummaries: [] },
+      experience: { title: '经验', headline: '证据不足', statusText: '证据不足', usableForDecision: false, details: [], warnings: [] },
+      warnings: [], evidenceRefs: [], technicalDetails: {},
+    })
+    const result = await getHumanPostTrade({ accountId: 'SIM-QTEST-03', fromDate: '2026-01-05', toDate: '2026-12-29' })
+    expect(result.summaryNarrative?.title).toBe('阶段交易评价·完整总结')
+    expect(result.summaryNarrative?.coverage).toContain('240 个交易日')
+    expect(result.summaryNarrative?.sectionCount).toBe(6)
+    expect(result.summaryNarrative?.sections[0]?.bullets).toEqual(['账户：SIM-QTEST-03', '样本交易日：240 个交易日'])
   })
 
   it('术语字典按后端 label 翻译，未知代码不直接暴露', async () => {

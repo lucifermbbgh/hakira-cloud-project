@@ -147,6 +147,8 @@ export interface HumanPostTrade {
   asOfDate: string
   title: string
   headline: string
+  /** 后端基于全部评价指标生成的结构化完整总结；旧接口没有此字段。 */
+  summaryNarrative?: HumanPostSummaryNarrative
   performance: HumanPostSection & { sampleText?: string; dataQualityText?: string }
   attribution: HumanPostSection & {
     sectors: {
@@ -216,6 +218,50 @@ function toWarnings(value: unknown): HumanWarning[] {
     text: readString(item, 'text'),
     whatToDo: readString(item, 'whatToDo') || undefined,
   }))
+}
+
+export interface HumanPostNarrativeSection {
+  key?: string
+  title: string
+  text: string
+  bullets?: string[]
+}
+
+export interface HumanPostSummaryNarrative {
+  title?: string
+  asOfDate?: string
+  accountId?: string
+  fromDate?: string
+  toDate?: string
+  coverage?: string
+  sectionCount?: number
+  sections: HumanPostNarrativeSection[]
+}
+
+function toSummaryNarrative(value: unknown): HumanPostSummaryNarrative | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const record = expectRecord(value, '阶段评价完整总结')
+  const sections = expectRecordArray(readField(record, 'sections') ?? [], '阶段评价完整总结章节')
+    .map((item) => {
+      const bulletsValue = readField(item, 'bullets')
+      return {
+        key: readString(item, 'key') || undefined,
+        title: readString(item, 'title'),
+        text: readString(item, 'text'),
+        bullets: Array.isArray(bulletsValue) ? bulletsValue.map((bullet) => String(bullet)).filter(Boolean) : [],
+      }
+    })
+    .filter((section) => section.title || section.text || section.bullets.length > 0)
+  return {
+    title: readString(record, 'title') || undefined,
+    asOfDate: readString(record, 'asOfDate') || undefined,
+    accountId: readString(record, 'accountId') || undefined,
+    fromDate: readString(record, 'fromDate') || undefined,
+    toDate: readString(record, 'toDate') || undefined,
+    coverage: readString(record, 'coverage') || undefined,
+    sectionCount: optionalNumber(record, 'sectionCount'),
+    sections,
+  }
 }
 
 function toTechnical(value: unknown): UnknownRecord {
@@ -370,6 +416,7 @@ export async function getHumanPostTrade(params: { accountId: string; fromDate?: 
     accountId: readString(record, 'accountId'),
     fromDate: readString(record, 'fromDate'), toDate: readString(record, 'toDate'), asOfDate: readString(record, 'asOfDate'),
     title: readString(record, 'title'), headline: readString(record, 'headline'),
+    summaryNarrative: toSummaryNarrative(readField(record, 'summaryNarrative')),
     performance: {
       ...toPostSection(performanceValue), sampleText: readString(performanceValue, 'sampleText') || undefined,
       dataQualityText: readString(performanceValue, 'dataQualityText') || undefined,

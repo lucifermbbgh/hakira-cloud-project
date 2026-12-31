@@ -7,6 +7,7 @@ import { getHumanPostTrade } from '@/api/human'
 import DataState from '@/components/common/DataState.vue'
 import HumanEvaluationJourney from '@/components/human/HumanEvaluationJourney.vue'
 import PostTradeDetailDrawer from '@/components/human/PostTradeDetailDrawer.vue'
+import PostTradeNarrative from '@/components/human/PostTradeNarrative.vue'
 import { useRequest } from '@/composables/useRequest'
 import { useTradeAccountStore } from '@/stores/tradeAccount'
 
@@ -17,6 +18,7 @@ const fromDate = ref(typeof route.query.fromDate === 'string' ? route.query.from
 const toDate = ref(typeof route.query.toDate === 'string' ? route.query.toDate : dayjs().format('YYYY-MM-DD'))
 const state = useRequest(getHumanPostTrade)
 const data = computed(() => state.data.value)
+const summaryNarrative = computed(() => data.value?.summaryNarrative)
 const detailVisible = ref(false)
 const activeSection = ref<'performance' | 'attribution' | 'execution' | 'experience' | null>(null)
 // Historical links/bookmarks must keep working after the approved account-ID corrections.
@@ -70,6 +72,7 @@ onMounted(async () => {
           <div><span>事后评价 · 数据截至 {{ data.asOfDate }}</span><h2>{{ data.title }}</h2><p>{{ data.headline }}</p></div>
           <div class="posttrade-hero__range"><span>实际评价区间</span><strong>{{ data.fromDate }} 至 {{ data.toDate }}</strong></div>
         </section>
+        <PostTradeNarrative :narrative="summaryNarrative" />
         <div class="posttrade-guide"><strong>先读四个答案，再决定是否深入证据</strong><span>每张卡只保留最关键的数字；完整指标、行业明细、执行方式、警告和来源都在独立抽屉里。</span></div>
         <div class="posttrade-grid">
           <article v-for="card in cards" :key="card.key" class="posttrade-card" :data-testid="`posttrade-${card.key}-card`">
